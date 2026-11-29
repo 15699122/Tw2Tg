@@ -685,6 +685,35 @@ impl Database {
             .optional()?)
     }
 
+    pub fn reusable_archive_job_for_tweet(
+        &self,
+        tweet_id: &str,
+    ) -> Result<Option<JobSummary>, StorageError> {
+        Ok(self
+            .connection
+            .query_row(
+                &format!(
+                    "SELECT {JOB_SUMMARY_COLUMNS} FROM jobs JOIN tweets ON tweets.id = jobs.tweet_id WHERE tweets.tweet_id = ?1 AND jobs.job_type = 'archive' AND jobs.state IN ('QUEUED','VALIDATING','METADATA_READY','TG_METADATA_SENDING','TG_METADATA_SENT','DOWNLOADING','DOWNLOADED','TG_MEDIA_UPLOADING','COMPLETE') ORDER BY CASE WHEN jobs.state = 'COMPLETE' THEN 0 ELSE 1 END, jobs.updated_at DESC, jobs.id DESC LIMIT 1"
+                ),
+                params![tweet_id],
+                job_summary_from_row,
+            )
+            .optional()?)
+    }
+
+    pub fn latest_job_for_tweet(&self, tweet_id: &str) -> Result<Option<JobSummary>, StorageError> {
+        Ok(self
+            .connection
+            .query_row(
+                &format!(
+                    "SELECT {JOB_SUMMARY_COLUMNS} FROM jobs JOIN tweets ON tweets.id = jobs.tweet_id WHERE tweets.tweet_id = ?1 ORDER BY jobs.updated_at DESC, jobs.id DESC LIMIT 1"
+                ),
+                params![tweet_id],
+                job_summary_from_row,
+            )
+            .optional()?)
+    }
+
     pub fn list_recovery_candidate_jobs(&self) -> Result<Vec<JobSummary>, StorageError> {
         let mut statement = self.connection.prepare(&format!(
             "SELECT {JOB_SUMMARY_COLUMNS} FROM jobs JOIN tweets ON tweets.id = jobs.tweet_id WHERE jobs.state IN ('QUEUED','VALIDATING','METADATA_READY','TG_METADATA_SENDING','TG_METADATA_SENT','DOWNLOADING','DOWNLOADED','TG_MEDIA_UPLOADING','INTERRUPTED') ORDER BY jobs.updated_at DESC, jobs.id DESC"

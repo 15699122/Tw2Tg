@@ -755,6 +755,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     pub(super) fn temp_root(label: &str) -> PathBuf {
         std::env::temp_dir().join(format!(
             "xarchive-writer-domain-{label}-{}-{}",

@@ -3,12 +3,14 @@ import Icon from "../components/icon.jsx";
 import CopyablePath from "../components/copyable-path.jsx";
 import TelegramSettings from "../components/telegram-settings.jsx";
 import SettingsSection from "../components/settings-section.jsx";
+import { Toggle } from "../components/ui/toggle.jsx";
 import {
   PROXY_MODES, proxyCoverageText, proxyModeOption, proxyStatusText,
   proxyChildCoverageText, systemProxyRows, validateManualProxy,
 } from "../lib/ui-state.js";
 import { PageHeader, Alert, StatusRow, statusMessageClass } from "./shared.jsx";
 import { ComponentBootstrapStatus } from "../components/connection-status.jsx";
+import { RecordImportPanels } from "./preview-accept-page.jsx";
 
 const EXTENSION_URL = "https://github.com/Un1Gfn/Tw2Tg/tree/main/extension";
 
@@ -20,12 +22,16 @@ export default function SettingsPage({
   copyPath, copied, loggingLevel, setLoggingLevel, maxLogFiles, setMaxLogFiles,
   settingsBusy, settingsMessage, saveSettings, folderBusy, openFolder,
   themePreference = "system", saveThemePreference = () => {}, themeBusy = false, themeMessage = "",
+  outputSettings, setOutputSettings = () => {}, outputSettingsBusy = false, outputSettingsMessage = "", saveOutputSettings = () => {},
+  recordsJson = "", importArchiveRoot = "", setRecordsJson = () => {}, setImportArchiveRoot = () => {},
+  previewBusy = false, previewMessage = "", previewResult = null, acceptBusy = false, acceptMessage = "", acceptResult = null,
+  previewImport = () => {}, acceptImport = () => {},
   proxySettings, proxyMode, proxyValue, setProxyValue, setProxyMode, proxyBusy, proxyMessage, saveProxy, inspectProxy, proxyRoute, proxySystem, proxyDiagnoseUrl, setProxyDiagnoseUrl,
   expandedSections, toggleSettingsSection,
 }) {
   return (
     <>
-      <PageHeader eyebrow="XARCHIVE / SETTINGS" title="设置" description="管理归档位置、运行组件、日志和浏览器连接。" action={<Button variant="outline" size="sm" onClick={refreshExtension} disabled={extensionBusy}><Icon name="refresh" size={14} />{extensionBusy ? "检测中…" : "重新检测"}</Button>} />
+      <PageHeader eyebrow="XARCHIVE / SETTINGS" title="应用设置" description="管理归档输出、记录导入、运行组件、日志和浏览器连接。" action={<Button variant="outline" size="sm" onClick={refreshExtension} disabled={extensionBusy}><Icon name="refresh" size={14} />{extensionBusy ? "检测中…" : "重新检测"}</Button>} />
       <div className="settings-layout">
           <SettingsSection id="theme-settings" title="外观主题" description="选择跟随系统，或固定使用浅色/深色 WebView 主题。" icon="settings" expanded={expandedSections.theme ?? false} onToggle={() => toggleSettingsSection("theme")}>
             <div className="settings-section-content">
@@ -41,6 +47,37 @@ export default function SettingsPage({
                 </div>
                 {themeMessage && <span className={statusMessageClass(themeMessage)} role="status">{themeMessage}</span>}
               </div>
+            </div>
+          </SettingsSection>
+          <SettingsSection id="output-settings" title="归档输出设置" description="任务在提交时固定使用当前设置；已提交任务不会随全局设置改变。" icon="file" expanded={expandedSections.output ?? false} onToggle={() => toggleSettingsSection("output")}>
+            <div className="settings-section-content">
+              <div className="settings-fields">
+                <div className="settings-field"><label htmlFor="output-naming-mode">媒体命名</label><select id="output-naming-mode" value={outputSettings?.naming_mode || "original"} disabled={outputSettingsBusy} onChange={(event) => setOutputSettings((current) => ({ ...current, naming_mode: event.target.value }))}><option value="original">保留原始文件名</option><option value="template">使用模板命名</option></select></div>
+                {outputSettings?.naming_mode === "template" && <div className="settings-field"><label htmlFor="output-filename-template">文件名模板</label><input id="output-filename-template" value={outputSettings.filename_template} maxLength={512} disabled={outputSettingsBusy} onChange={(event) => setOutputSettings((current) => ({ ...current, filename_template: event.target.value }))} placeholder="{username}_{tweet_id}_{index}" /></div>}
+              </div>
+              <div className="batch-form-options"><Toggle checked={outputSettings?.export_json ?? true} disabled={outputSettingsBusy} onCheckedChange={(value) => setOutputSettings((current) => ({ ...current, export_json: value }))}>导出 tweet.json</Toggle><Toggle checked={outputSettings?.export_yaml ?? true} disabled={outputSettingsBusy} onCheckedChange={(value) => setOutputSettings((current) => ({ ...current, export_yaml: value }))}>导出 tweet.yaml</Toggle></div>
+              <p className="settings-help">新任务和新批次使用版本化 JSON/YAML 输出快照；已有任务与批次保留原有命名及 JSON/TXT 语义。当前仅已配置隔离执行环境的 Linux 路径开放新执行链路；Windows 仍需平台验证。</p>
+              <p className="settings-help" role="note">关闭 tweet.json 和 tweet.yaml 导出不删除数据库中的归档资料。内部恢复清单只保存 Tweet 与媒体的身份、路径、大小和校验值，不复制正文、作者资料或回复/引用关系；提交前会另存任务绑定的业务元数据候选，供中断恢复使用，提交成功时在同一事务中清除该临时副本。</p>
+              {outputSettingsMessage && <p className={statusMessageClass(outputSettingsMessage)} role="status">{outputSettingsMessage}</p>}
+              <Button size="sm" disabled={outputSettingsBusy} onClick={saveOutputSettings}>{outputSettingsBusy ? "保存中…" : "保存输出设置"}</Button>
+            </div>
+          </SettingsSection>
+          <SettingsSection id="record-import-settings" title="记录导入" description="导出已归档记录或预览并提交导入记录。" icon="file" expanded={expandedSections.recordImport ?? false} onToggle={() => toggleSettingsSection("recordImport")}>
+            <div className="settings-section-content">
+              <RecordImportPanels
+                recordsJson={recordsJson}
+                archiveRoot={importArchiveRoot}
+                setRecordsJson={setRecordsJson}
+                setArchiveRoot={setImportArchiveRoot}
+                previewBusy={previewBusy}
+                previewMessage={previewMessage}
+                previewResult={previewResult}
+                acceptBusy={acceptBusy}
+                acceptMessage={acceptMessage}
+                acceptResult={acceptResult}
+                previewImport={previewImport}
+                acceptImport={acceptImport}
+              />
             </div>
           </SettingsSection>
           <SettingsSection id="bootstrap-settings" title="Core Bootstrap" description="查看本地运行组件的可用状态。" icon="folder" expanded={expandedSections.bootstrap ?? false} onToggle={() => toggleSettingsSection("bootstrap")}>

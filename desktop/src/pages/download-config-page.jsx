@@ -2,40 +2,29 @@ import { Button } from "../components/ui/button";
 import Icon from "../components/icon.jsx";
 import CopyablePath from "../components/copyable-path.jsx";
 import SettingsSection from "../components/settings-section.jsx";
-import { Toggle } from "../components/ui/toggle.jsx";
 import { Badge } from "../components/ui/badge";
 import { aria2StatusText } from "../lib/ui-state.js";
 import { PageHeader, Alert, PathDisplay, statusMessageClass } from "./shared.jsx";
 
 /// 下载配置页：aria2-only 媒体传输说明与 aria2 下载引擎管理。
-/// 归档存储位置已拆分到「存储」页，任务记录在「任务记录」页。
+/// 下载位置设置、下载器参数与配置交换位于「输出与配置」，归档输出设置位于「应用设置」。
 export default function DownloadConfigPage({
   isWindows,
+  archiveRoot = "", archiveBusy = false, chooseArchiveDirectory = () => {}, archiveError = "",
   aria2, aria2Busy, aria2CustomPath = "", aria2PathBusy, aria2PathMessage,
   refreshAria2, downloadAria2, checkAria2Path, saveAria2Path, chooseAria2,
   errors = {}, copyPath = () => {}, copied = "", expandedSections = {}, toggleSettingsSection = () => {},
-  outputSettings, setOutputSettings, outputSettingsBusy, outputSettingsMessage, saveOutputSettings,
   downloaderSettings, setDownloaderSettings, downloaderSettingsBusy, downloaderSettingsMessage, saveDownloaderSettings,
   exchangeDocument = "", setExchangeDocument = () => {}, exchangeBusy = false, exchangeMessage = "", exchangePreview = null,
   exportExchange = () => {}, previewExchange = () => {}, applyExchange = () => {}, cancelExchange = () => {},
 }) {
   return <>
-    <PageHeader eyebrow="XARCHIVE / DOWNLOAD CONFIG" title="下载配置" description="选择媒体下载方式并管理 aria2 下载引擎。" />
+    <PageHeader eyebrow="XARCHIVE / DOWNLOAD CONFIG" title="下载配置" description="管理下载位置、aria2 下载引擎与配置交换。" />
     <section id="output-settings-group" className="download-settings-section" aria-labelledby="output-settings-group-title">
     <h2 id="output-settings-group-title" className="download-section-heading">输出与配置</h2>
     <div className="settings-layout">
-    <SettingsSection id="output-settings" title="归档输出设置" description="任务在提交时固定使用当前设置；已提交任务不会随全局设置改变。" icon="file" expanded={expandedSections.output ?? true} onToggle={() => toggleSettingsSection("output")}>
-      <div className="settings-section-content">
-        <div className="settings-fields">
-          <div className="settings-field"><label htmlFor="output-naming-mode">媒体命名</label><select id="output-naming-mode" value={outputSettings?.naming_mode || "original"} disabled={outputSettingsBusy} onChange={(event) => setOutputSettings((current) => ({ ...current, naming_mode: event.target.value }))}><option value="original">保留原始文件名</option><option value="template">使用模板命名</option></select></div>
-          {outputSettings?.naming_mode === "template" && <div className="settings-field"><label htmlFor="output-filename-template">文件名模板</label><input id="output-filename-template" value={outputSettings.filename_template} maxLength={512} disabled={outputSettingsBusy} onChange={(event) => setOutputSettings((current) => ({ ...current, filename_template: event.target.value }))} placeholder="{username}_{tweet_id}_{index}" /></div>}
-        </div>
-        <div className="batch-form-options"><Toggle checked={outputSettings?.export_json ?? true} disabled={outputSettingsBusy} onCheckedChange={(value) => setOutputSettings((current) => ({ ...current, export_json: value }))}>导出 tweet.json</Toggle><Toggle checked={outputSettings?.export_yaml ?? true} disabled={outputSettingsBusy} onCheckedChange={(value) => setOutputSettings((current) => ({ ...current, export_yaml: value }))}>导出 tweet.yaml</Toggle></div>
-        <p className="settings-help">新任务和新批次使用版本化 JSON/YAML 输出快照；已有任务与批次保留原有命名及 JSON/TXT 语义。当前仅已配置隔离执行环境的 Linux 路径开放新执行链路；Windows 仍需平台验证。</p>
-        <p className="settings-help" role="note">关闭 tweet.json 和 tweet.yaml 导出不删除数据库中的归档资料。内部恢复清单只保存 Tweet 与媒体的身份、路径、大小和校验值，不复制正文、作者资料或回复/引用关系；提交前会另存任务绑定的业务元数据候选，供中断恢复使用，提交成功时在同一事务中清除该临时副本。</p>
-        {outputSettingsMessage && <p className={statusMessageClass(outputSettingsMessage)} role="status">{outputSettingsMessage}</p>}
-        <Button size="sm" disabled={outputSettingsBusy} onClick={saveOutputSettings}>{outputSettingsBusy ? "保存中…" : "保存输出设置"}</Button>
-      </div>
+    <SettingsSection id="download-location-settings" title="下载位置设置" description="选择归档媒体文件保存的本地目录。" icon="folder" expanded={expandedSections.downloadLocation ?? true} onToggle={() => toggleSettingsSection("downloadLocation")}>
+      <div className="settings-section-content">{archiveRoot && <CopyablePath label="当前归档目录" value={archiveRoot} copied={copied === "archive"} onCopy={() => copyPath("archive", archiveRoot)} />}<div className="button-row"><Button variant="outline" disabled={archiveBusy} onClick={chooseArchiveDirectory}>{archiveBusy ? "选择中…" : "更改归档目录"}</Button></div>{archiveError && <Alert message={archiveError} />}</div>
     </SettingsSection>
         <SettingsSection id="downloader-arguments" title="下载器参数" description="支持 JSON 字符串数组，按任务快照；当前 gallery-dl 选项尚未审核，暂不可设置。" icon="activity" expanded={expandedSections.downloaderArguments ?? false} onToggle={() => toggleSettingsSection("downloaderArguments")}>
       <div className="settings-section-content">

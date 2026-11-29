@@ -221,11 +221,10 @@ impl JobPersistence for InMemoryJobPersistence {
         &mut self,
         request: &ArchiveJobRequest,
     ) -> Result<SubmitResult, ExecutorError> {
-        if let Some(existing) = self
-            .jobs
-            .values()
-            .find(|job| job.tweet_id == request.tweet_id && job.state.is_active())
-        {
+        if let Some(existing) = self.jobs.values().find(|job| {
+            job.tweet_id == request.tweet_id
+                && (job.state.is_active() || job.state == JobState::Complete)
+        }) {
             return Ok(SubmitResult {
                 job: existing.clone(),
                 created: false,

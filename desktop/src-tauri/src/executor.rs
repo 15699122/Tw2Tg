@@ -644,6 +644,16 @@ impl JobPersistence for StorageJobPersistence {
         &mut self,
         request: &ArchiveJobRequest,
     ) -> Result<SubmitResult, ExecutorError> {
+        if let Some(existing) = self
+            .database
+            .reusable_archive_job_for_tweet(&request.tweet_id)
+            .map_err(|error| ExecutorError::Persistence(error.to_string()))?
+        {
+            return Ok(SubmitResult {
+                job: JobSnapshot::from_job_summary(&existing),
+                created: false,
+            });
+        }
         let tweet_row_id = self.remember_tweet(&request.tweet_id)?;
         let recovery_contract =
             matches!(request.schema_version, 2..=4).then_some(if self.v2_enrollment {
@@ -672,7 +682,7 @@ impl JobPersistence for StorageJobPersistence {
         }
         let job = self
             .database
-            .active_job_for_tweet(&request.tweet_id)
+            .reusable_archive_job_for_tweet(&request.tweet_id)
             .map_err(|error| ExecutorError::Persistence(error.to_string()))?
             .ok_or_else(|| ExecutorError::UnknownJob(request.job_id.clone()))?;
         Ok(SubmitResult {
@@ -922,7 +932,7 @@ impl JobPersistence for StorageJobPersistence {
     fn snapshot_for_tweet(&self, tweet_id: &str) -> Result<Option<JobSnapshot>, ExecutorError> {
         Ok(self
             .database
-            .active_job_for_tweet(tweet_id)
+            .latest_job_for_tweet(tweet_id)
             .map_err(|error| ExecutorError::Persistence(error.to_string()))?
             .map(|job| JobSnapshot::from_job_summary(&job)))
     }

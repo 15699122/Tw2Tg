@@ -169,7 +169,7 @@
     "crates/xarchive-protocol/src/sidecar_v2.rs": {
       "category": "rust-library",
       "lines": 1160,
-      "sha256": "9e62ca30818475d9ca346d511e89b808417efc4757402a213f34ffdc1eb50494"
+      "sha256": "518b9df0f3182f54a6d09733e5ecb0fb9c06fc2b62222e57c9203c25525cd501"
     },
     "crates/xarchive-protocol/src/sidecar_v2/tests/discovery.rs": {
       "category": "rust-library",
@@ -184,7 +184,7 @@
     "crates/xarchive-protocol/src/sidecar_v2/tests/extract.rs": {
       "category": "rust-library",
       "lines": 35,
-      "sha256": "c68c360f6f52b1e18a09794f71916c993c858fb2329f43c146c7f99f6d7a12ed"
+      "sha256": "229d78aaa5670e900caca3b8894a30f603b4bc79ccf73075dd2fd80d8454766a"
     },
     "crates/xarchive-protocol/src/sidecar_v2/tests/fixtures.rs": {
       "category": "rust-library",
@@ -194,7 +194,7 @@
     "crates/xarchive-protocol/src/sidecar_v2/tests/rejection.rs": {
       "category": "rust-library",
       "lines": 79,
-      "sha256": "29fc2aee88dd98e92b6fdb9e28544ef363febe233097a7a7b055c71aea39aa15"
+      "sha256": "7ce885ddf6fc58c6e85d5767bd49aa97d114b68d52bd0824a4533485c789cb06"
     },
     "crates/xarchive-sidecar-supervisor/src/error.rs": {
       "category": "rust-library",
@@ -209,7 +209,7 @@
     "crates/xarchive-sidecar-supervisor/src/lib.rs": {
       "category": "rust-library",
       "lines": 990,
-      "sha256": "e87159047cdcea9a4ab84bf7757efacd8e12d396f8aaa36ce9f40445f4cdfabd"
+      "sha256": "4b26da4b94899c25c7d704c892d5cae5b1b89d2131f8f8dd4bcceb43469a8c01"
     },
     "crates/xarchive-sidecar-supervisor/src/readers.rs": {
       "category": "rust-library",
@@ -293,8 +293,8 @@
     },
     "crates/xarchive-storage/src/database/jobs.rs": {
       "category": "rust-library",
-      "lines": 866,
-      "sha256": "d7269b5550ac9c84db5b3381e8840d52f7426abcfe6caedddf3c0494fe9d3b08"
+      "lines": 895,
+      "sha256": "e106a0e6aece57d258866be1f6e72db6e0a38613c4fc33d604de6358e9eeddc9"
     },
     "crates/xarchive-storage/src/database/settings.rs": {
       "category": "rust-library",
@@ -593,8 +593,8 @@
     },
     "crates/xarchive-win-job-iocp/src/lib.rs": {
       "category": "rust-library",
-      "lines": 129,
-      "sha256": "d1765c4e0d2f69159b2365014bbe8d56157d5739febe2bddc3807dec43e028d6"
+      "lines": 159,
+      "sha256": "45727eaaf8d926c4d342c05f5fc28828c8d104bcf66aa4281707377f0bf833c0"
     },
     "crates/xarchive-workflow/src/bin/lock_probe.rs": {
       "category": "rust-library",
@@ -643,8 +643,8 @@
     },
     "crates/xarchive-workflow/src/windows_containment.rs": {
       "category": "rust-library",
-      "lines": 1451,
-      "sha256": "f4b0c6e392c5e34d67ea8bc936541232e902d9b8196c7cae492bf7fc26b5a62b"
+      "lines": 1445,
+      "sha256": "4025d86feb1d5f11bb6d675aeced94cceb77939042b3325a7e82e570cae33276"
     },
     "crates/xarchive-workflow/src/windows_filesystem.rs": {
       "category": "rust-library",
@@ -653,8 +653,8 @@
     },
     "crates/xarchive-workflow/src/writer_domain.rs": {
       "category": "rust-library",
-      "lines": 987,
-      "sha256": "4e53b121feffb168cfc4ae51a61828574a9c0afde9bade9fe1a72e635c153a4d"
+      "lines": 988,
+      "sha256": "1f4d3524e1a8fb25a2f51460a4923adb6f88043a495008a5a62bf3d9319a96a6"
     },
     "crates/xarchive-workflow/src/writer_lifecycle.rs": {
       "category": "rust-library",
@@ -853,8 +853,8 @@
     },
     "desktop/src-tauri/src/executor.rs": {
       "category": "rust-desktop",
-      "lines": 984,
-      "sha256": "a93fcabafe34414aa64d182f4a7f41889f719ab4fbcaf9ac0a7b143f197c14c1"
+      "lines": 994,
+      "sha256": "f7e2e2634d93c4c6554585a58039d0c446dd19d31987a32a9ba43f90960fa7c4"
     },
     "desktop/src-tauri/src/executor/containment.rs": {
       "category": "rust-desktop",
@@ -953,8 +953,8 @@
     },
     "desktop/src-tauri/src/executor/traits.rs": {
       "category": "rust-desktop",
-      "lines": 420,
-      "sha256": "844fc229a1a421f9ee648b680f77cac43a3dc0263138481fe4a84c96d7941f68"
+      "lines": 419,
+      "sha256": "ab5c00aac25c70fae7c09e56a13d09db291f6b1af4863dfae568131678aff058"
     },
     "desktop/src-tauri/src/lib.rs": {
       "category": "rust-desktop",
@@ -1113,8 +1113,8 @@
     },
     "desktop/src-tauri/src/transport.rs": {
       "category": "rust-desktop",
-      "lines": 774,
-      "sha256": "e16bf47d7690d2541485aa24de59e2e8350c3e241dbcf00febd36d40fe252d40"
+      "lines": 929,
+      "sha256": "89112f870fa9ae698b041417cc62e8ab77451bf299397215b6ed24844f33a77b"
     },
     "desktop/src-tauri/src/transport/unix.rs": {
       "category": "rust-desktop",
@@ -1258,8 +1258,8 @@
     },
     "desktop/src/main.jsx": {
       "category": "frontend-source",
-      "lines": 448,
-      "sha256": "3cefd4107087b7c836c62396e4aba16b5030df98fe2a3c665ed94eed3fa15394"
+      "lines": 436,
+      "sha256": "252624d1b0960e6d036c38bc5c3ddd15f0f06b647df8da162583c61df716a681"
     },
     "desktop/src/pages/batches-page.jsx": {
       "category": "frontend-source",
@@ -1273,8 +1273,8 @@
     },
     "desktop/src/pages/download-config-page.jsx": {
       "category": "frontend-source",
-      "lines": 85,
-      "sha256": "ab57b9b3c5438439551a1446f8133aeaa773b8fa531ef36847273e3763aa26f3"
+      "lines": 74,
+      "sha256": "814c5a8b4422501925d96286e5776c8188538ffcbc53298565c37ea0cd8384da"
     },
     "desktop/src/pages/download-jobs-page.jsx": {
       "category": "frontend-source",
@@ -1288,18 +1288,18 @@
     },
     "desktop/src/pages/preview-accept-page.jsx": {
       "category": "frontend-source",
-      "lines": 202,
-      "sha256": "c4f629c989e81d0390c8b9e1a634ff8ccb43b40883251ab76468e16bd80ca721"
+      "lines": 266,
+      "sha256": "57d9a7a691d9f5eb9290373969ccfc09d6c52f3820429eb2019316f9ca07140f"
     },
     "desktop/src/pages/settings-page.jsx": {
       "category": "frontend-source",
-      "lines": 167,
-      "sha256": "9fffabb7614d6ac6e38ebb3e8a251384981581d7b00258aa9b4c1c80bf9a35cf"
+      "lines": 204,
+      "sha256": "0d61cf2f7e997d85901a7ccb18b10aced0c1642ae9ae8d2489003b04780c05d1"
     },
     "desktop/src/pages/shared.jsx": {
       "category": "frontend-source",
-      "lines": 18,
-      "sha256": "cff8b32378b6404f57784b2d1e83d4cc2a4f1e4a056c251f47cafdc7e15dfa74"
+      "lines": 21,
+      "sha256": "39fdd748c2bf6896a15cc3e8fd4118e6924424ea876917fa3d3f625da75f8a27"
     },
     "desktop/src/pages/storage-page.jsx": {
       "category": "frontend-source",
@@ -1329,7 +1329,7 @@
     "extension/src/content-core.js": {
       "category": "frontend-source",
       "lines": 438,
-      "sha256": "280d6a73939eeaabeb322c99128ee6ced10f5bd8ace2c693ce1af99e0f44dbc1"
+      "sha256": "0dbbedea723175320222339b7a21803b4b7201d568d36cfa85b8deddcf3a008b"
     },
     "extension/src/content.js": {
       "category": "frontend-source",
@@ -1384,7 +1384,7 @@
     "sidecar/src/xarchive_downloader/__init__.py": {
       "category": "python-sidecar",
       "lines": 90,
-      "sha256": "9e85239132aa1d47dbf357f381f73a7f74d0d1b7a0e5ec9a6077cd0b134956f6"
+      "sha256": "dd3a0e617cfe6ad75d197ae35feacf76d4407cc99d2fdbc50f8281bdd66beb63"
     },
     "sidecar/src/xarchive_downloader/__main__.py": {
       "category": "python-sidecar",
@@ -1404,7 +1404,7 @@
     "sidecar/src/xarchive_downloader/extraction.py": {
       "category": "python-sidecar",
       "lines": 455,
-      "sha256": "9dbf96da00ae414862a5c00c5bc37f6ab55bc744475e56ed72b70c7c63c986e5"
+      "sha256": "1d700a8a70bcc94c3c082aee164d1a6b300ea75ee58c22a2abf86501ca7c66e0"
     },
     "sidecar/src/xarchive_downloader/gallery_commands.py": {
       "category": "python-sidecar",
@@ -1414,7 +1414,7 @@
     "sidecar/src/xarchive_downloader/gallery_metadata.py": {
       "category": "python-sidecar",
       "lines": 386,
-      "sha256": "ba4f05428db9923889a8dc00f60d96de48bd2d53e764b05b5f1261256d530845"
+      "sha256": "a2478c9142fd9bcc4e9b678fccc3298c5e93cfc260ceb5bfe25fb44db4b2a4a1"
     },
     "sidecar/src/xarchive_downloader/models.py": {
       "category": "python-sidecar",
@@ -1429,12 +1429,12 @@
     "sidecar/src/xarchive_downloader/protocol_v2.py": {
       "category": "python-sidecar",
       "lines": 517,
-      "sha256": "285762519f9e292057fcc748659a19dde1c3d5a0d2d86270935ab6af5cf14fe4"
+      "sha256": "c2af9319fca9c917ac1a1da46c92ab0a0856c21fb48cb83ad187cf31711a7455"
     },
     "sidecar/src/xarchive_downloader/worker_v2.py": {
       "category": "python-sidecar",
       "lines": 733,
-      "sha256": "636ed06f2df09c84dfa1adcd796caaf1899a94173bad080118154f47f67c263c"
+      "sha256": "bc75e1fbf2dde296029453872c9d81ba06ab58902c115c7a199e5e0abc9ad751"
     }
   }
 }

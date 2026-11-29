@@ -58,6 +58,70 @@ export default function PreviewAcceptPage({
       title="记录导入"
       description="预览待导入记录的媒体证据，并在维护模式下以单事务提交导入。"
     />
+    <RecordImportPanels
+      recordsJson={recordsJson}
+      archiveRoot={archiveRoot}
+      setRecordsJson={setRecordsJson}
+      setArchiveRoot={setArchiveRoot}
+      previewBusy={previewBusy}
+      previewMessage={previewMessage}
+      previewResult={previewResult}
+      acceptBusy={acceptBusy}
+      acceptMessage={acceptMessage}
+      acceptResult={acceptResult}
+      previewImport={previewImport}
+      acceptImport={acceptImport}
+    />
+  </>;
+}
+
+export function RecordImportPanels({
+  recordsJson = "",
+  archiveRoot = "",
+  setRecordsJson = () => {},
+  setArchiveRoot = () => {},
+  previewBusy = false,
+  previewMessage = "",
+  previewResult = null,
+  acceptBusy = false,
+  acceptMessage = "",
+  acceptResult = null,
+  previewImport = () => {},
+  acceptImport = () => {},
+}) {
+  const [exportJobId, setExportJobId] = useState("");
+  const [exportTweetId, setExportTweetId] = useState("");
+  const [exportBatchId, setExportBatchId] = useState("");
+  const [exportKind, setExportKind] = useState("download");
+  const [exportMessage, setExportMessage] = useState("");
+  const [selected, setSelected] = useState([]);
+  useEffect(() => {
+    setSelected((previewResult?.entries ?? []).flatMap((entry, index) => entry.verdict === "accept" ? [index] : []));
+  }, [previewResult]);
+  const exportRecords = async (format) => {
+    try {
+      const document = await invoke("export_record_exchange", { jobId: exportJobId, format, kind: exportKind, archiveRoot, tweetId: exportTweetId, batchId: exportBatchId });
+      const url = URL.createObjectURL(new Blob([document], { type: "text/plain;charset=utf-8" }));
+      const anchor = window.document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${exportKind}-records.${format}`;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      setExportMessage("已生成记录文件。");
+    } catch (reason) {
+      setExportMessage(`导出失败：${String(reason)}`);
+    }
+  };
+  const exportDisabled = [exportJobId, exportTweetId, exportBatchId].filter((id) => id.trim()).length !== 1
+    || (exportKind === "archive" && !archiveRoot.trim());
+  const entryBadge = (verdict) =>
+    verdict === "accept" ? (
+      <Badge variant="default">通过</Badge>
+    ) : (
+      <Badge variant="destructive">保留</Badge>
+    );
+
+  return (
     <div className="settings-layout">
       <Card>
         <CardHeader>
@@ -198,5 +262,5 @@ export default function PreviewAcceptPage({
         </Card>
       )}
     </div>
-  </>;
+  );
 }

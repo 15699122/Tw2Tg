@@ -1,46 +1,39 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-11-29, Windows `d2a252cd` / `a51988c7` validation & live Edge + X findings on `dev`)
+## Resume summary — authoritative cursor (2026-11-29, Cross-platform Owner batch on `dev`, `READY_FOR_WINDOWS`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_CHANGE_REQUIRED` + `CROSS_PLATFORM_REVIEW_REQUIRED`; `WINDOWS_BLOCKING`: none).
+- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
-- Source baseline: **`a51988c7a5ead86e531842452324630e947e7388`** (`a51988c7`), handoff commit **`d2a252cd72f7a8b6b1dce2b06f98da13d3b79f82`** (`d2a252cd`).
-- Windows-owned fixes landed on `dev`:
-  - [`crates/xarchive-win-job-iocp/Cargo.toml`](../../crates/xarchive-win-job-iocp/Cargo.toml), [`crates/xarchive-win-job-iocp/src/lib.rs`](../../crates/xarchive-win-job-iocp/src/lib.rs), [`crates/xarchive-workflow/src/windows_containment.rs`](../../crates/xarchive-workflow/src/windows_containment.rs): added `assign_pid_to_job` in `xarchive-win-job-iocp` and fixed `AnonymousProcessJob` Windows compilation errors (`None::<&str>` + `OpenProcess`/`AssignProcessToJobObject`). (`CROSS_PLATFORM_REVIEW_REQUIRED` for `scripts/architecture-baseline.json` line-count delta: `xarchive-win-job-iocp/src/lib.rs` `129 -> 159`, `windows_containment.rs` `1451 -> 1445`).
-- Windows release builds & tests verified at `d2a252cd` + Windows `AnonymousProcessJob` fix:
-  - Standard Release `xarchive-desktop.exe`: **PASS**, SHA-256 `3981ea243296ccae516a2f92970b37d580243de09dbf9c718b7243c2a3ba7268`.
-  - Sidecar `xarchive-downloader.exe`: **PASS**, SHA-256 `7eea2410954153b1f956d595b27496855c7d6452fb53d3e3604564318a31ea39`.
-  - `cargo check -p xarchive-workflow -p xarchive-sidecar-supervisor -p xarchive-desktop`: **PASS**.
-  - `cargo test -p xarchive-workflow --lib` (`TW2TG_DESKTOP_KEEPER_EXE=...`): **PASS 25/25**.
-  - `cargo test -p xarchive-sidecar-supervisor --lib` (`PYTHON=python`): **PASS 12/12**.
-  - `cargo test -p xarchive-desktop --lib batch::tests` (`PYTHON=python`): **PASS 10/10** (2 pre-existing `system_proxy_resolver::tests` WinHTTP/PAC host failures).
-  - `python -m pytest sidecar/tests -q`: **PASS** (`83 passed, 26 skipped, 0 failed`).
+- Source baseline: **`dc85bc43`** (`origin/dev` @ **`0dec938b`**); handoff commit: current commit on `dev`.
+- Cross-platform batch implemented on `dev`:
+  1. **Duplicate-archive & `COMPLETE` status reuse**: Added `reusable_archive_job_for_tweet` (active states + `COMPLETE`, prioritizing `COMPLETE`) and `latest_job_for_tweet` in [`crates/xarchive-storage/src/database/jobs.rs`](../../crates/xarchive-storage/src/database/jobs.rs) without relaxing `active_job_for_tweet`; updated `StorageJobPersistence::create_or_reuse` and `snapshot_for_tweet` in [`desktop/src-tauri/src/executor.rs`](../../desktop/src-tauri/src/executor.rs) and `InMemoryJobPersistence::create_or_reuse` in [`desktop/src-tauri/src/executor/traits.rs`](../../desktop/src-tauri/src/executor/traits.rs); added 2 regressions in [`desktop/src-tauri/src/transport.rs`](../../desktop/src-tauri/src/transport.rs) (`transport_reuses_complete_job_across_distinct_timestamps_without_republishing`, `transport_query_status_returns_complete_for_finished_tweet`).
+  2. **Extension button polish**: Updated [`extension/src/content-core.js`](../../extension/src/content-core.js) button height to `25px` (`padding: 0 8px`, `margin: 0 6px`, `align-items: center`).
+  3. **Desktop Dashboard polish**: Updated [`desktop/src/pages/shared.jsx`](../../desktop/src/pages/shared.jsx) (`JobRow` adds `job-row-failed`, `failed` mark + `alert` icon, `title` on `.job-error`) and [`desktop/src/style.css`](../../desktop/src/style.css) (`.metric-red strong` softened `--danger`, `.job-type-mark.failed`, single-line ellipsized monospace `.job-error`).
+  4. **Desktop navigation & settings reorganization**: Removed top-level `存储` and `记录导入` from [`desktop/src/main.jsx`](../../desktop/src/main.jsx); moved `下载位置设置` (`#download-location-settings`, `14px` top spacing) into [`desktop/src/pages/download-config-page.jsx`](../../desktop/src/pages/download-config-page.jsx); renamed `设置` → `应用设置` and embedded `归档输出设置` (`#output-settings`) and `记录导入` (`#record-import-settings`, `RecordImportPanels` from [`desktop/src/pages/preview-accept-page.jsx`](../../desktop/src/pages/preview-accept-page.jsx)) in [`desktop/src/pages/settings-page.jsx`](../../desktop/src/pages/settings-page.jsx); updated [`desktop/test/ui-wiring.test.mjs`](../../desktop/test/ui-wiring.test.mjs), [`desktop/test/settings-render.test.mjs`](../../desktop/test/settings-render.test.mjs), and [`desktop/test/record-import.test.mjs`](../../desktop/test/record-import.test.mjs).
+  5. **Windows `dead_code` & architecture baseline**: Gated `temp_root` with `#[cfg(unix)]` in [`crates/xarchive-workflow/src/writer_domain.rs`](../../crates/xarchive-workflow/src/writer_domain.rs) and resealed [`scripts/architecture-baseline.json`](../../scripts/architecture-baseline.json) (`287` files, including Windows deltas `xarchive-win-job-iocp/src/lib.rs` `129 -> 159` and `windows_containment.rs` `1451 -> 1445`).
+- Linux verification results (all **PASS** after final edit):
+  - `cargo fmt -p xarchive-desktop -p xarchive-storage -p xarchive-workflow -- --check`: **PASS** (note: `crates/xarchive-win-job-iocp/src/lib.rs:19` remains untouched as Windows-owned).
+  - `cargo clippy --workspace --all-targets --offline -- -D warnings`: **PASS**.
+  - `cargo test --workspace --no-fail-fast --offline`: **PASS** (including 29 `xarchive-desktop --lib transport` tests).
   - `npm --prefix extension test`: **PASS** (`59 passed, 0 failed`).
-  - `cargo clippy --workspace --all-targets -- -D warnings`: **FAIL** (`windows_pipe.rs:67` `items_after_test_module`, `windows_filesystem.rs:52` `collapsible_if`, `writer_domain.rs:758` `dead_code` on `temp_root`).
-- Phase 1–3 & Live Edge + X verification (`target/live-e2e-d2a252cd`):
-  - **`T1.2` / `T1.3`**: **PASS** (`E:\...\target\中文路径_T1_3_测试` + `"profile": "中文用户_测试"`, no `E:\tmp\xarchive-v2` created, UTF-8 JSONL extract + shutdown exit 0).
-  - **`T2.1`** (`stop_sidecar` via UI): **PASS** (`REMAINING_AFTER_STOP=0` `xarchive-downloader.exe`/`gallery-dl.exe`).
-  - **`T2.2`** (abrupt kill during `spawn_account_batch`): **NOT_RUN**.
-  - **`T3.2`** (`capabilities/default.json` = `["core:default", "dialog:default"]`): **PASS** (clipboard copy & native `选择文件夹` dialog verified).
-  - **`T4.1` Live Edge + X**:
-    - **PASS**: Multi-photo tweet `2126718363523318254` (`@SuzunamiRei`, `"鈴波 靈"`, `"😇"`) archived to `COMPLETE` in 9s (`05:50:18Z -> 05:50:27Z`), saving `HYOekombkAAR45a.jpg` (`225366` bytes, `image/jpeg`) & `HYOenN0akAAp18_.jpg` (`340056` bytes, `image/jpeg`); Desktop Dashboard (`归档服务就绪`, single-line `最近任务`, `tabular-nums` Tweet ID, unified `#2e6f59`, neutral `下载方式 aria2` dot, single `刷新`) verified.
-    - **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)**: (1) After `2126718363523318254` reached `COMPLETE`, the X page button still showed `保存` (not `已归档`); (2) re-clicking `保存` submitted a duplicate job `archive-2126718363523318254-2026-11-29T05:50:59Z` which failed with `ARCHIVE_PUBLISH_FAILED: job execution error [ARCHIVE_PUBLISH_FAILED]: file error: rename destination already exists` instead of returning/reusing the existing `COMPLETE` state.
-    - **NOT_RUN**: Single video (`2124843923462074816`), Credential Manager + real Telegram send E2E, Authenticode signing (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
-- Cross-platform Owner next actions:
-  1. Fix duplicate-archive handling on already-`COMPLETE` tweets (`archive_request` / `query_status` returning `COMPLETE` instead of `ARCHIVE_PUBLISH_FAILED: rename destination already exists`, and verify X page button updates to `已归档` after completion).
-  2. Polish X tweet button height & spacing in `extension/src/content-core.js` (`24–26px` compact height + `align-items: center` baseline alignment with adjacent X share/download icons, and balanced left/right `margin`).
-  3. Polish Desktop Dashboard (`工作台`) failed-job row & typography: give failed `JobRow` a `--danger` softened red surface + warning/error stroke left icon (matching `失败` badge instead of neutral grey folder), truncate raw error stack to a 1-line ellipsized/monospace summary in `最近 20 条任务摘要` (full error in `查看详情`), use monospace/`tabular-nums` for the 19-digit Tweet ID in `Tweet <id>` titles, and soften the top `失败` metric card number saturation to match the `失败` badge.
-  4. Demote Desktop Storage (`存储`) from a top-level sidebar page into an option/section inside Download Config (`下载配置`) (`CROSS_PLATFORM_CHANGE_REQUIRED`); when integrating `存储位置` into `下载配置`, keep `14–16px` vertical spacing between the card/section header and `当前归档目录` label, and confirm button hierarchy (`更改归档目录`).
-  5. Demote Desktop Record Import (`记录导入`) from a top-level sidebar page into an option/section inside Settings (`设置`), and rename the Settings (`设置`) page to App Settings (`应用设置`) (`CROSS_PLATFORM_CHANGE_REQUIRED`).
-  6. Move `归档输出设置` from Download Config (`下载配置`) into App Settings (`应用设置` / formerly `设置`), and add `下载位置设置` under `输出与配置` in Download Config (`下载配置`) (`CROSS_PLATFORM_CHANGE_REQUIRED`).
-  7. Clean up `clippy` `writer_domain.rs:758` `temp_root` dead-code warning (`#[cfg(unix)]` or `#[allow(dead_code)]`) and reseal `scripts/architecture-baseline.json` for the Windows `xarchive-win-job-iocp` / `windows_containment.rs` line deltas (`CROSS_PLATFORM_REVIEW_REQUIRED`).
-  8. Hand back `READY_FOR_WINDOWS` for remaining `T2.2`, single-video `2124843923462074816`, and Telegram E2E.
+  - `npm --prefix desktop test`: **PASS** (`282 passed, 0 failed, 3 skipped`).
+  - `npm --prefix desktop run check`: **PASS** (`vite build` in `1.73s`).
+  - `node scripts/docs-audit.mjs`: **PASS** (`0` dead links/unlinked/stale).
+  - `node scripts/check-architecture.mjs`: **PASS** (`287` files, `0` findings).
+  - `git diff --check`: **PASS**.
+- Windows Platform Owner remaining open items (not yet executed on Windows):
+  - **`T2.2`**: Abrupt kill during `spawn_account_batch`.
+  - **`T4.1` live re-verification**: Single-video tweet `2124843923462074816`, post-`COMPLETE` `已归档` button / duplicate-submit reuse on Windows, and visual verification of the Extension button + Desktop Dashboard/Settings/Download Config layout.
+  - **Telegram E2E**: Credential Manager + real Telegram send E2E.
+  - **Authenticode**: Code signing (`Cert:\CurrentUser\My -CodeSigningCert` was `0` on host).
 - `WINDOWS_BLOCKING`: **none**.
+
+### Previous cursor (retained for context — 2026-11-29, Windows `d2a252cd` / `a51988c7`)
 
 ### Cross-platform batch status — 2026-11-29, `dev` @ `0dec938b` (exploration only, no code change)
 

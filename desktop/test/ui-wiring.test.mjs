@@ -484,16 +484,16 @@ test("settings sections render in order with proxy last and downloads split out"
   // 下载方式、aria2 与存储位置已拆分到独立页面，因此不再出现在设置页。
   // ProxySettings is a component, so its id is inside its own definition rather
   // than in the page body; its position is asserted by the index check below.
-  const order = [...pageBody.matchAll(/id="(bootstrap|sidecar|extension|storage|logging)-settings"/g)]
+  const order = [...pageBody.matchAll(/id="(output|bootstrap|sidecar|extension|logging)-settings"/g)]
     .map((m) => m[1]);
-  assert.deepEqual(order, ["bootstrap", "sidecar", "extension", "logging"]);
+  assert.deepEqual(order, ["output", "bootstrap", "sidecar", "extension", "logging"]);
   assert.match(pageBody, /<TelegramSettings expanded=\{expandedSections\.telegram \?\? false\}/);
   // Moved, not duplicated: these panels exist only on their dedicated pages.
   assert.doesNotMatch(settingsSource, /Aria2Settings/);
   assert.doesNotMatch(settingsSource, /TransferBackendSettings/);
-  assert.doesNotMatch(settingsSource, /archive-storage-settings/);
+  assert.doesNotMatch(settingsSource, /download-location-settings/);
   assert.match(configSource, /<Aria2Settings\s/);
-  assert.match(storageSource, /id="archive-storage-settings"/);
+  assert.match(configSource, /id="download-location-settings"/);
   assert.match(configSource, /expanded=\{expandedSections\.aria2 \?\? false\}/);
   // Moved, not duplicated: exactly one ProxySettings render remains.
   assert.equal((settingsSource.match(/<ProxySettings /g) ?? []).length, 1);
@@ -507,36 +507,36 @@ test("settings sections render in order with proxy last and downloads split out"
 test("the split pages are selected by navigation and forward their own controls", () => {
   assert.match(mainSource, /import DownloadJobsPage from "\.\/pages\/download-jobs-page\.jsx"/);
   assert.match(mainSource, /import DownloadConfigPage from "\.\/pages\/download-config-page\.jsx"/);
-  assert.match(mainSource, /import StoragePage from "\.\/pages\/storage-page\.jsx"/);
   assert.match(mainSource, /page === "downloads" \? \(\s*<DownloadJobsPage/);
   assert.match(mainSource, /page === "download-config" \? \(\s*<DownloadConfigPage/);
-  assert.match(mainSource, /page === "storage" \? \(\s*<StoragePage/);
+  assert.doesNotMatch(mainSource, /<NavItem[^>]*label="存储"/);
+  assert.doesNotMatch(mainSource, /<NavItem[^>]*label="记录导入"/);
   assert.match(mainSource, /<NavItem icon="download" label="任务记录" active=\{page === "downloads"\} onClick=\{\(\) => \{ setPage\("downloads"\); void refreshDownloadPage\(\); \}\}/);
   assert.match(mainSource, /<NavItem icon="settings" label="下载配置" active=\{page === "download-config"\} onClick=\{\(\) => setPage\("download-config"\)\}/);
-  assert.match(mainSource, /<NavItem icon="folder" label="存储" active=\{page === "storage"\} onClick=\{\(\) => setPage\("storage"\)\}/);
+  assert.match(mainSource, /<NavItem icon="settings" label="应用设置" active=\{page === "settings"\} onClick=\{\(\) => setPage\("settings"\)\}/);
   for (const prop of ["jobs", "totalJobs", "jobsLoading", "jobsError", "jobsPage", "setJobsPage", "refreshDownloadPage", "jobDetails", "focusedJobId", "clearFocusedJob"]) {
     assert.match(mainSource, new RegExp(`<DownloadJobsPage[\\s\\S]*?${prop}=`), `${prop} is wired to DownloadJobsPage`);
   }
   for (const prop of [
     "isWindows",
+    "archiveRoot", "archiveBusy", "chooseArchiveDirectory", "archiveError",
     "aria2", "aria2Busy", "aria2CustomPath", "aria2PathBusy", "aria2PathMessage",
     "refreshAria2", "downloadAria2", "checkAria2Path", "saveAria2Path", "chooseAria2",
     "errors", "copyPath", "copied", "expandedSections", "toggleSettingsSection",
   ]) {
     assert.match(mainSource, new RegExp(`<DownloadConfigPage[\\s\\S]*?${prop}=`), `${prop} is wired to DownloadConfigPage`);
   }
-  for (const prop of ["archiveRoot", "archiveBusy", "chooseArchiveDirectory", "archiveError", "copyPath", "copied", "expandedSections", "toggleSettingsSection"]) {
-    assert.match(mainSource, new RegExp(`<StoragePage[\\s\\S]*?${prop}=`), `${prop} is wired to StoragePage`);
-  }
   assert.doesNotMatch(configSource, /saveUseAria2/);
   assert.match(jobsSource, /title="任务记录"/);
   assert.match(configSource, /title="下载配置"/);
-  assert.match(storageSource, /title="存储"/);
+  assert.match(settingsSource, /title="应用设置"/);
   assert.match(jobsSource, /id="download-task-history"/);
   assert.match(configSource, /id="download-settings"/);
-  assert.match(configSource, /id="output-settings"/);
-  assert.match(configSource, /saveOutputSettings/);
-  assert.match(configSource, /新任务和新批次使用版本化 JSON\/YAML 输出快照/);
+  assert.match(configSource, /id="download-location-settings"/);
+  assert.match(settingsSource, /id="output-settings"/);
+  assert.match(settingsSource, /id="record-import-settings"/);
+  assert.match(settingsSource, /saveOutputSettings/);
+  assert.match(settingsSource, /新任务和新批次使用版本化 JSON\/YAML 输出快照/);
   assert.match(jobsSource, /任务记录/);
   assert.match(configSource, /下载设置/);
   assert.match(configSource, /aria2<\/code> 传输/);
@@ -866,7 +866,7 @@ test("status messages classify failures instead of always rendering green", asyn
   }
   // The download config page used `.settings-message` for every message, so a
   // rejected JSON argument list rendered in the success color.
-  assert.match(configSource, /outputSettingsMessage && <p className=\{statusMessageClass\(outputSettingsMessage\)\}/);
+  assert.match(settingsSource, /outputSettingsMessage && <p className=\{statusMessageClass\(outputSettingsMessage\)\}/);
   assert.match(configSource, /downloaderSettingsMessage && <p className=\{statusMessageClass\(downloaderSettingsMessage\)\}/);
   assert.match(configSource, /exchangeMessage && <p className=\{statusMessageClass\(exchangeMessage\)\}/);
 });

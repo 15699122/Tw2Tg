@@ -281,7 +281,7 @@
     const button = documentRef.createElement("button");
     button.type = "button";
     button.setAttribute(BUTTON_ATTRIBUTE, tweet.tweet_id);
-    button.style.cssText = "margin:0 4px 0 8px;display:inline-flex;align-items:center;gap:5px;height:28px;padding:2px 9px;border:1px solid rgba(128,128,128,0.28);border-radius:7px;color:inherit;background:rgba(128,128,128,0.06);cursor:pointer;font:500 12px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;vertical-align:middle;transition:background-color .15s ease,border-color .15s ease";
+    button.style.cssText = "margin:0 6px;display:inline-flex;align-items:center;gap:5px;height:25px;padding:0 8px;border:1px solid rgba(128,128,128,0.28);border-radius:7px;color:inherit;background:rgba(128,128,128,0.06);cursor:pointer;font:500 12px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;vertical-align:middle;transition:background-color .15s ease,border-color .15s ease";
     const icon = documentRef.createElement("span");
     icon.setAttribute("aria-hidden", "true");
     icon.style.cssText = "display:inline-flex;align-items:center";

@@ -13,8 +13,10 @@ test("settings render with the system proxy summary and editable diagnosis URL",
       import DownloadJobsPage from './src/pages/download-jobs-page.jsx';
       import StoragePage from './src/pages/storage-page.jsx';
       export const html = renderToStaticMarkup(React.createElement(SettingsPage, {
-        status: {}, errors: {}, extension: {}, expandedSections: {proxy: true},
+        status: {}, errors: {}, extension: {}, expandedSections: {output: true, proxy: true},
         galleryDlMessage: '', proxySettings: {proxy_mode: 'system'},
+        outputSettings: {naming_mode: 'template', filename_template: '{username}_{tweet_id}', export_json: false, export_yaml: true},
+        setOutputSettings: () => {}, saveOutputSettings: () => {},
         themePreference: 'dark', themeBusy: false, themeMessage: '', saveThemePreference: () => {},
         proxySystem: {backend: 'windows-os', static_proxies: [], bypass: [], child_coverage: 'inherits-environment'},
         proxyDiagnoseUrl: 'https://fixture.example/path', setProxyDiagnoseUrl: () => {},
@@ -60,6 +62,14 @@ test("settings render with the system proxy summary and editable diagnosis URL",
   assert.match(mod.exports.html, /value="dark"/);
   assert.match(mod.exports.html, /跟随系统/);
   assert.match(mod.exports.html, /浅色/);
+  assert.match(mod.exports.html, /output-settings/);
+  assert.match(mod.exports.html, /导出 tweet.json/);
+  assert.match(mod.exports.html, /已有任务与批次保留原有命名及 JSON\/TXT 语义/);
+  assert.match(mod.exports.html, /导出不删除数据库中的归档资料/);
+  assert.match(mod.exports.html, /内部恢复清单只保存 Tweet 与媒体的身份、路径、大小和校验值，不复制正文、作者资料或回复\/引用关系/);
+  assert.match(mod.exports.html, /任务绑定的业务元数据候选/);
+  assert.match(mod.exports.html, /提交成功时在同一事务中清除该临时副本/);
+  assert.match(mod.exports.html, /record-import-settings/);
   // The diagnosis field must sit inside a `.settings-fields` container: the
   // label and input styling is scoped to that class, so a bare `.settings-field`
   // renders as an unstyled native control.
@@ -103,13 +113,7 @@ test("download settings render the Windows aria2 manager or a non-Windows explan
   assert.doesNotMatch(mod.exports.linuxHtml, /aria2-settings/);
   assert.doesNotMatch(mod.exports.linuxHtml, /自定义 aria2 路径/);
   assert.match(mod.exports.windowsHtml, /aria2-settings/);
-  assert.match(mod.exports.windowsHtml, /output-settings/);
-  assert.match(mod.exports.windowsHtml, /导出 tweet.json/);
-  assert.match(mod.exports.windowsHtml, /已有任务与批次保留原有命名及 JSON\/TXT 语义/);
-  assert.match(mod.exports.windowsHtml, /导出不删除数据库中的归档资料/);
-  assert.match(mod.exports.windowsHtml, /内部恢复清单只保存 Tweet 与媒体的身份、路径、大小和校验值，不复制正文、作者资料或回复\/引用关系/);
-  assert.match(mod.exports.windowsHtml, /任务绑定的业务元数据候选/);
-  assert.match(mod.exports.windowsHtml, /提交成功时在同一事务中清除该临时副本/);
+  assert.match(mod.exports.windowsHtml, /download-location-settings/);
 });
 
 test("Toggle handles Enter once and preserves native Space and busy behavior", async () => {

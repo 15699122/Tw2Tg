@@ -286,6 +286,10 @@ function App() {
           ) : page === "download-config" ? (
             <DownloadConfigPage
               isWindows={isWindows}
+              archiveRoot={status.archive_root}
+              archiveBusy={archiveBusy}
+              chooseArchiveDirectory={chooseArchiveDirectory}
+              archiveError={errors.folder}
               aria2={aria2}
               aria2Busy={aria2Busy}
               aria2CustomPath={aria2CustomPath}
@@ -301,11 +305,6 @@ function App() {
               copied={copied}
               expandedSections={expandedSettings}
               toggleSettingsSection={toggleSettingsSection}
-              outputSettings={outputSettings}
-              setOutputSettings={setOutputSettings}
-              outputSettingsBusy={outputSettingsBusy}
-              outputSettingsMessage={outputSettingsMessage}
-              saveOutputSettings={saveOutputSettings}
               downloaderSettings={downloaderSettings}
               setDownloaderSettings={setDownloaderSettings}
               downloaderSettingsBusy={downloaderSettingsBusy}
@@ -320,32 +319,6 @@ function App() {
               previewExchange={previewExchange}
               applyExchange={applyExchange}
               cancelExchange={cancelExchange}
-            />
-          ) : page === "storage" ? (
-            <StoragePage
-              archiveRoot={status.archive_root}
-              archiveBusy={archiveBusy}
-              chooseArchiveDirectory={chooseArchiveDirectory}
-              archiveError={errors.folder}
-              copyPath={copyPath}
-              copied={copied}
-              expandedSections={expandedSettings}
-              toggleSettingsSection={toggleSettingsSection}
-            />
-          ) : page === "preview-accept" ? (
-            <PreviewAcceptPage
-              recordsJson={recordsJson}
-              archiveRoot={archiveRoot}
-              setRecordsJson={(value) => { setRecordsJson(value); setPreviewResult(null); setAcceptResult(null); setPreviewMessage(""); setAcceptMessage(""); }}
-              setArchiveRoot={(value) => { setArchiveRoot(value); setPreviewResult(null); setAcceptResult(null); setPreviewMessage(""); setAcceptMessage(""); }}
-              previewBusy={previewBusy}
-              previewMessage={previewMessage}
-              previewResult={previewResult}
-              acceptBusy={acceptBusy}
-              acceptMessage={acceptMessage}
-              acceptResult={acceptResult}
-              previewImport={previewImport}
-              acceptImport={acceptImport}
             />
           ) : (
             <SettingsPage
@@ -376,6 +349,23 @@ function App() {
               saveThemePreference={saveThemePreference}
               themeBusy={themeBusy}
               themeMessage={themeMessage}
+              outputSettings={outputSettings}
+              setOutputSettings={setOutputSettings}
+              outputSettingsBusy={outputSettingsBusy}
+              outputSettingsMessage={outputSettingsMessage}
+              saveOutputSettings={saveOutputSettings}
+              recordsJson={recordsJson}
+              importArchiveRoot={archiveRoot}
+              setRecordsJson={(value) => { setRecordsJson(value); setPreviewResult(null); setAcceptResult(null); setPreviewMessage(""); setAcceptMessage(""); }}
+              setImportArchiveRoot={(value) => { setArchiveRoot(value); setPreviewResult(null); setAcceptResult(null); setPreviewMessage(""); setAcceptMessage(""); }}
+              previewBusy={previewBusy}
+              previewMessage={previewMessage}
+              previewResult={previewResult}
+              acceptBusy={acceptBusy}
+              acceptMessage={acceptMessage}
+              acceptResult={acceptResult}
+              previewImport={previewImport}
+              acceptImport={acceptImport}
               folderBusy={folderBusy}
               openFolder={openFolder}
               proxySettings={proxySettings}
@@ -414,14 +404,12 @@ function Sidebar({ page, setPage, refreshDownloadPage, openSettingsSection, stat
         <NavItem icon="archive" label="账号归档" active={page === "batches"} onClick={() => setPage("batches")} />
         <NavItem icon="download" label="任务记录" active={page === "downloads"} onClick={() => { setPage("downloads"); void refreshDownloadPage(); }} />
         <NavItem icon="settings" label="下载配置" active={page === "download-config"} onClick={() => setPage("download-config")} />
-        <NavItem icon="folder" label="存储" active={page === "storage"} onClick={() => setPage("storage")} />
-        <NavItem icon="file" label="记录导入" active={page === "preview-accept"} onClick={() => setPage("preview-accept")} />
       </nav>
       <div className="sidebar-spacer" />
       <Separator className="sidebar-settings-separator" />
       <nav className="nav-list sidebar-settings-nav" aria-label="次级导航">
         <NavItem icon="file" label="运行日志" active={page === "logs"} onClick={() => setPage("logs")} />
-        <NavItem icon="settings" label="设置" active={page === "settings"} onClick={() => setPage("settings")} />
+        <NavItem icon="settings" label="应用设置" active={page === "settings"} onClick={() => setPage("settings")} />
       </nav>
       <div className="sidebar-footer">
         <p className="sidebar-caption">服务状态</p>

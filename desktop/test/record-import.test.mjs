@@ -25,8 +25,8 @@ test("record import cancellation is distinguished from maintenance errors", () =
 
 test("both input setters invalidate preview and acceptance state", () => {
   const source = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
-  for (const setter of ["setRecordsJson", "setArchiveRoot"]) {
-    assert.match(source, new RegExp(`${setter}=\\{\\(value\\) => \\{ ${setter}\\(value\\); setPreviewResult\\(null\\); setAcceptResult\\(null\\);`));
+  for (const [prop, setter] of [["setRecordsJson", "setRecordsJson"], ["setImportArchiveRoot", "setArchiveRoot"]]) {
+    assert.match(source, new RegExp(`${prop}=\\{\\(value\\) => \\{ ${setter}\\(value\\); setPreviewResult\\(null\\); setAcceptResult\\(null\\);`));
   }
 });
 

@@ -563,6 +563,161 @@ mod tests {
     }
 
     #[test]
+    fn transport_reuses_complete_job_across_distinct_timestamps_without_republishing() {
+        let root = std::env::temp_dir().join(format!(
+            "xarchive-transport-reuse-complete-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("temp dir");
+        let db_path = root.join("archive.sqlite3");
+
+        let runtime =
+            crate::executor::ExecutorRuntime::with_config(crate::executor::ExecutorConfig {
+                telegram_config_file: None,
+                telegram: crate::config::TelegramConfig::default(),
+                archive_root: root.join("archive"),
+                staging_root: root.join("staging"),
+                database_path: db_path.clone(),
+                sidecar_program: None,
+                gallery_dl_program: None,
+                sidecar_args: Vec::new(),
+                aria2_program: None,
+                use_aria2: true,
+                network: crate::executor::ExecutorNetworkConfig::default(),
+            });
+        let transport = BrowserTransportAdapter::new(runtime.service());
+
+        let mut persistence =
+            crate::executor::StorageJobPersistence::open(&db_path).expect("open persistence");
+        let first_req = BrowserRequest::ArchiveRequest {
+            protocol_version: PROTOCOL_VERSION,
+            request_id: "browser-archive-1".to_owned(),
+            tweet: tweet("2126718363523318254"),
+        };
+        let BrowserResponse::ArchiveStatus {
+            job_id: Some(first_job_id),
+            ..
+        } = transport.handle_request(&mut persistence, first_req)
+        else {
+            panic!("expected archive_status");
+        };
+
+        // Mark the first job COMPLETE in SQLite (simulating finished publication).
+        for state in [
+            JobState::Validating,
+            JobState::MetadataReady,
+            JobState::Downloading,
+            JobState::Downloaded,
+            JobState::Complete,
+        ] {
+            persistence
+                .persist_state(&crate::executor::JobSnapshot {
+                    job_id: first_job_id.clone(),
+                    tweet_id: "2126718363523318254".to_owned(),
+                    state,
+                })
+                .expect("advance state");
+        }
+        let db2 = xarchive_storage::Database::open(&db_path).expect("open db2");
+
+        // Submit a second archive request for the same tweet with a distinct request_id/timestamp.
+        let second_req = BrowserRequest::ArchiveRequest {
+            protocol_version: PROTOCOL_VERSION,
+            request_id: "browser-archive-2".to_owned(),
+            tweet: tweet("2126718363523318254"),
+        };
+        let BrowserResponse::ArchiveStatus {
+            request_id: second_req_id,
+            job_id: Some(second_job_id),
+            state: second_state,
+            ..
+        } = transport.handle_request(&mut persistence, second_req)
+        else {
+            panic!("expected reused archive_status");
+        };
+
+        assert_eq!(second_req_id, "browser-archive-2");
+        assert_eq!(second_job_id, first_job_id);
+        assert_eq!(second_state, "COMPLETE");
+        assert_eq!(db2.list_recent_jobs(10).expect("list jobs").len(), 1);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn transport_query_status_returns_complete_for_finished_tweet() {
+        let root = std::env::temp_dir().join(format!(
+            "xarchive-transport-query-complete-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("temp dir");
+        let db_path = root.join("archive.sqlite3");
+
+        let runtime =
+            crate::executor::ExecutorRuntime::with_config(crate::executor::ExecutorConfig {
+                telegram_config_file: None,
+                telegram: crate::config::TelegramConfig::default(),
+                archive_root: root.join("archive"),
+                staging_root: root.join("staging"),
+                database_path: db_path.clone(),
+                sidecar_program: None,
+                gallery_dl_program: None,
+                sidecar_args: Vec::new(),
+                aria2_program: None,
+                use_aria2: true,
+                network: crate::executor::ExecutorNetworkConfig::default(),
+            });
+        let transport = BrowserTransportAdapter::new(runtime.service());
+
+        let mut persistence =
+            crate::executor::StorageJobPersistence::open(&db_path).expect("open persistence");
+        let req = BrowserRequest::ArchiveRequest {
+            protocol_version: PROTOCOL_VERSION,
+            request_id: "browser-archive-1".to_owned(),
+            tweet: tweet("2126718363523318254"),
+        };
+        let BrowserResponse::ArchiveStatus {
+            job_id: Some(job_id),
+            ..
+        } = transport.handle_request(&mut persistence, req)
+        else {
+            panic!("expected archive_status");
+        };
+
+        for state in [
+            JobState::Validating,
+            JobState::MetadataReady,
+            JobState::Downloading,
+            JobState::Downloaded,
+            JobState::Complete,
+        ] {
+            persistence
+                .persist_state(&crate::executor::JobSnapshot {
+                    job_id: job_id.clone(),
+                    tweet_id: "2126718363523318254".to_owned(),
+                    state,
+                })
+                .expect("advance state");
+        }
+
+        let query = BrowserRequest::QueryStatus {
+            protocol_version: PROTOCOL_VERSION,
+            request_id: "browser-query-1".to_owned(),
+            tweet_ids: vec!["2126718363523318254".to_owned()],
+        };
+        let BrowserResponse::ArchiveStatusBatch { statuses, .. } =
+            transport.handle_request(&mut persistence, query)
+        else {
+            panic!("expected archive_status_batch");
+        };
+        assert_eq!(statuses.len(), 1);
+        assert_eq!(statuses[0].state, "COMPLETE");
+        assert_eq!(statuses[0].job_id.as_deref(), Some(job_id.as_str()));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn transport_replies_with_current_state_on_query_status() {
         let (transport, _executor) = archive_adapter();
         let mut persistence = InMemoryJobPersistence::default();
