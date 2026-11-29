@@ -33,8 +33,9 @@
     - **NOT_RUN**: Single video (`2124843923462074816`), Credential Manager + real Telegram send E2E, Authenticode signing (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
 - Cross-platform Owner next actions:
   1. Fix duplicate-archive handling on already-`COMPLETE` tweets (`archive_request` / `query_status` returning `COMPLETE` instead of `ARCHIVE_PUBLISH_FAILED: rename destination already exists`, and verify X page button updates to `已归档` after completion).
-  2. Clean up `clippy` `writer_domain.rs:758` `temp_root` dead-code warning (`#[cfg(unix)]` or `#[allow(dead_code)]`) and reseal `scripts/architecture-baseline.json` for the Windows `xarchive-win-job-iocp` / `windows_containment.rs` line deltas (`CROSS_PLATFORM_REVIEW_REQUIRED`).
-  3. Hand back `READY_FOR_WINDOWS` for remaining `T2.2`, single-video `2124843923462074816`, and Telegram E2E.
+  2. Polish X tweet button height & spacing in `extension/src/content-core.js` (`24–26px` compact height + `align-items: center` baseline alignment with adjacent X share/download icons, and balanced left/right `margin`).
+  3. Clean up `clippy` `writer_domain.rs:758` `temp_root` dead-code warning (`#[cfg(unix)]` or `#[allow(dead_code)]`) and reseal `scripts/architecture-baseline.json` for the Windows `xarchive-win-job-iocp` / `windows_containment.rs` line deltas (`CROSS_PLATFORM_REVIEW_REQUIRED`).
+  4. Hand back `READY_FOR_WINDOWS` for remaining `T2.2`, single-video `2124843923462074816`, and Telegram E2E.
 - `WINDOWS_BLOCKING`: **none**.
 
 ---
