@@ -34,8 +34,9 @@
 - Cross-platform Owner next actions:
   1. Fix duplicate-archive handling on already-`COMPLETE` tweets (`archive_request` / `query_status` returning `COMPLETE` instead of `ARCHIVE_PUBLISH_FAILED: rename destination already exists`, and verify X page button updates to `已归档` after completion).
   2. Polish X tweet button height & spacing in `extension/src/content-core.js` (`24–26px` compact height + `align-items: center` baseline alignment with adjacent X share/download icons, and balanced left/right `margin`).
-  3. Clean up `clippy` `writer_domain.rs:758` `temp_root` dead-code warning (`#[cfg(unix)]` or `#[allow(dead_code)]`) and reseal `scripts/architecture-baseline.json` for the Windows `xarchive-win-job-iocp` / `windows_containment.rs` line deltas (`CROSS_PLATFORM_REVIEW_REQUIRED`).
-  4. Hand back `READY_FOR_WINDOWS` for remaining `T2.2`, single-video `2124843923462074816`, and Telegram E2E.
+  3. Polish Desktop Dashboard (`工作台`) failed-job row & typography: give failed `JobRow` a `--danger` softened red surface + warning/error stroke left icon (matching `失败` badge instead of neutral grey folder), truncate raw error stack to a 1-line ellipsized/monospace summary in `最近 20 条任务摘要` (full error in `查看详情`), use monospace/`tabular-nums` for the 19-digit Tweet ID in `Tweet <id>` titles, and soften the top `失败` metric card number saturation to match the `失败` badge.
+  4. Clean up `clippy` `writer_domain.rs:758` `temp_root` dead-code warning (`#[cfg(unix)]` or `#[allow(dead_code)]`) and reseal `scripts/architecture-baseline.json` for the Windows `xarchive-win-job-iocp` / `windows_containment.rs` line deltas (`CROSS_PLATFORM_REVIEW_REQUIRED`).
+  5. Hand back `READY_FOR_WINDOWS` for remaining `T2.2`, single-video `2124843923462074816`, and Telegram E2E.
 - `WINDOWS_BLOCKING`: **none**.
 
 ---
