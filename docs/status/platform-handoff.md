@@ -1,44 +1,40 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-11-27, Hybrid Architecture Hardening Phase 1–3 on `dev`)
+## Resume summary — authoritative cursor (2026-11-29, Windows `d2a252cd` / `a51988c7` validation & live Edge + X findings on `dev`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `CROSS_PLATFORM_CHANGE_REQUIRED` / `CROSS_PLATFORM_REVIEW_REQUIRED` batch; `WINDOWS_BLOCKING`: none).
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_CHANGE_REQUIRED` + `CROSS_PLATFORM_REVIEW_REQUIRED`; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
-- Source baseline: **`a51988c7a5ead86e531842452324630e947e7388`** (`a51988c7`, Phase 1–3 hybrid architecture hardening on top of `16818c37`).
-- Completed Cross-platform batch on `dev` (see [`../review/hybrid-architecture-audit-2026-11-27.md`](../review/hybrid-architecture-audit-2026-11-27.md) & [`../development/roadmap.md`](../development/roadmap.md) §7):
-  1. **Phase 1 (`T1.1`–`T1.4`, Protocol v2 & UTF-8/tempdir safety)**:
-     - [`gallery_metadata.py`](../../sidecar/src/xarchive_downloader/gallery_metadata.py): fixed `media_type_for_filename` missing `return "unknown"` and removed dead trailing return; added regression test in [`test_extraction_only.py`](../../sidecar/tests/test_extraction_only.py).
-     - [`worker_v2.py`](../../sidecar/src/xarchive_downloader/worker_v2.py): replaced hardcoded `Path("/tmp/xarchive-v2")` in `handle_extract` with `tempfile.TemporaryDirectory(prefix="xarchive-v2-extract-")`; added `MAX_COMMAND_LINE_BYTES` (1 MiB) bounded stdin reader and `UnicodeDecodeError` handling (`INVALID_ENCODING` / `INVALID_COMMAND`) without crashing the reader thread.
-     - [`__init__.py`](../../sidecar/src/xarchive_downloader/__init__.py) & [`xarchive-sidecar-supervisor/src/lib.rs`](../../crates/xarchive-sidecar-supervisor/src/lib.rs): injected `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8` across all Sidecar spawn paths and reconfigured stdio to UTF-8 on startup.
-     - [`sidecar-v2-event.schema.json`](../../shared/protocol-schema/sidecar-v2-event.schema.json), [`sidecar_v2.rs`](../../crates/xarchive-protocol/src/sidecar_v2.rs), & [`protocol_v2.py`](../../sidecar/src/xarchive_downloader/protocol_v2.py): raised `text` / `quoted_tweet.text` limit to `32768` chars, added optional `result` to `$defs.download_result` (keeping `download` until post-`v0.2.1`), and aligned Python `extract_tweet_id` strict URL identity validation with Rust.
-  2. **Phase 2 (`T2.1`–`T2.3`, Containment, orphan cleanup & discovery streaming)**:
-     - [`crates/xarchive-sidecar-supervisor/src/lib.rs`](../../crates/xarchive-sidecar-supervisor/src/lib.rs): `SidecarSupervisor::shutdown()` now sends cooperative `shutdown` + closes stdin + waits up to 600ms before signaling the process group/tree (preserving descendant group cleanup even after parent exit, plus Windows `taskkill /PID ... /T /F` fallback).
-     - [`windows_containment.rs`](../../crates/xarchive-workflow/src/windows_containment.rs) & [`xarchive-sidecar-supervisor/src/lib.rs`](../../crates/xarchive-sidecar-supervisor/src/lib.rs): added `AnonymousProcessJob` (`KILL_ON_JOB_CLOSE`) and attached it to `SidecarSupervisor::spawn_with_environment` on `#[cfg(windows)]` so `spawn_account_batch` and `start_sidecar` cannot orphan `xarchive-downloader.exe` / `gallery-dl.exe` on abnormal exit.
-     - [`extraction.py`](../../sidecar/src/xarchive_downloader/extraction.py): `DiscoveryRunner.run` switched from full `gallery-dl.jsonl` re-read ($O(N^2)$ at `83.4 ms/call` for 5k lines) to incremental byte-offset `jsonl_offset` streaming.
-  3. **Phase 3 (`T3.1`–`T3.3`, Tooling, capabilities & docs convergence)**:
-     - [`sidecar/pyproject.toml`](../../sidecar/pyproject.toml) & [`.gitignore`](../../.gitignore): added `[tool.mypy]`, `dev` extras, and `.mypy_cache/`.
-     - [`desktop/src-tauri/capabilities/default.json`](../../desktop/src-tauri/capabilities/default.json): removed unused `"shell:default"` and debug-only `"mcp-bridge:default"` from production default capability (`["core:default", "dialog:default"]`).
-     - [`README.md`](../../README.md), [`overview.md`](../architecture/overview.md), [`status.md`](../development/status.md), & [`architecture-baseline.json`](../../scripts/architecture-baseline.json): aligned docs with enforced production `aria2-only` (`use_aria2 = true`) and resealed architecture baseline.
-- Linux validation gates passed on `dev`:
-  - `cargo fmt --all -- --check`: **PASS**
-  - `cargo clippy --workspace --all-targets --offline -- -D warnings`: **PASS**
-  - `cargo test --workspace --no-fail-fast --offline`: **PASS** (`0 failed`)
-  - `.venv/bin/pytest sidecar/tests -q`: **PASS** (`109 passed`)
-  - `npm --prefix extension test`: **PASS**
-  - `npm --prefix desktop test`: **PASS** (`285 tests: 282 pass, 0 fail, 3 Windows-only skipped`)
-  - `node scripts/check-architecture.mjs`: **PASS** (`287 files, 0 findings`)
-  - `node scripts/docs-audit.mjs` & `git diff --check`: **PASS**
-- Windows Platform Owner next actions (see [Windows queue](../validation/windows-queue.md) & [Windows validation history](../validation/windows-validation-history.md)):
-  1. Pull latest `dev` after commit/push, run `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test -p xarchive-workflow -p xarchive-sidecar-supervisor -p xarchive-desktop --lib`, and `python -m pytest sidecar/tests -q` (verifying `#[cfg(windows)]` `AnonymousProcessJob` and `taskkill` fallback).
-  2. Rebuild Release `xarchive-desktop.exe` and PyInstaller `xarchive-downloader.exe` (recording SHA-256), and verify:
-     - `T1.2`/`T1.3`: Extraction on a non-`C:` drive / non-ASCII Windows path creates no `\tmp\xarchive-v2` and handles UTF-8 JSONL cleanly under Windows code page;
-     - `T2.1`/`T2.2`: `stop_sidecar` and killing `xarchive-desktop.exe` during account batch discovery leave 0 `xarchive-downloader.exe` / `gallery-dl.exe` orphans;
-     - `T3.2` + `T4.1`: Production capability (`core:default`, `dialog:default`), live Edge + X polling (`● 排队中` → `● 归档中` → `● 已归档`), multi-photo (`2123437310977163454`), single video (`2124843923462074816`), Credential Manager + Telegram E2E, and Authenticode status.
+- Source baseline: **`a51988c7a5ead86e531842452324630e947e7388`** (`a51988c7`), handoff commit **`d2a252cd72f7a8b6b1dce2b06f98da13d3b79f82`** (`d2a252cd`).
+- Windows-owned fixes landed on `dev`:
+  - [`crates/xarchive-win-job-iocp/Cargo.toml`](../../crates/xarchive-win-job-iocp/Cargo.toml), [`crates/xarchive-win-job-iocp/src/lib.rs`](../../crates/xarchive-win-job-iocp/src/lib.rs), [`crates/xarchive-workflow/src/windows_containment.rs`](../../crates/xarchive-workflow/src/windows_containment.rs): added `assign_pid_to_job` in `xarchive-win-job-iocp` and fixed `AnonymousProcessJob` Windows compilation errors (`None::<&str>` + `OpenProcess`/`AssignProcessToJobObject`). (`CROSS_PLATFORM_REVIEW_REQUIRED` for `scripts/architecture-baseline.json` line-count delta: `xarchive-win-job-iocp/src/lib.rs` `129 -> 159`, `windows_containment.rs` `1451 -> 1445`).
+- Windows release builds & tests verified at `d2a252cd` + Windows `AnonymousProcessJob` fix:
+  - Standard Release `xarchive-desktop.exe`: **PASS**, SHA-256 `3981ea243296ccae516a2f92970b37d580243de09dbf9c718b7243c2a3ba7268`.
+  - Sidecar `xarchive-downloader.exe`: **PASS**, SHA-256 `7eea2410954153b1f956d595b27496855c7d6452fb53d3e3604564318a31ea39`.
+  - `cargo check -p xarchive-workflow -p xarchive-sidecar-supervisor -p xarchive-desktop`: **PASS**.
+  - `cargo test -p xarchive-workflow --lib` (`TW2TG_DESKTOP_KEEPER_EXE=...`): **PASS 25/25**.
+  - `cargo test -p xarchive-sidecar-supervisor --lib` (`PYTHON=python`): **PASS 12/12**.
+  - `cargo test -p xarchive-desktop --lib batch::tests` (`PYTHON=python`): **PASS 10/10** (2 pre-existing `system_proxy_resolver::tests` WinHTTP/PAC host failures).
+  - `python -m pytest sidecar/tests -q`: **PASS** (`83 passed, 26 skipped, 0 failed`).
+  - `npm --prefix extension test`: **PASS** (`59 passed, 0 failed`).
+  - `cargo clippy --workspace --all-targets -- -D warnings`: **FAIL** (`windows_pipe.rs:67` `items_after_test_module`, `windows_filesystem.rs:52` `collapsible_if`, `writer_domain.rs:758` `dead_code` on `temp_root`).
+- Phase 1–3 & Live Edge + X verification (`target/live-e2e-d2a252cd`):
+  - **`T1.2` / `T1.3`**: **PASS** (`E:\...\target\中文路径_T1_3_测试` + `"profile": "中文用户_测试"`, no `E:\tmp\xarchive-v2` created, UTF-8 JSONL extract + shutdown exit 0).
+  - **`T2.1`** (`stop_sidecar` via UI): **PASS** (`REMAINING_AFTER_STOP=0` `xarchive-downloader.exe`/`gallery-dl.exe`).
+  - **`T2.2`** (abrupt kill during `spawn_account_batch`): **NOT_RUN**.
+  - **`T3.2`** (`capabilities/default.json` = `["core:default", "dialog:default"]`): **PASS** (clipboard copy & native `选择文件夹` dialog verified).
+  - **`T4.1` Live Edge + X**:
+    - **PASS**: Multi-photo tweet `2126718363523318254` (`@SuzunamiRei`, `"鈴波 靈"`, `"😇"`) archived to `COMPLETE` in 9s (`05:50:18Z -> 05:50:27Z`), saving `HYOekombkAAR45a.jpg` (`225366` bytes, `image/jpeg`) & `HYOenN0akAAp18_.jpg` (`340056` bytes, `image/jpeg`); Desktop Dashboard (`归档服务就绪`, single-line `最近任务`, `tabular-nums` Tweet ID, unified `#2e6f59`, neutral `下载方式 aria2` dot, single `刷新`) verified.
+    - **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)**: (1) After `2126718363523318254` reached `COMPLETE`, the X page button still showed `保存` (not `已归档`); (2) re-clicking `保存` submitted a duplicate job `archive-2126718363523318254-2026-11-29T05:50:59Z` which failed with `ARCHIVE_PUBLISH_FAILED: job execution error [ARCHIVE_PUBLISH_FAILED]: file error: rename destination already exists` instead of returning/reusing the existing `COMPLETE` state.
+    - **NOT_RUN**: Single video (`2124843923462074816`), Credential Manager + real Telegram send E2E, Authenticode signing (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+- Cross-platform Owner next actions:
+  1. Fix duplicate-archive handling on already-`COMPLETE` tweets (`archive_request` / `query_status` returning `COMPLETE` instead of `ARCHIVE_PUBLISH_FAILED: rename destination already exists`, and verify X page button updates to `已归档` after completion).
+  2. Clean up `clippy` `writer_domain.rs:758` `temp_root` dead-code warning (`#[cfg(unix)]` or `#[allow(dead_code)]`) and reseal `scripts/architecture-baseline.json` for the Windows `xarchive-win-job-iocp` / `windows_containment.rs` line deltas (`CROSS_PLATFORM_REVIEW_REQUIRED`).
+  3. Hand back `READY_FOR_WINDOWS` for remaining `T2.2`, single-video `2124843923462074816`, and Telegram E2E.
 - `WINDOWS_BLOCKING`: **none**.
 
 ---

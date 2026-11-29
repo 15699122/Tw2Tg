@@ -10,4 +10,4 @@ license.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 firehazard = "=0.0.0-2022-09-10"
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_JobObjects"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_Threading"] }

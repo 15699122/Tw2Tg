@@ -742,7 +742,7 @@ pub struct AnonymousProcessJob(job::OwnedHandle);
 
 impl AnonymousProcessJob {
     pub fn create_kill_on_close() -> io::Result<Self> {
-        let job = job::create_job_object_w(None, None).map_err(io::Error::from)?;
+        let job = job::create_job_object_w(None, None::<&str>).map_err(io::Error::from)?;
         let mut limits = job::object::ExtendedLimitInformation::default();
         limits.basic_limit_information.limit_flags = job::object::limit::KILL_ON_JOB_CLOSE;
         job::set_information_job_object(&job, limits).map_err(io::Error::from)?;
@@ -750,13 +750,7 @@ impl AnonymousProcessJob {
     }
 
     pub fn assign_pid(&self, pid: u32) -> io::Result<()> {
-        let handle = process::open_process(
-            access::PROCESS_SET_QUOTA | access::PROCESS_TERMINATE,
-            false,
-            pid,
-        )
-        .map_err(io::Error::from)?;
-        job::assign_process_to_job_object(&self.0, &handle).map_err(io::Error::from)
+        xarchive_win_job_iocp::assign_pid_to_job(&self.0, pid)
     }
 
     pub fn terminate(&self) -> io::Result<()> {

@@ -16,8 +16,11 @@ use firehazard::handle::AsLocalHandle;
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE, WAIT_TIMEOUT};
 use windows_sys::Win32::System::IO::{CreateIoCompletionPort, GetQueuedCompletionStatus};
 use windows_sys::Win32::System::JobObjects::{
-    JOBOBJECT_ASSOCIATE_COMPLETION_PORT, JobObjectAssociateCompletionPortInformation,
-    SetInformationJobObject,
+    AssignProcessToJobObject, JOBOBJECT_ASSOCIATE_COMPLETION_PORT,
+    JobObjectAssociateCompletionPortInformation, SetInformationJobObject,
+};
+use windows_sys::Win32::System::Threading::{
+    OpenProcess, PROCESS_SET_QUOTA, PROCESS_TERMINATE,
 };
 
 const JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO: u32 = 4;
@@ -126,4 +129,31 @@ impl JobCompletionPort {
             return Err(error);
         }
     }
+}
+
+struct OwnedWinHandle(HANDLE);
+
+impl Drop for OwnedWinHandle {
+    fn drop(&mut self) {
+        // SAFETY: `self.0` is a unique non-null Win32 handle owned by this guard.
+        unsafe {
+            let _ = CloseHandle(self.0);
+        }
+    }
+}
+
+/// Assigns an existing process (`pid`) to `job` with `PROCESS_SET_QUOTA | PROCESS_TERMINATE`.
+pub fn assign_pid_to_job(job: &firehazard::job::OwnedHandle, pid: u32) -> io::Result<()> {
+    // SAFETY: `OpenProcess` with `bInheritHandle = 0` returns a new process handle or null on failure.
+    let raw_process = unsafe { OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, 0, pid) };
+    if raw_process.is_null() {
+        return Err(io::Error::last_os_error());
+    }
+    let process_handle = OwnedWinHandle(raw_process);
+    // SAFETY: `job.as_handle()` is a live Job Object handle and `process_handle.0` is a live process handle.
+    let ok = unsafe { AssignProcessToJobObject(job.as_handle().cast(), process_handle.0) };
+    if ok == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
 }

@@ -1,12 +1,13 @@
-## Current Windows queue — 2026-11-27
+## Current Windows queue — 2026-11-29
 
-Owner: Windows Platform Owner (`READY_FOR_WINDOWS`). Branch: `dev`. Input revision: `a51988c7a5ead86e531842452324630e947e7388` (`a51988c7`, Hybrid Architecture Hardening Phase 1–3 batch; see [platform-handoff.md](../status/platform-handoff.md) & [hybrid-architecture-audit-2026-11-27.md](../review/hybrid-architecture-audit-2026-11-27.md)).
+Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFORM`). Branch: `dev`. Input revision: `d2a252cd72f7a8b6b1dce2b06f98da13d3b79f82` (`d2a252cd`, baseline `a51988c7a5ead86e531842452324630e947e7388`). Results are recorded in [Windows validation history](windows-validation-history.md).
 
-### New Phase 1–3 Windows verification items (2026-11-27)
-- `T2.2` / `AnonymousProcessJob` (`#[cfg(windows)]`): `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test -p xarchive-workflow -p xarchive-sidecar-supervisor` on Windows MSVC; verify `stop_sidecar` and terminating `xarchive-desktop.exe` during `spawn_account_batch` leaves 0 `xarchive-downloader.exe` / `gallery-dl.exe` orphans.
-- `T1.2` / `T1.3`: Verify PyInstaller `xarchive-downloader.exe` extraction on non-`C:` drive creates no `\tmp\xarchive-v2` directory and handles UTF-8 JSONL / non-ASCII paths cleanly on Windows.
-- `T3.2`: Verify Release `xarchive-desktop.exe` with trimmed `capabilities/default.json` (`["core:default", "dialog:default"]`) still opens folders, dialogs, and clipboard cleanly.
-- `T4.1`: Rebuild Release `xarchive-desktop.exe` + `xarchive-downloader.exe` and complete live Edge + X polling (`● 排队中` → `● 归档中` → `● 已归档`), multi-photo (`2123437310977163454`), single video (`2124843923462074816`), Credential Manager + real Telegram send E2E, and Authenticode status.
+### Phase 1–3 & Live Edge+X Windows results (`d2a252cd` + Windows `AnonymousProcessJob` fix)
+- Windows `AnonymousProcessJob` build fix (`crates/xarchive-win-job-iocp` `assign_pid_to_job`, `crates/xarchive-workflow/src/windows_containment.rs`): **PASS** (`cargo check -p xarchive-workflow -p xarchive-sidecar-supervisor -p xarchive-desktop` **PASS**; `CROSS_PLATFORM_REVIEW_REQUIRED` for `scripts/architecture-baseline.json` line-count delta).
+- Release builds: `xarchive-desktop.exe` SHA-256 `3981ea243296ccae516a2f92970b37d580243de09dbf9c718b7243c2a3ba7268`; `xarchive-downloader.exe` SHA-256 `7eea2410954153b1f956d595b27496855c7d6452fb53d3e3604564318a31ea39`.
+- Unit/static checks: `xarchive-workflow --lib` **PASS 25/25** (`TW2TG_DESKTOP_KEEPER_EXE`); `xarchive-sidecar-supervisor --lib` **PASS 12/12** (`PYTHON=python`); `xarchive-desktop --lib batch::tests` **PASS 10/10** (`PYTHON=python`; 2 pre-existing `system_proxy_resolver` failures); `pytest sidecar/tests -q` **PASS 83/83** (26 skipped); `npm --prefix extension test` **PASS 59/59**; `cargo clippy --workspace --all-targets -- -D warnings` **FAIL** (`windows_pipe.rs:67`, `windows_filesystem.rs:52`, `writer_domain.rs:758` `temp_root`).
+- `T1.2` / `T1.3` (non-`C:` + Chinese/UTF-8 JSONL): **PASS**; `T2.1` (`stop_sidecar` 0 orphans): **PASS**; `T3.2` (trimmed `capabilities/default.json` clipboard + native folder dialog): **PASS**; `T2.2` (abrupt kill during batch discovery): **NOT_RUN**.
+- `T4.1` Live Edge + X (`target/live-e2e-d2a252cd`): Multi-photo tweet `2126718363523318254` (`@SuzunamiRei`, `"鈴波 靈"`, `"😇"`) archived to `COMPLETE` in 9s (`HYOekombkAAR45a.jpg`, `HYOenN0akAAp18_.jpg`, `image/jpeg`) and Dashboard UI **PASS**; however (`CROSS_PLATFORM_CHANGE_REQUIRED`): (1) X page button stayed `保存` after `COMPLETE`, and (2) clicking `保存` again failed `ARCHIVE_PUBLISH_FAILED: file error: rename destination already exists`. Single video (`2124843923462074816`), Telegram E2E, and Authenticode signing (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`) **NOT_RUN**.
 
 ## Prior Windows batch — 2026-11-26
 

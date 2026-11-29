@@ -1,5 +1,28 @@
 # Windows Validation History
 
+## Windows Phase 1–3 & Live Edge + Real X E2E at d2a252cd (`CROSS_PLATFORM_CHANGE_REQUIRED`) — 2026-11-29
+
+At input revision `d2a252cd72f7a8b6b1dce2b06f98da13d3b79f82` (`d2a252cd`, baseline `a51988c7a5ead86e531842452324630e947e7388`) on `dev` plus Windows-owned `AnonymousProcessJob` build fix (`crates/xarchive-win-job-iocp/Cargo.toml`, `crates/xarchive-win-job-iocp/src/lib.rs`, `crates/xarchive-workflow/src/windows_containment.rs`):
+
+- **Builds & unit checks**:
+  - Standard Windows Release `xarchive-desktop.exe` (`npm --prefix desktop run build:tauri`): **PASS**, SHA-256 `3981ea243296ccae516a2f92970b37d580243de09dbf9c718b7243c2a3ba7268`.
+  - Sidecar `xarchive-downloader.exe` (PyInstaller 6.22.3): **PASS**, SHA-256 `7eea2410954153b1f956d595b27496855c7d6452fb53d3e3604564318a31ea39`.
+  - `cargo check -p xarchive-workflow -p xarchive-sidecar-supervisor -p xarchive-desktop`: **PASS**.
+  - `cargo test -p xarchive-workflow --lib` (`TW2TG_DESKTOP_KEEPER_EXE` set): **PASS 25/25**.
+  - `cargo test -p xarchive-sidecar-supervisor --lib` (`PYTHON=python`): **PASS 12/12**.
+  - `cargo test -p xarchive-desktop --lib batch::tests` (`PYTHON=python`): **PASS 10/10** (2 pre-existing `system_proxy_resolver::tests` WinHTTP/PAC failures).
+  - `python -m pytest sidecar/tests -q`: **PASS** (`83 passed, 26 skipped, 0 failed`).
+  - `npm --prefix extension test`: **PASS 59/59**.
+  - `cargo clippy --workspace --all-targets -- -D warnings`: **FAIL** (`windows_pipe.rs:67` `items_after_test_module`, `windows_filesystem.rs:52` `collapsible_if`, `writer_domain.rs:758` `dead_code` on `temp_root`).
+- **Phase 1–3 & Live Edge + X checks** (`target/live-e2e-d2a252cd`):
+  - **`T1.2` / `T1.3`**: **PASS** (`E:\...\target\中文路径_T1_3_测试` + `"profile": "中文用户_测试"`, no `E:\tmp\xarchive-v2` created, UTF-8 JSONL `extract` + `shutdown` exit 0).
+  - **`T2.1`** (`stop_sidecar` via UI): **PASS** (`REMAINING_AFTER_STOP=0`).
+  - **`T3.2`** (`capabilities/default.json` = `["core:default", "dialog:default"]`): **PASS** (clipboard copy `gallery-dl.exe` path & native `选择文件夹` dialog verified via `windows-computer-use`).
+  - **`T4.1` Live Edge + X**:
+    - **PASS**: Multi-photo tweet `2126718363523318254` (`@SuzunamiRei`, `"鈴波 靈"`, `"😇"`) archived to `COMPLETE` in 9s (`05:50:18Z -> 05:50:27Z`), writing `HYOekombkAAR45a.jpg` (`225366` bytes, `image/jpeg`) & `HYOenN0akAAp18_.jpg` (`340056` bytes, `image/jpeg`); Desktop Dashboard (`归档服务就绪`, single-line `最近任务`, `tabular-nums` Tweet ID, unified `#2e6f59`, neutral `下载方式 aria2` dot, single `刷新` button) verified.
+    - **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)**: X page button remained `保存` after `2126718363523318254` reached `COMPLETE`, and clicking `保存` again submitted duplicate job `archive-2126718363523318254-2026-11-29T05:50:59Z` which failed with `ARCHIVE_PUBLISH_FAILED: job execution error [ARCHIVE_PUBLISH_FAILED]: file error: rename destination already exists`.
+  - **`T2.2`**, single video (`2124843923462074816`), Credential Manager + Telegram E2E, and Authenticode signing (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`): **NOT_RUN**.
+
 ## Windows Live Edge + Real X E2E at 785b288e (`CROSS_PLATFORM_CHANGE_REQUIRED`) — 2026-11-27
 
 At input revision `785b288e325abef72f3ee8dbd765e90c0fdc5cc2` (`785b288e`, media extension/MIME completion, tweet button states & Dashboard UI polish) on `dev`:
