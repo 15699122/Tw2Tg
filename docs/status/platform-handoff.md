@@ -37,8 +37,9 @@
   3. Polish Desktop Dashboard (`工作台`) failed-job row & typography: give failed `JobRow` a `--danger` softened red surface + warning/error stroke left icon (matching `失败` badge instead of neutral grey folder), truncate raw error stack to a 1-line ellipsized/monospace summary in `最近 20 条任务摘要` (full error in `查看详情`), use monospace/`tabular-nums` for the 19-digit Tweet ID in `Tweet <id>` titles, and soften the top `失败` metric card number saturation to match the `失败` badge.
   4. Demote Desktop Storage (`存储`) from a top-level sidebar page into an option/section inside Download Config (`下载配置`) (`CROSS_PLATFORM_CHANGE_REQUIRED`); when integrating `存储位置` into `下载配置`, keep `14–16px` vertical spacing between the card/section header and `当前归档目录` label, and confirm button hierarchy (`更改归档目录`).
   5. Demote Desktop Record Import (`记录导入`) from a top-level sidebar page into an option/section inside Settings (`设置`), and rename the Settings (`设置`) page to App Settings (`应用设置`) (`CROSS_PLATFORM_CHANGE_REQUIRED`).
-  6. Clean up `clippy` `writer_domain.rs:758` `temp_root` dead-code warning (`#[cfg(unix)]` or `#[allow(dead_code)]`) and reseal `scripts/architecture-baseline.json` for the Windows `xarchive-win-job-iocp` / `windows_containment.rs` line deltas (`CROSS_PLATFORM_REVIEW_REQUIRED`).
-  7. Hand back `READY_FOR_WINDOWS` for remaining `T2.2`, single-video `2124843923462074816`, and Telegram E2E.
+  6. Move `归档输出设置` from Download Config (`下载配置`) into App Settings (`应用设置` / formerly `设置`), and add `下载位置设置` under `输出与配置` in Download Config (`下载配置`) (`CROSS_PLATFORM_CHANGE_REQUIRED`).
+  7. Clean up `clippy` `writer_domain.rs:758` `temp_root` dead-code warning (`#[cfg(unix)]` or `#[allow(dead_code)]`) and reseal `scripts/architecture-baseline.json` for the Windows `xarchive-win-job-iocp` / `windows_containment.rs` line deltas (`CROSS_PLATFORM_REVIEW_REQUIRED`).
+  8. Hand back `READY_FOR_WINDOWS` for remaining `T2.2`, single-video `2124843923462074816`, and Telegram E2E.
 - `WINDOWS_BLOCKING`: **none**.
 
 ---
