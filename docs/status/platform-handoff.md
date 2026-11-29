@@ -42,6 +42,34 @@
   8. Hand back `READY_FOR_WINDOWS` for remaining `T2.2`, single-video `2124843923462074816`, and Telegram E2E.
 - `WINDOWS_BLOCKING`: **none**.
 
+### Cross-platform batch status — 2026-11-29, `dev` @ `0dec938b` (exploration only, no code change)
+
+> Appended by the Cross-platform Owner. The eight next actions above are still
+> open. This subsection records verified repository facts and the diagnosis the
+> next Task needs; it changes no ownership and claims no fix.
+
+- Repository state: branch `dev`, source HEAD `0dec938b` == `origin/dev` `0dec938b`; working tree clean apart from this documentation commit, which adds **no source change** and stays local until the batch's final handoff push; `git stash list` holds only two unrelated stashes from `cross-platform/automatic-pairing-reconcile`. **No code file was edited in this batch.**
+- Checks executed (read-only):
+  - `node scripts/check-architecture.mjs`: **FAIL** `287 files, 2 findings` — `crates/xarchive-win-job-iocp/src/lib.rs` `129 -> 159` (+30), `crates/xarchive-workflow/src/windows_containment.rs` `1451 -> 1445` (-6). Expected unmet reseal from Windows `c607cde8`; action 7 owns it.
+  - `node scripts/docs-audit.mjs`: **PASS** (4 pre-existing long-prose warnings in `docs/validation/windows-validation-history.md` L199/203/207/211).
+  - `git diff --check`: **PASS** (exit 0).
+  - `wc -l`: `xarchive-win-job-iocp/src/lib.rs` `159`, `windows_containment.rs` `1445`, `writer_domain.rs` `987` — confirms those baseline rows are stale.
+  - `cargo test` / `cargo clippy` / `npm --prefix extension test` / `npm --prefix desktop test` / `npm --prefix desktop run check`: **NOT_RUN** (no source change exists to validate yet).
+- Root-cause diagnosis for action 1 (established by reading the code; not yet by a failing test):
+  1. `transport.rs:133` `handle_archive_request` always derives `job_id = archive-<tweet_id>-<now>` (`executor.rs:218`, `executor.rs:241`), so a second click produces a **different** job id.
+  2. `executor.rs:643` `StorageJobPersistence::create_or_reuse` only reuses when the database rejects the *same* job id; a new timestamp yields `created = true`, so `application_service.rs:137` `submit_and_schedule_persisted` schedules a **second** execution that re-downloads and re-publishes into the existing destination → `ARCHIVE_PUBLISH_FAILED: file error: rename destination already exists`.
+  3. The reuse fallback is dead for finished work: `crates/xarchive-storage/src/database/jobs.rs:675` `active_job_for_tweet` filters `state IN ('QUEUED','VALIDATING','METADATA_READY','TG_METADATA_SENDING','TG_METADATA_SENT','DOWNLOADING','DOWNLOADED','TG_MEDIA_UPLOADING')` and therefore **excludes `COMPLETE`**.
+  4. `executor.rs:922` `snapshot_for_tweet` delegates to the same `active_job_for_tweet`, so `transport.rs:284` `handle_query_status` answers `NOT_ARCHIVED` for an already-`COMPLETE` tweet; `extension/src/content-core.js:194-199` maps that to `idle` → label `保存`. That is exactly the `T4.1` symptom, and it means the bounded poller from `16818c37` polls correctly but receives `NOT_ARCHIVED`.
+  5. `transport.rs:533` `transport_reuses_existing_job_for_duplicate_archive_request` does not cover this: it replays the *same* `BrowserRequest` against `InMemoryJobPersistence` and only asserts the echoed `request_id`, never that a second submission maps onto the first job id.
+- Implementation map (entry points verified on disk):
+  - Action 1: `desktop/src-tauri/src/transport.rs` (`handle_archive_request`, `handle_query_status`), `desktop/src-tauri/src/executor.rs` (`ArchiveJobSubmissionAdapter::prepare*`, `create_or_reuse`, `snapshot_for_tweet`), `crates/xarchive-storage/src/database/jobs.rs` (add a terminal-inclusive latest-job-per-tweet lookup; keep `active_job_for_tweet` semantics for scheduling/recovery), `extension/src/content-core.js` (`archiveStatusToUiState`, `setArchiveButtonState` labels at `244-254`). Required regression: two submissions for one tweet with **different** timestamps reuse the `COMPLETE` job and never re-publish.
+  - Action 2: `extension/src/content-core.js:284` button `cssText` is currently `height:28px; padding:2px 9px; margin:0 4px 0 8px`. Target `24–26px`, keep `align-items:center`, balance left/right margin.
+  - Action 3: `desktop/src/pages/shared.jsx:14` `JobRow` (failed rows still use the neutral `archive` glyph and a raw `last_error_code：last_error_message` `<small>`), `desktop/src/pages/shared.jsx:12` `MetricCard`, `desktop/src/pages/dashboard-page.jsx`.
+  - Actions 4–6: `desktop/src/main.jsx:412-425` sidebar (`存储` L417, `记录导入` L418, `设置` L424), `desktop/src/pages/storage-page.jsx:13-17`, `desktop/src/pages/preview-accept-page.jsx:56`, `desktop/src/pages/settings-page.jsx:28` (`title="设置"`, eyebrow `XARCHIVE / SETTINGS`), `desktop/src/pages/download-config-page.jsx:27-39` (`#output-settings` 归档输出设置) and `:66-74` (`#download-settings`).
+  - Action 7: `crates/xarchive-workflow/src/writer_domain.rs:758` `temp_root` is inside `#[cfg(test)] mod tests` but is only consumed by `#[cfg(unix)]` tests, so it is dead code on Windows; gate it or allow it, then reseal with `node scripts/check-architecture.mjs --write-baseline` and confirm only those two rows change (no entry added or removed).
+- Do not regress already-merged shared contracts from `codex/windows-validation-7450451b` / `b2a41a45`: opt-in WDIO specs `transfer-switch-held-busy` / `transfer-switch-moved-focus`, `statusMessageClass`, `EmptyState`, static non-collapsible `SettingsSection` cards, `PathDisplay`, `--focus-ring` `#0067c0`, `--success` `#2e6f59`.
+- Preserve history: `540ce28..8eeb709` on `backup/windows-local-8eeb709` must not be rewritten; reconcile through Git only.
+
 ---
 
 ## Previous Cursor — 2026-11-27, Extension active-job polling on `dev`
