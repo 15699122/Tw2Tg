@@ -1,15 +1,20 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-11-30, Cross-platform Owner review of `4e051f3` & release-candidate readiness on `dev`)
+## Resume summary — authoritative cursor (2026-11-30, `v0.2.1` `RESTRICTED` release freeze & `dev` → `main` integration)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Cross-platform Owner (Linux review of `4e051f3` complete; awaiting release-candidate freeze / `v0.2.1` or `v0.2.1-preN` decision; `WINDOWS_BLOCKING`: none).
-- Branch: **`dev`**.
-- Source baseline: **`4e051f35c5abfa8ba3e155f397cdf11c3e315b89`** (`4e051f3`).
+- Owner: Cross-platform Owner (**`v0.2.1` release integration on `main`**; `WINDOWS_BLOCKING`: none).
+- Branch: **`dev` → `main` (fast-forward)**, tag **`v0.2.1`**.
+- Source baseline: **`b5afc0abda95c40b5deac2016b57f5569e06f0bb`** + release documentation commit (`v0.2.1.md`, `release-history.md`, `platform-handoff.md`).
+- Release authorization (`docs/release/release-policy.md` §6 `RESTRICTED`):
+  - Owner authorized `v0.2.1` GA release directly without re-running `T2.2` slow-cookie live mid-discovery kill.
+  - Release notes: [`docs/release/notes/v0.2.1.md`](../release/notes/v0.2.1.md); index: [`docs/release/release-history.md`](../release/release-history.md).
+  - Non-PASS / deferred items recorded explicitly: `T2.2` live mid-discovery kill (`NOT_RUN`), 2 pre-existing Windows host WinHTTP/PAC tests (`FAIL`), Authenticode signing (`NOT_RUN / BLOCKED`).
+  - All 18 GitHub Dependabot alerts on default branch are resolved on `dev` / `main` (`vite 7.3.7`, `undici 6.29.1` / `7.30.2`, `rustls 0.23.46`).
 - `CROSS_PLATFORM_REVIEW_REQUIRED` reconciliation:
   - Reviewed and accepted Windows-landed `@tauri-apps/plugin-dialog` `^2.8.4` (`package.json` / `package-lock.json`), `desktop/src-tauri/build.rs` `rerun-if-changed`, Windows-target `#[cfg_attr]`/`#[cfg]` Clippy cleanups, and `scripts/architecture-baseline.json` (`287` files, `0` findings); ran `cargo fmt --all` on `executor.rs`, `production.rs`, and `proxy.rs` and resealed `scripts/architecture-baseline.json`.
 - Linux verification results (all **PASS** after final edit):
