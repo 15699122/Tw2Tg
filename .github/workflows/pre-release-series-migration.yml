@@ -50,7 +50,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: Build migration plan from the frozen ledger
         shell: pwsh
