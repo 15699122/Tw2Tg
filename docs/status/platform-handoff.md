@@ -17,6 +17,9 @@
   2. **Fixed `v0.2.1` CI failure in `windows_native.rs`**:
      - [`crates/xarchive-workflow/tests/windows_native.rs`](../../crates/xarchive-workflow/tests/windows_native.rs#L501): replaced hardcoded `root.join("alias.lock")` with `xarchive_workflow::coordination::lock_file_path(&root, &scope)` so `junction_ancestors_and_leaf_lock_reparse_are_rejected` matches `LockScope::Job` hashed lock paths.
      - Resealed [`scripts/architecture-baseline.json`](../../scripts/architecture-baseline.json) (`287` files, `0` findings).
+  3. **CI toolchain & Python 3.14 / Node 24 LTS alignment**:
+     - Upgraded active GitHub Actions workflows (`architecture-check.yml`, `pre-release.yml`, `pre-release-series-migration.yml`, `windows-release-security.yml`, `windows-release.yml`, `windows-worker-artifact.yml`) to Node.js `24` LTS and Python `"3.14"`.
+     - Updated [`sidecar/pyproject.toml`](../../sidecar/pyproject.toml) `requires-python = ">=3.14"` and mypy `python_version = "3.14"` (Linux `.venv` verified on `Python 3.14.4`, `109 passed`; Windows host confirmed on `Python 3.14.10`).
 - Linux verification results (all **PASS** after final code edit):
   - `cargo fmt --all -- --check`: **PASS**.
   - `cargo clippy --workspace --all-targets --offline -- -D warnings`: **PASS**.
