@@ -1,40 +1,37 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-11-30, Cross-platform Owner batch on `dev`, `READY_FOR_WINDOWS`)
+## Resume summary — authoritative cursor (2026-11-30, Windows `8312ae1` E2E verification on `dev`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `WINDOWS_BLOCKING`: none).
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_REVIEW_REQUIRED`; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
-- Source baseline: **`a51f368bb64b10bb5e8eb31214e66e81c1915252`** (`a51f368`); handoff commit: current commit on `dev`.
-- Windows `a51f368` changes reviewed (`CROSS_PLATFORM_REVIEW_REQUIRED` reconciled):
-  - [`crates/xarchive-workflow/src/windows_filesystem.rs`](../../crates/xarchive-workflow/src/windows_filesystem.rs), [`crates/xarchive-native-host/src/windows_pipe.rs`](../../crates/xarchive-native-host/src/windows_pipe.rs), [`crates/xarchive-win-job-iocp/src/lib.rs`](../../crates/xarchive-win-job-iocp/src/lib.rs), and [`scripts/architecture-baseline.json`](../../scripts/architecture-baseline.json) reviewed and accepted.
-- Cross-platform batch implemented on `dev`:
-  1. **Telegram archive auto-send path normalization & error logging**: Normalized `final_directory` (`\` → `/`) via `normalize_archive_directory` in [`desktop/src-tauri/src/archive.rs`](../../desktop/src-tauri/src/archive.rs) and normalized `archive_directory` in `ArchiveSendIntent::from_archive_metadata` ([`desktop/src-tauri/src/telegram_send/intent_planning.rs`](../../desktop/src-tauri/src/telegram_send/intent_planning.rs)) before `safe_relative_path` (preserving `..` / `:` / root traversal rejection); replaced silent `.ok()` drops in `archive.rs` with `eprintln!` diagnostics; added backslash normalization & traversal rejection tests in [`desktop/src-tauri/src/telegram_send.rs`](../../desktop/src-tauri/src/telegram_send.rs).
-  2. **Fresh-DB `DownloaderSettingsForTransport::default()`**: Replaced `#[derive(Default)]` with explicit `impl Default` returning `"[]"` for `gallery_dl_json` and `aria2_json` in [`desktop/src-tauri/src/commands/settings.rs`](../../desktop/src-tauri/src/commands/settings.rs); added `read_downloader_settings_defaults_to_empty_arrays_on_fresh_database` regression test.
-  3. **X tweet detail-page Extension button alignment**: Added `align-self:center;flex-shrink:0;white-space:nowrap` with compact `margin:0 4px;height:24px;padding:0 7px` in [`extension/src/content-core.js`](../../extension/src/content-core.js) and updated [`extension/tests/content.test.js`](../../extension/tests/content.test.js).
-  4. **`plugin:dialog|confirm` ACL**: Added `"dialog:allow-confirm"` to [`desktop/src-tauri/capabilities/default.json`](../../desktop/src-tauri/capabilities/default.json) (`["core:default", "dialog:default", "dialog:allow-confirm"]`).
-  5. **Windows-target Clippy cleanup & baseline reseal**: Added `#[allow(clippy::result_large_err)]` on `spawn_windows_contained_owned` and `#[cfg(unix)]` on Unix-only test imports in [`crates/xarchive-download/src/supervisor.rs`](../../crates/xarchive-download/src/supervisor.rs); added `#[cfg_attr(not(unix), allow(dead_code))]` on `lock_aria2_secret_temp_dir_for_test` in [`crates/xarchive-download/src/lib.rs`](../../crates/xarchive-download/src/lib.rs); added `#[cfg_attr(not(unix), allow(unused_imports))]` on `sha2::Digest` in [`crates/xarchive-storage/src/tests/archive_recovery/mod.rs`](../../crates/xarchive-storage/src/tests/archive_recovery/mod.rs); added `#[cfg_attr(not(unix), allow(unused_variables))]` on `staging` in [`crates/xarchive-storage/src/file_store/tests/try_staging.rs`](../../crates/xarchive-storage/src/file_store/tests/try_staging.rs); resealed [`scripts/architecture-baseline.json`](../../scripts/architecture-baseline.json) (`287` files).
-- Linux verification results (all **PASS** after final code edit):
-  - `cargo fmt --all -- --check`: **PASS**.
-  - `cargo clippy --workspace --all-targets --offline -- -D warnings`: **PASS**.
-  - `cargo test --workspace --no-fail-fast --offline`: **PASS**.
-  - `npm --prefix extension test`: **PASS**.
-  - `npm --prefix desktop test`: **PASS** (`282 passed, 0 failed, 3 skipped`).
-  - `npm --prefix desktop run check`: **PASS** (`vite build` in `914ms`).
-  - `node scripts/docs-audit.mjs`: **PASS** (`0` dead links/unlinked/stale).
-  - `node scripts/check-architecture.mjs`: **PASS** (`287` files, `0` findings).
-  - `git diff --check`: **PASS**.
-- Windows Platform Owner remaining open items (not yet executed on Windows):
-  - **`cargo clippy --workspace --all-targets -- -D warnings`** on Windows target (re-verify `xarchive-download` & `xarchive-storage` are clean).
-  - **Telegram auto-send E2E**: Re-verify archiving a tweet automatically populates `telegram_archive_intents` / `telegram_outbox` and delivers to the target chat.
-  - **X tweet detail-page button layout**: Re-verify `align-self:center` / no `查看引用 >` wrap on X detail pages.
-  - **Fresh-DB account batch creation**: Re-verify `create_account_batch` on a fresh database without seeding `download.downloader_arguments`.
-  - **`T2.2`**: Live mid-discovery kill of a slow / cookie-authenticated account batch.
-  - **Authenticode**: Code signing (`Cert:\CurrentUser\My -CodeSigningCert` was `0` on host).
+- Source baseline: **`8312ae182e123dfbd740bd22d26dadb47b73f12f`** (`8312ae1`).
+- Windows release builds & unit checks at `8312ae1`:
+  - Standard Release `xarchive-desktop.exe`: **PASS**, SHA-256 `08C9229A1AD10D3BBD7C8F317B2BBF479379CF559027C7004169EE109CF54FE2`.
+  - Sidecar `xarchive-downloader.exe`: **PASS**, SHA-256 `1B6F6E1E194B4C925627763F040FB3048F317899A802FC1A86C31085E0F62A66`.
+  - `cargo clippy --workspace --all-targets -- -D warnings`: `xarchive-download` & `xarchive-storage` **PASS**; `xarchive-desktop` **FAIL** on Windows target (`system_proxy_resolver.rs`, `windows_transport.rs`, `windows_config_apply_e2e.rs`, plus shared `proxy.rs`, `executor.rs`, `batch.rs`, `production.rs`, `execution_spec.rs`, `writer_drain.rs`).
+  - `cargo test -p xarchive-workflow --lib` (`TW2TG_DESKTOP_KEEPER_EXE` set): **PASS 25/25**.
+  - `cargo test -p xarchive-sidecar-supervisor --lib` (`PYTHON=python`): **PASS 12/12**.
+  - `cargo test -p xarchive-desktop --lib transport` (`PYTHON=python`): **PASS 33/33**.
+  - `cargo test -p xarchive-desktop --lib batch::tests` (`PYTHON=python`): **PASS 10/10**.
+  - `cargo test -p xarchive-desktop --lib telegram_send`: **PASS**.
+  - `cargo test -p xarchive-desktop --lib commands::settings`: **PASS**.
+  - `python -m pytest sidecar/tests -q`: **PASS** (`83 passed, 26 skipped, 0 failed`).
+  - `npm --prefix extension test`: **PASS 59/59**; `npm --prefix desktop test`: **PASS 284/284** (1 skipped).
+- Live Windows verification (`target/live-e2e-9b50ebf` & `target/fresh-batch-8312ae1`):
+  - **Fresh-DB `create_account_batch`** (`target/fresh-batch-8312ae1`, `settings_meta = []`): **PASS** (`batch-1796006878188` created for `kairasii4sub`, `limit=3`, `discovery_state: COMPLETED`, no `gallery-dl arguments must be a JSON string array` error).
+  - **X tweet detail-page Extension button**: **PASS** (`1959924563405689320` on `@kairasii4sub` — `保存` aligns cleanly inline with `⬆️` without pushing `查看引用 >` down).
+  - **Telegram auto-send E2E**: **PASS** — `archive-1959924563405689320-2026-11-30T02:57:28Z` (`COMPLETE`) enqueued `telegram_archive_intents` (`Tweets/1959924563405689320`, `QUEUED`) and `telegram_outbox` (`id: 1`, `state: SENT`, `telegram_message_id: '53'`, `GzMM3Z1bwAAgAV8.jpg`, `744971` bytes, `image/jpeg`, `SHA256=b93bdf7e6160c2d42fe219de6f438d9c31a53d605f8efe8c41e9f4055d5a8727`), delivered to AyuGram `XATest` (`-1004324818730`) alongside `XArchive explicit connection test`.
+  - **Log note**: Runtime log still recorded one `Command plugin:dialog|confirm not allowed by ACL` (`1796007438580`) during `发送测试消息…`, although the test message still succeeded.
+  - **`T2.2` live mid-discovery kill** (slow/cookie target): **NOT_RUN** in this round (covered by `xarchive-workflow` `25/25`).
+  - **Authenticode**: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+- Cross-platform Owner next actions (`CROSS_PLATFORM_REVIEW_REQUIRED`):
+  1. Clean up remaining `cargo clippy --workspace --all-targets -- -D warnings` warnings in `xarchive-desktop` (`proxy.rs`, `executor.rs`, `batch.rs`, `production.rs`, `execution_spec.rs`, `writer_drain.rs`) alongside Windows-target cleanup (`system_proxy_resolver.rs`, `windows_transport.rs`, `windows_config_apply_e2e.rs`).
+  2. Investigate why `Command plugin:dialog|confirm not allowed by ACL` still logged once at `1796007438580` despite `"dialog:allow-confirm"` in `desktop/src-tauri/capabilities/default.json`.
 - `WINDOWS_BLOCKING`: **none**.
 
 ### Previous cursor (retained for context — 2026-11-30, Windows `9b50ebf` validation)

@@ -1,5 +1,21 @@
 # Windows Validation History
 
+## Windows E2E Re-verification at 8312ae1 (`READY_FOR_CROSS_PLATFORM`) — 2026-11-30
+
+At input revision `8312ae182e123dfbd740bd22d26dadb47b73f12f` (`8312ae1`) on `dev`:
+
+- **Builds & unit checks**:
+  - Standard Windows Release `xarchive-desktop.exe` (`npm --prefix desktop run build:tauri`): **PASS**, SHA-256 `08C9229A1AD10D3BBD7C8F317B2BBF479379CF559027C7004169EE109CF54FE2`.
+  - Sidecar `xarchive-downloader.exe`: **PASS**, SHA-256 `1B6F6E1E194B4C925627763F040FB3048F317899A802FC1A86C31085E0F62A66`.
+  - `cargo clippy --workspace --all-targets -- -D warnings`: `xarchive-download` & `xarchive-storage` **PASS**; `xarchive-desktop` **FAIL** (`system_proxy_resolver.rs`, `windows_transport.rs`, `windows_config_apply_e2e.rs`, `proxy.rs`, `executor.rs`, `batch.rs`, `production.rs`, `execution_spec.rs`, `writer_drain.rs`).
+  - `cargo test -p xarchive-workflow --lib` (`TW2TG_DESKTOP_KEEPER_EXE` set): **PASS 25/25**; `xarchive-sidecar-supervisor --lib`: **PASS 12/12**; `xarchive-desktop --lib transport`: **PASS 33/33**; `xarchive-desktop --lib batch::tests`: **PASS 10/10**; `xarchive-desktop --lib telegram_send`: **PASS**; `xarchive-desktop --lib commands::settings`: **PASS**.
+  - `python -m pytest sidecar/tests -q`: **PASS** (`83 passed, 26 skipped, 0 failed`); `npm --prefix extension test`: **PASS 59/59**; `npm --prefix desktop test`: **PASS 284/284** (1 skipped).
+- **Live Edge + X, Telegram E2E & Fresh-DB Account Batch**:
+  - **Fresh-DB `create_account_batch`** (`target/fresh-batch-8312ae1`, `settings_meta = []`): **PASS** (`batch-1796006878188` for `kairasii4sub`, `limit=3`, `discovery_state: COMPLETED`).
+  - **X tweet detail-page Extension button** (`1959924563405689320`): **PASS** (`保存` aligned inline with `⬆️`, no `查看引用 >` wrap).
+  - **Telegram auto-send E2E** (`target/live-e2e-9b50ebf`): **PASS** (`archive-1959924563405689320-2026-11-30T02:57:28Z` `COMPLETE` -> `telegram_archive_intents` `QUEUED` -> `telegram_outbox` `id: 1` `SENT`, `telegram_message_id: '53'`, `GzMM3Z1bwAAgAV8.jpg`, `744971` bytes, `image/jpeg`, `SHA256=b93bdf7e6160c2d42fe219de6f438d9c31a53d605f8efe8c41e9f4055d5a8727`, delivered to AyuGram `XATest` `-1004324818730`). Runtime log still recorded one `Command plugin:dialog|confirm not allowed by ACL` (`1796007438580`).
+  - **`T2.2` live mid-discovery kill** (slow/cookie target): **NOT_RUN** in this round; **Authenticode**: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
 ## Windows Re-verification, Telegram E2E & Account Batch at 9b50ebf (`CROSS_PLATFORM_CHANGE_REQUIRED`) — 2026-11-30
 
 At input revision `9b50ebf40ed72076eda6004baf479b3470a92ae1` (`9b50ebf`) on `dev` plus Windows clippy/fmt fixes (`crates/xarchive-workflow/src/windows_filesystem.rs`, `crates/xarchive-native-host/src/windows_pipe.rs`, `crates/xarchive-win-job-iocp/src/lib.rs`, resealed `scripts/architecture-baseline.json`):
