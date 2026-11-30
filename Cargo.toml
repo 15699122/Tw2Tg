@@ -15,7 +15,7 @@ members = [
 
 [workspace.package]
 edition = "2024"
-version = "0.2.2"
+version = "0.2.1"
 license = "MIT"
 
 [workspace.lints.rust]

@@ -64,7 +64,7 @@ jobs:
           if (-not (Test-Path $worker)) {
             throw "Expected worker artifact was not generated: $worker"
           }
-          $pythonRuntime = Join-Path (Split-Path $worker) "_internal\python312.dll"
+          $pythonRuntime = Join-Path (Split-Path $worker) "_internal\python314.dll"
           if (-not (Test-Path $pythonRuntime)) {
             throw "Expected PyInstaller runtime dependency was not generated: $pythonRuntime"
           }

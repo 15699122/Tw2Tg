@@ -153,7 +153,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Python runtime licence inclusion failed with exit code $LASTEXITCODE" }
           $worker = "sidecar\dist\xarchive-downloader\xarchive-downloader.exe"
           if (-not (Test-Path $worker)) { throw "Expected worker artifact was not generated: $worker" }
-          $runtime = Join-Path (Split-Path $worker) "_internal\python312.dll"
+          $runtime = Join-Path (Split-Path $worker) "_internal\python314.dll"
           if (-not (Test-Path $runtime)) { throw "Expected worker runtime was not generated: $runtime" }
           & $worker --help
           if ($LASTEXITCODE -ne 0) { throw "Worker smoke check failed with exit code $LASTEXITCODE" }
