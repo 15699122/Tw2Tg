@@ -1,32 +1,37 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-11-30, Windows `abb395a` fixes & dialog ACL verification on `dev`)
+## Resume summary — authoritative cursor (2026-11-30, Cross-platform Owner review of `4e051f3` & release-candidate readiness on `dev`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_REVIEW_REQUIRED`; `WINDOWS_BLOCKING`: none).
+- Owner: Cross-platform Owner (Linux review of `4e051f3` complete; awaiting release-candidate freeze / `v0.2.1` or `v0.2.1-preN` decision; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
-- Source baseline: **`abb395a58b1403dae14c2c62e24d83c5c601fea3`** (`abb395a`).
-- Fixes landed on `dev` (Windows Platform batch, `CROSS_PLATFORM_REVIEW_REQUIRED` for shared `desktop/package.json` / `package-lock.json` / `desktop/src-tauri/`):
-  1. **Aligned `@tauri-apps/plugin-dialog` JS (`2.2.1` → `^2.7.0` / `2.8.4`) with Rust `tauri-plugin-dialog` `2.7.3`**: Updated [`desktop/package.json`](../../desktop/package.json) and `package-lock.json` so `ask()` invokes `plugin:dialog|message` (matching `dialog:allow-ask` / `dialog:default`), and added `println!("cargo:rerun-if-changed={capabilities}");` in [`desktop/src-tauri/build.rs`](../../desktop/src-tauri/build.rs).
-  2. **Cleaned up remaining 9 Windows-target Clippy errors in `desktop/src-tauri/src/`**: Gated `ProxyBypass` in [`desktop/src-tauri/src/proxy.rs`](../../desktop/src-tauri/src/proxy.rs) with `#[cfg(any(not(windows), test))]`, and added `#[cfg_attr(not(unix), ...)]` on Unix-only test imports/helpers in [`desktop/src-tauri/src/executor.rs`](../../desktop/src-tauri/src/executor.rs), [`desktop/src-tauri/src/batch.rs`](../../desktop/src-tauri/src/batch.rs), [`desktop/src-tauri/src/production.rs`](../../desktop/src-tauri/src/production.rs), [`desktop/src-tauri/src/execution_spec.rs`](../../desktop/src-tauri/src/execution_spec.rs), and [`desktop/src-tauri/src/archive/completion_tests/writer_drain.rs`](../../desktop/src-tauri/src/archive/completion_tests/writer_drain.rs); resealed [`scripts/architecture-baseline.json`](../../scripts/architecture-baseline.json) (`287` files, `0` findings).
-- Windows release build & checks after final edit:
-  - `cargo clippy --workspace --all-targets -- -D warnings`: **PASS** (0 warnings, 0 errors across the entire workspace on Windows).
-  - Standard Release `xarchive-desktop.exe` (`npm --prefix desktop run build:tauri`): **PASS**, SHA-256 `D3110A129B0DFB829D711D05FC3A197339FB8897779DC03C5CF40C26DCAC37D0`.
-  - Sidecar `xarchive-downloader.exe`: SHA-256 `1B6F6E1E194B4C925627763F040FB3048F317899A802FC1A86C31085E0F62A66`.
-  - `npm --prefix desktop test`: **PASS** (`284 passed, 0 failed, 1 skipped`).
-  - `cargo test -p xarchive-desktop --lib`: **353 passed, 2 failed, 3 ignored** (the 2 failures are pre-existing host `system_proxy_resolver::tests::native_winhttp_distinguishes_direct_from_pac_failures` & `native_pac_failure_blocks_http_client_and_child_start`; 3 `windows_credentials::tests` ignored).
-  - `node scripts/docs-audit.mjs` & `node scripts/check-architecture.mjs`: **PASS**.
-- Live Windows verification (`target/live-e2e-9b50ebf`):
-  - **Native `plugin:dialog|ask` confirmation dialog & ACL check**: **PASS** — clicking `发送测试消息…` opened the native Windows Yes/No dialog (`XArchive`: `向已保存目标发送一条真实测试消息？未知结果不得自动重复。` with `是(Y)` / `否(N)`), clicking `否(N)` cancelled without sending, clicking `是(Y)` confirmed, and the runtime log had **zero** `Command plugin:dialog|ask` or `plugin:dialog|confirm` ACL errors.
-  - **`T2.2` live mid-discovery kill** (slow / cookie-authenticated account batch): **NOT_RUN** in this round (covered by `xarchive-workflow` `25/25`).
-  - **Authenticode**: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
-- Cross-platform Owner next actions (`CROSS_PLATFORM_REVIEW_REQUIRED`):
-  1. Review the Windows-landed `@tauri-apps/plugin-dialog` `^2.7.0` (`2.8.4`) alignment, `build.rs` `rerun-if-changed`, Windows-target `#[cfg_attr]` Clippy cleanups, and `scripts/architecture-baseline.json` reseal on Linux.
-- `WINDOWS_BLOCKING`: **none**.
+- Source baseline: **`4e051f35c5abfa8ba3e155f397cdf11c3e315b89`** (`4e051f3`).
+- `CROSS_PLATFORM_REVIEW_REQUIRED` reconciliation:
+  - Reviewed and accepted Windows-landed `@tauri-apps/plugin-dialog` `^2.8.4` (`package.json` / `package-lock.json`), `desktop/src-tauri/build.rs` `rerun-if-changed`, Windows-target `#[cfg_attr]`/`#[cfg]` Clippy cleanups, and `scripts/architecture-baseline.json` (`287` files, `0` findings); ran `cargo fmt --all` on `executor.rs`, `production.rs`, and `proxy.rs` and resealed `scripts/architecture-baseline.json`.
+- Linux verification results (all **PASS** after final edit):
+  - `cargo fmt --all -- --check`: **PASS**.
+  - `cargo clippy --workspace --all-targets --offline -- -D warnings`: **PASS**.
+  - `cargo test --workspace --no-fail-fast --offline`: **PASS**.
+  - `npm --prefix extension test`: **PASS**.
+  - `npm --prefix desktop test`: **PASS** (`282 passed, 0 failed, 3 skipped`).
+  - `npm --prefix desktop run check`: **PASS** (`vite build` in `919ms`).
+  - `node scripts/docs-audit.mjs`: **PASS**.
+  - `node scripts/check-architecture.mjs`: **PASS** (`287` files, `0` findings).
+  - `git diff --check`: **PASS**.
+- Security disposition (18 open GitHub Dependabot alerts reported on default branch):
+  - **All 18 alerts are already patched on `dev`**: `vite` (`7.3.7`, resolves #16–#20), `undici` (`6.29.1` under `@wdio/tauri-service`/`webdriver` and `7.30.2` at root, dev-only tooling not bundled into `xarchive-desktop.exe` or `extension/`, resolves #21, #23, #31–#37), and `rustls` (`0.23.46` in `Cargo.lock`, resolves #26–#29). Alerts remain open on GitHub solely because the default branch has not yet been fast-forwarded from `dev`.
+- Release-candidate admission status (per `docs/release/release-policy.md` & `release-checklist.md`):
+  - **Code/build/UI core gates**: **PASS** (Linux & Windows `cargo clippy --workspace --all-targets -- -D warnings` **PASS**, Windows Release `xarchive-desktop.exe` & `xarchive-downloader.exe` built and E2E verified for single-photo/multi-photo/single-video, fresh-DB account batch, X detail-page Extension button, Telegram auto-send, and native `plugin:dialog|ask`).
+  - **Remaining non-PASS items** (must be explicitly recorded in release notes or closed before `v0.2.1` GA):
+    1. `T2.2` live mid-discovery kill of a slow / cookie-authenticated account batch: **NOT_RUN** on Windows (covered by `xarchive-workflow` `25/25` on Windows & Linux).
+    2. Windows host `system_proxy_resolver::tests` (`native_winhttp_distinguishes_direct_from_pac_failures` & `native_pac_failure_blocks_http_client_and_child_start`): **FAIL** (2 pre-existing host WinHTTP/PAC environment failures).
+    3. Authenticode signing (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`): **NOT_RUN / BLOCKED** (no code-signing certificate on host).
+
+### Previous cursor (retained for context — 2026-11-30, Windows `abb395a` fixes & dialog ACL verification)
 
 ### Previous cursor (retained for context — 2026-11-30, Windows `8312ae1` E2E verification)
 

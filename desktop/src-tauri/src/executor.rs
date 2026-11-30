@@ -39,6 +39,11 @@ pub use xarchive_storage::BatchOutputSettings as OutputSettings;
 #[cfg_attr(not(unix), allow(unused_imports))]
 use xarchive_storage::{ArchiveService, FileStore};
 use xarchive_storage::{Database, JobSummary};
+#[cfg(test)]
+use xarchive_workflow::AttemptIdentity;
+#[cfg(test)]
+#[cfg_attr(not(unix), allow(unused_imports))]
+use xarchive_workflow::ExecutionReservation;
 use xarchive_workflow::coordination::Coordinator;
 #[cfg(unix)]
 use xarchive_workflow::coordination::unix::{LinuxCoordinator, LinuxGuard};
@@ -46,11 +51,6 @@ use xarchive_workflow::coordination::unix::{LinuxCoordinator, LinuxGuard};
 use xarchive_workflow::coordination::windows::{WindowsCoordinator, WindowsGuard};
 #[cfg(any(unix, windows))]
 use xarchive_workflow::coordination::{LockError, LockScope};
-#[cfg(test)]
-use xarchive_workflow::AttemptIdentity;
-#[cfg(test)]
-#[cfg_attr(not(unix), allow(unused_imports))]
-use xarchive_workflow::ExecutionReservation;
 
 #[cfg(any(target_os = "linux", windows))]
 mod containment;

@@ -13,10 +13,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use xarchive_download::Aria2Supervisor;
 #[cfg(test)]
-use xarchive_download::{MediaTransferPlan, TransferFailure, TransferFailureCode};
-#[cfg(test)]
 #[cfg_attr(not(unix), allow(unused_imports))]
 use xarchive_download::media_transfer_plan;
+#[cfg(test)]
+use xarchive_download::{MediaTransferPlan, TransferFailure, TransferFailureCode};
 #[cfg(test)]
 use xarchive_protocol::ExtractionMediaType;
 #[cfg(test)]

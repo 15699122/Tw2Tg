@@ -20,9 +20,7 @@ use std::time::Duration;
 
 #[cfg(any(not(windows), test))]
 use xarchive_core::ProxyBypass;
-use xarchive_core::{
-    ProxyCandidate, ProxyDecision, ProxyMode, ProxyResolution, ProxySource,
-};
+use xarchive_core::{ProxyCandidate, ProxyDecision, ProxyMode, ProxyResolution, ProxySource};
 
 /// Resolve a destination URL into a routing decision.
 ///
