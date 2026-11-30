@@ -595,7 +595,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Download verified assets from this run
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: release-publication-${{ github.run_id }}
           path: ${{ runner.temp }}/release-assets
@@ -662,13 +662,13 @@ jobs:
           ref: ${{ inputs.release_tag || github.ref }}
 
       - name: Download executable from this build run
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: XArchive-${{ env.RELEASE_TAG }}-wdio-input-${{ github.run_id }}
           path: ${{ runner.temp }}\wdio-input
 
       - name: Download build identity from this run
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: XArchive-${{ env.RELEASE_TAG }}-wdio-identity-${{ github.run_id }}
           path: ${{ runner.temp }}\wdio-identity
