@@ -138,6 +138,7 @@ pub struct MetadataExportFailureGuard {
 impl MetadataExportFailureGuard {
     /// Force the next serializations on this thread to fail until the guard is
     /// dropped.
+    #[cfg_attr(not(unix), allow(dead_code))]
     pub fn arm() -> Self {
         let previous = METADATA_EXPORT_FAILURE.with(|failure| failure.replace(true));
         Self { previous }

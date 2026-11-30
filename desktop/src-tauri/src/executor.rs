@@ -15,6 +15,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 #[cfg(test)]
+#[cfg_attr(not(unix), allow(unused_imports))]
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(test)]
@@ -29,6 +30,7 @@ use xarchive_core::ProxyMode;
 // The supervisor is named only by this module's regression tests, so it is
 // imported for the test build instead of the production import list.
 #[cfg(test)]
+#[cfg_attr(not(unix), allow(unused_imports))]
 use xarchive_sidecar_supervisor::SidecarSupervisor;
 #[cfg(test)]
 pub use xarchive_storage::BatchNamingMode as NamingMode;
@@ -45,7 +47,10 @@ use xarchive_workflow::coordination::windows::{WindowsCoordinator, WindowsGuard}
 #[cfg(any(unix, windows))]
 use xarchive_workflow::coordination::{LockError, LockScope};
 #[cfg(test)]
-use xarchive_workflow::{AttemptIdentity, ExecutionReservation};
+use xarchive_workflow::AttemptIdentity;
+#[cfg(test)]
+#[cfg_attr(not(unix), allow(unused_imports))]
+use xarchive_workflow::ExecutionReservation;
 
 #[cfg(any(target_os = "linux", windows))]
 mod containment;

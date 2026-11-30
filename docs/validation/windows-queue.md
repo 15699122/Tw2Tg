@@ -1,11 +1,12 @@
-## Current Windows queue — 2026-11-30 (`abb395a`)
+## Current Windows queue — 2026-11-30 (`abb395a` + Windows fixes)
 
 Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFORM`). Branch: `dev`. Input revision: `abb395a58b1403dae14c2c62e24d83c5c601fea3` (`abb395a`). Results are recorded in [Windows validation history](windows-validation-history.md).
 
-### Windows results at `abb395a`
-- Release builds: `xarchive-desktop.exe` (clean rebuild) SHA-256 `27A15DB55B10A8C225A12C1452831926AD08C1FDC44C444F8A7327EA1B6748C8`; `xarchive-downloader.exe` SHA-256 `1B6F6E1E194B4C925627763F040FB3048F317899A802FC1A86C31085E0F62A66`.
-- Unit/static checks: `npm --prefix desktop test` **PASS 284/284** (1 skipped); `cargo test -p xarchive-desktop --lib` **353 passed, 2 failed (pre-existing WinHTTP/PAC), 3 ignored**; `cargo clippy --workspace --all-targets -- -D warnings` **FAIL** (`proxy.rs:22` `ProxyBypass` + 8 `lib test` unused-import/dead-code items in `writer_drain.rs`, `batch.rs`, `executor.rs`, `production.rs`, `execution_spec.rs`; `system_proxy_resolver.rs` / `windows_transport.rs` / `windows_config_apply_e2e.rs` now **PASS**).
-- `plugin:dialog|ask` confirmation dialog (`target/live-e2e-9b50ebf`): **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)** — clicking `发送测试消息…` logged `Command plugin:dialog|ask not allowed by ACL` (`1796015671677`) because `@tauri-apps/plugin-dialog` JS `2.2.1` invokes `plugin:dialog|ask` while Rust `tauri-plugin-dialog` `2.7.3` `allow-ask` only grants `["message"]`.
+### Windows results at `abb395a` + fixes
+- Fixes landed (`CROSS_PLATFORM_REVIEW_REQUIRED`): `@tauri-apps/plugin-dialog` `2.2.1` → `^2.7.0` (`2.8.4`), `desktop/src-tauri/build.rs` `rerun-if-changed`, Windows-target Clippy cleanups (`proxy.rs`, `executor.rs`, `batch.rs`, `production.rs`, `execution_spec.rs`, `writer_drain.rs`), resealed `scripts/architecture-baseline.json` (`287 files, 0 findings`).
+- Release builds: `xarchive-desktop.exe` **PASS** SHA-256 `D3110A129B0DFB829D711D05FC3A197339FB8897779DC03C5CF40C26DCAC37D0`; `xarchive-downloader.exe` SHA-256 `1B6F6E1E194B4C925627763F040FB3048F317899A802FC1A86C31085E0F62A66`.
+- Unit/static checks: `cargo clippy --workspace --all-targets -- -D warnings` **PASS** (0 warnings, 0 errors); `npm --prefix desktop test` **PASS 284/284** (1 skipped); `cargo test -p xarchive-desktop --lib` **353 passed, 2 failed (pre-existing WinHTTP/PAC), 3 ignored**.
+- Native `plugin:dialog|ask` confirmation dialog (`target/live-e2e-9b50ebf`): **PASS** — `发送测试消息…` opened native Windows Yes/No dialog (`是(Y)` / `否(N)`), `否(N)` cancelled cleanly, `是(Y)` confirmed, **0** ACL errors in runtime log.
 - `T2.2` live mid-discovery kill (slow/cookie target): **NOT_RUN** in this round; Authenticode signing (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`): **NOT_RUN / BLOCKED**.
 
 ## Prior Windows batch — 2026-11-26

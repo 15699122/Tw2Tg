@@ -32,6 +32,7 @@ use std::thread;
 #[cfg(test)]
 use std::time::Duration;
 #[cfg(test)]
+#[cfg_attr(not(unix), allow(unused_imports))]
 use xarchive_core::JobState;
 #[cfg(test)]
 #[cfg_attr(not(unix), allow(unused_imports))]

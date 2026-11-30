@@ -1,30 +1,31 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-11-30, Windows `abb395a` validation & `plugin:dialog|ask` ACL root-cause on `dev`)
+## Resume summary — authoritative cursor (2026-11-30, Windows `abb395a` fixes & dialog ACL verification on `dev`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_CHANGE_REQUIRED` + `CROSS_PLATFORM_REVIEW_REQUIRED`; `WINDOWS_BLOCKING`: none).
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_REVIEW_REQUIRED`; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
 - Source baseline: **`abb395a58b1403dae14c2c62e24d83c5c601fea3`** (`abb395a`).
-- Windows release build & unit checks at `abb395a`:
-  - Standard Release `xarchive-desktop.exe` (clean rebuild after `cargo clean -p xarchive-desktop --release`): **PASS**, SHA-256 `27A15DB55B10A8C225A12C1452831926AD08C1FDC44C444F8A7327EA1B6748C8`.
+- Fixes landed on `dev` (Windows Platform batch, `CROSS_PLATFORM_REVIEW_REQUIRED` for shared `desktop/package.json` / `package-lock.json` / `desktop/src-tauri/`):
+  1. **Aligned `@tauri-apps/plugin-dialog` JS (`2.2.1` → `^2.7.0` / `2.8.4`) with Rust `tauri-plugin-dialog` `2.7.3`**: Updated [`desktop/package.json`](../../desktop/package.json) and `package-lock.json` so `ask()` invokes `plugin:dialog|message` (matching `dialog:allow-ask` / `dialog:default`), and added `println!("cargo:rerun-if-changed={capabilities}");` in [`desktop/src-tauri/build.rs`](../../desktop/src-tauri/build.rs).
+  2. **Cleaned up remaining 9 Windows-target Clippy errors in `desktop/src-tauri/src/`**: Gated `ProxyBypass` in [`desktop/src-tauri/src/proxy.rs`](../../desktop/src-tauri/src/proxy.rs) with `#[cfg(any(not(windows), test))]`, and added `#[cfg_attr(not(unix), ...)]` on Unix-only test imports/helpers in [`desktop/src-tauri/src/executor.rs`](../../desktop/src-tauri/src/executor.rs), [`desktop/src-tauri/src/batch.rs`](../../desktop/src-tauri/src/batch.rs), [`desktop/src-tauri/src/production.rs`](../../desktop/src-tauri/src/production.rs), [`desktop/src-tauri/src/execution_spec.rs`](../../desktop/src-tauri/src/execution_spec.rs), and [`desktop/src-tauri/src/archive/completion_tests/writer_drain.rs`](../../desktop/src-tauri/src/archive/completion_tests/writer_drain.rs); resealed [`scripts/architecture-baseline.json`](../../scripts/architecture-baseline.json) (`287` files, `0` findings).
+- Windows release build & checks after final edit:
+  - `cargo clippy --workspace --all-targets -- -D warnings`: **PASS** (0 warnings, 0 errors across the entire workspace on Windows).
+  - Standard Release `xarchive-desktop.exe` (`npm --prefix desktop run build:tauri`): **PASS**, SHA-256 `D3110A129B0DFB829D711D05FC3A197339FB8897779DC03C5CF40C26DCAC37D0`.
   - Sidecar `xarchive-downloader.exe`: SHA-256 `1B6F6E1E194B4C925627763F040FB3048F317899A802FC1A86C31085E0F62A66`.
   - `npm --prefix desktop test`: **PASS** (`284 passed, 0 failed, 1 skipped`).
   - `cargo test -p xarchive-desktop --lib`: **353 passed, 2 failed, 3 ignored** (the 2 failures are pre-existing host `system_proxy_resolver::tests::native_winhttp_distinguishes_direct_from_pac_failures` & `native_pac_failure_blocks_http_client_and_child_start`; 3 `windows_credentials::tests` ignored).
-  - `cargo clippy --workspace --all-targets -- -D warnings`: `system_proxy_resolver.rs`, `windows_transport.rs`, `windows_config_apply_e2e.rs`, and `EnvironmentProxyResolver` are now **PASS**; remaining Windows-target errors are 1 `lib` error (`desktop/src-tauri/src/proxy.rs:22` unused `ProxyBypass`) and 8 `lib test` errors (`archive/completion_tests/writer_drain.rs:1` `use super::*;`, `batch.rs:35` `JobState`, `executor.rs:18,32,48`, `production.rs:12,16`, `execution_spec.rs:141` `arm()`).
-- Live Windows verification (`target/live-e2e-9b50ebf` with clean-rebuilt `abb395a` `xarchive-desktop.exe`):
-  - **`plugin:dialog|ask` confirmation dialog & ACL check**: **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)**. Clicking `发送测试消息…` did not open a native Yes/No dialog and logged `Command plugin:dialog|ask not allowed by ACL` (`1796015671677`).
-    - **Root cause verified in `target/release/build/xarchive-desktop-*/out/acl-manifests.json` & `node_modules/@tauri-apps/plugin-dialog/package.json`**: JS `@tauri-apps/plugin-dialog` is **`2.2.1`** (which invokes `plugin:dialog|ask` and `plugin:dialog|confirm`), whereas Rust `tauri-plugin-dialog` is **`2.7.3`** (where `allow-ask` and `allow-confirm` are deprecated aliases whose `commands.allow` is only `["message"]`, so `ask` and `confirm` are never granted by ACL). Also note `desktop/src-tauri/build.rs` does not emit `cargo:rerun-if-changed` for `capabilities/default.json` during incremental builds.
+  - `node scripts/docs-audit.mjs` & `node scripts/check-architecture.mjs`: **PASS**.
+- Live Windows verification (`target/live-e2e-9b50ebf`):
+  - **Native `plugin:dialog|ask` confirmation dialog & ACL check**: **PASS** — clicking `发送测试消息…` opened the native Windows Yes/No dialog (`XArchive`: `向已保存目标发送一条真实测试消息？未知结果不得自动重复。` with `是(Y)` / `否(N)`), clicking `否(N)` cancelled without sending, clicking `是(Y)` confirmed, and the runtime log had **zero** `Command plugin:dialog|ask` or `plugin:dialog|confirm` ACL errors.
   - **`T2.2` live mid-discovery kill** (slow / cookie-authenticated account batch): **NOT_RUN** in this round (covered by `xarchive-workflow` `25/25`).
   - **Authenticode**: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
-- Cross-platform Owner next actions (`CROSS_PLATFORM_CHANGE_REQUIRED` / `CROSS_PLATFORM_REVIEW_REQUIRED`):
-  1. Align `@tauri-apps/plugin-dialog` JS package version (`2.2.1` → `^2.7.x` matching `tauri-plugin-dialog` `2.7.3`, or replace `ask()` with `message()`/`confirm()` matching the Rust plugin's `message` command / an in-app modal), and consider adding `println!("cargo:rerun-if-changed=capabilities/default.json")` in `desktop/src-tauri/build.rs`.
-  2. Clean up remaining Windows-target Clippy errors in `desktop/src-tauri/src/` (`proxy.rs:22` `ProxyBypass`, `writer_drain.rs:1`, `batch.rs:35`, `executor.rs:18,32,48`, `production.rs:12,16`, `execution_spec.rs:141`) (`CROSS_PLATFORM_REVIEW_REQUIRED`).
-  3. Hand back `READY_FOR_WINDOWS` for `plugin:dialog|ask` confirmation dialog E2E and slow/cookie `T2.2`.
+- Cross-platform Owner next actions (`CROSS_PLATFORM_REVIEW_REQUIRED`):
+  1. Review the Windows-landed `@tauri-apps/plugin-dialog` `^2.7.0` (`2.8.4`) alignment, `build.rs` `rerun-if-changed`, Windows-target `#[cfg_attr]` Clippy cleanups, and `scripts/architecture-baseline.json` reseal on Linux.
 - `WINDOWS_BLOCKING`: **none**.
 
 ### Previous cursor (retained for context — 2026-11-30, Windows `8312ae1` E2E verification)

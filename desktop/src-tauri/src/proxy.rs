@@ -18,8 +18,10 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Duration;
 
+#[cfg(any(not(windows), test))]
+use xarchive_core::ProxyBypass;
 use xarchive_core::{
-    ProxyBypass, ProxyCandidate, ProxyDecision, ProxyMode, ProxyResolution, ProxySource,
+    ProxyCandidate, ProxyDecision, ProxyMode, ProxyResolution, ProxySource,
 };
 
 /// Resolve a destination URL into a routing decision.
