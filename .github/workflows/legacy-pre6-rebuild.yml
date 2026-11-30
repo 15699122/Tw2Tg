@@ -165,7 +165,7 @@ jobs:
           $assets | ForEach-Object { "$($_.sha256)  $($_.name)" } | Set-Content (Join-Path $out "SHA256SUMS-$tag.txt")
           Get-ChildItem $out -File | ForEach-Object { Write-Host "$($_.Name): $($_.Length) bytes" }
       - name: Upload isolated build evidence (not a release)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: legacy-pre6-source-build-${{ github.run_id }}
           path: |
