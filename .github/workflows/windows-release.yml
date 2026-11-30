@@ -227,7 +227,7 @@ jobs:
           Write-Host "artifact=XArchive-$env:RELEASE_TAG-windows-x64.exe commit=$commit sha256=$hash"
 
       - name: Upload executable for independent WDIO verification
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: XArchive-${{ env.RELEASE_TAG }}-wdio-input-${{ github.run_id }}
           path: ${{ steps.collect.outputs.asset }}
@@ -245,7 +245,7 @@ jobs:
           } | ConvertTo-Json | Out-File (Join-Path $env:GITHUB_WORKSPACE "wdio-asset-identity.json") -Encoding utf8
 
       - name: Upload WDIO asset identity
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: XArchive-${{ env.RELEASE_TAG }}-wdio-identity-${{ github.run_id }}
           path: wdio-asset-identity.json
@@ -468,7 +468,7 @@ jobs:
           "sha256sums=$sumsPath" >> $env:GITHUB_OUTPUT
 
       - name: Upload executable artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: XArchive-${{ env.RELEASE_TAG }}-windows-x64
           path: ${{ steps.collect.outputs.asset }}
@@ -476,7 +476,7 @@ jobs:
           retention-days: 30
 
       - name: Upload 7z artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: XArchive-${{ env.RELEASE_TAG }}-windows-x64-7z
           path: ${{ steps.archive.outputs.archive }}
@@ -484,7 +484,7 @@ jobs:
           retention-days: 30
 
       - name: Upload repository dependency artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: XArchive-${{ env.RELEASE_TAG }}-windows-x64-repository-dependencies
           path: ${{ steps.repository_dependencies.outputs.archive }}
@@ -492,7 +492,7 @@ jobs:
           retention-days: 30
 
       - name: Upload full bundle artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: XArchive-${{ env.RELEASE_TAG }}-windows-x64-full
           path: ${{ steps.full_bundle.outputs.archive }}
@@ -500,7 +500,7 @@ jobs:
           retention-days: 30
 
       - name: Upload Extension 7z artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: XArchive-${{ env.RELEASE_TAG }}-extension
           path: ${{ steps.extension_package.outputs.archive }}
@@ -508,7 +508,7 @@ jobs:
           retention-days: 30
 
       - name: Upload release manifest artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: XArchive-${{ env.RELEASE_TAG }}-release-metadata
           path: |
@@ -570,7 +570,7 @@ jobs:
           }
 
       - name: Upload verified assets for isolated publication
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-publication-${{ github.run_id }}
           if-no-files-found: error
@@ -951,7 +951,7 @@ jobs:
       - name: Upload independent WDIO diagnostics
         id: diagnostics_upload
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: XArchive-${{ env.RELEASE_TAG }}-wdio-diagnostics-${{ github.run_id }}
           path: ${{ runner.temp }}\xarchive-release-readiness
