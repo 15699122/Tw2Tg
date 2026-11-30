@@ -698,8 +698,8 @@
     },
     "desktop/src-tauri/src/batch.rs": {
       "category": "rust-desktop",
-      "lines": 1048,
-      "sha256": "777b2109d29b3697b52c87ecf58984295273a5b9515491c46016842335bfb93e"
+      "lines": 1049,
+      "sha256": "3906cf1c2915756d491326d256b5dc48ab2afb130c98c6c706f4b61ea82e5c03"
     },
     "desktop/src-tauri/src/batch/discovery.rs": {
       "category": "rust-desktop",
@@ -848,13 +848,13 @@
     },
     "desktop/src-tauri/src/execution_spec.rs": {
       "category": "rust-desktop",
-      "lines": 390,
-      "sha256": "ea11922e75344a59c5cf134799ddd019085b2e1ea27216f1e2c842e8ab7d1914"
+      "lines": 392,
+      "sha256": "58a86fd4f9657258445467cce3fd52120d6f1c7e3e3cbfd23e508b500e295c75"
     },
     "desktop/src-tauri/src/executor.rs": {
       "category": "rust-desktop",
-      "lines": 994,
-      "sha256": "f7e2e2634d93c4c6554585a58039d0c446dd19d31987a32a9ba43f90960fa7c4"
+      "lines": 995,
+      "sha256": "174d0cb00bddcf2cb22829e43d30218d7d074fbbf5db69b1ac78ee5908e2ef1e"
     },
     "desktop/src-tauri/src/executor/containment.rs": {
       "category": "rust-desktop",
@@ -939,7 +939,7 @@
     "desktop/src-tauri/src/executor/tests/windows_config_apply_e2e.rs": {
       "category": "rust-desktop",
       "lines": 199,
-      "sha256": "ab55e8872422fe1bfe6e87e6eedf05c5aa5fbf2d7526e27d81dc21073bb16015"
+      "sha256": "c01964152cd655abcc3005080ec5d218c24ff04f5def145782e8f216359a5a2f"
     },
     "desktop/src-tauri/src/executor/tests/windows_containment_e2e.rs": {
       "category": "rust-desktop",
@@ -983,8 +983,8 @@
     },
     "desktop/src-tauri/src/production.rs": {
       "category": "rust-desktop",
-      "lines": 626,
-      "sha256": "fe8b1b3cf6b8d4635647654fcac46f0a28ab6c64536c6aafcfcb8405755e2e24"
+      "lines": 627,
+      "sha256": "68d3af31ab77405313d43d5feddfa1d2a4987498f528dc708da441c09166e85c"
     },
     "desktop/src-tauri/src/production/discovery.rs": {
       "category": "rust-desktop",
@@ -1018,8 +1018,8 @@
     },
     "desktop/src-tauri/src/proxy.rs": {
       "category": "rust-desktop",
-      "lines": 825,
-      "sha256": "ddf0c5ebc76e0ddb533fc8b302f0a6bdec03acf41bf293a6edf9354de302230b"
+      "lines": 831,
+      "sha256": "e36b742e1b419036d41654d000f45ee4af88c1f6623c23baa73972e072eb710a"
     },
     "desktop/src-tauri/src/proxy/tests/client_cache.rs": {
       "category": "rust-desktop",
@@ -1068,8 +1068,8 @@
     },
     "desktop/src-tauri/src/system_proxy_resolver.rs": {
       "category": "rust-desktop",
-      "lines": 569,
-      "sha256": "35ff308f2c5d2d2b7d1b00400049b0d5384b9233324d99f941603d9767491e62"
+      "lines": 570,
+      "sha256": "bf390edf4a3999ee5c066c2d3886f05276cf0bdb81d1382e5962ffab5d81ef1e"
     },
     "desktop/src-tauri/src/telegram_control.rs": {
       "category": "rust-desktop",
@@ -1158,8 +1158,8 @@
     },
     "desktop/src-tauri/src/windows_transport.rs": {
       "category": "rust-desktop",
-      "lines": 1197,
-      "sha256": "9fd0ad4d28d4d61bf0a8d5888e0a20e40f20c9e9222ed6abf8d8853f15574471"
+      "lines": 1198,
+      "sha256": "594505d3c3a03769f6fab934bbf236be0fd7dc20b892afb88ac451725b64ca38"
     },
     "desktop/src/bootstrap.js": {
       "category": "frontend-source",
@@ -1193,13 +1193,13 @@
     },
     "desktop/src/components/telegram-job-state.jsx": {
       "category": "frontend-source",
-      "lines": 47,
-      "sha256": "b8f6fa4b2c5c6a6c947db46b0c56501bc6432c55e805c91ebedf1ff8ee75da4c"
+      "lines": 48,
+      "sha256": "42db956a6ae528c768d9de69626c594069eab5f403809960d8fc0609ba3bb677"
     },
     "desktop/src/components/telegram-settings.jsx": {
       "category": "frontend-source",
-      "lines": 87,
-      "sha256": "f286f98ab67da95121a165a2e4581bfe62786c115b029c80eac4578c6941b1df"
+      "lines": 88,
+      "sha256": "b1d48c85f91031e21386675127861f63f2721ad98c4798ac997a49bc70f431c7"
     },
     "desktop/src/components/ui/badge.jsx": {
       "category": "frontend-source",

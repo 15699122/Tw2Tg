@@ -1,6 +1,7 @@
 import { Toggle } from "./ui/toggle.jsx";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { ask } from "@tauri-apps/plugin-dialog";
 import { Button } from "./ui/button";
 import SettingsSection from "./settings-section.jsx";
 import { telegramSettingsInput } from "../lib/telegram-state.js";
@@ -55,7 +56,7 @@ export default function TelegramSettings({ expanded, onToggle }) {
           <div className="settings-field"><label htmlFor="telegram-upload-mode">媒体模式</label><select id="telegram-upload-mode" value={settings.upload_mode} onChange={(e) => field("upload_mode", e.target.value)}><option value="display">客户端展示（不承诺原文件一致）</option><option value="original_file">原文件文档</option></select></div>
           <div className="settings-field"><label htmlFor="telegram-connect-timeout">连接超时（秒）</label><input id="telegram-connect-timeout" type="number" min="1" max="3600" value={settings.connect_timeout_seconds} onChange={(e) => field("connect_timeout_seconds", Number(e.target.value))} /></div>
           <div className="settings-field"><label htmlFor="telegram-upload-timeout">上传处理超时（秒）</label><input id="telegram-upload-timeout" type="number" min="1" max="3600" value={settings.upload_processing_timeout_seconds} onChange={(e) => field("upload_processing_timeout_seconds", Number(e.target.value))} /></div>
-          <div className="telegram-form-actions"><Button onClick={() => action("save_telegram_settings", { settings: telegramSettingsInput(settings) })}>保存设置</Button><Button variant="outline" onClick={() => { if (window.confirm("显式迁移端点：发送将持久化暂停。Cloud 源执行 logOut；Local 源先删除 webhook 再 close（启动前十分钟可能被拒绝）。失败或未知结果需人工核对，不会自动重试。继续？")) action("migrate_telegram_endpoint", { settings: telegramSettingsInput(settings), confirmed: true }); }}>确认并迁移端点…</Button></div>
+          <div className="telegram-form-actions"><Button onClick={() => action("save_telegram_settings", { settings: telegramSettingsInput(settings) })}>保存设置</Button><Button variant="outline" onClick={async () => { if (await ask("显式迁移端点：发送将持久化暂停。Cloud 源执行 logOut；Local 源先删除 webhook 再 close（启动前十分钟可能被拒绝）。失败或未知结果需人工核对，不会自动重试。继续？")) action("migrate_telegram_endpoint", { settings: telegramSettingsInput(settings), confirmed: true }); }}>确认并迁移端点…</Button></div>
         </div>
         {settings.migration_pending && <p role="status" className="settings-message settings-message-error">迁移未完成，发送保持暂停；核对服务状态后再明确确认，不要盲目重试。</p>}
       </fieldset>}
@@ -66,7 +67,7 @@ export default function TelegramSettings({ expanded, onToggle }) {
           <div className="button-row">
             <Button variant="outline" disabled={busy || !projection?.settings.bot_token_present} onClick={() => action("inspect_telegram_connection", { operation: "auth", confirmed: false })}>检查认证</Button>
             <Button variant="outline" disabled={busy || !projection?.settings.bot_token_present} onClick={() => action("inspect_telegram_connection", { operation: "target", confirmed: false })}>检查目标</Button>
-            <Button variant="outline" disabled={busy || !projection?.settings.bot_token_present} onClick={() => { if (window.confirm("向已保存目标发送一条真实测试消息？未知结果不得自动重复。")) action("inspect_telegram_connection", { operation: "message", confirmed: true }); }}>发送测试消息…</Button>
+            <Button variant="outline" disabled={busy || !projection?.settings.bot_token_present} onClick={async () => { if (await ask("向已保存目标发送一条真实测试消息？未知结果不得自动重复。")) action("inspect_telegram_connection", { operation: "message", confirmed: true }); }}>发送测试消息…</Button>
             <Button disabled={busy || !token || !projection?.provider_available} onClick={() => action("replace_telegram_credential", { token })}>验证并替换凭据</Button>
             <Button variant="destructive" disabled={busy || !projection?.provider_available} onClick={() => action("delete_telegram_credential")}>删除凭据</Button>
           </div>

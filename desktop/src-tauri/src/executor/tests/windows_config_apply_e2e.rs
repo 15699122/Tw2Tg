@@ -33,7 +33,7 @@ fn windows_config_apply_cancel_and_timeout_against_real_contained_writer_reopen_
     std::fs::create_dir_all(&staging_root).unwrap();
     std::fs::create_dir_all(&locks_dir).unwrap();
 
-    let mut database = Database::open(&database_path).unwrap();
+    let database = Database::open(&database_path).unwrap();
     let tweet = database
         .insert_tweet(
             "12201",

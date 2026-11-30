@@ -123,11 +123,13 @@ impl Default for MetadataOutputSettings {
 // compiled out of production builds.
 #[cfg(test)]
 thread_local! {
+    #[cfg_attr(not(unix), allow(dead_code))]
     static METADATA_EXPORT_FAILURE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Test-only guard. Restores the previous value on drop, including on panic.
 #[cfg(test)]
+#[cfg_attr(not(unix), allow(dead_code))]
 pub struct MetadataExportFailureGuard {
     previous: bool,
 }

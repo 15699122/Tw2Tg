@@ -190,6 +190,7 @@ impl Drop for DesktopTransportServer {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn handle_pipe_connection(
     service: &ArchiveApplicationService,
     database_path: &Path,

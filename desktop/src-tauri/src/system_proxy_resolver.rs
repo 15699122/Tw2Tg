@@ -88,7 +88,7 @@ fn pac_state_name(state: PacSourceState) -> String {
         PacSourceState::Available => "available".to_owned(),
         PacSourceState::ErrorDiscovery => "error-discovery".to_owned(),
         PacSourceState::ErrorDownload => "error-download".to_owned(),
-        other => return format!("{other:?}").to_ascii_lowercase(),
+        other => format!("{other:?}").to_ascii_lowercase(),
     }
 }
 
@@ -225,6 +225,7 @@ fn evaluate_policy(
 pub(crate) struct SystemProxyResolver;
 
 impl SystemProxyResolver {
+    #[allow(clippy::new_ret_no_self)]
     pub(crate) fn new() -> Box<dyn ProxyResolver> {
         Box::new(Self)
     }

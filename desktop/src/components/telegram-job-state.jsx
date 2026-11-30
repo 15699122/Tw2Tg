@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { ask } from "@tauri-apps/plugin-dialog";
 import { telegramActions } from "../lib/telegram-state.js";
 
 export default function TelegramJobState({ tweetId }) {
@@ -23,7 +24,7 @@ export default function TelegramJobState({ tweetId }) {
     finally { setBusy(false); }
   }
   async function review(row) {
-    if (!window.confirm("已人工核对目标消息，仍决定重发？可能产生重复消息。")) return;
+    if (!(await ask("已人工核对目标消息，仍决定重发？可能产生重复消息。"))) return;
     setBusy(true);
     try {
       const current = await invoke("get_telegram_settings");

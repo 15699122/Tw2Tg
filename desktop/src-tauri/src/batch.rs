@@ -34,6 +34,7 @@ use std::time::Duration;
 #[cfg(test)]
 use xarchive_core::JobState;
 #[cfg(test)]
+#[cfg_attr(not(unix), allow(unused_imports))]
 use xarchive_sidecar_supervisor::SidecarSupervisor;
 #[cfg(test)]
 use xarchive_storage::{Database, FileStore};

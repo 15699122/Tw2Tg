@@ -42,7 +42,8 @@ test("endpoint migration requires explicit confirmation and surfaces the paused 
   const settings = readFileSync(new URL("../src/components/telegram-settings.jsx", import.meta.url), "utf8");
   assert.match(settings, /migrate_telegram_endpoint/);
   assert.match(settings, /confirmed: true/);
-  assert.match(settings, /window\.confirm/);
+  assert.match(settings, /await ask\(/);
+  assert.doesNotMatch(settings, /window\.confirm/);
   assert.match(settings, /migration_pending/);
   // The pause is owned by the backend; the form must not offer a silent switch.
   assert.doesNotMatch(settings, /onClick=\{\(\) => action\("save_telegram_settings"[^}]*endpoint_mode/);

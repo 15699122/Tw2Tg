@@ -34,6 +34,7 @@ use xarchive_sidecar_supervisor::SidecarSupervisor;
 pub use xarchive_storage::BatchNamingMode as NamingMode;
 pub use xarchive_storage::BatchOutputSettings as OutputSettings;
 #[cfg(test)]
+#[cfg_attr(not(unix), allow(unused_imports))]
 use xarchive_storage::{ArchiveService, FileStore};
 use xarchive_storage::{Database, JobSummary};
 use xarchive_workflow::coordination::Coordinator;

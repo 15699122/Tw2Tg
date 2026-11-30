@@ -108,8 +108,10 @@ pub(crate) const SIDECAR_PROXY_PROBE_URL: &str = "https://x.com/";
 /// HTTP and HTTPS variables, but it cannot know about a registry, a PAC URL, or
 /// WPAD. Windows uses the official OS resolver instead; see
 /// `system_proxy_resolver.rs`.
+#[cfg(any(not(windows), test))]
 pub(crate) struct EnvironmentProxyResolver;
 
+#[cfg(any(not(windows), test))]
 impl EnvironmentProxyResolver {
     /// The candidate for one URL, or `None` when the environment asks for a
     /// direct connection to it.
@@ -137,6 +139,7 @@ impl EnvironmentProxyResolver {
     }
 }
 
+#[cfg(any(not(windows), test))]
 impl ProxyResolver for EnvironmentProxyResolver {
     fn resolve(&self, url: &str) -> ProxyDecision {
         match self.candidate_for(url) {
@@ -213,6 +216,7 @@ fn into_resolution(decision: ProxyDecision) -> ProxyResolution {
 const TRANSPORT_SUPPORTS_SOCKS: bool = true;
 
 /// The first non-empty value among the given environment names.
+#[cfg(any(not(windows), test))]
 fn first_env(names: &[&str]) -> Option<String> {
     names.iter().find_map(|name| {
         std::env::var(name)
@@ -226,6 +230,7 @@ fn first_env(names: &[&str]) -> Option<String> {
 ///
 /// The resolver runs for every outbound request, so this stays small and only
 /// extracts what routing needs.
+#[cfg(any(not(windows), test))]
 fn split_destination(url: &str) -> Option<(String, String, u16)> {
     let (scheme, rest) = url.split_once("://")?;
     let scheme = scheme.trim().to_ascii_lowercase();
@@ -250,6 +255,7 @@ fn split_destination(url: &str) -> Option<(String, String, u16)> {
 }
 
 /// Give a bare `host:port` a scheme so reqwest and the child processes agree.
+#[cfg(any(not(windows), test))]
 fn with_default_scheme(value: &str) -> String {
     let trimmed = value.trim();
     if trimmed.contains("://") {

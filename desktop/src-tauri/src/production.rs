@@ -38,6 +38,7 @@ mod transfer;
 #[allow(unused_imports)]
 pub(crate) use discovery::{DiscoveryOutcome, DiscoveryRequest, execute_v2_discovery};
 #[cfg(test)]
+#[cfg_attr(not(unix), allow(unused_imports))]
 use result_mapping::execute_gallery_dl_archive;
 #[allow(unused_imports)]
 use result_mapping::media_type_name;
