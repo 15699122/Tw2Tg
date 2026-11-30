@@ -498,13 +498,12 @@ fn junction_ancestors_and_leaf_lock_reparse_are_rejected() {
     assert!(WindowsCoordinator::new(&alias).is_err());
     assert!(WorkspaceGuard::try_enter(&alias).is_err());
     let coordinator = WindowsCoordinator::new(&root).unwrap();
-    fs::rename(&alias, root.join("alias.lock")).unwrap();
-    assert!(matches!(
-        coordinator.acquire(&LockScope::Job("alias".into())),
-        Err(LockError::Io)
-    ));
+    let scope = LockScope::Job("alias".into());
+    let lock_path = xarchive_workflow::coordination::lock_file_path(&root, &scope).unwrap();
+    fs::rename(&alias, &lock_path).unwrap();
+    assert!(matches!(coordinator.acquire(&scope), Err(LockError::Io)));
     drop(coordinator);
-    fs::remove_dir(root.join("alias.lock")).unwrap();
+    fs::remove_dir(&lock_path).unwrap();
     fs::remove_dir_all(root).unwrap();
 }
 

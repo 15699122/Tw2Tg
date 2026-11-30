@@ -138,7 +138,7 @@ test("release asset integrity gates upload, while independent WDIO consumes this
   assert.match(validate, /needs\.build-windows\.result == 'success'/);
   assert.match(validate, /Set diagnostic directory/);
   assert.doesNotMatch(validate.split(/^    steps:/m)[0], /runner\.temp/);
-  assert.match(validate, /actions\/download-artifact@v4/);
+  assert.match(validate, /actions\/download-artifact@v8/);
   assert.match(validate, /wdio-input-\$\{\{ github\.run_id \}\}/);
   assert.match(validate, /identity\.source_sha -ne \$source/);
   assert.match(validate, /Downloaded executable SHA-256 mismatch/);

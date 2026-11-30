@@ -1,20 +1,36 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-11-30, `v0.2.1` `RESTRICTED` release freeze & `dev` → `main` integration)
+## Resume summary — authoritative cursor (2026-11-30, PR triage/merges & `windows_native.rs` fix on `dev`, `READY_FOR_WINDOWS`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Cross-platform Owner (**`v0.2.1` release integration on `main`**; `WINDOWS_BLOCKING`: none).
-- Branch: **`dev` → `main` (fast-forward)**, tag **`v0.2.1`**.
-- Source baseline: **`b5afc0abda95c40b5deac2016b57f5569e06f0bb`** + release documentation commit (`v0.2.1.md`, `release-history.md`, `platform-handoff.md`).
-- Release authorization (`docs/release/release-policy.md` §6 `RESTRICTED`):
-  - Owner authorized `v0.2.1` GA release directly without re-running `T2.2` slow-cookie live mid-discovery kill.
-  - Release notes: [`docs/release/notes/v0.2.1.md`](../release/notes/v0.2.1.md); index: [`docs/release/release-history.md`](../release/release-history.md).
-  - Non-PASS / deferred items recorded explicitly: `T2.2` live mid-discovery kill (`NOT_RUN`), 2 pre-existing Windows host WinHTTP/PAC tests (`FAIL`), Authenticode signing (`NOT_RUN / BLOCKED`).
-  - All 18 GitHub Dependabot alerts on default branch are resolved on `dev` / `main` (`vite 7.3.7`, `undici 6.29.1` / `7.30.2`, `rustls 0.23.46`).
+- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `WINDOWS_BLOCKING`: none; `v0.2.1` release deferred until remaining PR `#31` and Windows check close).
+- Branch: **`dev`**.
+- Source baseline: **`3336a990`** → current commit on `dev`.
+- Cross-platform batch implemented on `dev`:
+  1. **Dependency & workflow PR triage / merges**:
+     - Merged & locally verified (`npm ci`, `extension test`, `desktop test`, `desktop run check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --no-fail-fast`): **#22** (`npm-patch-minor`), **#27** (`cargo-patch-minor`), **#23 + #26** (`vite 8.4.0` + `@vitejs/plugin-react 6.3.0`), **#28** (`getrandom 0.4.3`), **#29** (`tungstenite 0.30.0`), **#30** (`nix 0.32.0`), and **#17–#21** (GitHub Actions v7/v8, preserving SHA pinning in `windows-release.yml`; updated `desktop/test/ui-wiring.test.mjs:141` to `actions/download-artifact@v8`).
+     - Closed as redundant/incompatible: **#14**, **#15**, **#16** (already in `dev`/`main`), and **#24 + #25** (WDIO 10.2.0 `EBADENGINE` + driver duplication alongside `@wdio/tauri-service@1.5.1`).
+  2. **Fixed `v0.2.1` CI failure in `windows_native.rs`**:
+     - [`crates/xarchive-workflow/tests/windows_native.rs`](../../crates/xarchive-workflow/tests/windows_native.rs#L501): replaced hardcoded `root.join("alias.lock")` with `xarchive_workflow::coordination::lock_file_path(&root, &scope)` so `junction_ancestors_and_leaf_lock_reparse_are_rejected` matches `LockScope::Job` hashed lock paths.
+     - Resealed [`scripts/architecture-baseline.json`](../../scripts/architecture-baseline.json) (`287` files, `0` findings).
+- Linux verification results (all **PASS** after final code edit):
+  - `cargo fmt --all -- --check`: **PASS**.
+  - `cargo clippy --workspace --all-targets --offline -- -D warnings`: **PASS**.
+  - `cargo test --workspace --no-fail-fast --offline`: **PASS** (note: `attempt_staging_resolution_requires_matching_identity_and_isolates_attempts` passed standalone and in full re-run after an initial parallel timestamp collision).
+  - `npm --prefix extension test`: **PASS**.
+  - `npm --prefix desktop test`: **PASS** (`282 passed, 0 failed, 3 skipped`).
+  - `npm --prefix desktop run check`: **PASS** (`vite v8.4.0` in `276ms`).
+  - `node scripts/docs-audit.mjs` & `node scripts/check-architecture.mjs`: **PASS**.
+  - `git diff --check`: **PASS**.
+- Windows Platform Owner remaining open items:
+  - Verify `cargo test -p xarchive-workflow --test windows_native` passes with the `lock_file_path` fix.
+  - Test PR **#31** (`winreg 0.55.0 -> 0.56.0`) on Windows (`cargo clippy --workspace --all-targets -- -D warnings` + `cargo test -p xarchive-desktop --lib windows_transport`) and merge/close **#31** on `dev`, then hand back for final release (`v0.2.2` / `v0.2.1` follow-up).
+
+### Previous cursor (retained for context — 2026-11-30, `v0.2.1` `RESTRICTED` release freeze)
 - `CROSS_PLATFORM_REVIEW_REQUIRED` reconciliation:
   - Reviewed and accepted Windows-landed `@tauri-apps/plugin-dialog` `^2.8.4` (`package.json` / `package-lock.json`), `desktop/src-tauri/build.rs` `rerun-if-changed`, Windows-target `#[cfg_attr]`/`#[cfg]` Clippy cleanups, and `scripts/architecture-baseline.json` (`287` files, `0` findings); ran `cargo fmt --all` on `executor.rs`, `production.rs`, and `proxy.rs` and resealed `scripts/architecture-baseline.json`.
 - Linux verification results (all **PASS** after final edit):
