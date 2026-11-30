@@ -63,6 +63,54 @@ impl BoundedPipe {
     }
 }
 
+impl Read for BoundedPipe {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        if buffer.is_empty() {
+            return Ok(0);
+        }
+        loop {
+            self.check()?;
+            match self.stream.read(buffer) {
+                // PIPE_NOWAIT may report a zero-byte read before the peer
+                // supplies data. One framed exchange waits for its deadline;
+                // it must not interpret this as a complete empty request.
+                Ok(0) => std::thread::sleep(Duration::from_millis(5)),
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(5))
+                }
+                result => return result,
+            }
+        }
+    }
+}
+impl Write for BoundedPipe {
+    fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
+        if buffer.is_empty() {
+            return Ok(0);
+        }
+        loop {
+            self.check()?;
+            match self.stream.write(&buffer[..buffer.len().min(4096)]) {
+                Ok(0) => std::thread::sleep(Duration::from_millis(5)),
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(5))
+                }
+                result => return result,
+            }
+        }
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.check()
+    }
+}
+impl Drop for BoundedPipe {
+    fn drop(&mut self) {
+        // Deadline/shutdown is allowed to discard unread bytes; do not spawn
+        // interprocess's unbounded limbo flush for a stalled peer.
+        self.stream.assume_flushed();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -116,53 +164,5 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(1));
         drop(pipe);
         drop(client);
-    }
-}
-
-impl Read for BoundedPipe {
-    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        if buffer.is_empty() {
-            return Ok(0);
-        }
-        loop {
-            self.check()?;
-            match self.stream.read(buffer) {
-                // PIPE_NOWAIT may report a zero-byte read before the peer
-                // supplies data. One framed exchange waits for its deadline;
-                // it must not interpret this as a complete empty request.
-                Ok(0) => std::thread::sleep(Duration::from_millis(5)),
-                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                    std::thread::sleep(Duration::from_millis(5))
-                }
-                result => return result,
-            }
-        }
-    }
-}
-impl Write for BoundedPipe {
-    fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
-        if buffer.is_empty() {
-            return Ok(0);
-        }
-        loop {
-            self.check()?;
-            match self.stream.write(&buffer[..buffer.len().min(4096)]) {
-                Ok(0) => std::thread::sleep(Duration::from_millis(5)),
-                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                    std::thread::sleep(Duration::from_millis(5))
-                }
-                result => return result,
-            }
-        }
-    }
-    fn flush(&mut self) -> io::Result<()> {
-        self.check()
-    }
-}
-impl Drop for BoundedPipe {
-    fn drop(&mut self) {
-        // Deadline/shutdown is allowed to discard unread bytes; do not spawn
-        // interprocess's unbounded limbo flush for a stalled peer.
-        self.stream.assume_flushed();
     }
 }

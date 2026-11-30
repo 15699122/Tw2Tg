@@ -1,5 +1,26 @@
 # Windows Validation History
 
+## Windows Re-verification, Telegram E2E & Account Batch at 9b50ebf (`CROSS_PLATFORM_CHANGE_REQUIRED`) — 2026-11-30
+
+At input revision `9b50ebf40ed72076eda6004baf479b3470a92ae1` (`9b50ebf`) on `dev` plus Windows clippy/fmt fixes (`crates/xarchive-workflow/src/windows_filesystem.rs`, `crates/xarchive-native-host/src/windows_pipe.rs`, `crates/xarchive-win-job-iocp/src/lib.rs`, resealed `scripts/architecture-baseline.json`):
+
+- **Builds & unit checks**:
+  - Standard Windows Release `xarchive-desktop.exe`: **PASS**, SHA-256 `0f96dd0ca2e44a9537c2ddd5ad4584e4a7678a6eda2882444bd0e969ce0eb6a6`.
+  - Sidecar `xarchive-downloader.exe`: **PASS**, SHA-256 `1b6f6e1e194b4c925627763f040fb3048f317899a802fc1a86c31085e0f62a66`.
+  - `cargo test -p xarchive-workflow --lib` (`TW2TG_DESKTOP_KEEPER_EXE` set): **PASS 25/25**.
+  - `cargo test -p xarchive-sidecar-supervisor --lib` (`PYTHON=python`): **PASS 12/12**.
+  - `cargo test -p xarchive-desktop --lib transport` (`PYTHON=python`): **PASS 33/33**.
+  - `cargo test -p xarchive-desktop --lib batch::tests` (`PYTHON=python`): **PASS 10/10**.
+  - `python -m pytest sidecar/tests -q`: **PASS** (`83 passed, 26 skipped, 0 failed`).
+  - `npm --prefix extension test`: **PASS 59/59**; `npm --prefix desktop test`: **PASS 284/284** (1 skipped).
+  - `node scripts/check-architecture.mjs`: **PASS** (`287` files, `0` findings).
+  - `cargo clippy --workspace --all-targets -- -D warnings`: **FAIL** on shared `crates/xarchive-download` (`supervisor.rs`, `lib.rs`) & `crates/xarchive-storage` (`archive_recovery/mod.rs`, `try_staging.rs`); Windows crates all **PASS**.
+- **Live Edge + X, Telegram E2E & Account Batch (`target/live-e2e-9b50ebf`)**:
+  - **`T4.1` Live Edge + X & Desktop UI**: **PASS** for `2126718363523318254` (`COMPLETE` in 6s, refresh shows `● 已归档`), single-video `2124843923462074816` (`COMPLETE` in 5s, `ENZIvtAwaXITPfpP.mp4`, `31140` bytes, `video/mp4`, `SHA256=bdc0cfa69b696980a5174cfdc89d3c59936be921934a90b0fa6812680b41858e`), and Desktop UI (`工作台`, `下载配置`, `应用设置`); **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)** for Extension button alignment on X detail pages (`查看引用 >` pushed down, missing `align-self: center`).
+  - **Telegram E2E**: **PASS** for Credential Manager, `检查认证`, `检查目标`, `发送测试消息…` (AyuGram `-1004324818730`), and `Sender 运行中`; **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)** for auto-send on archive (`archive.rs` passes Windows `Tweets\<id>` to `intent_planning.rs` `safe_relative_path` which rejects `\`; `telegram_archive_intents` / `telegram_outbox` stayed empty for `2126875744165056762` and `2126941518670025148`).
+  - **Account Batch (`kairasii4sub`) & `T2.2`**: Fresh-DB `create_account_batch` **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)** (`DownloaderSettingsForTransport::default()` produces `""` instead of `"[]"`). After seeding `settings_meta`, `batch-1796003373860` (`kairasii4sub`, `limit: 3`) and `batch-1796003455453` (`SuzunamiRei`) ran discovery cleanly; abrupt kill of `xarchive-desktop.exe` left `0` child processes and recovered cleanly on restart.
+  - **Authenticode**: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
 ## Windows Phase 1–3 & Live Edge + Real X E2E at d2a252cd (`CROSS_PLATFORM_CHANGE_REQUIRED`) — 2026-11-29
 
 At input revision `d2a252cd72f7a8b6b1dce2b06f98da13d3b79f82` (`d2a252cd`, baseline `a51988c7a5ead86e531842452324630e947e7388`) on `dev` plus Windows-owned `AnonymousProcessJob` build fix (`crates/xarchive-win-job-iocp/Cargo.toml`, `crates/xarchive-win-job-iocp/src/lib.rs`, `crates/xarchive-workflow/src/windows_containment.rs`):

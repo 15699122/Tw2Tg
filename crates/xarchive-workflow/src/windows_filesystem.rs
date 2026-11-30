@@ -49,10 +49,10 @@ impl PinnedPath {
             if matches!(part, Component::ParentDir | Component::CurDir) {
                 return Err(io::Error::other("non-normal Windows path"));
             }
-            if let Component::Normal(name) = part {
-                if name.to_string_lossy().contains(':') {
-                    return Err(io::Error::other("alternate data stream path rejected"));
-                }
+            if let Component::Normal(name) = part
+                && name.to_string_lossy().contains(':')
+            {
+                return Err(io::Error::other("alternate data stream path rejected"));
             }
             current.push(part.as_os_str());
             if matches!(part, Component::Prefix(_)) {

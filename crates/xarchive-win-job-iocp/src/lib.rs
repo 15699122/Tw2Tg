@@ -19,9 +19,7 @@ use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, JOBOBJECT_ASSOCIATE_COMPLETION_PORT,
     JobObjectAssociateCompletionPortInformation, SetInformationJobObject,
 };
-use windows_sys::Win32::System::Threading::{
-    OpenProcess, PROCESS_SET_QUOTA, PROCESS_TERMINATE,
-};
+use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_SET_QUOTA, PROCESS_TERMINATE};
 
 const JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO: u32 = 4;
 

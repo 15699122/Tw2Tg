@@ -1,36 +1,48 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-11-29, Cross-platform Owner batch on `dev`, `READY_FOR_WINDOWS`)
+## Resume summary — authoritative cursor (2026-11-30, Windows `9b50ebf` validation, Telegram E2E & account-batch findings on `dev`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `WINDOWS_BLOCKING`: none).
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_CHANGE_REQUIRED` + `CROSS_PLATFORM_REVIEW_REQUIRED`; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
-- Source baseline: **`dc85bc43`** (`origin/dev` @ **`0dec938b`**); handoff commit: current commit on `dev`.
-- Cross-platform batch implemented on `dev`:
-  1. **Duplicate-archive & `COMPLETE` status reuse**: Added `reusable_archive_job_for_tweet` (active states + `COMPLETE`, prioritizing `COMPLETE`) and `latest_job_for_tweet` in [`crates/xarchive-storage/src/database/jobs.rs`](../../crates/xarchive-storage/src/database/jobs.rs) without relaxing `active_job_for_tweet`; updated `StorageJobPersistence::create_or_reuse` and `snapshot_for_tweet` in [`desktop/src-tauri/src/executor.rs`](../../desktop/src-tauri/src/executor.rs) and `InMemoryJobPersistence::create_or_reuse` in [`desktop/src-tauri/src/executor/traits.rs`](../../desktop/src-tauri/src/executor/traits.rs); added 2 regressions in [`desktop/src-tauri/src/transport.rs`](../../desktop/src-tauri/src/transport.rs) (`transport_reuses_complete_job_across_distinct_timestamps_without_republishing`, `transport_query_status_returns_complete_for_finished_tweet`).
-  2. **Extension button polish**: Updated [`extension/src/content-core.js`](../../extension/src/content-core.js) button height to `25px` (`padding: 0 8px`, `margin: 0 6px`, `align-items: center`).
-  3. **Desktop Dashboard polish**: Updated [`desktop/src/pages/shared.jsx`](../../desktop/src/pages/shared.jsx) (`JobRow` adds `job-row-failed`, `failed` mark + `alert` icon, `title` on `.job-error`) and [`desktop/src/style.css`](../../desktop/src/style.css) (`.metric-red strong` softened `--danger`, `.job-type-mark.failed`, single-line ellipsized monospace `.job-error`).
-  4. **Desktop navigation & settings reorganization**: Removed top-level `存储` and `记录导入` from [`desktop/src/main.jsx`](../../desktop/src/main.jsx); moved `下载位置设置` (`#download-location-settings`, `14px` top spacing) into [`desktop/src/pages/download-config-page.jsx`](../../desktop/src/pages/download-config-page.jsx); renamed `设置` → `应用设置` and embedded `归档输出设置` (`#output-settings`) and `记录导入` (`#record-import-settings`, `RecordImportPanels` from [`desktop/src/pages/preview-accept-page.jsx`](../../desktop/src/pages/preview-accept-page.jsx)) in [`desktop/src/pages/settings-page.jsx`](../../desktop/src/pages/settings-page.jsx); updated [`desktop/test/ui-wiring.test.mjs`](../../desktop/test/ui-wiring.test.mjs), [`desktop/test/settings-render.test.mjs`](../../desktop/test/settings-render.test.mjs), and [`desktop/test/record-import.test.mjs`](../../desktop/test/record-import.test.mjs).
-  5. **Windows `dead_code` & architecture baseline**: Gated `temp_root` with `#[cfg(unix)]` in [`crates/xarchive-workflow/src/writer_domain.rs`](../../crates/xarchive-workflow/src/writer_domain.rs) and resealed [`scripts/architecture-baseline.json`](../../scripts/architecture-baseline.json) (`287` files, including Windows deltas `xarchive-win-job-iocp/src/lib.rs` `129 -> 159` and `windows_containment.rs` `1451 -> 1445`).
-- Linux verification results (all **PASS** after final edit):
-  - `cargo fmt -p xarchive-desktop -p xarchive-storage -p xarchive-workflow -- --check`: **PASS** (note: `crates/xarchive-win-job-iocp/src/lib.rs:19` remains untouched as Windows-owned).
-  - `cargo clippy --workspace --all-targets --offline -- -D warnings`: **PASS**.
-  - `cargo test --workspace --no-fail-fast --offline`: **PASS** (including 29 `xarchive-desktop --lib transport` tests).
+- Source baseline: **`9b50ebf40ed72076eda6004baf479b3470a92ae1`** (`9b50ebf`).
+- Windows-owned fixes landed on `dev`:
+  - [`crates/xarchive-workflow/src/windows_filesystem.rs`](../../crates/xarchive-workflow/src/windows_filesystem.rs): collapsed nested `if let Component::Normal(name)` (`clippy::collapsible_if`).
+  - [`crates/xarchive-native-host/src/windows_pipe.rs`](../../crates/xarchive-native-host/src/windows_pipe.rs): moved `#[cfg(test)] mod tests` after `impl Drop for BoundedPipe` (`clippy::items_after_test_module`).
+  - [`crates/xarchive-win-job-iocp/src/lib.rs`](../../crates/xarchive-win-job-iocp/src/lib.rs) & [`scripts/architecture-baseline.json`](../../scripts/architecture-baseline.json): ran `cargo fmt` (`159 -> 157` lines) and resealed baseline (`287` files, `0` findings; `CROSS_PLATFORM_REVIEW_REQUIRED`).
+- Windows release builds & unit checks at `9b50ebf` + Windows clippy/fmt fixes:
+  - Standard Release `xarchive-desktop.exe`: **PASS**, SHA-256 `0f96dd0ca2e44a9537c2ddd5ad4584e4a7678a6eda2882444bd0e969ce0eb6a6`.
+  - Sidecar `xarchive-downloader.exe`: **PASS**, SHA-256 `1b6f6e1e194b4c925627763f040fb3048f317899a802fc1a86c31085e0f62a66`.
+  - `cargo test -p xarchive-workflow --lib` (`TW2TG_DESKTOP_KEEPER_EXE` set): **PASS 25/25**.
+  - `cargo test -p xarchive-sidecar-supervisor --lib` (`PYTHON=python`): **PASS 12/12**.
+  - `cargo test -p xarchive-desktop --lib transport` (`PYTHON=python`): **PASS 33/33**.
+  - `cargo test -p xarchive-desktop --lib batch::tests` (`PYTHON=python`): **PASS 10/10**.
+  - `python -m pytest sidecar/tests -q`: **PASS** (`83 passed, 26 skipped, 0 failed`).
   - `npm --prefix extension test`: **PASS** (`59 passed, 0 failed`).
-  - `npm --prefix desktop test`: **PASS** (`282 passed, 0 failed, 3 skipped`).
-  - `npm --prefix desktop run check`: **PASS** (`vite build` in `1.73s`).
-  - `node scripts/docs-audit.mjs`: **PASS** (`0` dead links/unlinked/stale).
+  - `npm --prefix desktop test`: **PASS** (`284 passed, 0 failed, 1 skipped`).
   - `node scripts/check-architecture.mjs`: **PASS** (`287` files, `0` findings).
-  - `git diff --check`: **PASS**.
-- Windows Platform Owner remaining open items (not yet executed on Windows):
-  - **`T2.2`**: Abrupt kill during `spawn_account_batch`.
-  - **`T4.1` live re-verification**: Single-video tweet `2124843923462074816`, post-`COMPLETE` `已归档` button / duplicate-submit reuse on Windows, and visual verification of the Extension button + Desktop Dashboard/Settings/Download Config layout.
-  - **Telegram E2E**: Credential Manager + real Telegram send E2E.
-  - **Authenticode**: Code signing (`Cert:\CurrentUser\My -CodeSigningCert` was `0` on host).
+  - `cargo clippy --workspace --all-targets -- -D warnings`: **FAIL** on shared crates (`crates/xarchive-download/src/supervisor.rs` `result_large_err` / unused test imports, `crates/xarchive-download/src/lib.rs:57` `dead_code`, `crates/xarchive-storage/src/tests/archive_recovery/mod.rs:16` unused import, `crates/xarchive-storage/src/file_store/tests/try_staging.rs:220` unused variable); Windows crates (`xarchive-win-job-iocp`, `xarchive-native-host`, `xarchive-workflow`) all **PASS**.
+- Live Windows validation (`target/live-e2e-9b50ebf`):
+  - **`T4.1` Live Edge + X & Desktop UI**:
+    - **PASS**: Multi-photo `2126718363523318254` (`COMPLETE` in 6s, `HYOekombkAAR45a.jpg` + `HYOenN0akAAp18_.jpg`, `image/jpeg`; page refresh shows `● 已归档` `#2e6f59`); single-video `2124843923462074816` (`COMPLETE` in 5s, `ENZIvtAwaXITPfpP.mp4`, `31140` bytes, `video/mp4`, `SHA256=bdc0cfa69b696980a5174cfdc89d3c59936be921934a90b0fa6812680b41858e`); Desktop UI (`工作台`, `下载配置`, `应用设置`, sidebar reorganization, `14px` spacing) verified.
+    - **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)**: Extension button in [`extension/src/content-core.js`](../../extension/src/content-core.js) (`L284`) still misaligns vertically with `⬆️` and pushes `查看引用 >` onto a second line on X tweet detail pages (needs `align-self: center` / action-bar flex alignment fix).
+  - **Telegram E2E**:
+    - **PASS**: Windows Credential Manager (`验证并替换凭据`), `检查认证`, `检查目标`, `发送测试消息…` (real message received in AyuGram test group `-1004324818730`), and `Sender 运行中`.
+    - **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)**: Auto-send on archive never enqueues on Windows (`telegram_archive_intents` & `telegram_outbox` stayed empty after `2126875744165056762` and `2126941518670025148` reached `COMPLETE`) because [`desktop/src-tauri/src/archive.rs`](../../desktop/src-tauri/src/archive.rs) (`L129`, `L264`) passes `PathBuf::from("Tweets").join(tweet_id)` (`Tweets\<id>` with Windows `\`) to `ArchiveSendIntent::from_archive_metadata`, and [`desktop/src-tauri/src/telegram_send/intent_planning.rs`](../../desktop/src-tauri/src/telegram_send/intent_planning.rs) (`L174`) `safe_relative_path` rejects `\` (`contains(['\\', ':'])`) while `archive.rs:269` `.ok()` silently drops `telegram_intent = None`. Also observed `Command plugin:dialog|confirm not allowed by ACL` in runtime logs.
+  - **Account Batch (`https://x.com/kairasii4sub`) & `T2.2`**:
+    - **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)**: On a fresh database without `download.downloader_arguments` in `settings_meta`, `create_account_batch` fails with `gallery-dl arguments must be a JSON string array` because `DownloaderSettingsForTransport` in [`desktop/src-tauri/src/commands/settings.rs`](../../desktop/src-tauri/src/commands/settings.rs) (`L111-118`) uses `#[derive(Default)]` (producing `""` instead of `"[]"`).
+    - After seeding `download.downloader_arguments` in `settings_meta`, `batch-1796003373860` (`kairasii4sub`, `limit: 3`) spawned `xarchive-downloader.exe` (PID `4756`) + `gallery-dl.exe` (PIDs `13704`, `37904`) and finished discovery (`COMPLETED`, `0` candidates without browser cookies); `batch-1796003455453` (`SuzunamiRei`) also completed discovery. Abrupt kill of `xarchive-desktop.exe` (PID `41000`) left `0` `xarchive-downloader.exe`/`gallery-dl.exe` processes and restarted cleanly (`startup recovery completed`), though `SuzunamiRei` discovery had finished before `Stop-Process` ran (mid-discovery live kill of a slow/cookie-authenticated batch remains open for final `T2.2` sign-off alongside `xarchive-workflow` `25/25`).
+  - **Authenticode**: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+- Cross-platform Owner next actions (`CROSS_PLATFORM_CHANGE_REQUIRED` / `CROSS_PLATFORM_REVIEW_REQUIRED`):
+  1. Fix Windows `archive_directory` backslash rejection in `archive.rs` / `telegram_send/intent_planning.rs` (normalize `Tweets/<tweet_id>` with `/` or accept platform separator safely without weakening traversal checks, and log/surface intent-prepare failures instead of `.ok()` silent drop).
+  2. Fix `DownloaderSettingsForTransport::default()` in `desktop/src-tauri/src/commands/settings.rs` so `gallery_dl_json` and `aria2_json` default to `"[]"` instead of `""` on fresh databases.
+  3. Fix `extension/src/content-core.js` tweet action-bar alignment (`align-self: center` / avoiding pushing `查看引用 >` onto a second line on X tweet detail pages).
+  4. Check `plugin:dialog|confirm` ACL in `desktop/src-tauri/capabilities/default.json` (or remove unused `plugin:dialog` confirm calls if `window.confirm` is intended).
+  5. Clean up Windows-target `cargo clippy --workspace --all-targets -- -D warnings` errors in `crates/xarchive-download` and `crates/xarchive-storage` (`CROSS_PLATFORM_REVIEW_REQUIRED`), review resealed `scripts/architecture-baseline.json`, and hand back `READY_FOR_WINDOWS` for Telegram auto-send E2E, Extension button layout re-check, and live mid-discovery `T2.2`.
 - `WINDOWS_BLOCKING`: **none**.
 
 ### Previous cursor (retained for context — 2026-11-29, Windows `d2a252cd` / `a51988c7`)
