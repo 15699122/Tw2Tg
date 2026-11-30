@@ -1,5 +1,18 @@
 # Windows Validation History
 
+## Windows Re-verification at abb395a (`CROSS_PLATFORM_CHANGE_REQUIRED`) — 2026-11-30
+
+At input revision `abb395a58b1403dae14c2c62e24d83c5c601fea3` (`abb395a`) on `dev`:
+
+- **Builds & unit checks**:
+  - Standard Windows Release `xarchive-desktop.exe` (`cargo clean -p xarchive-desktop --release` + `npm --prefix desktop run build:tauri`): **PASS**, SHA-256 `27A15DB55B10A8C225A12C1452831926AD08C1FDC44C444F8A7327EA1B6748C8`.
+  - Sidecar `xarchive-downloader.exe`: SHA-256 `1B6F6E1E194B4C925627763F040FB3048F317899A802FC1A86C31085E0F62A66`.
+  - `npm --prefix desktop test`: **PASS 284/284** (1 skipped); `cargo test -p xarchive-desktop --lib`: **353 passed, 2 failed (pre-existing WinHTTP/PAC), 3 ignored**.
+  - `cargo clippy --workspace --all-targets -- -D warnings`: `system_proxy_resolver.rs`, `windows_transport.rs`, `windows_config_apply_e2e.rs` **PASS**; remaining Windows-target errors in `proxy.rs:22` (`ProxyBypass`), `writer_drain.rs:1`, `batch.rs:35`, `executor.rs:18,32,48`, `production.rs:12,16`, `execution_spec.rs:141`.
+- **Live GUI checks (`target/live-e2e-9b50ebf`)**:
+  - **`plugin:dialog|ask` confirmation dialog**: **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)** — clicking `发送测试消息…` logged `Command plugin:dialog|ask not allowed by ACL` (`1796015671677`) because `@tauri-apps/plugin-dialog` JS `2.2.1` invokes `plugin:dialog|ask` while Rust `tauri-plugin-dialog` `2.7.3` `allow-ask` only grants `["message"]`.
+  - **`T2.2` live mid-discovery kill** (slow/cookie target): **NOT_RUN** in this round; **Authenticode**: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
 ## Windows E2E Re-verification at 8312ae1 (`READY_FOR_CROSS_PLATFORM`) — 2026-11-30
 
 At input revision `8312ae182e123dfbd740bd22d26dadb47b73f12f` (`8312ae1`) on `dev`:

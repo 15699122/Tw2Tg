@@ -1,15 +1,12 @@
-## Current Windows queue — 2026-11-30 (`8312ae1`)
+## Current Windows queue — 2026-11-30 (`abb395a`)
 
-Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFORM`). Branch: `dev`. Input revision: `8312ae182e123dfbd740bd22d26dadb47b73f12f` (`8312ae1`). Results are recorded in [Windows validation history](windows-validation-history.md).
+Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFORM`). Branch: `dev`. Input revision: `abb395a58b1403dae14c2c62e24d83c5c601fea3` (`abb395a`). Results are recorded in [Windows validation history](windows-validation-history.md).
 
-### Windows results at `8312ae1`
-- Release builds: `xarchive-desktop.exe` SHA-256 `08C9229A1AD10D3BBD7C8F317B2BBF479379CF559027C7004169EE109CF54FE2`; `xarchive-downloader.exe` SHA-256 `1B6F6E1E194B4C925627763F040FB3048F317899A802FC1A86C31085E0F62A66`.
-- Unit/static checks: `xarchive-workflow --lib` **PASS 25/25** (`TW2TG_DESKTOP_KEEPER_EXE`); `xarchive-sidecar-supervisor --lib` **PASS 12/12**; `xarchive-desktop --lib transport` **PASS 33/33**; `xarchive-desktop --lib batch::tests` **PASS 10/10**; `xarchive-desktop --lib telegram_send` **PASS**; `xarchive-desktop --lib commands::settings` **PASS**; `pytest sidecar/tests -q` **PASS 83/83** (26 skipped); `npm --prefix extension test` **PASS 59/59**; `npm --prefix desktop test` **PASS 284/284** (1 skipped); `cargo clippy --workspace --all-targets -- -D warnings` **PASS** for `xarchive-download` & `xarchive-storage`, **FAIL** for `xarchive-desktop` (`CROSS_PLATFORM_REVIEW_REQUIRED`).
-- Fresh-DB `create_account_batch` (`target/fresh-batch-8312ae1`, `settings_meta = []`): **PASS** (`batch-1796006878188` for `kairasii4sub`, `limit=3`, `discovery_state: COMPLETED`).
-- `T4.1` X detail-page Extension button (`1959924563405689320`): **PASS** (`保存` aligned inline with `⬆️`, no `查看引用 >` wrap).
-- Telegram auto-send E2E (`target/live-e2e-9b50ebf`): **PASS** (`archive-1959924563405689320-2026-11-30T02:57:28Z` `COMPLETE` -> `telegram_archive_intents` `QUEUED` -> `telegram_outbox` `id: 1` `SENT`, `telegram_message_id: '53'`, delivered to AyuGram `XATest` `<redacted-test-chat-id>`). Runtime log still recorded one `Command plugin:dialog|confirm not allowed by ACL` (`1796007438580`).
-- `T2.2` live mid-discovery kill (slow/cookie target): **NOT_RUN** in this round (covered by `xarchive-workflow` `25/25`).
-- Authenticode signing (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`): **NOT_RUN / BLOCKED**.
+### Windows results at `abb395a`
+- Release builds: `xarchive-desktop.exe` (clean rebuild) SHA-256 `27A15DB55B10A8C225A12C1452831926AD08C1FDC44C444F8A7327EA1B6748C8`; `xarchive-downloader.exe` SHA-256 `1B6F6E1E194B4C925627763F040FB3048F317899A802FC1A86C31085E0F62A66`.
+- Unit/static checks: `npm --prefix desktop test` **PASS 284/284** (1 skipped); `cargo test -p xarchive-desktop --lib` **353 passed, 2 failed (pre-existing WinHTTP/PAC), 3 ignored**; `cargo clippy --workspace --all-targets -- -D warnings` **FAIL** (`proxy.rs:22` `ProxyBypass` + 8 `lib test` unused-import/dead-code items in `writer_drain.rs`, `batch.rs`, `executor.rs`, `production.rs`, `execution_spec.rs`; `system_proxy_resolver.rs` / `windows_transport.rs` / `windows_config_apply_e2e.rs` now **PASS**).
+- `plugin:dialog|ask` confirmation dialog (`target/live-e2e-9b50ebf`): **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)** — clicking `发送测试消息…` logged `Command plugin:dialog|ask not allowed by ACL` (`1796015671677`) because `@tauri-apps/plugin-dialog` JS `2.2.1` invokes `plugin:dialog|ask` while Rust `tauri-plugin-dialog` `2.7.3` `allow-ask` only grants `["message"]`.
+- `T2.2` live mid-discovery kill (slow/cookie target): **NOT_RUN** in this round; Authenticode signing (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`): **NOT_RUN / BLOCKED**.
 
 ## Prior Windows batch — 2026-11-26
 
