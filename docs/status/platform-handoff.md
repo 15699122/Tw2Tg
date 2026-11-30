@@ -1,6 +1,22 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-11-30, Windows `3f7dc2a` + PR #31 `winreg 0.56.0` validation on `dev`, `READY_FOR_CROSS_PLATFORM`)
+## Resume summary — authoritative cursor (2026-11-30, `v0.2.2` `RESTRICTED` release freeze & `dev` → `main` integration)
+
+> Start here. Everything below this section is retained history and its state claims
+> are not current.
+
+### Cursor
+
+- Owner: Cross-platform Owner (**`v0.2.2` release integration on `main`**; `WINDOWS_BLOCKING`: none).
+- Branch: **`dev` → `main` (fast-forward)**, tag **`v0.2.2`**.
+- Source baseline: **`8802320d27c94e5364e1cff3e8348bb77db6b9c0`** + `0.2.2` version bump & release documentation commit.
+- Release authorization (`docs/release/release-policy.md` §6 `RESTRICTED`):
+  - Fix-forward release replacing `0`-asset `v0.2.1` (`3336a990`, CI Run `46367409452` failed on `windows_native.rs:502`).
+  - Release notes: [`docs/release/notes/v0.2.2.md`](../release/notes/v0.2.2.md); index: [`docs/release/release-history.md`](../release/release-history.md).
+  - Non-PASS / deferred items recorded explicitly: `T2.2` live mid-discovery kill (`NOT_RUN`), 2 pre-existing Windows host WinHTTP/PAC tests (`FAIL`), Authenticode signing (`NOT_RUN / BLOCKED`).
+  - All open PRs (`#14–#31`) are closed; `dev` & `main` carry `Vite 8.4.0`, `winreg 0.56.0`, Node `24` LTS, and Python `3.14`.
+
+### Previous cursor (retained for context — 2026-11-30, Windows `3f7dc2a` + PR #31 `winreg 0.56.0` validation on `dev`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
