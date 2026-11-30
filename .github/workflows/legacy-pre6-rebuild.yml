@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Check out immutable legacy source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ac586e609337947aeb51de8f5cce3185efc8995e
           fetch-depth: 0
