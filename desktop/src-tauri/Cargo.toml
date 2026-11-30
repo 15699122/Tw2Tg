@@ -22,7 +22,7 @@ arboard = "3"
 # have to refuse a valid system policy.
 reqwest = { version = "0.13.4", default-features = false, features = ["blocking", "rustls", "socks"] }
 tungstenite = "0.28"
-getrandom = "0.3"
+getrandom = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml = "0.9"
