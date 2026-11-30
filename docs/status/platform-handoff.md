@@ -1,37 +1,33 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-11-30, PR triage/merges & `windows_native.rs` fix on `dev`, `READY_FOR_WINDOWS`)
+## Resume summary — authoritative cursor (2026-11-30, Windows `3f7dc2a` + PR #31 `winreg 0.56.0` validation on `dev`, `READY_FOR_CROSS_PLATFORM`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `WINDOWS_BLOCKING`: none; `v0.2.1` release deferred until remaining PR `#31` and Windows check close).
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_REVIEW_REQUIRED` for PR `#31` `Cargo.toml`/`Cargo.lock` merge; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
-- Source baseline: **`3336a990`** → current commit on `dev`.
-- Cross-platform batch implemented on `dev`:
-  1. **Dependency & workflow PR triage / merges**:
-     - Merged & locally verified (`npm ci`, `extension test`, `desktop test`, `desktop run check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --no-fail-fast`): **#22** (`npm-patch-minor`), **#27** (`cargo-patch-minor`), **#23 + #26** (`vite 8.4.0` + `@vitejs/plugin-react 6.3.0`), **#28** (`getrandom 0.4.3`), **#29** (`tungstenite 0.30.0`), **#30** (`nix 0.32.0`), and **#17–#21** (GitHub Actions v7/v8, preserving SHA pinning in `windows-release.yml`; updated `desktop/test/ui-wiring.test.mjs:141` to `actions/download-artifact@v8`).
-     - Closed as redundant/incompatible: **#14**, **#15**, **#16** (already in `dev`/`main`), and **#24 + #25** (WDIO 10.2.0 `EBADENGINE` + driver duplication alongside `@wdio/tauri-service@1.5.1`).
-  2. **Fixed `v0.2.1` CI failure in `windows_native.rs`**:
-     - [`crates/xarchive-workflow/tests/windows_native.rs`](../../crates/xarchive-workflow/tests/windows_native.rs#L501): replaced hardcoded `root.join("alias.lock")` with `xarchive_workflow::coordination::lock_file_path(&root, &scope)` so `junction_ancestors_and_leaf_lock_reparse_are_rejected` matches `LockScope::Job` hashed lock paths.
-     - Resealed [`scripts/architecture-baseline.json`](../../scripts/architecture-baseline.json) (`287` files, `0` findings).
-  3. **CI toolchain & Python 3.14 / Node 24 LTS alignment**:
-     - Upgraded active GitHub Actions workflows (`architecture-check.yml`, `pre-release.yml`, `pre-release-series-migration.yml`, `windows-release-security.yml`, `windows-release.yml`, `windows-worker-artifact.yml`) to Node.js `24` LTS and Python `"3.14"`.
-     - Updated [`sidecar/pyproject.toml`](../../sidecar/pyproject.toml) `requires-python = ">=3.14"` and mypy `python_version = "3.14"` (Linux `.venv` verified on `Python 3.14.4`, `109 passed`; Windows host confirmed on `Python 3.14.10`).
-- Linux verification results (all **PASS** after final code edit):
-  - `cargo fmt --all -- --check`: **PASS**.
-  - `cargo clippy --workspace --all-targets --offline -- -D warnings`: **PASS**.
-  - `cargo test --workspace --no-fail-fast --offline`: **PASS** (note: `attempt_staging_resolution_requires_matching_identity_and_isolates_attempts` passed standalone and in full re-run after an initial parallel timestamp collision).
-  - `npm --prefix extension test`: **PASS**.
-  - `npm --prefix desktop test`: **PASS** (`282 passed, 0 failed, 3 skipped`).
-  - `npm --prefix desktop run check`: **PASS** (`vite v8.4.0` in `276ms`).
-  - `node scripts/docs-audit.mjs` & `node scripts/check-architecture.mjs`: **PASS**.
-  - `git diff --check`: **PASS**.
-- Windows Platform Owner remaining open items:
-  - Verify `cargo test -p xarchive-workflow --test windows_native` passes with the `lock_file_path` fix.
-  - Test PR **#31** (`winreg 0.55.0 -> 0.56.0`) on Windows (`cargo clippy --workspace --all-targets -- -D warnings` + `cargo test -p xarchive-desktop --lib windows_transport`) and merge/close **#31** on `dev`, then hand back for final release (`v0.2.2` / `v0.2.1` follow-up).
+- Source baseline: **`3f7dc2a14b887ba7b270197320f81213e23b9e68`** (`3f7dc2a`).
+- Windows-landed integration:
+  - **PR #31 (`winreg 0.55.0 -> 0.56.0`)**: Merged onto `dev` (`cae6e09`) after verifying `cargo clippy --workspace --all-targets -- -D warnings` **PASS** (0 warnings, 0 errors) and `cargo test -p xarchive-desktop --lib windows_transport` **PASS 8/8** with zero source adaptation needed.
+- Windows release builds & toolchain verification at `3f7dc2a` + PR `#31` (`cae6e09`):
+  - `cargo test -p xarchive-workflow --test windows_native`: **PASS** (`22 passed, 0 failed, 3 ignored`, including `junction_ancestors_and_leaf_lock_reparse_are_rejected`).
+  - `npm ci` (`patch-wdio-tauri-service` patched 4 files): **PASS**.
+  - `npm --prefix extension test`: **PASS** (`59 passed, 0 failed`).
+  - `npm --prefix desktop test`: **PASS** (`284 passed, 0 failed, 1 skipped`).
+  - `npm --prefix desktop run check` (`vite v8.4.0`): **PASS** (`357ms`).
+  - `Python 3.14.10` `python -m pytest sidecar/tests -q`: **PASS** (`83 passed, 26 skipped, 0 failed`).
+  - Sidecar `xarchive-downloader.exe` (`PyInstaller 6.22.3` + `Python 3.14.10` + `include_python_license.py`): **PASS**, SHA-256 `7EEA2410954153B1F956D595B27496855C7D6452FB53D3E3604564318A31EA39` (Python licence `935cf13e19f8c31b497d20b05d73623431a226b230c3599bc30fa3348979bc68`, OpenSSL 3 licence `7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a`).
+  - Standard Release `xarchive-desktop.exe` (`npm --prefix desktop run build:tauri`, `vite v8.4.0` + `winreg 0.56.0`): **PASS**, SHA-256 `58A0591E689380A14C74BDF8A657A9E694FDB21157425D172870B58776AD1C55`.
+  - `cargo test -p xarchive-workflow --lib` (`TW2TG_DESKTOP_KEEPER_EXE` set): **PASS 25/25**.
+  - `cargo test -p xarchive-sidecar-supervisor --lib` (`PYTHON=python`): **PASS 12/12**.
+  - `cargo test -p xarchive-desktop --lib transport` (`PYTHON=python`): **PASS 33/33**.
+  - `node scripts/docs-audit.mjs` & `node scripts/check-architecture.mjs`: **PASS** (`287` files, `0` findings).
+- Cross-platform Owner next actions (`CROSS_PLATFORM_REVIEW_REQUIRED`):
+  1. Review PR `#31` (`winreg 0.56.0` in `desktop/src-tauri/Cargo.toml` / `Cargo.lock`) on Linux and proceed with final release wrap-up (`v0.2.2` / `v0.2.1` follow-up).
+- `WINDOWS_BLOCKING`: **none**.
 
 ### Previous cursor (retained for context — 2026-11-30, `v0.2.1` `RESTRICTED` release freeze)
 - `CROSS_PLATFORM_REVIEW_REQUIRED` reconciliation:

@@ -1,5 +1,21 @@
 # Windows Validation History
 
+## Windows `3f7dc2a` + PR #31 (`winreg 0.56.0`), Vite 8 & Python 3.14.10 Verification (`READY_FOR_CROSS_PLATFORM`) — 2026-11-30
+
+At input revision `3f7dc2a14b887ba7b270197320f81213e23b9e68` (`3f7dc2a`) on `dev` plus PR `#31` (`winreg 0.55.0 -> 0.56.0`, merged at `cae6e09`):
+
+- **`windows_native` & PR #31**:
+  - `cargo test -p xarchive-workflow --test windows_native`: **PASS** (`22 passed, 0 failed, 3 ignored`, `junction_ancestors_and_leaf_lock_reparse_are_rejected` **PASS**).
+  - PR `#31` (`winreg 0.56.0`): `cargo clippy --workspace --all-targets -- -D warnings` **PASS** (0 warnings, 0 errors); `cargo test -p xarchive-desktop --lib windows_transport` **PASS 8/8**; merged into `dev` (`cae6e09`).
+- **Builds & toolchain (`Vite v8.4.0` + `Python 3.14.10` + `PyInstaller 6.22.3`)**:
+  - Standard Windows Release `xarchive-desktop.exe` (`npm --prefix desktop run build:tauri`): **PASS**, SHA-256 `58A0591E689380A14C74BDF8A657A9E694FDB21157425D172870B58776AD1C55`.
+  - Sidecar `xarchive-downloader.exe` (`PyInstaller 6.22.3` + `include_python_license.py`): **PASS**, SHA-256 `7EEA2410954153B1F956D595B27496855C7D6452FB53D3E3604564318A31EA39` (Python licence `935cf13e19f8c31b497d20b05d73623431a226b230c3599bc30fa3348979bc68`, OpenSSL 3 licence `7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a`).
+- **Unit & frontend checks**:
+  - `npm ci` (`patch-wdio-tauri-service` 4 files): **PASS**; `npm --prefix extension test`: **PASS 59/59**; `npm --prefix desktop test`: **PASS 284/284** (1 skipped); `npm --prefix desktop run check` (`vite v8.4.0`): **PASS** (`357ms`).
+  - `python -m pytest sidecar/tests -q` (`Python 3.14.10`): **PASS** (`83 passed, 26 skipped, 0 failed`).
+  - `cargo test -p xarchive-workflow --lib` (`TW2TG_DESKTOP_KEEPER_EXE` set): **PASS 25/25**; `cargo test -p xarchive-sidecar-supervisor --lib`: **PASS 12/12**; `cargo test -p xarchive-desktop --lib transport`: **PASS 33/33**.
+  - `node scripts/docs-audit.mjs` & `node scripts/check-architecture.mjs`: **PASS** (`287` files, `0` findings).
+
 ## Windows Re-verification & Dialog/Clippy Fixes at abb395a (`READY_FOR_CROSS_PLATFORM`) — 2026-11-30
 
 At input revision `abb395a58b1403dae14c2c62e24d83c5c601fea3` (`abb395a`) on `dev` plus Windows-landed fixes (`@tauri-apps/plugin-dialog` `2.2.1` → `^2.7.0` / `2.8.4`, `desktop/src-tauri/build.rs` `rerun-if-changed`, Windows-target Clippy cleanups in `proxy.rs`, `executor.rs`, `batch.rs`, `production.rs`, `execution_spec.rs`, `writer_drain.rs`, resealed `scripts/architecture-baseline.json`):

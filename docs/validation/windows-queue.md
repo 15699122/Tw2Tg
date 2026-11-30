@@ -1,13 +1,12 @@
-## Current Windows queue — 2026-11-30 (`abb395a` + Windows fixes)
+## Current Windows queue — 2026-11-30 (`3f7dc2a` + PR #31 `winreg 0.56.0`)
 
-Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFORM`). Branch: `dev`. Input revision: `abb395a58b1403dae14c2c62e24d83c5c601fea3` (`abb395a`). Results are recorded in [Windows validation history](windows-validation-history.md).
+Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFORM`). Branch: `dev`. Input revision: `3f7dc2a14b887ba7b270197320f81213e23b9e68` (`3f7dc2a`). Results are recorded in [Windows validation history](windows-validation-history.md).
 
-### Windows results at `abb395a` + fixes
-- Fixes landed (`CROSS_PLATFORM_REVIEW_REQUIRED`): `@tauri-apps/plugin-dialog` `2.2.1` → `^2.7.0` (`2.8.4`), `desktop/src-tauri/build.rs` `rerun-if-changed`, Windows-target Clippy cleanups (`proxy.rs`, `executor.rs`, `batch.rs`, `production.rs`, `execution_spec.rs`, `writer_drain.rs`), resealed `scripts/architecture-baseline.json` (`287 files, 0 findings`).
-- Release builds: `xarchive-desktop.exe` **PASS** SHA-256 `D3110A129B0DFB829D711D05FC3A197339FB8897779DC03C5CF40C26DCAC37D0`; `xarchive-downloader.exe` SHA-256 `1B6F6E1E194B4C925627763F040FB3048F317899A802FC1A86C31085E0F62A66`.
-- Unit/static checks: `cargo clippy --workspace --all-targets -- -D warnings` **PASS** (0 warnings, 0 errors); `npm --prefix desktop test` **PASS 284/284** (1 skipped); `cargo test -p xarchive-desktop --lib` **353 passed, 2 failed (pre-existing WinHTTP/PAC), 3 ignored**.
-- Native `plugin:dialog|ask` confirmation dialog (`target/live-e2e-9b50ebf`): **PASS** — `发送测试消息…` opened native Windows Yes/No dialog (`是(Y)` / `否(N)`), `否(N)` cancelled cleanly, `是(Y)` confirmed, **0** ACL errors in runtime log.
-- `T2.2` live mid-discovery kill (slow/cookie target): **NOT_RUN** in this round; Authenticode signing (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`): **NOT_RUN / BLOCKED**.
+### Windows results at `3f7dc2a` + PR #31 (`cae6e09`)
+- `windows_native` (`cargo test -p xarchive-workflow --test windows_native`): **PASS** (`22 passed, 0 failed, 3 ignored`, `junction_ancestors_and_leaf_lock_reparse_are_rejected` **PASS**).
+- PR #31 (`winreg 0.55.0 -> 0.56.0`): **PASS & MERGED** (`cae6e09`) — `cargo clippy --workspace --all-targets -- -D warnings` **PASS** (0 warnings, 0 errors), `cargo test -p xarchive-desktop --lib windows_transport` **PASS 8/8**.
+- Release builds (`Vite v8.4.0` + `Python 3.14.10` + `PyInstaller 6.22.3`): `xarchive-desktop.exe` **PASS** SHA-256 `58A0591E689380A14C74BDF8A657A9E694FDB21157425D172870B58776AD1C55`; `xarchive-downloader.exe` **PASS** SHA-256 `7EEA2410954153B1F956D595B27496855C7D6452FB53D3E3604564318A31EA39`.
+- Unit/frontend checks: `npm ci` (`patch-wdio-tauri-service` 4 files) **PASS**; `npm --prefix extension test` **PASS 59/59**; `npm --prefix desktop test` **PASS 284/284** (1 skipped); `npm --prefix desktop run check` (`vite v8.4.0`) **PASS**; `python -m pytest sidecar/tests -q` (`Python 3.14.10`) **PASS 83/83** (26 skipped); `xarchive-workflow --lib` **PASS 25/25**; `xarchive-sidecar-supervisor --lib` **PASS 12/12**; `xarchive-desktop --lib transport` **PASS 33/33**; `node scripts/check-architecture.mjs` **PASS** (`287 files, 0 findings`).
 
 ## Prior Windows batch — 2026-11-26
 
