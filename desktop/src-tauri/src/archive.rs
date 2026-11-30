@@ -253,26 +253,50 @@ impl PendingArchivePublication {
                 persistence_already_updated: false,
             })?;
         let telegram_intent = if crate::telegram_send::auto_send_enabled(&self.telegram) {
-            self.service
+            match self
+                .service
                 .database
                 .active_telegram_credential_generation()
-                .ok()
-                .flatten()
-                .and_then(|(_, bot, _)| {
-                    crate::telegram_send::ArchiveSendIntent::from_archive_metadata(
+            {
+                Ok(Some((_, bot, _))) => {
+                    let normalized_directory = normalize_archive_directory(&self.final_directory);
+                    match crate::telegram_send::ArchiveSendIntent::from_archive_metadata(
                         self.tweet_row_id,
-                        self.final_directory.to_string_lossy().into_owned(),
+                        normalized_directory,
                         &preview.metadata,
                         &self.telegram,
                         &bot,
-                    )
-                    .ok()
-                })
-                .and_then(|intent| {
-                    intent
-                        .to_journal_record(&self.job_id, &self.archived_at)
-                        .ok()
-                })
+                    ) {
+                        Ok(intent) => {
+                            match intent.to_journal_record(&self.job_id, &self.archived_at) {
+                                Ok(record) => Some(record),
+                                Err(error) => {
+                                    eprintln!(
+                                        "[xarchive-archive] job={} failed to serialize telegram send intent: {error}",
+                                        self.job_id
+                                    );
+                                    None
+                                }
+                            }
+                        }
+                        Err(error) => {
+                            eprintln!(
+                                "[xarchive-archive] job={} failed to build telegram send intent: {error}",
+                                self.job_id
+                            );
+                            None
+                        }
+                    }
+                }
+                Ok(None) => None,
+                Err(error) => {
+                    eprintln!(
+                        "[xarchive-archive] job={} failed to read active telegram credential generation: {error}",
+                        self.job_id
+                    );
+                    None
+                }
+            }
         } else {
             None
         };
@@ -952,6 +976,10 @@ impl ArchiveExecutionContext {
             .create_attempt_staging_dir(job_id, identity.attempt())
             .map_err(|error| error.to_string())
     }
+}
+
+fn normalize_archive_directory(path: &std::path::Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
 }
 
 /// Merge browser-DOM relationship data into the Sidecar metadata payload.

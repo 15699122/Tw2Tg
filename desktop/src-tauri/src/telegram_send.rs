@@ -1403,6 +1403,39 @@ mod tests {
             intent.media[1].file_path,
             std::path::PathBuf::from("Tweets/123/media/0.jpg")
         );
+
+        let windows_intent = ArchiveSendIntent::from_archive_metadata(
+            1,
+            r"Tweets\2126875744165056762".into(),
+            &metadata,
+            &configured(),
+            "telegram-bot:42",
+        )
+        .expect("Windows backslash archive directory should normalize cleanly");
+        assert_eq!(
+            windows_intent.archive_directory,
+            "Tweets/2126875744165056762"
+        );
+        assert!(
+            ArchiveSendIntent::from_archive_metadata(
+                1,
+                r"..\escape".into(),
+                &metadata,
+                &configured(),
+                "telegram-bot:42",
+            )
+            .is_err()
+        );
+        assert!(
+            ArchiveSendIntent::from_archive_metadata(
+                1,
+                r"C:\Tweets\1".into(),
+                &metadata,
+                &configured(),
+                "telegram-bot:42",
+            )
+            .is_err()
+        );
         assert_eq!(intent.media[1].media_kind, MediaKind::Photo);
         assert!(
             xarchive_core::ArchiveMedia {

@@ -54,6 +54,7 @@ mod tests {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
+    #[cfg_attr(not(unix), allow(dead_code))]
     pub(super) fn lock_aria2_secret_temp_dir_for_test() -> MutexGuard<'static, ()> {
         lock_secret_file_temp_dir()
     }

@@ -217,6 +217,7 @@ fn fresh_attempt_staging_rejects_a_symlinked_staging_root() {
 fn attempt_file_creation_never_overwrites_existing_files_or_links() {
     let root = temp_root("attempt-create-only");
     let store = FileStore::new(&root).expect("file store");
+    #[cfg_attr(not(unix), allow(unused_variables))]
     let staging = store
         .create_attempt_staging_dir("job-1", 1)
         .expect("attempt");

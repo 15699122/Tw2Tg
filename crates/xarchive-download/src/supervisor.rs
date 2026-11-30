@@ -461,6 +461,7 @@ impl Aria2Supervisor {
     /// Owned Windows startup form for attempt coordinators which must retain an
     /// incompletely drained Job Object owner after any startup failure.
     #[cfg(windows)]
+    #[allow(clippy::result_large_err)]
     pub fn spawn_windows_contained_owned(
         config: Aria2SupervisorConfig,
         owner: xarchive_workflow::windows_containment::WindowsWriterJob,
@@ -877,9 +878,13 @@ fn wait_for_aria2(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use serde_json::json;
+    #[cfg(unix)]
     use std::io::{Read, Write};
+    #[cfg(unix)]
     use std::net::TcpListener;
+    #[cfg(unix)]
     use std::sync::{Arc, Mutex};
 
     mod command_line;

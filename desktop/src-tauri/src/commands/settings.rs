@@ -108,13 +108,22 @@ pub(crate) enum ThemePreference {
     Dark,
 }
 
-#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct DownloaderSettingsForTransport {
     #[serde(default = "empty_argument_array")]
     pub(crate) gallery_dl_json: String,
     #[serde(default = "empty_argument_array")]
     pub(crate) aria2_json: String,
+}
+
+impl Default for DownloaderSettingsForTransport {
+    fn default() -> Self {
+        Self {
+            gallery_dl_json: empty_argument_array(),
+            aria2_json: empty_argument_array(),
+        }
+    }
 }
 
 const OUTPUT_SETTINGS_KEY: &str = "download.output_settings";
@@ -990,6 +999,15 @@ mod tests {
         ));
         assert!(message.contains("cannot be applied"));
         assert!(!message.contains("s3cret"));
+    }
+
+    #[test]
+    fn read_downloader_settings_defaults_to_empty_arrays_on_fresh_database() {
+        let database = xarchive_storage::Database::open_in_memory().expect("in-memory db");
+        let settings = super::read_downloader_settings(&database)
+            .expect("fresh database downloader settings must succeed");
+        assert_eq!(settings.gallery_dl_json, "[]");
+        assert_eq!(settings.aria2_json, "[]");
     }
 }
 

@@ -79,6 +79,7 @@ impl ArchiveSendIntent {
         config: &TelegramConfig,
         bot_identity: &str,
     ) -> Result<Self, String> {
+        let archive_directory = archive_directory.replace('\\', "/");
         let directory = std::path::Path::new(&archive_directory);
         if !safe_relative_path(directory) {
             return Err("invalid archive directory".into());

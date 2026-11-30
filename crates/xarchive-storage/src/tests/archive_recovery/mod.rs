@@ -13,6 +13,7 @@ mod v2_finalization;
 
 use super::*;
 use crate::{ArchiveService, FileStore};
+#[cfg_attr(not(unix), allow(unused_imports))]
 use sha2::Digest;
 use xarchive_core::JobState;
 

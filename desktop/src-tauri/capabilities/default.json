@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Minimal XArchive main-window capability",
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:default"]
+  "permissions": ["core:default", "dialog:default", "dialog:allow-confirm"]
 }

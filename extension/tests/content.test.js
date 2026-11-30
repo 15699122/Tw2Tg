@@ -331,6 +331,9 @@ test("createArchiveButton uses desktop neutral 7px idle style and reserves #2e6f
   assert.equal(button, createdButton);
   assert.equal(appended.length, 1);
   assert.match(createdButton.style.cssText, /border-radius:7px/);
+  assert.match(createdButton.style.cssText, /align-self:center/);
+  assert.match(createdButton.style.cssText, /flex-shrink:0/);
+  assert.match(createdButton.style.cssText, /white-space:nowrap/);
   assert.doesNotMatch(createdButton.style.cssText, /999px|#2e6f59|#1b2a1b|#c6f277/);
   assert.notEqual(createdButton.style.color, "#2e6f59");
   setArchiveButtonState(createdButton, "queued");
