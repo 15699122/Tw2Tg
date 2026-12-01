@@ -16,6 +16,7 @@ const {
   createStatusQueryBatches,
   extractAccountProfile,
   extractTweet,
+  installAccountBatchButton,
   parseTweetId,
   parseTweetTarget,
   primaryTweetLink,
@@ -441,4 +442,57 @@ test("setAccountBatchButtonState updates label and busy attributes", () => {
   setAccountBatchButtonState(button, "accepted");
   assert.equal(label.textContent, "已发送到桌面端");
   assert.equal(button.disabled, false);
+});
+
+test("installAccountBatchButton inserts as sibling before userActions rather than nesting inside it", () => {
+  const makeNode = (tag) => {
+    const attrs = new Map();
+    const children = [];
+    const node = {
+      tagName: tag,
+      children,
+      parentElement: null,
+      dataset: {},
+      style: {},
+      setAttribute: (k, v) => attrs.set(k, v),
+      getAttribute: (k) => attrs.get(k),
+      addEventListener: () => {},
+      append: (...items) => {
+        for (const item of items) {
+          item.parentElement = node;
+          children.push(item);
+        }
+      },
+      insertBefore: (item, ref) => {
+        item.parentElement = node;
+        const idx = children.indexOf(ref);
+        if (idx >= 0) children.splice(idx, 0, item);
+        else children.push(item);
+      },
+      querySelector: (selector) => {
+        if (selector === '[data-testid="userActions"]' && attrs.get("data-testid") === "userActions") return node;
+        if (selector === "[data-xarchive-label]" && attrs.get("data-xarchive-label") === "true") return node;
+        for (const child of children) {
+          const found = child.querySelector?.(selector);
+          if (found) return found;
+        }
+        return null;
+      },
+    };
+    return node;
+  };
+
+  const actionBar = makeNode("div");
+  const moreBtn = makeNode("button");
+  moreBtn.setAttribute("data-testid", "userActions");
+  actionBar.append(moreBtn);
+  const doc = { createElement: (tag) => makeNode(tag) };
+  actionBar.ownerDocument = doc;
+
+  const installed = installAccountBatchButton(actionBar, () => {}, "https://x.com/Chiyo_art_club");
+  assert.ok(installed);
+  assert.equal(moreBtn.children.length, 0);
+  assert.equal(actionBar.children.length, 2);
+  assert.equal(actionBar.children[0], installed);
+  assert.equal(actionBar.children[1], moreBtn);
 });

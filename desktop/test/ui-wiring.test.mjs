@@ -629,7 +629,8 @@ test("settings status rows can omit redundant icons without changing the default
 
 test("dashboard status navigation and detail labels use the shared state mapping", () => {
   const dashboard = readFileSync(new URL("../src/pages/dashboard-page.jsx", import.meta.url), "utf8");
-  assert.match(dashboard, /extensionConnectionLabel\(extension\?\.browser_connection\)/);
+  assert.match(dashboard, /extensionSidebarState\(/);
+  assert.match(dashboard, /extensionState\.text/);
   assert.match(dashboard, /openSettingsSection\("extension"\)/);
   assert.match(dashboard, /openSettingsSection\("bootstrap"\)/);
   assert.match(settingsSource, /Desktop 观察<\/span><strong>\{extension\.websocket_connection === "connected" \? "已连接"/);

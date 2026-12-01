@@ -8,8 +8,15 @@
 ### Cursor
 
 - Owner: Cross-platform Owner → Windows Platform Owner (`READY_FOR_WINDOWS`; `WINDOWS_BLOCKING`: none).
-- Branch: **`dev`**, tag **`v0.3.0-pre1`** (`main` remains on `v0.2.1` @ `bbdf9f6e`).
-- Input revision: **`89836a7f`** + `cargo fmt` import-order fix + `0.3.0` version bump & `v0.3.0-pre1` release docs.
+- Branch: **`dev`**, base **`9b97df3c`** + uncommitted `v0.3.0-pre1` UI/Extension polish batch.
+- Input revision: **`89836a7f`** → **`9b97df3c`** (`v0.3.0-pre1`) + UI/Extension polish (`extension/src/content-core.js`, `desktop/src/pages/dashboard-page.jsx`, `desktop/src/pages/batches-page.jsx`, `desktop/src/components/ui/date-picker.jsx`, `desktop/src/components/icon.jsx`, `desktop/src/style.css`).
+- Completed UI/Extension fixes (verified on Linux):
+  1. **X profile `批量归档` button placement** (`extension/src/content-core.js`): inserts as sibling before `[data-testid="userActions"]` in `actionButton.parentElement` rather than nesting inside the `⋯` `<button>`.
+  2. **Dashboard typography, contrast & state parity** (`dashboard-page.jsx`, `style.css`): `下载方式` uses body font (no SimSun fallback), `13px`/`12px` component row hierarchy vs `12px` detail, higher-contrast `--foreground-secondary` (`#404040`) / `--foreground-muted` (`#525252`), `Extension` row in `运行环境` unified with `extensionSidebarState` (`Host 未注册` + `--danger`), header `等待服务` badge uses `warning` variant, `.empty-icon` unified to `1px solid var(--border)` with compact `.empty-jobs`.
+  3. **BatchesPage custom `DatePicker` & 2+3 symmetric grid** (`date-picker.jsx`, `batches-page.jsx`, `style.css`): replaced native `<input type="date">` with token-styled `DatePicker` (`YYYY-MM-DD`, neutral/forest-green palette, `7px`/`10px` radii), added `mono-input` on handle/URL/limit inputs, aligned 2+3 grid so `开始日期`/`结束日期` sit side-by-side without overlapping submit button.
+- Remaining `WINDOWS_VERIFICATION_PENDING`:
+  1. Visual screenshot verification on Windows WebView2 (200% & 100% DPI, Light/Dark) for Dashboard, BatchesPage + `DatePicker` popover, and Edge/Chrome X profile `批量归档` sibling placement.
+  2. Existing interactive E2E queue items in `docs/validation/windows-queue.md`.
 - Release notes: [`docs/release/notes/v0.3.0-pre1.md`](../release/notes/v0.3.0-pre1.md); index: [`docs/release/release-history.md`](../release/release-history.md).
 - Cross-platform review of `89836a7f`:
   - Accepted all `CROSS_PLATFORM_REVIEW_REQUIRED` changes (`executor.rs`, `recovery.rs`, `runtime/startup.rs`, `batch.rs`, `startup_cas_crash.rs`, `windows_output_e2e.rs`, `.github/workflows/windows-release.yml`, `scripts/architecture-baseline.json`) and ran `cargo fmt --all` on `recovery.rs` and `startup.rs`.

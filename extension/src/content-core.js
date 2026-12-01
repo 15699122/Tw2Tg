@@ -391,15 +391,15 @@
       return existing;
     }
     existing?.remove?.();
-    const container =
-      root.querySelector?.('[data-testid="userActions"]') ||
-      root.querySelector?.('[data-testid="UserName"]');
-    if (!container) return null;
+    const actionButton = root.querySelector?.('[data-testid="userActions"]');
+    const actionBar = actionButton?.parentElement || null;
+    const fallbackContainer = root.querySelector?.('[data-testid="UserName"]');
+    if (!actionBar && !fallbackContainer) return null;
     const documentRef = root.ownerDocument || document;
     const button = documentRef.createElement("button");
     button.type = "button";
     button.setAttribute(ACCOUNT_BATCH_BUTTON_ATTRIBUTE, profile.username);
-    button.style.cssText = "margin:0 6px;display:inline-flex;align-items:center;align-self:center;flex-shrink:0;white-space:nowrap;gap:5px;height:28px;padding:0 10px;border:1px solid rgba(128,128,128,0.28);border-radius:999px;color:inherit;background:rgba(128,128,128,0.08);cursor:pointer;font:600 12px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;vertical-align:middle;transition:background-color .15s ease,border-color .15s ease";
+    button.style.cssText = "margin:0 8px 0 0;display:inline-flex;align-items:center;align-self:center;flex-shrink:0;white-space:nowrap;gap:5px;height:34px;padding:0 12px;border:1px solid rgba(128,128,128,0.32);border-radius:999px;color:inherit;background:rgba(128,128,128,0.08);cursor:pointer;font:600 13px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;vertical-align:middle;transition:background-color .15s ease,border-color .15s ease";
     const icon = documentRef.createElement("span");
     icon.setAttribute("aria-hidden", "true");
     icon.style.cssText = "display:inline-flex;align-items:center";
@@ -414,8 +414,15 @@
     setAccountBatchButtonState(button, "idle");
     button.addEventListener("mouseenter", () => applyArchiveButtonAppearance(button, button.dataset.xarchiveState === "accepted" ? "complete" : button.dataset.xarchiveState || "idle", true));
     button.addEventListener("mouseleave", () => applyArchiveButtonAppearance(button, button.dataset.xarchiveState === "accepted" ? "complete" : button.dataset.xarchiveState || "idle", false));
-    button.addEventListener("click", () => onAccountBatch?.(profile, button));
-    container.append(button);
+    button.addEventListener("click", (event) => {
+      event?.stopPropagation?.();
+      onAccountBatch?.(profile, button);
+    });
+    if (actionBar && typeof actionBar.insertBefore === "function") {
+      actionBar.insertBefore(button, actionButton);
+    } else {
+      (actionBar || fallbackContainer).append(button);
+    }
     return button;
   }
 

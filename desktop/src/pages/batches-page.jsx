@@ -5,6 +5,7 @@ import { Alert, EmptyState, MetricCard, PageHeader } from "./shared.jsx";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
+import { DatePicker } from "../components/ui/date-picker.jsx";
 import Icon from "../components/icon.jsx";
 
 const EMPTY_FILTERS = { include_reposts: false, include_without_media: false, since: null, until: null, limit: null };
@@ -180,16 +181,18 @@ export default function BatchesPage({
               <label htmlFor="batch-username">用户名</label>
               <input
                 id="batch-username"
+                className="mono-input"
                 value={username}
                 onChange={(event) => handleUsernameChange(event.target.value)}
                 placeholder="@username"
                 required
               />
             </div>
-            <div className="settings-field">
+            <div className="settings-field batch-field-wide">
               <label htmlFor="batch-profile-url">X 主页地址</label>
               <input
                 id="batch-profile-url"
+                className="mono-input"
                 value={profileUrl}
                 onChange={(event) => setProfileUrl(event.target.value)}
                 placeholder="https://x.com/username"
@@ -198,15 +201,15 @@ export default function BatchesPage({
             </div>
             <div className="settings-field">
               <label htmlFor="batch-since">开始日期</label>
-              <input id="batch-since" type="date" value={since} max={until || undefined} onChange={(event) => setSince(event.target.value)} />
+              <DatePicker id="batch-since" value={since} max={until || undefined} onChange={setSince} />
             </div>
             <div className="settings-field">
               <label htmlFor="batch-until">结束日期</label>
-              <input id="batch-until" type="date" value={until} min={since || undefined} onChange={(event) => setUntil(event.target.value)} />
+              <DatePicker id="batch-until" value={until} min={since || undefined} onChange={setUntil} />
             </div>
             <div className="settings-field">
               <label htmlFor="batch-limit">数量上限</label>
-              <input id="batch-limit" type="number" min="1" max="100000" value={limit} onChange={(event) => setLimit(event.target.value)} placeholder="不限" />
+              <input id="batch-limit" className="mono-input" type="number" min="1" max="100000" value={limit} onChange={(event) => setLimit(event.target.value)} placeholder="不限" />
             </div>
             <div className="batch-form-options">
               <Toggle checked={includeReposts} onCheckedChange={setIncludeReposts}>包含转帖</Toggle>

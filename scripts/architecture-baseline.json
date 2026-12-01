@@ -1193,8 +1193,8 @@
     },
     "desktop/src/components/icon.jsx": {
       "category": "frontend-source",
-      "lines": 49,
-      "sha256": "810041c88f7ab128cd536cc4a0a9f125406c287d8f5eff8b111fb76ef2ab06ff"
+      "lines": 50,
+      "sha256": "fad5676ffe59266d8d1e745dddd56accfa5b643ea04717bb611661f9aebb4f9e"
     },
     "desktop/src/components/settings-section.jsx": {
       "category": "frontend-source",
@@ -1273,13 +1273,13 @@
     },
     "desktop/src/pages/batches-page.jsx": {
       "category": "frontend-source",
-      "lines": 395,
-      "sha256": "d1a5b9a6d1ad43cf8ee5f6de9b97573936b7e441cbb0e6f43decb6a905a18e5c"
+      "lines": 398,
+      "sha256": "9d3004bce088c3331c7fc8b940cd1961380ade561812d3b299150ab671130d28"
     },
     "desktop/src/pages/dashboard-page.jsx": {
       "category": "frontend-source",
-      "lines": 8,
-      "sha256": "76444de5047f653f9f4ae335ba72806d53c21a0fd4bbe550b084bf61fc89ba73"
+      "lines": 17,
+      "sha256": "ecf86b3c07a9062407d869067af93920cb3687918761d0f8a4b6ed48bd715515"
     },
     "desktop/src/pages/download-config-page.jsx": {
       "category": "frontend-source",
@@ -1338,8 +1338,8 @@
     },
     "extension/src/content-core.js": {
       "category": "frontend-source",
-      "lines": 557,
-      "sha256": "4a5854a5bca3a7fee9b5d71a73abd51d421d314474df385c0b62c6f356dd037d"
+      "lines": 564,
+      "sha256": "bcd274fa0cbce3dcafc2f01c82b2fe4b96daa9881a71876a14cba0ac939127e8"
     },
     "extension/src/content.js": {
       "category": "frontend-source",
@@ -1368,8 +1368,8 @@
     },
     "extension/tests/content.test.js": {
       "category": "frontend-source",
-      "lines": 444,
-      "sha256": "b1d969187889e1765e48fcb24f6a5f741570601d88a52beab6c4cbab804ed763"
+      "lines": 498,
+      "sha256": "b10e2ade51b9ae9f7297685e6be73f0ebd45556f134d8d543cbb596c5bb64fb5"
     },
     "scripts/check-architecture.mjs": {
       "category": "frontend-source",
