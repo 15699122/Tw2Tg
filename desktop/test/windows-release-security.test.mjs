@@ -44,6 +44,10 @@ test('release build and validation cannot publish; publication depends on succes
   assert(download.indexOf('verify-windows-external-asset.mjs') < download.indexOf('& $galleryPath'));
   assert(download.lastIndexOf('verify-windows-external-asset.mjs') < download.indexOf('Expand-Archive'));
   assert.doesNotMatch(JSON.stringify(publish), /--clobber|npm ci|cargo build/);
+  const uploadStep = publish.steps.find(s => s.name === 'Publish without overwriting existing assets').run;
+  assert.match(uploadStep, /\$publishNames\s*=\s*@\(\$manifest\.assets \| ForEach-Object \{ \[string\]\$_\.name \}\)/);
+  assert.match(uploadStep, /if \(\$publishNames\.Count -ne 5\)/);
+  assert.doesNotMatch(uploadStep, /Get-ChildItem -LiteralPath \(Join-Path \$env:RUNNER_TEMP 'release-assets'\) -File/);
 });
 
 test('release and worker artifact workflows use the same pinned PyInstaller', async () => {

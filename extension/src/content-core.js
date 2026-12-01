@@ -309,10 +309,123 @@
     return installArchiveButtonsForArticles(findTweetArticles(root), onArchive, root.ownerDocument || document);
   }
 
+  const ACCOUNT_BATCH_BUTTON_ATTRIBUTE = "data-xarchive-account-batch";
+  const RESERVED_X_PROFILE_SEGMENTS = new Set([
+    "home",
+    "explore",
+    "notifications",
+    "messages",
+    "settings",
+    "search",
+    "i",
+    "compose",
+    "login",
+    "signup",
+    "tos",
+    "privacy",
+    "intent",
+    "hashtag",
+  ]);
+  const ACCOUNT_SUBROUTES = new Set(["", "media", "with_replies", "likes", "highlights"]);
+
+  function extractAccountProfile(locationLike) {
+    const loc = locationLike || global.location;
+    if (!loc) return null;
+    let url;
+    try {
+      url = typeof loc === "string" ? new URL(loc) : new URL(loc.href || `https://${loc.hostname || ""}${loc.pathname || ""}`);
+    } catch {
+      return null;
+    }
+    if (url.protocol !== "https:" || (url.hostname !== "x.com" && url.hostname !== "twitter.com") || url.port || url.username || url.password) {
+      return null;
+    }
+    const segments = url.pathname.split("/").filter(Boolean);
+    if (segments.length === 0 || segments.length > 2) return null;
+    const handle = segments[0];
+    if (!/^[A-Za-z0-9_]{1,15}$/.test(handle) || RESERVED_X_PROFILE_SEGMENTS.has(handle.toLowerCase())) {
+      return null;
+    }
+    if (segments.length === 2 && !ACCOUNT_SUBROUTES.has(segments[1].toLowerCase())) {
+      return null;
+    }
+    const origin = url.hostname === "twitter.com" ? "https://twitter.com" : "https://x.com";
+    return {
+      username: handle,
+      profile_url: `${origin}/${handle}`,
+    };
+  }
+
+  function setAccountBatchButtonState(button, state) {
+    if (!button) return;
+    const labels = {
+      idle: "批量归档",
+      submitting: "发送中…",
+      accepted: "已发送到桌面端",
+      failed: "重试批量",
+      disconnected: "未连接",
+    };
+    const text = labels[state] || labels.idle;
+    button.dataset.xarchiveState = state;
+    button.disabled = state === "submitting";
+    button.setAttribute("aria-busy", String(state === "submitting"));
+    button.setAttribute("aria-label", `XArchive 账号批量归档：${text}`);
+    const labelNode = button.querySelector?.("[data-xarchive-label]");
+    if (labelNode) {
+      labelNode.textContent = text;
+    } else {
+      button.textContent = text;
+    }
+    applyArchiveButtonAppearance(button, state === "accepted" ? "complete" : state, false);
+  }
+
+  function installAccountBatchButton(root, onAccountBatch, locationLike) {
+    root = root || document;
+    const profile = extractAccountProfile(locationLike);
+    const existing = root.querySelector?.(`button[${ACCOUNT_BATCH_BUTTON_ATTRIBUTE}]`);
+    if (!profile) {
+      existing?.remove?.();
+      return null;
+    }
+    if (existing && existing.getAttribute(ACCOUNT_BATCH_BUTTON_ATTRIBUTE) === profile.username) {
+      return existing;
+    }
+    existing?.remove?.();
+    const container =
+      root.querySelector?.('[data-testid="userActions"]') ||
+      root.querySelector?.('[data-testid="UserName"]');
+    if (!container) return null;
+    const documentRef = root.ownerDocument || document;
+    const button = documentRef.createElement("button");
+    button.type = "button";
+    button.setAttribute(ACCOUNT_BATCH_BUTTON_ATTRIBUTE, profile.username);
+    button.style.cssText = "margin:0 6px;display:inline-flex;align-items:center;align-self:center;flex-shrink:0;white-space:nowrap;gap:5px;height:28px;padding:0 10px;border:1px solid rgba(128,128,128,0.28);border-radius:999px;color:inherit;background:rgba(128,128,128,0.08);cursor:pointer;font:600 12px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;vertical-align:middle;transition:background-color .15s ease,border-color .15s ease";
+    const icon = documentRef.createElement("span");
+    icon.setAttribute("aria-hidden", "true");
+    icon.style.cssText = "display:inline-flex;align-items:center";
+    icon.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+    const dot = documentRef.createElement("span");
+    dot.setAttribute("data-xarchive-dot", "true");
+    dot.setAttribute("aria-hidden", "true");
+    dot.style.cssText = "display:none;width:6px;height:6px;border-radius:50%;flex:none";
+    const label = documentRef.createElement("span");
+    label.setAttribute("data-xarchive-label", "true");
+    button.append?.(icon, dot, label);
+    setAccountBatchButtonState(button, "idle");
+    button.addEventListener("mouseenter", () => applyArchiveButtonAppearance(button, button.dataset.xarchiveState === "accepted" ? "complete" : button.dataset.xarchiveState || "idle", true));
+    button.addEventListener("mouseleave", () => applyArchiveButtonAppearance(button, button.dataset.xarchiveState === "accepted" ? "complete" : button.dataset.xarchiveState || "idle", false));
+    button.addEventListener("click", () => onAccountBatch?.(profile, button));
+    container.append(button);
+    return button;
+  }
+
   function startContentScript(options) {
     options = options || {};
     const root = options.root || document;
     installArchiveButtons(root, options.onArchive);
+    if (options.onAccountBatch) {
+      installAccountBatchButton(root, options.onAccountBatch, options.location);
+    }
     const Observer = options.observerClass || MutationObserver;
     const observer = new Observer((mutations) => {
       const articles = new Set();
@@ -321,6 +434,9 @@
       }
       const affectedArticles = [...articles];
       installArchiveButtonsForArticles(affectedArticles, options.onArchive, root.ownerDocument || document);
+      if (options.onAccountBatch) {
+        installAccountBatchButton(root, options.onAccountBatch, options.location);
+      }
       options.onArticles?.(affectedArticles);
     });
     observer.observe(root.body || root, { childList: true, subtree: true });
@@ -433,6 +549,9 @@
     findTweetArticles,
     createArchiveButton,
     installArchiveButtons,
+    extractAccountProfile,
+    setAccountBatchButtonState,
+    installAccountBatchButton,
     startContentScript,
   };
 })(globalThis);

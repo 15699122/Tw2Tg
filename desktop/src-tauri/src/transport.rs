@@ -104,7 +104,8 @@ impl BrowserTransportAdapter {
     ) -> BrowserResponse {
         let request_id = match &request {
             BrowserRequest::ArchiveRequest { request_id, .. }
-            | BrowserRequest::QueryStatus { request_id, .. } => request_id.clone(),
+            | BrowserRequest::QueryStatus { request_id, .. }
+            | BrowserRequest::AccountBatchRequest { request_id, .. } => request_id.clone(),
         };
         if let Err(error) = request.validate() {
             return BrowserResponse::Error {
@@ -127,6 +128,12 @@ impl BrowserTransportAdapter {
                 request_id,
                 tweet_ids,
             } => self.handle_query_status(persistence, request_id, tweet_ids),
+            BrowserRequest::AccountBatchRequest {
+                protocol_version: _,
+                request_id,
+                username,
+                profile_url,
+            } => self.handle_account_batch_request(request_id, username, profile_url),
         }
     }
 
@@ -324,6 +331,43 @@ impl BrowserTransportAdapter {
             protocol_version: PROTOCOL_VERSION,
             request_id,
             statuses,
+        }
+    }
+
+    fn handle_account_batch_request(
+        &self,
+        request_id: String,
+        username: String,
+        profile_url: String,
+    ) -> BrowserResponse {
+        let normalized_username = username.trim().trim_start_matches('@').to_owned();
+        if let Some(database_path) = &self.database_path {
+            let now = crate::runtime::timestamp_marker();
+            let payload = serde_json::json!({
+                "username": normalized_username,
+                "profile_url": profile_url,
+                "requested_at": now,
+            });
+            if let Ok(encoded) = serde_json::to_string(&payload)
+                && let Err(error) =
+                    xarchive_storage::Database::open(database_path).and_then(|database| {
+                        database.set_setting("ui.pending_account_batch", &encoded, &now)
+                    })
+            {
+                return BrowserResponse::Error {
+                    protocol_version: PROTOCOL_VERSION,
+                    request_id: Some(request_id),
+                    error_code: "PERSISTENCE_ERROR".to_owned(),
+                    error_message: format!("failed to queue account batch intent: {error}"),
+                    retryable: true,
+                };
+            }
+        }
+        BrowserResponse::AccountBatchAccepted {
+            protocol_version: PROTOCOL_VERSION,
+            request_id,
+            username: normalized_username,
+            profile_url,
         }
     }
 }

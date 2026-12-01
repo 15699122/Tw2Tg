@@ -626,7 +626,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $files = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'release-assets') -File)
+          $root = Join-Path $env:RUNNER_TEMP 'release-assets'
+          $manifest = Get-Content (Join-Path $root "XArchive-$env:RELEASE_TAG-release-manifest.json") -Raw | ConvertFrom-Json
+          $publishNames = @($manifest.assets | ForEach-Object { [string]$_.name })
+          if ($publishNames.Count -ne 5) { throw 'Expected exactly 5 product release assets for GitHub Release upload' }
+          $files = @($publishNames | ForEach-Object { Get-Item -LiteralPath (Join-Path $root $_) })
           $existing = gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json assets 2>$null
           if ($LASTEXITCODE -eq 0) {
             $names = @(($existing | ConvertFrom-Json).assets.name)

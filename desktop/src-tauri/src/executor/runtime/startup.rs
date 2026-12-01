@@ -112,15 +112,21 @@ impl ExecutorRuntime {
     }
 
     pub fn service(&self) -> ArchiveApplicationService {
-        // CROSS_PLATFORM_CHANGE_REQUIRED (ADR-015 clause 8): provisioned
-        // containment does not imply production v2 enrollment approval.
         #[cfg(windows)]
         {
             let mut service = ArchiveApplicationService::new(&self.executor);
             service.archive_root = Some(self.config.archive_root.clone());
             service
         }
-        #[cfg(not(windows))]
+        #[cfg(target_os = "linux")]
+        {
+            let mut service = ArchiveApplicationService::new(&self.executor);
+            // Enable InternalRenameV2 enrollment when Linux writer containment is
+            // provisioned; uncontained unit-test runtimes keep InternalV1.
+            service.v2_enrollment = self.containment.is_some();
+            service
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
         {
             ArchiveApplicationService::new(&self.executor)
         }
@@ -220,11 +226,11 @@ impl ExecutorRuntime {
     pub fn recover_startup(
         &self,
     ) -> Result<thread::JoinHandle<StartupRecoveryReport>, ExecutorError> {
-        // Linux containment is a writer-lifecycle prerequisite, not approval
-        // to enroll or recover production InternalRenameV2 jobs.
-        // CROSS_PLATFORM_CHANGE_REQUIRED (ADR-015 clause 8): keep production v2
-        // fail-closed until the complete C1 lifecycle gate is accepted.
-        self.recover_startup_with_v2(false)
+        #[cfg(target_os = "linux")]
+        let enable_v2 = self.containment.is_some();
+        #[cfg(not(target_os = "linux"))]
+        let enable_v2 = false;
+        self.recover_startup_with_v2(enable_v2)
     }
 
     // Kept parameterized for isolated recovery fixtures. Production entry

@@ -20,6 +20,7 @@
 | `architecture/` | 稳定的组件边界、运行流、数据模型、ADR 和文件职责 |
 | `development/status.md` | 当前实现状态、限制和外部依赖 |
 | `development/roadmap.md` | 未来开发方向、依赖和完成标准 |
+| `development/v0.3.0-plan.md` | `v0.3.0` 开发计划：`InternalRenameV2` 落地、自动化 X 账号批量归档（扩展入口 + 类 PixivBatchDownloader 工作台）、便携版自动更新、自动配对优化与 5 资产发布规范（计划文档，非实现或验证证据） |
 | `development/desktop-download-output-plan.md` | 下载输出设置、任务快照、命名/恢复、工具参数、主题与配置交换的当前详细 Plan |
 | `development/testing.md` | 测试层级、命令、fixture 和验证门槛 |
 | `development/archive/` | 两份只读历史开发记录；旧路径由短兼容入口保留，历史状态不代表当前实现 |

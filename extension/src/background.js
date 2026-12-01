@@ -28,12 +28,22 @@ export function createQueryStatusRequest(tweetIds, requestId = createRequestId("
   };
 }
 
+export function createAccountBatchRequest(username, profileUrl, requestId = createRequestId("batch")) {
+  return {
+    protocol_version: 1,
+    request_id: requestId,
+    message_type: "account_batch_request",
+    username: String(username || "").trim().replace(/^@/, ""),
+    profile_url: String(profileUrl || "").trim(),
+  };
+}
+
 export function isProtocolResponse(message) {
   return Boolean(
     message &&
       message.protocol_version === 1 &&
       typeof message.request_id === "string" &&
-      ["archive_status", "archive_status_batch", "error"].includes(message.message_type),
+      ["archive_status", "archive_status_batch", "account_batch_accepted", "error"].includes(message.message_type),
   );
 }
 
@@ -289,13 +299,17 @@ export function authorizedSender(api, sender, message) {
   const content = url.protocol === "https:" && ["x.com", "twitter.com"].includes(url.hostname)
     && !url.port && !url.username && !url.password && Boolean(sender.tab);
   if (["get_websocket_settings", "save_websocket_settings", "reconnect_transport"].includes(message?.type)) return trustedPage;
-  if (!["get_extension_status", "archive_request", "query_status"].includes(message?.type)) return false;
+  if (!["get_extension_status", "archive_request", "query_status", "account_batch_request"].includes(message?.type)) return false;
   if (!(trustedPage || content)) return false;
   if (message.type === "query_status") return Array.isArray(message.tweet_ids) && message.tweet_ids.length > 0 && message.tweet_ids.length <= 100
     && message.tweet_ids.every((id) => typeof id === "string" && /^[0-9]{1,32}$/.test(id));
   if (message.type === "archive_request") return message.tweet && typeof message.tweet === "object"
     && typeof message.tweet.tweet_id === "string" && /^[0-9]{1,32}$/.test(message.tweet.tweet_id)
     && typeof message.tweet.url === "string" && /^https:\/\/(x\.com|twitter\.com)\//.test(message.tweet.url);
+  if (message.type === "account_batch_request") return typeof message.username === "string"
+    && /^[A-Za-z0-9_]{1,15}$/.test(message.username.trim().replace(/^@/, ""))
+    && typeof message.profile_url === "string"
+    && /^https:\/\/(x\.com|twitter\.com)\/[A-Za-z0-9_]{1,15}\/?$/.test(message.profile_url.trim());
   return true;
 }
 
@@ -327,6 +341,12 @@ export function installBackground(api = globalThis.chrome, bridge = new Transpor
     }
     if (message?.type === "query_status") {
       ready.then(() => bridge.send(createQueryStatusRequest(message.tweet_ids, message.request_id)))
+        .then(sendResponse)
+        .catch((error) => sendResponse(errorResponse(error, message.request_id)));
+      return true;
+    }
+    if (message?.type === "account_batch_request") {
+      ready.then(() => bridge.send(createAccountBatchRequest(message.username, message.profile_url, message.request_id)))
         .then(sendResponse)
         .catch((error) => sendResponse(errorResponse(error, message.request_id)));
       return true;

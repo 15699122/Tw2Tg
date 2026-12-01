@@ -552,3 +552,107 @@ fn v2_forward_publish_duplicate_completion_replays_read_only() {
     );
     let _ = fs::remove_dir_all(root);
 }
+
+#[test]
+fn publish_internal_v2_attempt_builds_manifest_and_finalizes_archive() {
+    let root = temp_root();
+    fs::create_dir_all(&root).expect("root");
+    let mut database = Database::open(root.join("archive.sqlite3")).expect("db");
+    let files =
+        FileStore::with_staging_root(root.join("archive"), root.join("_staging")).expect("files");
+    let tweet_row_id = database
+        .insert_tweet(
+            "987654",
+            "https://x.com/alice/status/987654",
+            "post",
+            "",
+            "now",
+        )
+        .expect("tweet");
+    database
+        .create_archive_job_with_optional_recovery_contract(
+            "job-v2-req",
+            tweet_row_id,
+            4,
+            "req-v2-1",
+            "{}",
+            Some(ArchiveRecoveryContract::InternalRenameV2),
+            "now",
+        )
+        .expect("job");
+    let attempt = database
+        .begin_archive_attempt("job-v2-req", "now")
+        .expect("attempt");
+    assert_eq!(attempt, 1);
+    for state in [
+        JobState::Validating,
+        JobState::MetadataReady,
+        JobState::Downloading,
+        JobState::Downloaded,
+    ] {
+        database
+            .transition_job("job-v2-req", state, "now")
+            .expect("transition");
+    }
+    files
+        .create_attempt_staging_dir("job-v2-req", attempt)
+        .expect("attempt staging");
+    files
+        .create_attempt_file("job-v2-req", attempt, "raw_1.jpg", b"v2-media-bytes")
+        .expect("stage media");
+    let metadata = serde_json::json!({
+        "tweet_id": "987654",
+        "url": "https://x.com/alice/status/987654",
+        "tweet_type": "post",
+        "created_at": "2026-12-01T00:00:00Z",
+        "text": "v2 publish test",
+        "author": {
+            "user_id": "42",
+            "username": "alice",
+            "display_name": "Alice"
+        },
+        "media": [{
+            "index": 1,
+            "media_id": "m1",
+            "media_type": "photo",
+            "filename": "raw_1.jpg",
+            "mime_type": "image/jpeg"
+        }]
+    });
+    let staged_files = vec![xarchive_protocol::DownloadFile {
+        media_type: "photo".into(),
+        relative_path: "raw_1.jpg".into(),
+        size_bytes: 14,
+        mime_type: Some("image/jpeg".into()),
+    }];
+    let output_settings = BatchOutputSettings::default();
+    let exports = vec![("tweet.json", br#"{"tweet_id":"987654"}"#.to_vec())];
+    let mut service = ArchiveService::new(database, files);
+    let destination = service
+        .publish_internal_v2_attempt_for_test(
+            SidecarArchiveRequest {
+                job_id: "job-v2-req",
+                tweet_row_id,
+                expected_tweet_id: "987654",
+                metadata: &metadata,
+                files: &staged_files,
+                final_directory: Path::new("Tweets/987654"),
+                archived_at: "now",
+                telegram_intent: None,
+                output_settings: &output_settings,
+                metadata_exports: Some(&exports),
+            },
+            attempt,
+        )
+        .expect("v2 attempt publish");
+    assert_eq!(destination, root.join("archive/Tweets/987654"));
+    assert!(destination.join("tweet.json").is_file());
+    assert!(!destination.join("tweet.txt").exists());
+    let journal = service
+        .database
+        .archive_recovery_manifest_v2("job-v2-req")
+        .expect("journal query")
+        .expect("journal");
+    assert_eq!(journal.phase, ArchiveRecoveryPhase::Committed);
+    let _ = fs::remove_dir_all(root);
+}

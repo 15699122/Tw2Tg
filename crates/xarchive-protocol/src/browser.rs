@@ -16,6 +16,12 @@ pub enum BrowserRequest {
         request_id: String,
         tweet_ids: Vec<String>,
     },
+    AccountBatchRequest {
+        protocol_version: u32,
+        request_id: String,
+        username: String,
+        profile_url: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -34,6 +40,12 @@ pub enum BrowserResponse {
         protocol_version: u32,
         request_id: String,
         statuses: Vec<BrowserArchiveStatus>,
+    },
+    AccountBatchAccepted {
+        protocol_version: u32,
+        request_id: String,
+        username: String,
+        profile_url: String,
     },
     Error {
         protocol_version: u32,
@@ -139,6 +151,24 @@ impl BrowserRequest {
                 }
                 (protocol_version, request_id)
             }
+            Self::AccountBatchRequest {
+                protocol_version,
+                request_id,
+                username,
+                profile_url,
+            } => {
+                let normalized = username.trim().trim_start_matches('@');
+                if !is_valid_x_handle(normalized) {
+                    return Err(ProtocolError::InvalidTweetUrl);
+                }
+                let Some(extracted) = extract_account_username(profile_url) else {
+                    return Err(ProtocolError::InvalidTweetUrl);
+                };
+                if !extracted.eq_ignore_ascii_case(normalized) {
+                    return Err(ProtocolError::InvalidTweetUrl);
+                }
+                (protocol_version, request_id)
+            }
         };
         if *protocol_version != PROTOCOL_VERSION {
             return Err(ProtocolError::UnsupportedVersion(*protocol_version));
@@ -173,4 +203,52 @@ pub fn extract_tweet_id(url: &str) -> Option<&str> {
         return None;
     }
     Some(segments[2])
+}
+
+const RESERVED_X_HANDLES: [&str; 14] = [
+    "home",
+    "explore",
+    "notifications",
+    "messages",
+    "settings",
+    "search",
+    "i",
+    "compose",
+    "login",
+    "signup",
+    "tos",
+    "privacy",
+    "intent",
+    "hashtag",
+];
+
+fn is_valid_x_handle(handle: &str) -> bool {
+    !handle.is_empty()
+        && handle.len() <= 15
+        && handle
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+        && !RESERVED_X_HANDLES
+            .iter()
+            .any(|reserved| handle.eq_ignore_ascii_case(reserved))
+}
+
+/// Extract the account handle from one canonical X profile URL (`https://x.com/<handle>`).
+pub fn extract_account_username(url: &str) -> Option<&str> {
+    let (scheme, remainder) = url.split_once("://")?;
+    if scheme != "https" {
+        return None;
+    }
+    let (authority, path) = remainder.split_once('/')?;
+    if authority != "x.com" && authority != "twitter.com" {
+        return None;
+    }
+    if path.contains('?') || path.contains('#') {
+        return None;
+    }
+    let handle = path.trim_end_matches('/');
+    if handle.contains('/') || !is_valid_x_handle(handle) {
+        return None;
+    }
+    Some(handle)
 }

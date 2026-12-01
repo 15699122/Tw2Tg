@@ -14,10 +14,12 @@ const {
   createArchiveButton,
   createStatusPoller,
   createStatusQueryBatches,
+  extractAccountProfile,
   extractTweet,
   parseTweetId,
   parseTweetTarget,
   primaryTweetLink,
+  setAccountBatchButtonState,
   setArchiveButtonState,
 } = context.globalThis.XArchiveContent;
 
@@ -398,4 +400,45 @@ test("createStatusPoller polls queued/running tweets until terminal and respects
   poller.stop();
   assert.equal(poller.pendingCount(), 0);
   assert.equal(scheduled.length, 0);
+});
+
+test("extractAccountProfile recognizes X profile routes and rejects reserved or foreign URLs", () => {
+  assert.deepEqual({ ...extractAccountProfile("https://x.com/alice_1") }, {
+    username: "alice_1",
+    profile_url: "https://x.com/alice_1",
+  });
+  assert.deepEqual({ ...extractAccountProfile("https://twitter.com/alice_1/media") }, {
+    username: "alice_1",
+    profile_url: "https://twitter.com/alice_1",
+  });
+  assert.equal(extractAccountProfile("https://x.com/home"), null);
+  assert.equal(extractAccountProfile("https://x.com/explore"), null);
+  assert.equal(extractAccountProfile("https://x.com/alice_1/status/12345"), null);
+  assert.equal(extractAccountProfile("https://evil.example/alice_1"), null);
+});
+
+test("setAccountBatchButtonState updates label and busy attributes", () => {
+  const attrs = new Map();
+  const label = { textContent: "" };
+  const button = {
+    dataset: {},
+    disabled: false,
+    style: {},
+    setAttribute: (k, v) => attrs.set(k, v),
+    getAttribute: (k) => attrs.get(k),
+    querySelector: (selector) => (selector === "[data-xarchive-label]" ? label : null),
+  };
+
+  setAccountBatchButtonState(button, "idle");
+  assert.equal(label.textContent, "批量归档");
+  assert.equal(button.disabled, false);
+
+  setAccountBatchButtonState(button, "submitting");
+  assert.equal(label.textContent, "发送中…");
+  assert.equal(button.disabled, true);
+  assert.equal(button.getAttribute("aria-busy"), "true");
+
+  setAccountBatchButtonState(button, "accepted");
+  assert.equal(label.textContent, "已发送到桌面端");
+  assert.equal(button.disabled, false);
 });

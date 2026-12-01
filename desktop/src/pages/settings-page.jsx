@@ -27,6 +27,7 @@ export default function SettingsPage({
   previewBusy = false, previewMessage = "", previewResult = null, acceptBusy = false, acceptMessage = "", acceptResult = null,
   previewImport = () => {}, acceptImport = () => {},
   proxySettings, proxyMode, proxyValue, setProxyValue, setProxyMode, proxyBusy, proxyMessage, saveProxy, inspectProxy, proxyRoute, proxySystem, proxyDiagnoseUrl, setProxyDiagnoseUrl,
+  updateInfo = null, updateChecking = false, updateDownloading = false, updateDownloaded = null, updateMessage = "", checkForUpdates = () => {}, downloadUpdate = () => {}, openUpdateFolder = () => {},
   expandedSections, toggleSettingsSection,
 }) {
   return (
@@ -109,6 +110,34 @@ export default function SettingsPage({
           </SettingsSection>
           <ProxySettings settings={proxySettings} mode={proxyMode} value={proxyValue} setValue={setProxyValue} setMode={setProxyMode} busy={proxyBusy} message={proxyMessage} onSave={saveProxy} onInspect={inspectProxy} route={proxyRoute} system={proxySystem} diagnoseUrl={proxyDiagnoseUrl}
               setDiagnoseUrl={setProxyDiagnoseUrl} expanded={expandedSections.proxy ?? false} onToggle={() => toggleSettingsSection("proxy")} />
+          <SettingsSection id="update-settings" title="应用更新" description="检测 GitHub Releases 新版本，按 SHA-256 摘要校验后下载便携更新包。" icon="refresh" expanded={expandedSections.update ?? false} onToggle={() => toggleSettingsSection("update")}>
+            <div className="settings-section-content">
+              <p className="settings-help">当前版本：v{status.app_version}。更新下载时会强制校验 GitHub Release 原生 SHA-256 摘要与文件大小；未通过校验不会保留文件。</p>
+              <div className="button-row">
+                <Button size="sm" variant="outline" disabled={updateChecking || updateDownloading} onClick={checkForUpdates}>
+                  {updateChecking ? "检查中…" : "检查更新"}
+                </Button>
+                {updateInfo?.update_available && updateInfo.download_url && updateInfo.sha256_hex && (
+                  <Button size="sm" disabled={updateDownloading || updateChecking} onClick={downloadUpdate}>
+                    {updateDownloading ? "下载并校验中…" : `下载 v${updateInfo.latest_version}`}
+                  </Button>
+                )}
+                {updateDownloaded && (
+                  <Button size="sm" variant="outline" onClick={openUpdateFolder}>打开更新目录</Button>
+                )}
+              </div>
+              {updateInfo && (
+                <div className="settings-help">
+                  <div>最新版本：v{updateInfo.latest_version}（{updateInfo.update_available ? "有可用更新" : "已是最新"}）</div>
+                  {updateInfo.release_notes && <pre className="batch-log-panel">{updateInfo.release_notes}</pre>}
+                </div>
+              )}
+              {updateDownloaded && (
+                <CopyablePath label="已校验更新文件" value={updateDownloaded.path} copied={copied === "update-file"} onCopy={() => copyPath("update-file", updateDownloaded.path)} />
+              )}
+              {updateMessage && <p className={statusMessageClass(updateMessage)} role="status">{updateMessage}</p>}
+            </div>
+          </SettingsSection>
         </div>
       </div>
     </>

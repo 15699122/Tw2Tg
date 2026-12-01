@@ -22,6 +22,7 @@ mod telegram_send;
 #[allow(dead_code)] // Wired after platform credential-provider injection.
 mod telegram_worker;
 pub(crate) mod transport;
+mod updater;
 mod websocket_transport;
 #[cfg(windows)]
 mod windows_credentials;
@@ -88,7 +89,6 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_wdio::init());
 
     builder
-        .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(runtime_state)
         .invoke_handler(tauri::generate_handler![
@@ -106,6 +106,9 @@ pub fn run() {
             commands::telegram::replace_telegram_credential,
             commands::telegram::delete_telegram_credential,
             commands::app::get_app_status,
+            commands::app::check_for_updates,
+            commands::app::download_verified_update,
+            commands::app::open_update_folder,
             commands::archive::get_archive_root,
             commands::archive::get_portable_setup,
             commands::app::get_component_bootstrap_status,
@@ -127,6 +130,7 @@ pub fn run() {
             commands::app::get_runtime_health,
             commands::extension::get_extension_status,
             commands::batches::create_account_batch,
+            commands::batches::take_pending_account_batch,
             commands::batches::list_account_batches,
             commands::batches::get_account_batch,
             commands::batches::list_account_batch_candidates,

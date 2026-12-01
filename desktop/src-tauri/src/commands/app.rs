@@ -138,3 +138,85 @@ pub(crate) fn get_runtime_health(state: State<'_, Mutex<RuntimeState>>) -> bool 
         .expect("runtime state lock poisoned")
         .database_ready
 }
+
+#[tauri::command]
+pub(crate) async fn check_for_updates(
+    state: State<'_, Mutex<RuntimeState>>,
+) -> Result<crate::updater::UpdateCheckResult, String> {
+    let network = {
+        let state = state
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        state.config.network.clone()
+    };
+    let current_version = env!("CARGO_PKG_VERSION").to_owned();
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::updater::check_latest_release(&current_version, &network)
+    })
+    .await
+    .map_err(|error| format!("update check task failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) async fn download_verified_update(
+    state: State<'_, Mutex<RuntimeState>>,
+    download_url: String,
+    asset_name: String,
+    asset_size: u64,
+    sha256_hex: String,
+) -> Result<crate::updater::DownloadedUpdateResult, String> {
+    let (updates_dir, network) = {
+        let state = state
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        (
+            state.cache_root.join("updates"),
+            state.config.network.clone(),
+        )
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::updater::download_and_verify_update(
+            &updates_dir,
+            &download_url,
+            &asset_name,
+            asset_size,
+            &sha256_hex,
+            &network,
+        )
+    })
+    .await
+    .map_err(|error| format!("update download task failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) fn open_update_folder(state: State<'_, Mutex<RuntimeState>>) -> Result<(), String> {
+    let updates_dir = {
+        let state = state
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        state.cache_root.join("updates")
+    };
+    std::fs::create_dir_all(&updates_dir).map_err(|error| error.to_string())?;
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut cmd = std::process::Command::new("explorer");
+        cmd.arg(&updates_dir);
+        cmd
+    };
+    #[cfg(target_os = "linux")]
+    let mut command = {
+        let mut cmd = std::process::Command::new("xdg-open");
+        cmd.arg(&updates_dir);
+        cmd
+    };
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    let mut command = {
+        let mut cmd = std::process::Command::new("open");
+        cmd.arg(&updates_dir);
+        cmd
+    };
+    command
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("failed to open updates folder: {error}"))
+}

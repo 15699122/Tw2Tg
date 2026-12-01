@@ -1,6 +1,44 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-11-30, `v0.2.1` `RESTRICTED` release freeze & `dev` → `main` integration)
+## Resume summary — authoritative cursor (2026-12-01, `v0.3.0` non-Windows batches implemented on `dev`, `READY_FOR_WINDOWS`)
+
+> Start here. Everything below this section is retained history and its state claims
+> are not current.
+
+### Cursor
+
+- Owner: Cross-platform Owner → Windows Platform Owner (`READY_FOR_WINDOWS`; `CROSS_PLATFORM_CHANGE_REQUIRED` for `BrowserRequest::AccountBatchRequest` / `BrowserResponse::AccountBatchAccepted` & `InternalRenameV2` production wiring; `WINDOWS_BLOCKING`: none).
+- Branch: **`dev`** (built on top of `bbdf9f6e`).
+- Plan: [`docs/development/v0.3.0-plan.md`](../development/v0.3.0-plan.md).
+- Completed non-Windows batches (all verified on Linux):
+  1. **Release assets & baseline cleanup**:
+     - `.github/workflows/windows-release.yml` (`Publish without overwriting existing assets`), `docs/release/release-policy.md`, `docs/release/release-checklist.md`: GitHub Release distributes 5 product assets only (stopping `SHA256SUMS` & `release-manifest.json` Release upload while retaining CI internal verification).
+     - `desktop/src-tauri/src/config/exchange.rs`: split `ConfigurationExchange` out of `config.rs` (`1136 -> 914` lines).
+     - `desktop/src-tauri/src/lib.rs` & `desktop/src-tauri/Cargo.toml`: removed unused `tauri_plugin_shell`.
+  2. **`InternalRenameV2` production landing (`xarchive-storage` + `archive.rs` + Linux `startup.rs`)**:
+     - Implemented `ArchiveService::publish_internal_v2_attempt`, wired `PendingArchivePublication::finalize` to dispatch `InternalRenameV2` vs `InternalV1` by job contract, and enabled `v2_enrollment` + `recover_startup_with_v2(true)` when Linux writer containment is provisioned.
+     - Added `publish_internal_v2_attempt_builds_manifest_and_finalizes_archive` test in `crates/xarchive-storage/src/tests/archive_service/v2_forward_publish.rs`.
+  3. **Automated X account media batch archiving (`CROSS_PLATFORM_CHANGE_REQUIRED`)**:
+     - `crates/xarchive-protocol/src/browser.rs` + `crates/xarchive-native-host/src/forwarding.rs` + `desktop/src-tauri/src/transport.rs` + `commands/batches.rs` (`take_pending_account_batch`): added `AccountBatchRequest` / `AccountBatchAccepted`.
+     - `extension/src/content-core.js`, `content.js`, `background.js`: added X profile detection (`extractAccountProfile`) and profile-page `批量归档` button (`installAccountBatchButton`).
+     - `desktop/src/pages/batches-page.jsx`, `main.jsx`, `style.css`: redesigned into 3-section PixivBatchDownloader-style batch workspace (config/filters, progress/control hub, candidate queue via `list_account_batch_candidates` + collapsible batch log).
+  4. **Portable auto-update check & verified download (`desktop/src-tauri/src/updater.rs`, `commands/app.rs`, `settings-page.jsx`)**:
+     - Added `check_for_updates`, `download_verified_update` (enforces GitHub Release native SHA-256 `digest` + byte-size + URL allowlist), and `open_update_folder`.
+- Linux verification results (all **PASS** after final edit):
+  - `cargo fmt --all -- --check`: **PASS**.
+  - `cargo clippy --workspace --all-targets --offline -- -D warnings`: **PASS** (`0 warnings, 0 errors`).
+  - `cargo test --workspace --no-fail-fast --offline`: **PASS** (`0 failed`; `xarchive-storage` 182 tests, `xarchive-desktop` 400 lib tests, `xarchive-protocol` 33 tests, `xarchive-native-host` 12 tests, `xarchive-core` 49 tests).
+  - `.venv/bin/python -m pytest sidecar/tests -q`: **PASS** (`109 passed`).
+  - `npm --prefix extension test`: **PASS** (`61 passed, 0 failed`).
+  - `npm --prefix desktop test`: **PASS** (`282 passed, 0 failed, 3 skipped`).
+  - `npm --prefix desktop run check` (`vite v8.4.0`): **PASS** (`204ms`).
+  - `node scripts/check-architecture.mjs`: **PASS** (`287 files, 44 js/ts, 28 relative edges, 0 findings`).
+- Remaining Windows-owned Phase 4 items (blocked on Windows environment / not executable on Linux):
+  1. CI `Independent Windows WDIO` (`Prepare WebDriver toolchain` failure) & Windows host `system_proxy_resolver::tests` (2 WinHTTP/PAC failures) & `T2.2` live mid-discovery kill.
+  2. Windows `InternalRenameV2` `recover_v2_on_runner` + NTFS/IOCP E2E validation.
+  3. Live Edge/Chrome X profile `批量归档` button -> Desktop batch workspace E2E & portable auto-update live download/folder handoff E2E.
+
+### Previous cursor (retained for context — 2026-11-30, `v0.2.1` `RESTRICTED` release freeze & `dev` → `main` integration)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.

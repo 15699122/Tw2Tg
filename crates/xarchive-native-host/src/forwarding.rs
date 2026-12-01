@@ -30,19 +30,13 @@ fn validate_response(
             protocol_version,
             request_id,
             ..
-        } => {
-            if *protocol_version != PROTOCOL_VERSION {
-                return Err(NativeMessagingError::ProtocolViolation(format!(
-                    "unsupported response protocol version: {protocol_version}"
-                )));
-            }
-            if request_id != expected_request_id {
-                return Err(NativeMessagingError::ProtocolViolation(
-                    "response request_id does not match request".to_owned(),
-                ));
-            }
         }
-        BrowserResponse::ArchiveStatusBatch {
+        | BrowserResponse::ArchiveStatusBatch {
+            protocol_version,
+            request_id,
+            ..
+        }
+        | BrowserResponse::AccountBatchAccepted {
             protocol_version,
             request_id,
             ..
@@ -95,7 +89,8 @@ pub fn error_response(
 pub fn request_id(request: &BrowserRequest) -> Option<String> {
     match request {
         BrowserRequest::ArchiveRequest { request_id, .. }
-        | BrowserRequest::QueryStatus { request_id, .. } => Some(request_id.clone()),
+        | BrowserRequest::QueryStatus { request_id, .. }
+        | BrowserRequest::AccountBatchRequest { request_id, .. } => Some(request_id.clone()),
     }
 }
 

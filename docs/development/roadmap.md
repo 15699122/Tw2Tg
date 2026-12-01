@@ -939,3 +939,10 @@ v0.2.0 的**所有压缩包统一为 7z**。改动覆盖整条契约而非仅改
 | **Phase 2：子进程容器化统一与孤儿进程治理** | 消除非受控模式 `gallery-dl` 孤儿逃逸，将账号批次发现纳入平台容器管控，完成通信/启动基准实测 | `T2.1` 修复非受控监督器子树回收（P0）；`T2.2` `spawn_account_batch` 纳入 Job Object/cgroup（P0）；`T2.3` HYP-01~03 实测与背压验证（P1） | Phase 1 |
 | **Phase 3：双生态工具链门禁、权限收敛与文档卫生** | 补齐 Python `ruff`/`mypy` 静态门禁，收敛 Tauri 默认 Capability，修正 `README.md`/架构文档 `aria2-only` 漂移与模块拆分 | `T3.1` Python `ruff`/`mypy` 与锁文件（P1）；`T3.2` 收敛 Tauri 默认 Capability 与 `clipboard-win` 核查（P1）；`T3.3` 修正文档漂移与退役 E2E 清理（P1）；`T3.4` `config/exchange.rs` 与测试外置（P2） | Phase 2 |
 | **Phase 4：Windows 11 端到端实机终验与发布收口** | 在干净 Git revision 上完成 Windows 便携版全链路实机验收并回写证据 | `T4.1` Edge 轮询、多图/视频、Credential Manager + Telegram 发送、离线包 parity 与校验（P0） | Phase 1–3 合入 `origin/dev` |
+
+## 8. `v0.3.0` 里程碑计划（2026-12-01 冻结）
+
+> 详细实施计划见 [`v0.3.0-plan.md`](v0.3.0-plan.md)。
+
+- **核心交付**：`InternalRenameV2` 恢复契约正式落地；自动化 X 账号媒体批量归档增强（扩展账号页批量抓取按钮 + 参考 PixivBatchDownloader 的桌面端批量归档工作台）；便携版自动检测并校验下载更新；浏览器扩展自动配对稳定性优化；`v0.2.1` 遗留 CI WDIO / WinHTTP / `T2.2` / `ruff`+`mypy` 门禁收口。
+- **发布资产调整**：GitHub Release 仅分发 5 个核心产品资产（`.exe`、`.7z`、`-repository-dependencies.7z`、`-full.7z`、`-extension.7z`），停止分发 `SHA256SUMS` 与 `release-manifest.json`（保留 CI 内部校验与 workflow artifact 留存）。

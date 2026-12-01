@@ -59,13 +59,13 @@ States are `PASS`, `FAIL`, `BLOCKED`, `NOT_RUN`, `NOT_APPLICABLE`. Every non-PAS
 
 | # | Item | State | Evidence | Owner | Note |
 |---|---|---|---|---|---|
-| 5.1 | Every expected asset exists and is non-empty | | | | |
+| 5.1 | Every expected GitHub Release product asset (5 assets; no `SHA256SUMS` / `release-manifest.json`) exists and is non-empty | | | | |
 | 5.2 | Asset names and kinds match the asset contract | | | | |
 | 5.3 | Tag, checked-out source and workflow SHA agree | | | | |
-| 5.4 | Manifest `source_sha` agrees with the tag target | | | | |
-| 5.5 | `SHA256SUMS` agrees with the manifest | | | | |
-| 5.6 | Manifest hashes agree with independently recomputed hashes | | | | |
-| 5.7 | Downloaded artifact spot-checked from the published Release | | | | |
+| 5.4 | Internal CI manifest `source_sha` agrees with the tag target | | | | |
+| 5.5 | Internal CI `SHA256SUMS` agrees with the manifest (retained in workflow artifacts, not published to Release) | | | | |
+| 5.6 | Internal CI manifest hashes agree with independently recomputed hashes | | | | |
+| 5.7 | Downloaded product artifact spot-checked from the published Release | | | | |
 
 ## 6. Release decision
 

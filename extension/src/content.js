@@ -1,7 +1,7 @@
 (function () {
   if (typeof document === "undefined" || typeof MutationObserver === "undefined" || !globalThis.XArchiveContent) return;
 
-  const { applyArchiveStatus, createStatusPoller, createStatusQueryBatches, setArchiveButtonState } = globalThis.XArchiveContent;
+  const { applyArchiveStatus, createStatusPoller, createStatusQueryBatches, setAccountBatchButtonState, setArchiveButtonState } = globalThis.XArchiveContent;
   const inFlightStatusIds = new Set();
 
   function buttonForArticle(article) {
@@ -97,6 +97,22 @@
         .catch(() => {
           poller.stop();
           setArchiveButtonState(button, "disconnected");
+        });
+    },
+    onAccountBatch: (profile, button) => {
+      setAccountBatchButtonState(button, "submitting");
+      const requestId = `batch-${profile.username}-${Date.now()}`;
+      sendRuntimeMessage({
+        type: "account_batch_request",
+        request_id: requestId,
+        username: profile.username,
+        profile_url: profile.profile_url,
+      })
+        .then(() => {
+          setAccountBatchButtonState(button, "accepted");
+        })
+        .catch(() => {
+          setAccountBatchButtonState(button, "disconnected");
         });
     },
     onArticles: (articles) => queryStatuses(articles, { showChecking: true }),

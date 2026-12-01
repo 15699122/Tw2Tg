@@ -5,6 +5,7 @@
 //! file that defines them moved.
 
 use super::*;
+use crate::{ArchiveRecoveryMediaFact, ArchiveRenamePlan, MetadataExportSelection};
 
 impl ArchiveService {
     /// Replay a PREPARED (or already-committed) v2 rename journal from actual
@@ -187,6 +188,178 @@ impl ArchiveService {
             now,
         )?;
         self.files.archive_path(final_directory)
+    }
+
+    /// Production entry point for runner-authorized `InternalRenameV2` publication.
+    /// The permit remains borrowed through the full durable finalization.
+    pub fn publish_internal_v2_attempt(
+        &mut self,
+        request: SidecarArchiveRequest<'_>,
+        attempt_count: u32,
+        permit: PublicationPermit<'_>,
+    ) -> Result<PathBuf, StorageError> {
+        let attempt_identity = permit.attempt().clone();
+        let permit_destination = permit.destination().to_path_buf();
+        self.publish_internal_v2_attempt_inner(
+            request,
+            attempt_count,
+            &attempt_identity,
+            &permit_destination,
+            Some(permit),
+        )
+    }
+
+    #[cfg(test)]
+    pub(crate) fn publish_internal_v2_attempt_for_test(
+        &mut self,
+        request: SidecarArchiveRequest<'_>,
+        attempt_count: u32,
+    ) -> Result<PathBuf, StorageError> {
+        let attempt_identity =
+            xarchive_workflow::AttemptIdentity::new(request.job_id, attempt_count)
+                .map_err(|error| StorageError::InvalidState(error.to_string()))?;
+        let destination = self.files.archive_path(request.final_directory)?;
+        self.publish_internal_v2_attempt_inner(
+            request,
+            attempt_count,
+            &attempt_identity,
+            &destination,
+            None,
+        )
+    }
+
+    fn publish_internal_v2_attempt_inner(
+        &mut self,
+        request: SidecarArchiveRequest<'_>,
+        attempt_count: u32,
+        attempt_identity: &xarchive_workflow::AttemptIdentity,
+        permit_destination: &Path,
+        permit: Option<PublicationPermit<'_>>,
+    ) -> Result<PathBuf, StorageError> {
+        if attempt_count == 0
+            || attempt_identity.job_id() != request.job_id
+            || attempt_identity.attempt() != attempt_count
+        {
+            return Err(StorageError::InvalidState(
+                "publication permit does not match the durable attempt".into(),
+            ));
+        }
+        if self.database.archive_recovery_contract(request.job_id)?
+            != Some(ArchiveRecoveryContract::InternalRenameV2.version())
+        {
+            return Err(StorageError::InvalidState(
+                "attempt-scoped v2 publication requires InternalRenameV2".into(),
+            ));
+        }
+        let destination = self.files.archive_path(request.final_directory)?;
+        if permit_destination != destination {
+            return Err(StorageError::InvalidState(
+                "publication permit destination does not match archive destination".into(),
+            ));
+        }
+        if self.database.archive_attempt(request.job_id)? != attempt_count {
+            return Err(StorageError::InvalidState(
+                "publication attempt is no longer current".into(),
+            ));
+        }
+        let preview = self.preview_sidecar_archive_attempt(
+            request.job_id,
+            attempt_count,
+            request.expected_tweet_id,
+            request.metadata,
+            request.files,
+            request.archived_at,
+            request.output_settings,
+        )?;
+        let ArchivePreview { metadata, renames } = preview;
+        let staging = self
+            .files
+            .existing_attempt_staging_dir(request.job_id, attempt_count)?;
+        let mut rename_plan = Vec::with_capacity(renames.len());
+        let mut by_final = std::collections::HashMap::with_capacity(renames.len());
+        for (index, (source, target)) in renames.iter().enumerate() {
+            let source_path = FileStore::resolve_within(&staging, Path::new(source))?;
+            let meta = fs::symlink_metadata(&source_path)?;
+            if !meta.file_type().is_file() {
+                return Err(StorageError::InvalidPath);
+            }
+            let size_bytes = meta.len();
+            let sha256 = FileStore::sha256(&source_path)?;
+            let leaf = Path::new(target)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .filter(|name| !name.is_empty())
+                .unwrap_or("media");
+            let temporary_path = format!("_v2tmp_{}_{}", index + 1, leaf);
+            rename_plan.push(ArchiveRenamePlan {
+                source_path: source.clone(),
+                temporary_path,
+                final_path: target.clone(),
+                size_bytes,
+                sha256: sha256.clone(),
+            });
+            by_final.insert(target.to_lowercase(), (size_bytes, sha256));
+        }
+        let mut media = Vec::with_capacity(metadata.media.len());
+        for item in &metadata.media {
+            let relative_path = item.file.as_str();
+            if relative_path.is_empty() {
+                return Err(StorageError::InvalidMetadata(
+                    "v2 media item is missing file path".into(),
+                ));
+            }
+            let (size_bytes, sha256) = by_final
+                .get(&relative_path.to_lowercase())
+                .cloned()
+                .ok_or_else(|| {
+                    StorageError::InvalidMetadata("v2 media has no matching rename entry".into())
+                })?;
+            media.push(ArchiveRecoveryMediaFact {
+                media_index: item.index,
+                media_id: item.media_id.clone(),
+                media_type: item.media_type.clone(),
+                mime_type: item.mime_type.clone(),
+                relative_path: relative_path.to_owned(),
+                size_bytes,
+                sha256,
+            });
+        }
+        let (metadata_output, export_json, export_text) = match request.metadata_exports {
+            Some(exports) => (
+                Some(MetadataExportSelection {
+                    schema_version: 4,
+                    export_json: exports.iter().any(|(name, _)| *name == "tweet.json"),
+                    export_yaml: exports.iter().any(|(name, _)| *name == "tweet.yaml"),
+                }),
+                exports.iter().any(|(name, _)| *name == "tweet.json"),
+                false,
+            ),
+            None => (None, true, true),
+        };
+        let manifest = ArchiveRecoveryManifestV2 {
+            metadata_output,
+            schema_version: 2,
+            job_id: request.job_id.to_owned(),
+            attempt_count,
+            tweet_row_id: request.tweet_row_id,
+            tweet_id: request.expected_tweet_id.to_owned(),
+            archive_directory: request.final_directory.to_string_lossy().replace('\\', "/"),
+            rename_phase: "PLANNED".to_owned(),
+            rename_plan,
+            media,
+            telegram_tweet_row_id: request.telegram_intent.map(|_| request.tweet_row_id),
+            export_json,
+            export_text,
+        };
+        self.publish_prepared_internal_rename_v2_core(
+            &manifest,
+            &metadata,
+            request.final_directory,
+            request.archived_at,
+            None,
+            request.metadata_exports,
+            permit,
+        )
     }
 
     /// Compose the Storage half of the v2 forward publish pipeline.

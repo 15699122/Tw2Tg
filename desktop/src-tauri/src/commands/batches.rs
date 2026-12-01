@@ -47,6 +47,40 @@ fn spawn_batch_from_state(state: &RuntimeState, batch_id: &str) -> Result<(), St
     )
 }
 
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub(crate) struct PendingAccountBatchIntent {
+    pub username: String,
+    pub profile_url: String,
+    pub requested_at: String,
+}
+
+#[tauri::command]
+pub(crate) fn take_pending_account_batch(
+    state: State<'_, Mutex<RuntimeState>>,
+) -> Result<Option<PendingAccountBatchIntent>, String> {
+    let state = state
+        .lock()
+        .map_err(|_| "runtime state lock poisoned".to_owned())?;
+    let database = open_batch_database(&state)?;
+    let Some(raw) = database
+        .get_setting("ui.pending_account_batch")
+        .map_err(|error| error.to_string())?
+    else {
+        return Ok(None);
+    };
+    if raw.trim().is_empty() {
+        return Ok(None);
+    }
+    let _ = database.set_setting(
+        "ui.pending_account_batch",
+        "",
+        &crate::runtime::timestamp_marker(),
+    );
+    let intent = serde_json::from_str::<PendingAccountBatchIntent>(&raw)
+        .map_err(|error| format!("invalid pending account batch intent: {error}"))?;
+    Ok(Some(intent))
+}
+
 #[tauri::command]
 pub(crate) fn create_account_batch(
     state: State<'_, Mutex<RuntimeState>>,

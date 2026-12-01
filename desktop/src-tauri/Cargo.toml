@@ -15,7 +15,6 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
-tauri-plugin-shell = "2"
 arboard = "3"
 # `socks` is required because a PAC script may return `SOCKS host:port`; without
 # it reqwest cannot build a client for such a candidate and the application would

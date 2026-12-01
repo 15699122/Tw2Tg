@@ -337,8 +337,25 @@ impl PendingArchivePublication {
                     persistence_already_updated: false,
                 })?;
         }
-        self.service
-            .publish_internal_v1_attempt(request, attempt_count, permit)
+        let contract = self
+            .service
+            .database
+            .archive_recovery_contract(&self.job_id)
+            .map_err(|error| JobExecutionError {
+                error_code: "ARCHIVE_PUBLISH_FAILED".to_owned(),
+                error_message: error.to_string(),
+                persistence_already_updated: false,
+            })?;
+        let publish_result = if contract
+            == Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2.version())
+        {
+            self.service
+                .publish_internal_v2_attempt(request, attempt_count, permit)
+        } else {
+            self.service
+                .publish_internal_v1_attempt(request, attempt_count, permit)
+        };
+        publish_result
             .map(|_| JobExecutionResult {
                 files_copied: self.files_copied,
                 archive_directory,

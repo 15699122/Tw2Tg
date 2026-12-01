@@ -77,6 +77,12 @@ function App() {
   const [acceptMessage, setAcceptMessage] = useState("");
   const [proxySettings, setProxySettings] = useState(null); const [proxyMode, setProxyMode] = useState(null); const [proxyValue, setProxyValue] = useState(""); const [proxyBusy, setProxyBusy] = useState(false); const [proxyMessage, setProxyMessage] = useState(""); const [proxyRoute, setProxyRoute] = useState(null); const [proxySystem, setProxySystem] = useState(null); const [proxyDiagnoseUrl, setProxyDiagnoseUrl] = useState("https://api.telegram.org");
   const [bootstrap, setBootstrap] = useState(null);
+  const [pendingBatchPrefill, setPendingBatchPrefill] = useState(null);
+  const [updateInfo, setUpdateInfo] = useState(null);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [updateDownloading, setUpdateDownloading] = useState(false);
+  const [updateDownloaded, setUpdateDownloaded] = useState(null);
+  const [updateMessage, setUpdateMessage] = useState("");
   useEffect(() => {
     const root = document.documentElement;
     applyThemePreference(root, themePreference);
@@ -194,6 +200,14 @@ function App() {
     const interval = window.setInterval(() => {
       void refreshJobs();
       void refreshBatchesInBackground();
+      void invoke("take_pending_account_batch")
+        .then((intent) => {
+          if (intent?.username) {
+            setPendingBatchPrefill(intent);
+            setPage("batches");
+          }
+        })
+        .catch(() => {});
     }, 1500);
     return () => window.clearInterval(interval);
   }, []);
@@ -224,6 +238,35 @@ function App() {
   const refreshProxy = () => Promise.all([invoke("get_network_settings").then((next) => { setProxySettings(next); setProxyMode(next.proxy_mode); }), invoke("get_system_proxy_status").then(setProxySystem)]).catch((reason) => setProxyMessage(`代理设置加载失败：${String(reason)}`));
   const saveProxy = () => { setProxyBusy(true); setProxyMessage(""); invoke("save_network_settings", { settings: { proxy_mode: proxyMode ?? proxySettings?.proxy_mode ?? "system", proxy: proxyValue } }).then((next) => { setProxySettings(next); setProxyMode(next.proxy_mode); setProxyValue(""); setProxyMessage("代理设置已保存，传输已重建；Extension 状态已刷新。"); void refreshExtension(); }).catch((reason) => setProxyMessage(`代理设置保存失败：${String(reason)}`)).finally(() => setProxyBusy(false)); };
   const inspectProxy = (url) => { setProxyBusy(true); setProxyMessage(""); invoke("inspect_proxy_route", { url }).then((next) => { setProxyRoute(next); if (next && next.system) setProxySystem(next.system); }).catch((reason) => setProxyMessage(`路由检测失败：${String(reason)}`)).finally(() => setProxyBusy(false)); };
+  const checkForUpdates = () => {
+    setUpdateChecking(true);
+    setUpdateMessage("");
+    invoke("check_for_updates")
+      .then((info) => {
+        setUpdateInfo(info);
+        setUpdateMessage(info.update_available ? `发现新版本 v${info.latest_version}。` : `当前 v${info.current_version} 已是最新版本。`);
+      })
+      .catch((reason) => setUpdateMessage(`检查更新失败：${String(reason)}`))
+      .finally(() => setUpdateChecking(false));
+  };
+  const downloadUpdate = () => {
+    if (!updateInfo?.download_url || !updateInfo?.asset_name || !updateInfo?.sha256_hex) return;
+    setUpdateDownloading(true);
+    setUpdateMessage("");
+    invoke("download_verified_update", {
+      downloadUrl: updateInfo.download_url,
+      assetName: updateInfo.asset_name,
+      assetSize: updateInfo.asset_size || 0,
+      sha256Hex: updateInfo.sha256_hex,
+    })
+      .then((result) => {
+        setUpdateDownloaded(result);
+        setUpdateMessage(`更新包已下载并通过 SHA-256 校验（${result.file_name}）。`);
+      })
+      .catch((reason) => setUpdateMessage(`下载更新失败：${String(reason)}`))
+      .finally(() => setUpdateDownloading(false));
+  };
+  const openUpdateFolder = () => invoke("open_update_folder").catch((reason) => setUpdateMessage(`打开更新目录失败：${String(reason)}`));
   return (
     <div className="app-shell">
       <Sidebar
@@ -264,7 +307,18 @@ function App() {
               busy={busy}
             />
           ) : page === "batches" ? (
-            <BatchesPage batches={batches} loading={batchesLoading} busy={batchBusy} error={batchError} outputSettings={outputSettings} onRefresh={refreshBatches} onCreate={createBatch} onControl={controlBatch} />
+            <BatchesPage
+              batches={batches}
+              loading={batchesLoading}
+              busy={batchBusy}
+              error={batchError}
+              outputSettings={outputSettings}
+              pendingPrefill={pendingBatchPrefill}
+              onClearPrefill={() => setPendingBatchPrefill(null)}
+              onRefresh={refreshBatches}
+              onCreate={createBatch}
+              onControl={controlBatch}
+            />
           ) : page === "logs" ? (
             // 日志页的显示过滤器跟随后端 effective level，而不是写死 `info`。
             // `status.logging_level` 来自 `effective_level()`，所以预发布渠道的
@@ -381,6 +435,14 @@ function App() {
               proxySystem={proxySystem}
               proxyDiagnoseUrl={proxyDiagnoseUrl}
               setProxyDiagnoseUrl={setProxyDiagnoseUrl}
+              updateInfo={updateInfo}
+              updateChecking={updateChecking}
+              updateDownloading={updateDownloading}
+              updateDownloaded={updateDownloaded}
+              updateMessage={updateMessage}
+              checkForUpdates={checkForUpdates}
+              downloadUpdate={downloadUpdate}
+              openUpdateFolder={openUpdateFolder}
               expandedSections={expandedSettings}
               toggleSettingsSection={toggleSettingsSection}
             />

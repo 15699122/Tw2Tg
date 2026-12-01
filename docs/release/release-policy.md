@@ -49,10 +49,10 @@ A frozen source candidate and a verified candidate artifact are different states
 
 These block publication. An authorization in section 6 does not waive them.
 
-- Every expected asset exists, is non-empty, and matches the declared asset contract.
-- The published source equals the tag target; manifest `source_sha` agrees with it.
-- `SHA256SUMS` agrees with the manifest, and every manifest hash agrees with the actual file.
-- The executable hash in the manifest agrees with the independently recomputed value.
+- Every expected product asset exists, is non-empty, and matches the declared asset contract (starting after `v0.2.1`, GitHub Release distributes the 5 product assets only: `.exe`, `.7z`, `-repository-dependencies.7z`, `-full.7z`, and `-extension.7z`; `SHA256SUMS` and `release-manifest.json` remain internal CI verification artifacts and are not uploaded to GitHub Release).
+- The published source equals the tag target; internal CI manifest `source_sha` agrees with it.
+- Internal CI `SHA256SUMS` agrees with the manifest, and every manifest hash agrees with the actual file before publication.
+- The executable hash in the internal CI manifest agrees with the independently recomputed value.
 
 ### 4.2 Acceptance scope
 
