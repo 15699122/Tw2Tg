@@ -804,14 +804,32 @@ jobs:
             Write-Host "Matched msedgedriver: $driverVersion ($edgeDriverPath)"
           }
 
+          $gsudoVersion = "v2.6.1"
+          $gsudoSha256 = "21130BF178D7B9891207F00BFF56F05B6B363CE9CEC7B2D084E45FB12EE51F44"
+          $gsudoZip = Join-Path $driverRoot "gsudo-$gsudoVersion-portable.zip"
+          $gsudoDir = Join-Path $driverRoot "gsudo-$gsudoVersion"
+          Invoke-WebRequest -Uri "https://github.com/gerardog/gsudo/releases/download/$gsudoVersion/gsudo.portable.zip" -OutFile $gsudoZip -UseBasicParsing
+          $gsudoActualHash = (Get-FileHash -LiteralPath $gsudoZip -Algorithm SHA256).Hash
+          if ($gsudoActualHash -ne $gsudoSha256) {
+            throw "gsudo SHA-256 mismatch: expected $gsudoSha256, got $gsudoActualHash"
+          }
+          New-Item -ItemType Directory -Path $gsudoDir -Force | Out-Null
+          Expand-Archive -Path $gsudoZip -DestinationPath $gsudoDir -Force
+          $gsudoExe = Join-Path $gsudoDir "x64\gsudo.exe"
+          if (-not (Test-Path -LiteralPath $gsudoExe -PathType Leaf)) {
+            throw "Pinned gsudo x64 executable was not found: $gsudoExe"
+          }
+
           "$tauriPath" >> $env:GITHUB_PATH
           "$driverDirectory" >> $env:GITHUB_PATH
           "TAURI_DRIVER_PATH=$(Join-Path $tauriPath 'tauri-driver.exe')" >> $env:GITHUB_ENV
           "MS_EDGE_DRIVER_PATH=$edgeDriverPath" >> $env:GITHUB_ENV
+          "GSUDO_EXE=$gsudoExe" >> $env:GITHUB_ENV
           "TAURI_DRIVER_AUTO_INSTALL=0" >> $env:GITHUB_ENV
           "EDGE_DRIVER_AUTO_DOWNLOAD=0" >> $env:GITHUB_ENV
           Get-FileHash (Join-Path $tauriPath "tauri-driver.exe") -Algorithm SHA256 | ConvertTo-Json | Out-File (Join-Path $driverRoot "tauri-driver.sha256.json") -Encoding utf8
           Get-FileHash $edgeDriverPath -Algorithm SHA256 | ConvertTo-Json | Out-File (Join-Path $driverRoot "msedgedriver.sha256.json") -Encoding utf8
+          Get-FileHash $gsudoExe -Algorithm SHA256 | ConvertTo-Json | Out-File (Join-Path $driverRoot "gsudo.sha256.json") -Encoding utf8
           @{
             tauri_driver_version = $env:TAURI_DRIVER_VERSION
             tauri_driver_path = (Join-Path $tauriPath "tauri-driver.exe")
@@ -821,6 +839,8 @@ jobs:
             msedgedriver_path = $edgeDriverPath
             msedgedriver_banner = $driverBanner
             msedgedriver_expected_version = $env:EDGEDRIVER_VERSION
+            gsudo_version = $gsudoVersion
+            gsudo_path = $gsudoExe
           } | ConvertTo-Json | Out-File (Join-Path $driverRoot "toolchain.json") -Encoding utf8
 
       - name: Windows UI readiness preflight
@@ -900,32 +920,67 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($edgeDriver) -or -not (Test-Path $edgeDriver)) {
             throw "Pinned msedgedriver is missing: $edgeDriver"
           }
-          $driverStdout = Join-Path $env:READINESS_DIAGNOSTICS "msedgedirect.log"
-          $driverStdErr = Join-Path $env:READINESS_DIAGNOSTICS "msedgedirect.err.log"
-          $edgeProcess = Start-Process -FilePath $edgeDriver -ArgumentList "--port=$env:WDIO_DIRECT_DRIVER_PORT" -NoNewWindow -PassThru -RedirectStandardOutput $driverStdout -RedirectStandardError $driverStdErr
-          $listening = $false
-          for ($attempt = 0; $attempt -lt 60; $attempt++) {
-            Start-Sleep -Milliseconds 500
-            if (Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -eq 4445 }) {
-              $listening = $true
-              break
+          $gsudoExe = $env:GSUDO_EXE
+          if ([string]::IsNullOrWhiteSpace($gsudoExe) -or -not (Test-Path $gsudoExe)) {
+            throw "Pinned gsudo is missing: $gsudoExe"
+          }
+          # Hosted Windows runners execute elevated (High Integrity), where
+          # WebView2 ignores WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS so
+          # msedgedriver never receives --remote-debugging-port and times out on
+          # missing DevToolsActivePort. Ensure diagnostics/artifact dirs grant
+          # Modify access to the user SID, then drop both msedgedriver and WDIO
+          # to Medium Integrity via gsudo.
+          $desktopArtifacts = Join-Path $env:GITHUB_WORKSPACE "desktop\test-artifacts"
+          New-Item -ItemType Directory -Path $desktopArtifacts -Force | Out-Null
+          $webdriverTools = Join-Path $env:RUNNER_TEMP "xarchive-webdriver-tools"
+          $wdioInputDir = Split-Path -Parent $env:WDIO_APP_BINARY
+          foreach ($writableDir in @($env:READINESS_DIAGNOSTICS, $desktopArtifacts, $wdioInputDir, $webdriverTools)) {
+            if (Test-Path -LiteralPath $writableDir) {
+              & icacls.exe $writableDir /grant "$($env:USERNAME):(OI)(CI)M" /T /Q | Out-Null
             }
-            if ($edgeProcess.HasExited) { break }
           }
-          if (-not $listening) {
-            if (-not $edgeProcess.HasExited) { Stop-Process -Id $edgeProcess.Id -Force -ErrorAction SilentlyContinue }
-            throw "Direct msedgedriver did not listen on port 4445; see $driverStdErr"
-          }
-          Write-Host "[direct-driver] msedgedriver pid=$($edgeProcess.Id) is listening on port 4445"
+          $gateScript = Join-Path $env:RUNNER_TEMP "run-wdio-medium.ps1"
+          @(
+            '$ErrorActionPreference = "Continue"'
+            'Set-Location $env:GITHUB_WORKSPACE'
+            '$integrityLines = (& whoami.exe /groups | Select-String "Mandatory Label") -join "; "'
+            'Write-Host "[medium-gate] Token integrity: $integrityLines"'
+            '$edgeDriver = $env:MS_EDGE_DRIVER_PATH'
+            '$directPort = [int]$env:WDIO_DIRECT_DRIVER_PORT'
+            '$driverStdout = Join-Path $env:READINESS_DIAGNOSTICS "msedgedirect.log"'
+            '$driverStdErr = Join-Path $env:READINESS_DIAGNOSTICS "msedgedirect.err.log"'
+            '$edgeProcess = Start-Process -FilePath $edgeDriver -ArgumentList "--port=$env:WDIO_DIRECT_DRIVER_PORT", "--verbose" -NoNewWindow -PassThru -RedirectStandardOutput $driverStdout -RedirectStandardError $driverStdErr'
+            '$listening = $false'
+            'for ($attempt = 0; $attempt -lt 60; $attempt++) {'
+            '  Start-Sleep -Milliseconds 500'
+            '  if (Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -eq $directPort }) {'
+            '    $listening = $true'
+            '    break'
+            '  }'
+            '  if ($edgeProcess.HasExited) { break }'
+            '}'
+            'if (-not $listening) {'
+            '  if (-not $edgeProcess.HasExited) { Stop-Process -Id $edgeProcess.Id -Force -ErrorAction SilentlyContinue }'
+            '  throw "Direct msedgedriver did not listen on port $directPort; see $driverStdErr"'
+            '}'
+            'Write-Host "[direct-driver] msedgedriver pid=$($edgeProcess.Id) is listening on port $directPort"'
+            '$exitCode = 0'
+            'try {'
+            '  # In direct mode @wdio/tauri-service is not loaded, so the WDIO run'
+            '  # output is captured here; this keeps the non-empty-log evidence'
+            '  # contract below satisfied and the run transcript in the artifact.'
+            '  npm run test:e2e:windows --workspace desktop 2>&1 | Tee-Object -FilePath (Join-Path $env:READINESS_DIAGNOSTICS "wdio-direct-run.log")'
+            '  $exitCode = $LASTEXITCODE'
+            '} finally {'
+            '  if (-not $edgeProcess.HasExited) { Stop-Process -Id $edgeProcess.Id -Force -ErrorAction SilentlyContinue }'
+            '}'
+            'exit $exitCode'
+          ) | Out-File -FilePath $gateScript -Encoding utf8
           $exitCode = 0
           try {
-            # In direct mode @wdio/tauri-service is not loaded, so the WDIO run
-            # output is captured here; this keeps the non-empty-log evidence
-            # contract below satisfied and the run transcript in the artifact.
-            npm run test:e2e:windows --workspace desktop 2>&1 | Tee-Object -FilePath (Join-Path $env:READINESS_DIAGNOSTICS "wdio-direct-run.log")
+            & $gsudoExe --direct --chdir $env:GITHUB_WORKSPACE --integrity Medium pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $gateScript
             $exitCode = $LASTEXITCODE
           } finally {
-            if (-not $edgeProcess.HasExited) { Stop-Process -Id $edgeProcess.Id -Force -ErrorAction SilentlyContinue }
             Copy-Item (Join-Path $env:RUNNER_TEMP "xarchive-webdriver-tools") (Join-Path $env:READINESS_DIAGNOSTICS "webdriver-tools") -Recurse -Force -ErrorAction SilentlyContinue
             Copy-Item (Join-Path $env:GITHUB_WORKSPACE "desktop\test-artifacts") (Join-Path $env:READINESS_DIAGNOSTICS "test-artifacts") -Recurse -Force -ErrorAction SilentlyContinue
             Get-Process xarchive-desktop, msedgewebview2, tauri-driver, msedgedriver -ErrorAction SilentlyContinue | Select-Object Id, ProcessName, Path | Out-File (Join-Path $env:READINESS_DIAGNOSTICS "processes-after-wdio.txt") -Encoding utf8

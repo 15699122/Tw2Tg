@@ -164,8 +164,10 @@ test("the release gate uses the direct msedgedriver recipe and an executable dri
   // exactly this reason.
   assert.match(releaseWorkflowSource, /WDIO_DIRECT_DRIVER: "1"/);
   assert.match(releaseWorkflowSource, /WDIO_DIRECT_DRIVER_PORT: "4445"/);
-  assert.match(releaseWorkflowSource, /--port=\$env:WDIO_DIRECT_DRIVER_PORT/);
+  assert.match(releaseWorkflowSource, /--port=\$env:WDIO_DIRECT_DRIVER_PORT", "--verbose"/);
   assert.match(releaseWorkflowSource, /\[direct-driver\] msedgedriver pid=/);
+  assert.match(releaseWorkflowSource, /--integrity Medium/);
+  assert.match(releaseWorkflowSource, /gsudo SHA-256 mismatch/);
   // The toolchain step must export the executable: the service spawns this
   // value, and a directory produced `spawn ...\\tauri-driver\\bin ENOENT` in the
   // v0.2.0-pre.11 rehearsal (run 36553596970).
