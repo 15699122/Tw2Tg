@@ -93,10 +93,10 @@ jobs:
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
-          # New pre-releases use vMAJOR.MINOR.PATCH-preN. The retired -pre.N
+          # New pre-releases use vMAJOR.MINOR.PATCH-preN[.M]. The retired -pre.N
           # spelling is read-only historical evidence and cannot be published.
-          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-pre[0-9]+$ ]]; then
-            echo "Invalid pre-release tag (expected vMAJOR.MINOR.PATCH-preN): $RELEASE_TAG" >&2
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-pre[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "Invalid pre-release tag (expected vMAJOR.MINOR.PATCH-preN[.M]): $RELEASE_TAG" >&2
             exit 1
           fi
           if [[ ! -s "docs/release/notes/$RELEASE_TAG.md" ]]; then

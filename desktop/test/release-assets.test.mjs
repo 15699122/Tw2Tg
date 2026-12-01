@@ -83,6 +83,23 @@ test("legacy -pre.N numbering stays readable and never publishable", () => {
   });
 });
 
+test("dotted pre-release point suffix -preN.M is publishable and parsed across assets", () => {
+  const dottedTag = "v0.3.0-pre1.1";
+  assert.equal(validateReleaseTag(dottedTag), dottedTag);
+  assert.equal(isLegacyPreReleaseTag(dottedTag), false);
+  assert.equal(assertPublishableReleaseTag(dottedTag), dottedTag);
+  assert.deepEqual(
+    parseReleaseAssetName("XArchive-v0.3.0-pre1.1-windows-x64-repository-dependencies.7z"),
+    { tag: dottedTag, kind: "repository_dependencies" },
+  );
+  assert.deepEqual(parseReleaseAssetName("XArchive-v0.3.0-pre1.1-extension.7z"), {
+    tag: dottedTag,
+    kind: "extension",
+  });
+  assert.throws(() => validateReleaseTag("v0.3.0-pre1."), /release tag/);
+  assert.throws(() => validateReleaseTag("v0.3.0-pre.1.1"), /release tag/);
+});
+
 test("release manifest requires versioned assets, hashes, sizes, and licenses", () => {
   assert.equal(validateReleaseManifest(manifest()).tag, tag);
   assert.throws(() => validateReleaseManifest({ ...manifest(), tag: "latest" }), /release tag/);

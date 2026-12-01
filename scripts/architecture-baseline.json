@@ -1226,6 +1226,11 @@
       "lines": 22,
       "sha256": "622c493e8a2246692b0ab4af77f80559c7029929ba96592f90e222ed613b46a6"
     },
+    "desktop/src/components/ui/date-picker.jsx": {
+      "category": "frontend-source",
+      "lines": 171,
+      "sha256": "daf71ebdc3312f81f4ec97172702a9fe0d9b183a518af98ef743a47f56da7e2d"
+    },
     "desktop/src/components/ui/separator.jsx": {
       "category": "frontend-source",
       "lines": 6,
