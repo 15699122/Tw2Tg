@@ -67,7 +67,7 @@ pub use runtime::{ArchiveApplicationService, ExecutorRuntime, JobExecutor, JobEx
 mod recovery;
 #[cfg(any(target_os = "linux", windows))]
 use recovery::recover_internal_v1_on_runner;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 use recovery::recover_v2_on_runner;
 pub(crate) use recovery::{
     StartupRecoveryOutcome, StartupRecoveryRefusal, StartupRecoveryReport, StartupRecoveryStatus,

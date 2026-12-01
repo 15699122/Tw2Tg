@@ -1,4 +1,18 @@
-## Current Windows queue — 2026-11-30 (`3f7dc2a` + PR #31 `winreg 0.56.0`)
+## Current Windows queue — 2026-12-01 (`ac9690b5`, `v0.3.0` Phase 4)
+
+Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFORM`). Branch: `dev`. Input revision: `ac9690b56e5f70d963598823a233243a0d4ce791` (`ac9690b5`). Results are recorded in [Windows validation history](windows-validation-history.md).
+
+### Windows results at `ac9690b5` + Windows Phase 4 fixes
+- **Windows `InternalRenameV2` & executor E2E**: **PASS** (`cargo test -p xarchive-desktop --lib executor` **94/94**, including `windows_output_e2e`, `windows_containment_e2e`, `containment_publication`, `startup_cas_crash` — `CROSS_PLATFORM_REVIEW_REQUIRED` for `executor.rs`, `recovery.rs`, `runtime/startup.rs`, `startup_cas_crash.rs`).
+- **CI `Independent Windows WDIO` (`Prepare WebDriver toolchain`) fix**: `.github/workflows/windows-release.yml` updated to download matching `msedgedriver.exe` when `WebView2` major version mismatches (`CROSS_PLATFORM_REVIEW_REQUIRED`; live CI execution pending push).
+- **`system_proxy_resolver::tests` (2 WinHTTP/PAC tests)**: **FAIL (host environment)** — reproduced identically on Microsoft upstream `os-proxy-resolver` `evaluate_pac_source_over_http` (`PacEval`), confirming host `WinHttpAutoProxySvc` loopback PAC block rather than product defect.
+- **Desktop & workspace gates**: `cargo clippy --workspace --all-targets -- -D warnings` **PASS** (0 warnings); `cargo test -p xarchive-desktop --lib -- --skip system_proxy_resolver::tests::` **PASS** (`354 passed, 0 failed, 3 ignored, 5 filtered`, including `batch::tests` 10/10 after Windows `"python"` default fix, `updater` 4/4, `transport` 33/33); `cargo test -p xarchive-workflow --test windows_native` **PASS** (`22 passed, 0 failed, 3 ignored`); `npm --prefix extension test` **PASS 61/61**; `npm --prefix desktop test` **PASS 284/284** (1 skipped); `npm --prefix desktop run check` (`vite v8.4.0`) **PASS**; `python -m pytest sidecar/tests -q` **PASS 83/83** (26 skipped); `node scripts/check-architecture.mjs` **PASS** (`289 files, 0 findings`); `node scripts/docs-audit.mjs` **PASS**.
+- **Release builds (`target/live-e2e-ac9690b`)**: `xarchive-desktop.exe` SHA-256 `291A9673DB0912A78D2C5751B182D100237535E9DB3A8062BD5CE3939E7D6357`; `xarchive-downloader.exe` SHA-256 `FF1DA47FF60ADD0802EE6D42CD1196A4FFCF15B4B660606392EFE2AA231BFE2E`; `xarchive-native-host.exe` SHA-256 `6B1D8A7A4DB7C6B8401E457AE89989F8C991E87C99168CD6E4B0B3A7BF953E2A`.
+- **Manual Validation Queue (open interactive/environment items)**:
+  - Live Edge/X-authenticated `批量归档` button -> Desktop `账号归档` 3-pane workspace E2E, `T2.2` live mid-discovery kill, 「应用设置 → 应用更新」UI download/folder handoff, and auto-pairing cold-start/reconnect: **NOT_RUN** (requires interactive user browser/X login; binaries staged at `target/live-e2e-ac9690b`).
+  - Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
+## Prior Windows batch — 2026-11-30 (`3f7dc2a` + PR #31 `winreg 0.56.0`)
 
 Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFORM`). Branch: `dev`. Input revision: `3f7dc2a14b887ba7b270197320f81213e23b9e68` (`3f7dc2a`). Results are recorded in [Windows validation history](windows-validation-history.md).
 

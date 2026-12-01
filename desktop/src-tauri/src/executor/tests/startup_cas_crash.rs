@@ -734,7 +734,7 @@ fn startup_v2_missing_journal_remains_fail_closed() {
         );
         assert_eq!(persistence.stored_events("v2-gated").unwrap(), before);
     }
-    runtime.recover_startup().unwrap();
+    runtime.recover_startup_with_v2(false).unwrap();
     wait_for_persisted_state(&path, "v2-gated", JobState::Failed);
     assert_eq!(
         persistence

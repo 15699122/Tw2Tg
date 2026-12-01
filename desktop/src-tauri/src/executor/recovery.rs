@@ -3,25 +3,21 @@
 
 #[cfg(any(target_os = "linux", windows))]
 use super::{
-    ArchiveApplicationService, ExecutorError, ProductionCoordinator, StorageJobPersistence,
-    containment_record_root, recover_writer_domain_set_with_evidence,
+    ArchiveApplicationService, ExecutorError, JobPersistence, ProductionCoordinator,
+    SessionExecutionBoundary, SessionRunOutcome, StorageJobPersistence, containment_record_root,
+    recover_writer_domain_set, recover_writer_domain_set_with_evidence, resolve_session_run,
 };
 #[cfg(target_os = "linux")]
-use super::{
-    JobPersistence, LinuxExecutionContainment, SessionExecutionBoundary, SessionRunOutcome,
-    recover_writer_domain_set, resolve_session_run,
-};
+use super::LinuxExecutionContainment;
 #[cfg(any(target_os = "linux", windows))]
 use std::path::PathBuf;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 use xarchive_core::JobState;
 #[cfg(any(target_os = "linux", windows))]
 use xarchive_storage::{ArchiveService, Database, FileStore};
-#[cfg(target_os = "linux")]
-use xarchive_workflow::ClaimOutcome;
 #[cfg(any(target_os = "linux", windows))]
 use xarchive_workflow::{
-    AttemptIdentity, ExecutionReservation, RecoveryJournalIdentity, SessionError,
+    AttemptIdentity, ClaimOutcome, ExecutionReservation, RecoveryJournalIdentity, SessionError,
     authorize_prepared_recovery,
 };
 
@@ -306,13 +302,13 @@ pub(super) fn recover_internal_v1_on_runner(
     })
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 pub(super) fn recover_v2_on_runner(
     service: &ArchiveApplicationService,
     database_path: PathBuf,
     archive_root: PathBuf,
     staging_root: PathBuf,
-    containment: Option<LinuxExecutionContainment>,
+    #[cfg(target_os = "linux")] containment: Option<LinuxExecutionContainment>,
     job_id: String,
     tweet_id: String,
 ) -> Result<bool, ExecutorError> {
@@ -323,8 +319,12 @@ pub(super) fn recover_v2_on_runner(
     let recovery_service = service.clone();
     service.executor.run_operation(admission, move || {
         let recover = || -> Result<bool, String> {
+            #[cfg(target_os = "linux")]
             let coordinator =
                 ProductionCoordinator::open(&database_path).map_err(|error| error.to_string())?;
+            #[cfg(windows)]
+            let coordinator = ProductionCoordinator::open_from_workspace(&database_path)
+                .map_err(|error| error.to_string())?;
             let relative = PathBuf::from("Tweets").join(&tweet_id);
             let destination = archive_root.join(&relative);
             let reservation =
@@ -355,6 +355,7 @@ pub(super) fn recover_v2_on_runner(
                         | JobState::Interrupted
                 )
             {
+                #[cfg(target_os = "linux")]
                 if containment.is_none() {
                     return Err("v2 recovery requires provisioned writer containment".into());
                 }
@@ -370,6 +371,10 @@ pub(super) fn recover_v2_on_runner(
                     coordinator,
                     archive_root.clone(),
                 );
+                #[cfg(windows)]
+                {
+                    boundary = boundary.with_windows_recovery_staging(staging_root.clone());
+                }
                 return boundary
                     .execute_session(&job_id)
                     .and_then(resolve_session_run)
@@ -405,6 +410,7 @@ pub(super) fn recover_v2_on_runner(
                     Err(_) => ClaimOutcome::Failed,
                 })
                 .map_err(|error| error.to_string())?;
+            #[cfg(target_os = "linux")]
             if containment.is_none() {
                 return Err("v2 recovery requires provisioned writer containment".into());
             }

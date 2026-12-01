@@ -1,11 +1,37 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-01, `v0.3.0` non-Windows batches implemented on `dev`, `READY_FOR_WINDOWS`)
+## Resume summary — authoritative cursor (2026-12-01, `v0.3.0` Phase 4 Windows verification & `InternalRenameV2` wiring on `dev`, `READY_FOR_CROSS_PLATFORM`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_REVIEW_REQUIRED` for shared `desktop/src-tauri/src/executor.rs`, `desktop/src-tauri/src/executor/recovery.rs`, `desktop/src-tauri/src/executor/runtime/startup.rs`, `desktop/src-tauri/src/batch.rs`, `desktop/src-tauri/src/executor/tests/startup_cas_crash.rs`, `.github/workflows/windows-release.yml`, and `scripts/architecture-baseline.json`; `WINDOWS_BLOCKING`: none).
+- Branch: **`dev`**.
+- Input revision: **`ac9690b56e5f70d963598823a233243a0d4ce791`** (`ac9690b5`).
+- Plan: [`docs/development/v0.3.0-plan.md`](../development/v0.3.0-plan.md).
+- Completed Windows Phase 4 changes & verification:
+  1. **Windows `InternalRenameV2` production landing (`CROSS_PLATFORM_REVIEW_REQUIRED`)**:
+     - Wired `v2_enrollment = containment_record_root(&self.config.staging_root).is_ok()` and `recover_startup` `enable_v2` in `desktop/src-tauri/src/executor/runtime/startup.rs`, and enabled `#[cfg(any(target_os = "linux", windows))]` on `recover_v2_on_runner` in `desktop/src-tauri/src/executor.rs` & `desktop/src-tauri/src/executor/recovery.rs` (using `ProductionCoordinator::open_from_workspace` + `with_windows_recovery_staging` on Windows).
+     - Updated `windows_output_e2e.rs` to assert `archive_recovery_manifest_v2 == Committed`, and `startup_cas_crash.rs` (`startup_v2_missing_journal_remains_fail_closed`) to invoke `recover_startup_with_v2(false)` for the uncontained fallback branch.
+  2. **CI WebDriver & Windows test environment fixes (`CROSS_PLATFORM_REVIEW_REQUIRED`)**:
+     - Fixed `.github/workflows/windows-release.yml` (`Prepare WebDriver toolchain`): when `EDGEDRIVER_VERSION` is unset and `msedgedriver` major version mismatches `WebView2` runtime (e.g. `158` vs `157` in CI Run `46393758735`), download matching `edgedriver_win64.zip` into `$driverRoot\edgedriver-$webview2Version` and record `$edgeDriverPath` in `toolchain.json`.
+     - Fixed `desktop/src-tauri/src/batch.rs` (`test_python_program`) to default to `"python"` on Windows instead of `"python3"` (Windows Store alias), resolving 3 Windows test failures.
+     - Investigated `system_proxy_resolver::tests` 2 WinHTTP/PAC failures: confirmed host environment limitation (`WinHttpAutoProxySvc` blocks loopback PAC on Windows `10.0.29712` + `Bettbox`, reproduced identically by Microsoft upstream `os-proxy-resolver` `evaluate_pac_source_over_http`).
+  3. **Gate checks & Release builds (`Vite v8.4.0` + `Python 3.14.10` + `PyInstaller 6.22.3`)**:
+     - `cargo clippy --workspace --all-targets -- -D warnings`: **PASS** (0 warnings, 0 errors).
+     - `cargo test -p xarchive-desktop --lib -- --skip system_proxy_resolver::tests::`: **PASS** (`354 passed, 0 failed, 3 ignored, 5 filtered`; includes `executor` **94/94**, `windows_output_e2e`, `windows_containment_e2e`, `containment_publication`, `updater` 4/4, `transport` 33/33, `batch::tests` 10/10).
+     - `cargo test -p xarchive-workflow --test windows_native`: **PASS** (`22 passed, 0 failed, 3 ignored`).
+     - `npm --prefix extension test`: **PASS** (`61 passed, 0 failed`); `npm --prefix desktop test`: **PASS** (`284 passed, 0 failed, 1 skipped`); `npm --prefix desktop run check` (`vite v8.4.0`): **PASS**; `python -m pytest sidecar/tests -q`: **PASS** (`83 passed, 26 skipped`).
+     - Release binaries (staged in `target/live-e2e-ac9690b`): `xarchive-desktop.exe` SHA-256 `291A9673DB0912A78D2C5751B182D100237535E9DB3A8062BD5CE3939E7D6357`; `xarchive-downloader.exe` SHA-256 `FF1DA47FF60ADD0802EE6D42CD1196A4FFCF15B4B660606392EFE2AA231BFE2E`; `xarchive-native-host.exe` SHA-256 `6B1D8A7A4DB7C6B8401E457AE89989F8C991E87C99168CD6E4B0B3A7BF953E2A`.
+     - `node scripts/check-architecture.mjs`: **PASS** (`289 files, 44 js/ts, 28 relative edges, 0 findings`); `node scripts/docs-audit.mjs`: **PASS**.
+  4. **Deferred to Manual Validation Queue (`NOT_RUN` / `BLOCKED`)**:
+     - Live interactive Edge + X-logged-in E2E (`批量归档` button -> Desktop 3-pane batch workspace), `T2.2` live mid-discovery kill, 「应用设置 → 应用更新」UI download/folder handoff, and auto-pairing cold-start/reconnect: **NOT_RUN** (deferred per user confirmation; staged at `target/live-e2e-ac9690b`).
+     - Authenticode signing: **NOT_RUN / BLOCKED** (no local code-signing cert).
+     - `system_proxy_resolver::tests` 2 WinHTTP/PAC tests: **FAIL (host environment)** on Windows `10.0.29712` + `Bettbox`.
+
+### Previous cursor (retained for context — 2026-12-01, `v0.3.0` non-Windows batches implemented on `dev`, `READY_FOR_WINDOWS`)
 
 - Owner: Cross-platform Owner → Windows Platform Owner (`READY_FOR_WINDOWS`; `CROSS_PLATFORM_CHANGE_REQUIRED` for `BrowserRequest::AccountBatchRequest` / `BrowserResponse::AccountBatchAccepted` & `InternalRenameV2` production wiring; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`** (built on top of `bbdf9f6e`).

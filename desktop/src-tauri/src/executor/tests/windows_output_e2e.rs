@@ -115,12 +115,12 @@ fn run_windows_v4_export_case(
     assert_eq!(database.job_state(&job_id).unwrap(), JobState::Complete);
     assert_eq!(
         database
-            .archive_recovery_journal(&job_id)
+            .archive_recovery_manifest_v2(&job_id)
             .unwrap()
             .unwrap()
             .phase,
         xarchive_storage::ArchiveRecoveryPhase::Committed,
-        "{tweet_id}: recovery journal must converge to Committed"
+        "{tweet_id}: v2 recovery journal must converge to Committed"
     );
     let record_root = crate::executor::containment_record_root(&staging_root).unwrap();
     let remaining_records = if record_root.exists() {

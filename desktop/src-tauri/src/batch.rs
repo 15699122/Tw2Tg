@@ -668,8 +668,18 @@ for line in sys.stdin:
     break
 "#;
 
+    fn test_python_program() -> String {
+        std::env::var("PYTHON").unwrap_or_else(|_| {
+            if cfg!(windows) {
+                "python".to_owned()
+            } else {
+                "python3".to_owned()
+            }
+        })
+    }
+
     fn python_stub(script: &str) -> Option<SidecarSupervisor> {
-        let python = std::env::var("PYTHON").unwrap_or_else(|_| "python3".to_owned());
+        let python = test_python_program();
         SidecarSupervisor::spawn(&python, &["-c", script]).ok()
     }
 
@@ -717,7 +727,7 @@ for line in sys.stdin:
         let root = temp_root("stream-persist");
         std::fs::create_dir_all(&root).expect("root");
         let acknowledgement = root.join("candidate-observed");
-        let python = std::env::var("PYTHON").unwrap_or_else(|_| "python3".to_owned());
+        let python = test_python_program();
         let Some(mut supervisor) = SidecarSupervisor::spawn(
             &python,
             &[

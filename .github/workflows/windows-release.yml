@@ -768,6 +768,7 @@ jobs:
           Write-Host "msedgedriver:     $driverVersion ($($edgeCommand.Source))"
           Write-Host "Driver banner:    $driverBanner"
 
+          $edgeDriverPath = $edgeCommand.Source
           if (-not [string]::IsNullOrWhiteSpace($env:EDGEDRIVER_VERSION)) {
             if ($driverVersion -ne $env:EDGEDRIVER_VERSION) {
               throw "Explicit EDGEDRIVER_VERSION $env:EDGEDRIVER_VERSION does not match the available driver $driverVersion"
@@ -778,24 +779,46 @@ jobs:
             Write-Warning "WebView2 runtime version is unavailable; the driver/browser major compatibility precheck was skipped."
           }
           elseif (($webview2Version -split '\.')[0] -ne ($driverVersion -split '\.')[0]) {
-            throw "Edge WebDriver/WebView2 major mismatch: WebView2 $webview2Version vs driver $driverVersion. Provide a matching msedgedriver or a controlled WebView2 runtime before running the release gate."
+            Write-Warning "Preinstalled Edge WebDriver ($driverVersion) major mismatches WebView2 ($webview2Version); fetching exact msedgedriver for $webview2Version."
+            $matchedDriverDir = Join-Path $driverRoot "edgedriver-$webview2Version"
+            $matchedZip = Join-Path $driverRoot "edgedriver_win64.zip"
+            New-Item -ItemType Directory -Path $matchedDriverDir -Force | Out-Null
+            $driverUrl = "https://msedgedriver.microsoft.com/$webview2Version/edgedriver_win64.zip"
+            Invoke-WebRequest -Uri $driverUrl -OutFile $matchedZip -UseBasicParsing
+            Expand-Archive -Path $matchedZip -DestinationPath $matchedDriverDir -Force
+            $fetchedDriver = Get-ChildItem -Path $matchedDriverDir -Filter "msedgedriver.exe" -Recurse | Select-Object -First 1
+            if ($null -eq $fetchedDriver) {
+              throw "Downloaded Edge WebDriver archive from $driverUrl did not contain msedgedriver.exe"
+            }
+            $edgeDriverPath = $fetchedDriver.FullName
+            $driverDirectory = $fetchedDriver.DirectoryName
+            $driverBanner = (& $edgeDriverPath --version 2>&1 | Out-String).Trim()
+            $driverMatch = [regex]::Match($driverBanner, '(\d+\.\d+\.\d+\.\d+)')
+            if (-not $driverMatch.Success) {
+              throw "Could not parse the fetched msedgedriver version from: $driverBanner"
+            }
+            $driverVersion = $driverMatch.Groups[1].Value
+            if (($webview2Version -split '\.')[0] -ne ($driverVersion -split '\.')[0]) {
+              throw "Edge WebDriver/WebView2 major mismatch: WebView2 $webview2Version vs fetched driver $driverVersion."
+            }
+            Write-Host "Matched msedgedriver: $driverVersion ($edgeDriverPath)"
           }
 
           "$tauriPath" >> $env:GITHUB_PATH
           "$driverDirectory" >> $env:GITHUB_PATH
           "TAURI_DRIVER_PATH=$(Join-Path $tauriPath 'tauri-driver.exe')" >> $env:GITHUB_ENV
-          "MS_EDGE_DRIVER_PATH=$($edgeCommand.Source)" >> $env:GITHUB_ENV
+          "MS_EDGE_DRIVER_PATH=$edgeDriverPath" >> $env:GITHUB_ENV
           "TAURI_DRIVER_AUTO_INSTALL=0" >> $env:GITHUB_ENV
           "EDGE_DRIVER_AUTO_DOWNLOAD=0" >> $env:GITHUB_ENV
           Get-FileHash (Join-Path $tauriPath "tauri-driver.exe") -Algorithm SHA256 | ConvertTo-Json | Out-File (Join-Path $driverRoot "tauri-driver.sha256.json") -Encoding utf8
-          Get-FileHash $edgeCommand.Source -Algorithm SHA256 | ConvertTo-Json | Out-File (Join-Path $driverRoot "msedgedriver.sha256.json") -Encoding utf8
+          Get-FileHash $edgeDriverPath -Algorithm SHA256 | ConvertTo-Json | Out-File (Join-Path $driverRoot "msedgedriver.sha256.json") -Encoding utf8
           @{
             tauri_driver_version = $env:TAURI_DRIVER_VERSION
             tauri_driver_path = (Join-Path $tauriPath "tauri-driver.exe")
             webview2_version = $webview2Version
             edge_browser_version = $edgeBrowserVersion
             msedgedriver_version = $driverVersion
-            msedgedriver_path = $edgeCommand.Source
+            msedgedriver_path = $edgeDriverPath
             msedgedriver_banner = $driverBanner
             msedgedriver_expected_version = $env:EDGEDRIVER_VERSION
           } | ConvertTo-Json | Out-File (Join-Path $driverRoot "toolchain.json") -Encoding utf8

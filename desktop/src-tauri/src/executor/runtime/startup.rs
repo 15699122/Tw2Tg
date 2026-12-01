@@ -32,11 +32,11 @@ use super::super::{
 };
 use super::super::{DEFAULT_QUEUE_CAPACITY, StorageJobPersistence};
 #[cfg(target_os = "linux")]
-use super::super::{LinuxExecutionContainment, recover_v2_on_runner};
+use super::super::LinuxExecutionContainment;
 #[cfg(any(target_os = "linux", windows))]
 use super::super::{
     ProductionCoordinator, containment_record_root, recover_internal_v1_on_runner,
-    recover_writer_domain_set,
+    recover_v2_on_runner, recover_writer_domain_set,
 };
 use super::{ArchiveApplicationService, ExecutorRuntime, JobExecutor};
 
@@ -116,6 +116,9 @@ impl ExecutorRuntime {
         {
             let mut service = ArchiveApplicationService::new(&self.executor);
             service.archive_root = Some(self.config.archive_root.clone());
+            // Enable InternalRenameV2 enrollment when Windows writer
+            // containment (absolute staging root) is provisioned.
+            service.v2_enrollment = containment_record_root(&self.config.staging_root).is_ok();
             service
         }
         #[cfg(target_os = "linux")]
@@ -228,7 +231,9 @@ impl ExecutorRuntime {
     ) -> Result<thread::JoinHandle<StartupRecoveryReport>, ExecutorError> {
         #[cfg(target_os = "linux")]
         let enable_v2 = self.containment.is_some();
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(windows)]
+        let enable_v2 = containment_record_root(&self.config.staging_root).is_ok();
+        #[cfg(not(any(target_os = "linux", windows)))]
         let enable_v2 = false;
         self.recover_startup_with_v2(enable_v2)
     }
@@ -309,7 +314,7 @@ impl ExecutorRuntime {
                 }
                 candidates.sort_by(|left, right| left.job_id.cmp(&right.job_id));
                 for candidate in candidates {
-                    #[cfg(not(target_os = "linux"))]
+                    #[cfg(not(any(target_os = "linux", windows)))]
                     if enable_v2 && matches!(
                         Database::open(&database_path).and_then(|database| database.archive_recovery_contract(&candidate.job_id)),
                         Ok(Some(2))
@@ -320,18 +325,19 @@ impl ExecutorRuntime {
                         ));
                         continue;
                     }
-                    #[cfg(target_os = "linux")]
                     // Gated v2 validates journals only after taking scopes. In
                     // particular corrupt journals must not reach the historical
                     // unfenced failure path below.
-                    #[cfg(target_os = "linux")]
+                    #[cfg(any(target_os = "linux", windows))]
                     if enable_v2 && matches!(
                         Database::open(&database_path).and_then(|database| database.archive_recovery_contract(&candidate.job_id)),
                         Ok(Some(2))
                     ) {
                         let result = recover_v2_on_runner(
                             &service, database_path.clone(), archive_root.clone(),
-                            staging_root.clone(), containment.clone(),
+                            staging_root.clone(),
+                            #[cfg(target_os = "linux")]
+                            containment.clone(),
                             candidate.job_id.clone(), candidate.tweet_id.clone(),
                         );
                         v2_results.push((candidate.job_id.clone(), result.map_err(|error| error.to_string())));
