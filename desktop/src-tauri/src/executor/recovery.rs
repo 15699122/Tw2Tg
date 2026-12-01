@@ -1,14 +1,14 @@
 //! Startup recovery reporting and journal replay under runner admission.
 //! Original authorization, integrity verification and terminal ordering are preserved.
 
+#[cfg(target_os = "linux")]
+use super::LinuxExecutionContainment;
 #[cfg(any(target_os = "linux", windows))]
 use super::{
     ArchiveApplicationService, ExecutorError, JobPersistence, ProductionCoordinator,
     SessionExecutionBoundary, SessionRunOutcome, StorageJobPersistence, containment_record_root,
     recover_writer_domain_set, recover_writer_domain_set_with_evidence, resolve_session_run,
 };
-#[cfg(target_os = "linux")]
-use super::LinuxExecutionContainment;
 #[cfg(any(target_os = "linux", windows))]
 use std::path::PathBuf;
 #[cfg(any(target_os = "linux", windows))]

@@ -1,6 +1,24 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-01, `v0.3.0` Phase 4 Windows verification & `InternalRenameV2` wiring on `dev`, `READY_FOR_CROSS_PLATFORM`)
+## Resume summary — authoritative cursor (2026-12-01, `v0.3.0-pre1` pre-release preparation on `dev`, `READY_FOR_WINDOWS`)
+
+> Start here. Everything below this section is retained history and its state claims
+> are not current.
+
+### Cursor
+
+- Owner: Cross-platform Owner → Windows Platform Owner (`READY_FOR_WINDOWS`; `WINDOWS_BLOCKING`: none).
+- Branch: **`dev`**, tag **`v0.3.0-pre1`** (`main` remains on `v0.2.1` @ `bbdf9f6e`).
+- Input revision: **`89836a7f`** + `cargo fmt` import-order fix + `0.3.0` version bump & `v0.3.0-pre1` release docs.
+- Release notes: [`docs/release/notes/v0.3.0-pre1.md`](../release/notes/v0.3.0-pre1.md); index: [`docs/release/release-history.md`](../release/release-history.md).
+- Cross-platform review of `89836a7f`:
+  - Accepted all `CROSS_PLATFORM_REVIEW_REQUIRED` changes (`executor.rs`, `recovery.rs`, `runtime/startup.rs`, `batch.rs`, `startup_cas_crash.rs`, `windows_output_e2e.rs`, `.github/workflows/windows-release.yml`, `scripts/architecture-baseline.json`) and ran `cargo fmt --all` on `recovery.rs` and `startup.rs`.
+- Linux verification after final edits: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --offline -- -D warnings`, `cargo test --workspace --no-fail-fast --offline`, `npm --prefix extension test` (61/61), `npm --prefix desktop test` (282/285, 3 skipped), `npm --prefix desktop run check` (`vite v8.4.0`), `pytest sidecar/tests` (109/109), `check-architecture.mjs` (289 files, 0 findings), `docs-audit.mjs` all **PASS**.
+- Next actions:
+  1. Monitor `v0.3.0-pre1` `windows-release.yml` CI run (5 product assets + `Independent Windows WDIO` WebDriver mismatch fix verification).
+  2. Windows Platform Owner executes the remaining interactive E2E items in `docs/validation/windows-queue.md` before `v0.3.0` GA freeze.
+
+### Previous cursor (retained for context — 2026-12-01, `v0.3.0` Phase 4 Windows verification & `InternalRenameV2` wiring on `dev`, `READY_FOR_CROSS_PLATFORM`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.

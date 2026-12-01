@@ -24,6 +24,8 @@ use std::thread;
 use xarchive_core::JobState;
 use xarchive_storage::{ArchiveRecoveryDispatch, ArchiveService, Database, FileStore};
 
+#[cfg(target_os = "linux")]
+use super::super::LinuxExecutionContainment;
 use super::super::{
     CommitRecoveryDecision, CommitRecoveryDirectory, CommitRecoveryFacts, ExecutorConfig,
     ExecutorError, ExecutorNetworkConfig, JobPersistence, JobSnapshot, ProductionExecutionFactory,
@@ -31,8 +33,6 @@ use super::super::{
     StartupRecoveryReport, StartupRecoveryStatus, resolve_session_run,
 };
 use super::super::{DEFAULT_QUEUE_CAPACITY, StorageJobPersistence};
-#[cfg(target_os = "linux")]
-use super::super::LinuxExecutionContainment;
 #[cfg(any(target_os = "linux", windows))]
 use super::super::{
     ProductionCoordinator, containment_record_root, recover_internal_v1_on_runner,
