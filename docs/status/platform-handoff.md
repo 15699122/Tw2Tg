@@ -1,6 +1,6 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-02, Cross-platform review of `f4080fc` completed on `dev`, `READY_FOR_WINDOWS`)
+## Resume summary — authoritative cursor (2026-12-02, Extension account-batch injection hardening & `f4080fc` review on `dev`, `READY_FOR_WINDOWS`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
@@ -9,24 +9,19 @@
 
 - Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
-- Input revision: **`f4080fcb0fac1d7174bcdf741634529f5d499c10`** (`f4080fcb`).
+- Input revision: **`98529fb1`** (`f4080fcb` -> `98529fb1`) + Extension account-batch injection hardening.
 - Plan / Policy: [`docs/development/v0.3.0-plan.md`](../development/v0.3.0-plan.md), [`docs/release/release-policy.md`](../release/release-policy.md).
-- Cross-platform review of `f4080fcb` (`CROSS_PLATFORM_REVIEW_REQUIRED`):
-  1. **Accepted `apply_window_theme` + cross-platform Linux refinement (`desktop/src-tauri/src/commands/settings.rs`)**:
-     - Verified `tao` `0.37.3` Linux GTK implementation (`Window::set_theme` -> `WindowRequest::SetTheme`, updates `gtk_application_prefer_dark_theme` safely without panics or `RuntimeState` reentrancy).
-     - Extracted pure `tauri_theme_for_preference` helper with unit test coverage (`Light` / `Dark` / `System`) and released `Mutex<RuntimeState>` before calling `apply_window_theme(&app, ...)`.
-  2. **Accepted dark-mode contrast/typography & updater Markdown (`desktop/src/style.css`, `desktop/src/components/connection-status.jsx`, `desktop/src/lib/release-notes.jsx`, `desktop/src/pages/settings-page.jsx`)**:
-     - Verified `ReleaseNotesMarkdown` builds React elements directly with no `dangerouslySetInnerHTML`, escaping inline HTML safely.
-     - Regenerated `scripts/architecture-baseline.json` (`291 files`) on Linux so tracked `desktop/src/lib/release-notes.jsx` is recorded in the reviewed baseline (`check-architecture.mjs` failed prior to resealing) and added `ui-wiring.test.mjs` regression coverage.
-- Linux full regression after final edits:
-  - `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --no-fail-fast` (**PASS**, 0 failures; `xarchive_desktop_lib` 386 passed / 15 ignored),
-  - `npm --prefix extension test` (**62/62 PASS**), `npm --prefix desktop test` (**286/289 PASS, 3 skipped**), `npm --prefix desktop run check` (`vite v8.4.0` **PASS**),
-  - `.venv/bin/pytest sidecar/tests` (**109/109 PASS**), `node scripts/check-architecture.mjs` (**291 files, 0 findings**), `node scripts/docs-audit.mjs` (**PASS**).
-- Release readiness evaluation (`docs/release/release-policy.md`):
-  - Per §4.3 (`REVALIDATION_REQUIRED`), `f4080fcb` modified production UI and native window code after `v0.3.0-pre1.2` (`25c79e1b`), so live Windows WebView2 screenshots of DWM dark titlebar, contrast/mono parity, and `应用更新` Markdown rendering must be verified on a fresh build (`v0.3.0-pre1.3` candidate recommended) before freezing `v0.3.0`, unless remaining interactive browser/X/Telegram items in `docs/validation/windows-queue.md` are explicitly deferred under §6 Restricted publication.
+- Completed Cross-platform changes:
+  1. **Review & refinement of `f4080fcb` (`98529fb1`)**:
+     - Accepted `apply_window_theme` (`desktop/src-tauri/src/commands/settings.rs`), verified `tao 0.37.3` Linux GTK behavior, extracted `tauri_theme_for_preference` unit tests, released `Mutex<RuntimeState>` prior to `apply_window_theme`, added `ui-wiring.test.mjs` dark-mode/Markdown checks, and resealed `scripts/architecture-baseline.json`.
+  2. **Extension X profile `批量归档` button injection hardening (`extension/src/content-core.js`, `extension/tests/content.test.js`)**:
+     - Added `isVisibleCandidate` and `findPreferredActionAnchor` (`[data-testid="userActions"]` -> `[data-testid="placementTracking"]` -> `[data-testid="editProfileButton"]`), skipping zero-sized hidden placeholders and requiring `existing.isConnected !== false` and `existing.parentElement === expectedParent` so buttons never get stuck in an early `UserName` fallback once the profile action bar mounts.
+     - Added `popstate` and `visibilitychange` listeners in `startContentScript` (with cleanup) for SPA navigation resilience.
+- Linux verification after final edits:
+  - Rust workspace (`98529fb1`, unaffected by JS-only extension change): `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --no-fail-fast` (**PASS**, `xarchive_desktop_lib` 386 passed / 15 ignored), `.venv/bin/pytest sidecar/tests` (**109/109 PASS**);
+  - Extension & Desktop checks after final extension edit: `npm --prefix extension test` (**63/63 PASS**), `npm --prefix desktop test` (**286/289 PASS, 3 skipped**), `node scripts/check-architecture.mjs` (**291 files, 0 findings**), `node scripts/docs-audit.mjs` (**PASS**).
 - Next actions:
-  1. Decide whether to cut **`v0.3.0-pre1.3`** from `dev` to re-verify `f4080fcb` + Linux follow-ups in Windows (`DWM` titlebar, `应用更新` Markdown, and open interactive queue items in `docs/validation/windows-queue.md`) or proceed under §6 restricted release scope.
-  2. Keep `docs/validation/windows-queue.md` interactive items (`100% DPI`, live Edge/Chrome X profile `批量归档` + 3-pane E2E, `T2.2`, updater handoff, cold-start pairing, Telegram send) tracked until executed or explicitly deferred in `v0.3.0` release notes.
+  1. Windows Platform Owner verifies the updated `extension/` (loaded unpacked from `dev` after refreshing open `x.com` tabs) on X profile pages (`批量归档` sibling placement), plus `f4080fcb` DWM dark titlebar, contrast/typography, and `应用更新` Markdown rendering (local build or next `v0.3.0-pre2` pre-release as decided by user) alongside open `docs/validation/windows-queue.md` interactive items.
 
 ### Previous cursor (retained for context — 2026-12-02, dark titlebar, contrast/typography & updater Markdown polish on `dev`, `READY_FOR_CROSS_PLATFORM`)
 

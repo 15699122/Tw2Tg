@@ -1348,8 +1348,8 @@
     },
     "extension/src/content-core.js": {
       "category": "frontend-source",
-      "lines": 564,
-      "sha256": "bcd274fa0cbce3dcafc2f01c82b2fe4b96daa9881a71876a14cba0ac939127e8"
+      "lines": 604,
+      "sha256": "c9c7dd01ddf7b3e5b11d0b7edf26dc5118db76741a53654301b14ef32a5a0e30"
     },
     "extension/src/content.js": {
       "category": "frontend-source",
@@ -1378,8 +1378,8 @@
     },
     "extension/tests/content.test.js": {
       "category": "frontend-source",
-      "lines": 498,
-      "sha256": "b10e2ade51b9ae9f7297685e6be73f0ebd45556f134d8d543cbb596c5bb64fb5"
+      "lines": 579,
+      "sha256": "4970cb893c16d489d20abdd9c7a2fa0603811e1b0be0277cd891a27bf8bc2e99"
     },
     "scripts/check-architecture.mjs": {
       "category": "frontend-source",

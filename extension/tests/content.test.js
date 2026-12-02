@@ -496,3 +496,84 @@ test("installAccountBatchButton inserts as sibling before userActions rather tha
   assert.equal(actionBar.children[0], installed);
   assert.equal(actionBar.children[1], moreBtn);
 });
+
+test("installAccountBatchButton upgrades from UserName fallback once userActions mounts and supports placementTracking fallback", () => {
+  const makeNode = (tag) => {
+    const attrs = new Map();
+    const children = [];
+    const node = {
+      tagName: tag,
+      children,
+      parentElement: null,
+      isConnected: true,
+      dataset: {},
+      style: {},
+      setAttribute: (k, v) => attrs.set(k, v),
+      getAttribute: (k) => attrs.get(k),
+      addEventListener: () => {},
+      remove: () => {
+        if (!node.parentElement) return;
+        const idx = node.parentElement.children.indexOf(node);
+        if (idx >= 0) node.parentElement.children.splice(idx, 1);
+        node.parentElement = null;
+      },
+      append: (...items) => {
+        for (const item of items) {
+          item.parentElement = node;
+          children.push(item);
+        }
+      },
+      insertBefore: (item, ref) => {
+        item.parentElement = node;
+        const idx = children.indexOf(ref);
+        if (idx >= 0) children.splice(idx, 0, item);
+        else children.push(item);
+      },
+      querySelector: (selector) => {
+        if (selector === `button[data-xarchive-account-batch]` && tag === "button" && attrs.has("data-xarchive-account-batch")) return node;
+        if (selector === '[data-testid="userActions"]' && attrs.get("data-testid") === "userActions") return node;
+        if (selector === '[data-testid="placementTracking"]' && attrs.get("data-testid") === "placementTracking") return node;
+        if (selector === '[data-testid="UserName"]' && attrs.get("data-testid") === "UserName") return node;
+        if (selector === "[data-xarchive-label]" && attrs.get("data-xarchive-label") === "true") return node;
+        for (const child of children) {
+          const found = child.querySelector?.(selector);
+          if (found) return found;
+        }
+        return null;
+      },
+      querySelectorAll: (selector) => {
+        const matches = [];
+        const visit = (cur) => {
+          if (selector === '[data-testid="userActions"]' && cur.getAttribute?.("data-testid") === "userActions") matches.push(cur);
+          if (selector === '[data-testid="placementTracking"]' && cur.getAttribute?.("data-testid") === "placementTracking") matches.push(cur);
+          for (const child of cur.children || []) visit(child);
+        };
+        visit(node);
+        return matches;
+      },
+    };
+    return node;
+  };
+
+  const page = makeNode("div");
+  const doc = { createElement: (tag) => makeNode(tag) };
+  page.ownerDocument = doc;
+  const userName = makeNode("div");
+  userName.setAttribute("data-testid", "UserName");
+  const actionBar = makeNode("div");
+  page.append(actionBar, userName);
+
+  const initial = installAccountBatchButton(page, () => {}, "https://x.com/tanabejyuukou_9");
+  assert.ok(initial);
+  assert.equal(initial.parentElement, userName);
+
+  const followAnchor = makeNode("div");
+  followAnchor.setAttribute("data-testid", "placementTracking");
+  actionBar.append(followAnchor);
+
+  const upgraded = installAccountBatchButton(page, () => {}, "https://x.com/tanabejyuukou_9");
+  assert.ok(upgraded);
+  assert.equal(userName.children.length, 0);
+  assert.equal(actionBar.children[0], upgraded);
+  assert.equal(actionBar.children[1], followAnchor);
+});

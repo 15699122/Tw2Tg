@@ -379,6 +379,32 @@
     applyArchiveButtonAppearance(button, state === "accepted" ? "complete" : state, false);
   }
 
+  function isVisibleCandidate(node) {
+    if (!node) return false;
+    if (typeof node.getBoundingClientRect === "function") {
+      const rect = node.getBoundingClientRect();
+      if (rect && rect.width === 0 && rect.height === 0) return false;
+    }
+    return true;
+  }
+
+  function findPreferredActionAnchor(root) {
+    const selectors = [
+      '[data-testid="userActions"]',
+      '[data-testid="placementTracking"]',
+      '[data-testid="editProfileButton"]',
+    ];
+    for (const selector of selectors) {
+      const candidates = queryAll(root, selector);
+      const list = candidates.length ? candidates : [root.querySelector?.(selector)].filter(Boolean);
+      const visible = list.find((node) => node?.parentElement && isVisibleCandidate(node));
+      if (visible) return visible;
+      const withParent = list.find((node) => node?.parentElement);
+      if (withParent) return withParent;
+    }
+    return null;
+  }
+
   function installAccountBatchButton(root, onAccountBatch, locationLike) {
     root = root || document;
     const profile = extractAccountProfile(locationLike);
@@ -387,14 +413,21 @@
       existing?.remove?.();
       return null;
     }
-    if (existing && existing.getAttribute(ACCOUNT_BATCH_BUTTON_ATTRIBUTE) === profile.username) {
+    const actionButton = findPreferredActionAnchor(root);
+    const actionBar = actionButton?.parentElement || null;
+    const fallbackContainer = root.querySelector?.('[data-testid="UserName"]');
+    if (!actionBar && !fallbackContainer) {
+      existing?.remove?.();
+      return null;
+    }
+    const matchesUser = existing && existing.getAttribute(ACCOUNT_BATCH_BUTTON_ATTRIBUTE) === profile.username;
+    const isConnected = existing ? existing.isConnected !== false : false;
+    const expectedParent = actionBar || fallbackContainer;
+    const inExpectedParent = Boolean(existing && expectedParent && existing.parentElement === expectedParent);
+    if (matchesUser && isConnected && inExpectedParent) {
       return existing;
     }
     existing?.remove?.();
-    const actionButton = root.querySelector?.('[data-testid="userActions"]');
-    const actionBar = actionButton?.parentElement || null;
-    const fallbackContainer = root.querySelector?.('[data-testid="UserName"]');
-    if (!actionBar && !fallbackContainer) return null;
     const documentRef = root.ownerDocument || document;
     const button = documentRef.createElement("button");
     button.type = "button";
@@ -429,10 +462,13 @@
   function startContentScript(options) {
     options = options || {};
     const root = options.root || document;
+    const syncAccountBatch = () => {
+      if (options.onAccountBatch) {
+        installAccountBatchButton(root, options.onAccountBatch, options.location);
+      }
+    };
     installArchiveButtons(root, options.onArchive);
-    if (options.onAccountBatch) {
-      installAccountBatchButton(root, options.onAccountBatch, options.location);
-    }
+    syncAccountBatch();
     const Observer = options.observerClass || MutationObserver;
     const observer = new Observer((mutations) => {
       const articles = new Set();
@@ -441,14 +477,18 @@
       }
       const affectedArticles = [...articles];
       installArchiveButtonsForArticles(affectedArticles, options.onArchive, root.ownerDocument || document);
-      if (options.onAccountBatch) {
-        installAccountBatchButton(root, options.onAccountBatch, options.location);
-      }
+      syncAccountBatch();
       options.onArticles?.(affectedArticles);
     });
     observer.observe(root.body || root, { childList: true, subtree: true });
+    global.addEventListener?.("popstate", syncAccountBatch);
+    root.addEventListener?.("visibilitychange", syncAccountBatch);
     options.onArticles?.(findTweetArticles(root));
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      global.removeEventListener?.("popstate", syncAccountBatch);
+      root.removeEventListener?.("visibilitychange", syncAccountBatch);
+    };
   }
 
   function createStatusPoller(options) {
