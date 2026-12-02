@@ -7,7 +7,7 @@
 
 ### Cursor
 
-- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_REVIEW_REQUIRED` for shared `crates/xarchive-storage/src/database/batches.rs`, `crates/xarchive-storage/src/tests/database_telegram.rs`, and `scripts/architecture-baseline.json`; `WINDOWS_BLOCKING`: none).
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_REVIEW_REQUIRED` for shared `crates/xarchive-storage/src/database/batches.rs`, `crates/xarchive-storage/src/tests/database_telegram.rs`, and `scripts/architecture-baseline.json`; `CROSS_PLATFORM_CHANGE_REQUIRED` for `desktop/src/pages/batches-page.jsx` and `desktop/src/style.css` UI/metric-card polish; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
 - Input revision: **`a742068a`** (`v0.3.0-pre2`, Run `46842682784`; downloaded directly from GitHub Release without local compilation).
 - Verified `v0.3.0-pre2` GitHub Release assets (`dist-portable/v0.3.0-pre2/`):
@@ -22,11 +22,14 @@
   1. **Live Account Batch verification (`batches-dispatch-failed-light-200dpi.png`)**:
      - Running `v0.3.0-pre2` `xarchive-desktop.exe` (`Cookie: 不使用` on `@798145343h`) verified `Cookie: Microsoft Edge` default, localized UI (`失败` / `发现已完成` / `0 条候选` / `[当前队列]` / Segmented Control / `.batch-empty-inline`), and `BATCH_DISPATCH_FAILED` error surfacing.
      - That live test uncovered a real SQLite bug when `0` candidates are discovered: `Database::batch_candidate_counts` (`crates/xarchive-storage/src/database/batches.rs:491`) used bare `SUM(state = ...)` without `COALESCE(..., 0)`, returning `NULL` on empty sets and failing with `Invalid column type Null at index: 1, name: SUM(state = 'PENDING')`.
-  2. **Shared fix (`CROSS_PLATFORM_REVIEW_REQUIRED`)**:
+  2. **Shared fix (`CROSS_PLATFORM_REVIEW_REQUIRED`, commit `5e5e460`)**:
      - Wrapped all 6 `SUM(state = ...)` columns in `batch_candidate_counts` with `COALESCE(..., 0)` and added an empty-batch regression assertion in `crates/xarchive-storage/src/tests/database_telegram.rs`.
      - Verified `cargo test -p xarchive-storage --lib` (**173/173 PASS**), `cargo clippy --workspace --all-targets -- -D warnings` (**PASS**), and `node scripts/check-architecture.mjs` (**291 files, 0 findings**).
+  3. **Manual user Edge + Desktop verification (`v0.3.0-pre2`, `@hhxk233`, 2026-12-02) & UI findings (`CROSS_PLATFORM_CHANGE_REQUIRED`)**:
+     - Confirmed `v0.3.0-pre2` Extension -> Desktop Account Batch import works for `@hhxk233` (`batch-1796208815863`); because `v0.3.0-pre2` predates `5e5e460`, 0-candidate discovery still reproduces `BATCH_DISPATCH_FAILED: ... SUM(state = 'PENDING')`.
+     - Identified 4 UI/metric-card issues in `desktop/src/pages/batches-page.jsx` & `desktop/src/style.css`: (a) `.batch-error` renders bare red `Segoe UI` text instead of a `--danger-surface` bordered alert strip with `var(--font-mono)`; (b) `.ui-button-outline:disabled` (`opacity: 0.55`) makes disabled `[继续]` / `[重试失败]` appear borderless; (c) `.batch-row-selected` / `.batch-queue-selected-btn` forest-green (`--accent`) clashes with `失败` red badges (prefer neutral dark border + muted surface); (d) `failedBatchCount` (`batch.counts.failed > 0`) excludes `batch.state === "FAILED"` batches (showing `0` while 2 failed batches are listed).
 - Remaining Manual Validation Queue (`BLOCKED` / `NOT_RUN`, recorded in `docs/validation/windows-queue.md`):
-  - Live Edge/Chrome `v0.3.0-pre2` Extension (`ext/`) X profile `批量归档` visual alignment & dark mode (`tanabejyuukou_9`, `Chiyo_art_club`, `/media`, SPA), non-bounce-back after prefill, live Edge-cookie X discovery, `T2.2` mid-discovery cancel/kill, tweet `保存` -> multi-photo/video -> Telegram send & auto-pairing, 「应用设置 → 应用更新」download/open-folder handoff: **BLOCKED** (requires interactive user browser with X login & Telegram credentials).
+  - Re-verify 0-candidate & populated Account Batch E2E after Cross-platform Owner builds a post-`5e5e460` release containing the `COALESCE` fix and UI polish; live Edge/Chrome `v0.3.0-pre2` Extension (`ext/`) X profile `批量归档` visual alignment & dark mode (`tanabejyuukou_9`, `Chiyo_art_club`, `/media`, SPA), non-bounce-back after prefill, live Edge-cookie X discovery, `T2.2` mid-discovery cancel/kill, tweet `保存` -> multi-photo/video -> Telegram send & auto-pairing, 「应用设置 → 应用更新」download/open-folder handoff: **BLOCKED** (requires interactive user browser with X login & Telegram credentials, plus post-`5e5e460` release).
   - `100% DPI` visual check: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
 
 ### Previous cursor (retained for context — 2026-12-02, `v0.3.0-pre2` pre-release preparation on `dev`, `READY_FOR_WINDOWS`)
