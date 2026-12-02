@@ -1,4 +1,23 @@
-## Current Windows queue — 2026-12-02 (`6435ae2c`)
+## Current Windows queue — 2026-12-02 (`a742068a`, `v0.3.0-pre2`)
+
+Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFORM`). Branch: `dev`. Input revision: `a742068a` (`v0.3.0-pre2`, Run `46842682784`; downloaded from GitHub Release without local compilation). Results are recorded in [Windows validation history](windows-validation-history.md).
+
+### Verified `v0.3.0-pre2` GitHub Release assets (`dist-portable/v0.3.0-pre2/`)
+- `XArchive-v0.3.0-pre2-windows-x64-full.7z`: `C322F14EDB010DC771CC23B21060589BF642FEFF894B17B07C955F0BCDB043D5`
+- `XArchive-v0.3.0-pre2-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: `E506FE6190337357C946E940C59B0D1F69D90A3BD676BBF516039ED7C8110E82`
+- `XArchive-v0.3.0-pre2-windows-x64.7z`: `FDF14B82A800CF511B03D521F6C23EC899803D036B396E1DA18F89FC0716324E`
+- `XArchive-v0.3.0-pre2-extension.7z`: `DCED6480C727A5332203ABFEC25395B211F310F09D1D0B0FE57981FC39137716`
+- `XArchive-v0.3.0-pre2-windows-x64-repository-dependencies.7z`: `63FD5B02D92E6BB40E65D058941C09888AB195E88FFBFB12886032A92F0E2D0C`
+- Extracted `native-host/xarchive-native-host.exe`: `8C641414BEF52D6C4C4A56399957C8F758577F8579D54763CD824328D0B68D47`
+- Extracted `sidecar/xarchive-downloader/xarchive-downloader.exe`: `0222E0C314F4054D662BDF6E6021992D029638FD8A539A974EF16CC2A29AAD2B`
+
+### Windows results at `v0.3.0-pre2` (`a742068a`)
+- **Account Batch live test (`Cookie: 不使用`, `@798145343h`, `200% DPI`)**: **PASS (UI & error surfacing) / FAIL -> FIXED (0-candidate SQL `NULL SUM`)** (`dist-portable/v0.3.0-pre2/screenshots/batches-dispatch-failed-light-200dpi.png`) — `BATCH_DISPATCH_FAILED` surfaced `Invalid column type Null at index: 1, name: SUM(state = 'PENDING')` on 0-candidate batches; fixed via `COALESCE(SUM(...), 0)` in `crates/xarchive-storage/src/database/batches.rs` (`CROSS_PLATFORM_REVIEW_REQUIRED`; `xarchive-storage --lib` **173/173 PASS**, `clippy` **PASS**, `check-architecture.mjs` **291 files, 0 findings**).
+- **Manual Windows Validation Queue (open interactive/environment items)**:
+  - Live Edge/Chrome `v0.3.0-pre2` Extension (`ext/`) X profile `批量归档` visual alignment & dark mode (`tanabejyuukou_9`, `Chiyo_art_club`, `/media`, SPA), non-bounce-back after prefill, live Edge-cookie X discovery, `T2.2` mid-discovery cancel/kill, tweet `保存` -> multi-photo/video -> Telegram send & auto-pairing, 「应用设置 → 应用更新」download/open-folder handoff: **BLOCKED** (requires interactive Edge + X login & Telegram credentials).
+  - `100% DPI` visual check: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
+## Prior Windows batch — 2026-12-02 (`6435ae2c`)
 
 Owner: Windows Platform Owner (`WINDOWS_BATCH_CLOSED`). Branch: `dev`. Input revision: `6435ae2c`. Results are recorded in [Windows validation history](windows-validation-history.md).
 

@@ -477,6 +477,12 @@ fn inserts_batch_candidates_once_and_filters_by_state() {
         database.mark_batch_candidate("batch-1", "101", "BOGUS", None, None, None, None),
         Err(StorageError::InvalidMetadata(_))
     ));
+    assert_eq!(
+        database
+            .batch_candidate_counts("empty-batch")
+            .expect("empty counts"),
+        BatchCounts::default()
+    );
 }
 #[test]
 fn retries_failures_and_cancels_only_undispatched_candidates() {

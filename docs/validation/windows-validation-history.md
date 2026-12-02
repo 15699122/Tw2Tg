@@ -1,5 +1,24 @@
 # Windows Validation History
 
+## Windows `v0.3.0-pre2` Verification & `batch_candidate_counts` NULL Fix at `a742068a` (`READY_FOR_CROSS_PLATFORM`) — 2026-12-02
+
+Verified pre-built GitHub Pre-release `v0.3.0-pre2` assets (`dev` @ `a742068a`, Run `46842682784`) downloaded directly to `dist-portable/v0.3.0-pre2/` with zero local compilation:
+
+- **Asset SHA-256 inventory**:
+  - `XArchive-v0.3.0-pre2-windows-x64-full.7z`: `C322F14EDB010DC771CC23B21060589BF642FEFF894B17B07C955F0BCDB043D5`
+  - `XArchive-v0.3.0-pre2-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: `E506FE6190337357C946E940C59B0D1F69D90A3BD676BBF516039ED7C8110E82`
+  - `XArchive-v0.3.0-pre2-windows-x64.7z`: `FDF14B82A800CF511B03D521F6C23EC899803D036B396E1DA18F89FC0716324E`
+  - `XArchive-v0.3.0-pre2-extension.7z`: `DCED6480C727A5332203ABFEC25395B211F310F09D1D0B0FE57981FC39137716`
+  - `XArchive-v0.3.0-pre2-windows-x64-repository-dependencies.7z`: `63FD5B02D92E6BB40E65D058941C09888AB195E88FFBFB12886032A92F0E2D0C`
+  - Extracted `native-host/xarchive-native-host.exe`: `8C641414BEF52D6C4C4A56399957C8F758577F8579D54763CD824328D0B68D47`
+  - Extracted `sidecar/xarchive-downloader/xarchive-downloader.exe`: `0222E0C314F4054D662BDF6E6021992D029638FD8A539A974EF16CC2A29AAD2B`
+- **Live Account Batch test & Storage NULL-SUM fix**:
+  - `batches-dispatch-failed-light-200dpi.png`: verified localized UI (`失败` / `发现已完成` / `0 条候选` / `[当前队列]` / Segmented Control / `.batch-empty-inline`), `Cookie: Microsoft Edge` default, and `BATCH_DISPATCH_FAILED` surfacing (`Invalid column type Null at index: 1, name: SUM(state = 'PENDING')` on 0-candidate batches).
+  - Fixed `crates/xarchive-storage/src/database/batches.rs` (`COALESCE(SUM(...), 0)`) + `crates/xarchive-storage/src/tests/database_telegram.rs` (`CROSS_PLATFORM_REVIEW_REQUIRED`); `cargo test -p xarchive-storage --lib` **PASS 173/173**, `cargo clippy --workspace --all-targets -- -D warnings` **PASS**, `node scripts/check-architecture.mjs` **PASS** (`291 files, 0 findings`).
+- **Blocked / Not-run items**:
+  - Live Edge/Chrome `v0.3.0-pre2` Extension (`ext/`) X profile `批量归档` visual alignment & dark mode (`tanabejyuukou_9`, `Chiyo_art_club`, `/media`, SPA), non-bounce-back after prefill, live Edge-cookie X discovery, `T2.2` mid-discovery kill, tweet `保存` -> multi-photo/video -> Telegram send & auto-pairing, 「应用设置 → 应用更新」download/open-folder handoff: **BLOCKED** (interactive browser/X login & Telegram credentials required).
+  - `100% DPI` visual check: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
 ## Windows `6435ae2c` Verification & Release Build (`WINDOWS_BATCH_CLOSED`) — 2026-12-02
 
 At input revision `6435ae2c` on `dev`:

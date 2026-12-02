@@ -488,7 +488,7 @@ impl Database {
 
     pub fn batch_candidate_counts(&self, batch_id: &str) -> Result<BatchCounts, StorageError> {
         let row = self.connection.query_row(
-            "SELECT COUNT(*), SUM(state = 'PENDING'), SUM(state = 'SUBMITTED'), SUM(state = 'DONE'), SUM(state = 'FAILED'), SUM(state = 'SKIPPED'), SUM(state = 'CANCELLED') FROM batch_candidates WHERE batch_id = ?1",
+            "SELECT COUNT(*), COALESCE(SUM(state = 'PENDING'), 0), COALESCE(SUM(state = 'SUBMITTED'), 0), COALESCE(SUM(state = 'DONE'), 0), COALESCE(SUM(state = 'FAILED'), 0), COALESCE(SUM(state = 'SKIPPED'), 0), COALESCE(SUM(state = 'CANCELLED'), 0) FROM batch_candidates WHERE batch_id = ?1",
             params![batch_id],
             |row| {
                 Ok(BatchCounts {

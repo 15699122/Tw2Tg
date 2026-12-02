@@ -1,11 +1,35 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-02, `v0.3.0-pre2` pre-release preparation on `dev`, `READY_FOR_WINDOWS`)
+## Resume summary — authoritative cursor (2026-12-02, `v0.3.0-pre2` verification & `batch_candidate_counts` NULL fix on `dev`, `READY_FOR_CROSS_PLATFORM`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_REVIEW_REQUIRED` for shared `crates/xarchive-storage/src/database/batches.rs`, `crates/xarchive-storage/src/tests/database_telegram.rs`, and `scripts/architecture-baseline.json`; `WINDOWS_BLOCKING`: none).
+- Branch: **`dev`**.
+- Input revision: **`a742068a`** (`v0.3.0-pre2`, Run `46842682784`; downloaded directly from GitHub Release without local compilation).
+- Verified `v0.3.0-pre2` GitHub Release assets (`dist-portable/v0.3.0-pre2/`):
+  - `XArchive-v0.3.0-pre2-windows-x64-full.7z`: SHA-256 `C322F14EDB010DC771CC23B21060589BF642FEFF894B17B07C955F0BCDB043D5`
+  - `XArchive-v0.3.0-pre2-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: SHA-256 `E506FE6190337357C946E940C59B0D1F69D90A3BD676BBF516039ED7C8110E82`
+  - `XArchive-v0.3.0-pre2-windows-x64.7z`: SHA-256 `FDF14B82A800CF511B03D521F6C23EC899803D036B396E1DA18F89FC0716324E`
+  - `XArchive-v0.3.0-pre2-extension.7z`: SHA-256 `DCED6480C727A5332203ABFEC25395B211F310F09D1D0B0FE57981FC39137716`
+  - `XArchive-v0.3.0-pre2-windows-x64-repository-dependencies.7z`: SHA-256 `63FD5B02D92E6BB40E65D058941C09888AB195E88FFBFB12886032A92F0E2D0C`
+  - Extracted `native-host/xarchive-native-host.exe`: SHA-256 `8C641414BEF52D6C4C4A56399957C8F758577F8579D54763CD824328D0B68D47`
+  - Extracted `sidecar/xarchive-downloader/xarchive-downloader.exe`: SHA-256 `0222E0C314F4054D662BDF6E6021992D029638FD8A539A974EF16CC2A29AAD2B`
+- Findings & Fix at `v0.3.0-pre2`:
+  1. **Live Account Batch verification (`batches-dispatch-failed-light-200dpi.png`)**:
+     - Running `v0.3.0-pre2` `xarchive-desktop.exe` (`Cookie: 不使用` on `@798145343h`) verified `Cookie: Microsoft Edge` default, localized UI (`失败` / `发现已完成` / `0 条候选` / `[当前队列]` / Segmented Control / `.batch-empty-inline`), and `BATCH_DISPATCH_FAILED` error surfacing.
+     - That live test uncovered a real SQLite bug when `0` candidates are discovered: `Database::batch_candidate_counts` (`crates/xarchive-storage/src/database/batches.rs:491`) used bare `SUM(state = ...)` without `COALESCE(..., 0)`, returning `NULL` on empty sets and failing with `Invalid column type Null at index: 1, name: SUM(state = 'PENDING')`.
+  2. **Shared fix (`CROSS_PLATFORM_REVIEW_REQUIRED`)**:
+     - Wrapped all 6 `SUM(state = ...)` columns in `batch_candidate_counts` with `COALESCE(..., 0)` and added an empty-batch regression assertion in `crates/xarchive-storage/src/tests/database_telegram.rs`.
+     - Verified `cargo test -p xarchive-storage --lib` (**173/173 PASS**), `cargo clippy --workspace --all-targets -- -D warnings` (**PASS**), and `node scripts/check-architecture.mjs` (**291 files, 0 findings**).
+- Remaining Manual Validation Queue (`BLOCKED` / `NOT_RUN`, recorded in `docs/validation/windows-queue.md`):
+  - Live Edge/Chrome `v0.3.0-pre2` Extension (`ext/`) X profile `批量归档` visual alignment & dark mode (`tanabejyuukou_9`, `Chiyo_art_club`, `/media`, SPA), non-bounce-back after prefill, live Edge-cookie X discovery, `T2.2` mid-discovery cancel/kill, tweet `保存` -> multi-photo/video -> Telegram send & auto-pairing, 「应用设置 → 应用更新」download/open-folder handoff: **BLOCKED** (requires interactive user browser with X login & Telegram credentials).
+  - `100% DPI` visual check: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
+### Previous cursor (retained for context — 2026-12-02, `v0.3.0-pre2` pre-release preparation on `dev`, `READY_FOR_WINDOWS`)
 
 - Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
