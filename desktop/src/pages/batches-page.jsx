@@ -74,6 +74,12 @@ export function defaultBrowserCookie(platform) {
   return "";
 }
 
+export function countFailedBatches(batches) {
+  return (batches || []).filter(
+    (batch) => batch.state === "FAILED" || (batch.counts?.failed ?? 0) > 0,
+  ).length;
+}
+
 export default function BatchesPage({
   batches,
   loading,
@@ -189,7 +195,7 @@ export default function BatchesPage({
 
   const completionPercent = batchCompletionPercent(selectedBatch);
   const completedBatchCount = batches.filter((batch) => batch.state === "COMPLETED").length;
-  const failedBatchCount = batches.filter((batch) => batch.counts.failed > 0).length;
+  const failedBatchCount = countFailedBatches(batches);
 
   return (
     <>
@@ -294,7 +300,7 @@ export default function BatchesPage({
         <MetricCard
           label="失败"
           value={failedBatchCount}
-          detail="包含失败候选"
+          detail="批次失败或含失败候选"
           icon="alert"
           accent={failedBatchCount > 0 ? "red" : "default"}
         />
@@ -357,7 +363,13 @@ export default function BatchesPage({
                     <span>失败 {batch.counts.failed}</span>
                   </div>
                   {batch.last_error_message && (
-                    <p className="batch-error">{batch.last_error_code}: {batch.last_error_message}</p>
+                    <p
+                      className="batch-error"
+                      title={`${batch.last_error_code ? `${batch.last_error_code}: ` : ""}${batch.last_error_message}`}
+                    >
+                      {batch.last_error_code ? `${batch.last_error_code}: ` : ""}
+                      {batch.last_error_message}
+                    </p>
                   )}
                   <div className="button-row">
                     <Button

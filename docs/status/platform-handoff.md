@@ -1,13 +1,13 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-02, `v0.3.0-pre2` verification & `batch_candidate_counts` NULL fix on `dev`, `READY_FOR_CROSS_PLATFORM`)
+## Resume summary — authoritative cursor (2026-12-02, `5e5e460` review & `BatchesPage` UI/metric-card fixes + `v0.3.0-pre3` on `dev`, `READY_FOR_WINDOWS`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_REVIEW_REQUIRED` for shared `crates/xarchive-storage/src/database/batches.rs`, `crates/xarchive-storage/src/tests/database_telegram.rs`, and `scripts/architecture-baseline.json`; `CROSS_PLATFORM_CHANGE_REQUIRED` for `desktop/src/pages/batches-page.jsx` and `desktop/src/style.css` UI/metric-card polish; `WINDOWS_BLOCKING`: none).
+- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; reviewed `5e5e460` `batch_candidate_counts` `COALESCE(..., 0)` fix + regression test; implemented 4 `BatchesPage` UI/metric-card fixes in `desktop/src/pages/batches-page.jsx` & `desktop/src/style.css` + `desktop/test/ui-wiring.test.mjs`; cut `v0.3.0-pre3`; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
 - Input revision: **`a742068a`** (`v0.3.0-pre2`, Run `46842682784`; downloaded directly from GitHub Release without local compilation).
 - Verified `v0.3.0-pre2` GitHub Release assets (`dist-portable/v0.3.0-pre2/`):

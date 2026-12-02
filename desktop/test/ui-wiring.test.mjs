@@ -1035,3 +1035,15 @@ test("account batch page defaults Cookie by platform and uses positive import no
   assert.match(batchesSource, /className="batch-import-notice"/);
   assert.match(mainSource, /platform=\{status\.platform\}/);
 });
+
+test("batches page styles error alerts, crisp disabled outline buttons, neutral selection, and counts FAILED batches", () => {
+  const batchesSource = readFileSync(new URL("../src/pages/batches-page.jsx", import.meta.url), "utf8");
+  assert.match(batchesSource, /export function countFailedBatches\(batches\)/);
+  assert.match(batchesSource, /batch\.state === "FAILED" \|\| \(batch\.counts\?\.failed \?\? 0\) > 0/);
+  assert.match(batchesSource, /detail="批次失败或含失败候选"/);
+  assert.match(styleSource, /\.batch-error \{[^}]*var\(--danger-surface\)[^}]*var\(--font-mono\)/);
+  assert.match(styleSource, /\.batch-row \.batch-error \{[^}]*text-overflow: ellipsis/);
+  assert.doesNotMatch(styleSource, /\.ui-button-outline:disabled \{[^}]*opacity:/);
+  assert.doesNotMatch(styleSource, /\.batch-row-selected \{[^}]*var\(--accent\)/);
+  assert.doesNotMatch(styleSource, /\.batch-queue-selected-btn \{[^}]*var\(--accent\)/);
+});
