@@ -1,11 +1,26 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-02, Extension account-batch injection hardening & `f4080fc` review on `dev`, `READY_FOR_WINDOWS`)
+## Resume summary — authoritative cursor (2026-12-02, Windows `b28e061a` Desktop DWM dark titlebar & Markdown updater verification on `dev`, `WINDOWS_BATCH_CLOSED`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Windows Platform Owner (`WINDOWS_BATCH_CLOSED`; ready for `v0.3.0-pre2` pre-release decision by Cross-platform Owner; no new `CROSS_PLATFORM_CHANGE_REQUIRED` or `CROSS_PLATFORM_REVIEW_REQUIRED`; `WINDOWS_BLOCKING`: none).
+- Branch: **`dev`**.
+- Input revision: **`b28e061a`**.
+- Verified targets at `b28e061a`:
+  - `extension/` (`npm --prefix extension test`): **PASS 63/63** (live Edge/Chrome X profile verification deferred per user instruction).
+  - Local Release `xarchive-desktop.exe` (`npm --prefix desktop run build:tauri`, `XARCHIVE_RELEASE_CHANNEL=dev`, staged at `target/live-e2e-b28e061/xarchive-desktop.exe`): SHA-256 **`30C60362C0B75DEF4402CD188D8788E49C204C9CC511FC088BFE936CE9DCF160`**.
+- Completed Windows `b28e061a` checks (`200% DPI`, Dark Mode):
+  1. **Windows DWM dark titlebar, contrast & sidebar monospace parity (`dashboard-dark-dwm-titlebar-200dpi.png`)**: **PASS** — native Windows titlebar switches to dark seamlessly with `data-theme="dark"`, `.nav-indicator` & `--success` (`#4eb894`) / `--foreground-muted` (`#b4bcc7`) show balanced contrast, and left sidebar `SQLite`/`Sidecar`/`Extension` match right-panel monospace typography.
+  2. **「应用设置 → 应用更新」`ReleaseNotesMarkdown` & button hierarchy (`settings-updater-markdown-dark-200dpi.png`)**: **PASS** — live `检查更新` against GitHub `v0.2.1` renders headings, green-bordered callout blockquote (wrapping cleanly with zero horizontal clipping), HTML table, bulleted asset list, `.mono-inline` version strings (`v0.3.0` / `v0.2.1（当前已是最新）`), and high-contrast primary `检查更新` button.
+- Remaining Manual Validation Queue (`BLOCKED` / `NOT_RUN`, recorded in `docs/validation/windows-queue.md`):
+  - Live Edge/Chrome `extension/` (`b28e061a`) X profile `批量归档` sibling placement (`x.com/tanabejyuukou_9`, `x.com/Chiyo_art_club`, `/media`, SPA navigation), tweet `保存`/`排队中`, `批量归档` -> Desktop 3-pane workspace E2E, `T2.2` mid-discovery kill, 「应用更新」download/open-folder handoff, browser auto-pairing cold-start/reconnect, multi-photo/video & Telegram send: **BLOCKED** (deferred per user instruction; requires interactive Edge + X login & Telegram credentials).
+  - `100% DPI` visual check: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
+### Previous cursor (retained for context — 2026-12-02, Extension account-batch injection hardening & `f4080fc` review on `dev`, `READY_FOR_WINDOWS`)
 
 - Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.

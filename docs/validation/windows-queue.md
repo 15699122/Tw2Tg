@@ -1,4 +1,17 @@
-## Current Windows queue — 2026-12-02 (`25c79e1b`, `v0.3.0-pre1.2`)
+## Current Windows queue — 2026-12-02 (`b28e061a`)
+
+Owner: Windows Platform Owner (`WINDOWS_BATCH_CLOSED`). Branch: `dev`. Input revision: `b28e061a`. Results are recorded in [Windows validation history](windows-validation-history.md).
+
+### Verified targets & results at `b28e061a`
+- **`extension/` unit tests (`npm --prefix extension test`)**: **PASS 63/63**.
+- **Local Release `xarchive-desktop.exe`** (`npm --prefix desktop run build:tauri`, `XARCHIVE_RELEASE_CHANNEL=dev`, `target/live-e2e-b28e061/xarchive-desktop.exe`): SHA-256 `30C60362C0B75DEF4402CD188D8788E49C204C9CC511FC088BFE936CE9DCF160`.
+- **Desktop DWM dark titlebar, contrast & sidebar mono parity (`200% DPI`, Dark Mode)**: **PASS** (`target/live-e2e-b28e061/screenshots/dashboard-dark-dwm-titlebar-200dpi.png`) — native Windows titlebar syncs dark mode (`apply_window_theme`), `#4eb894` accent/success and `#b4bcc7` muted text contrast verified, sidebar `SQLite`/`Sidecar`/`Extension` match right-panel monospace typography.
+- **「应用设置 → 应用更新」`ReleaseNotesMarkdown` & button hierarchy (`200% DPI`, Dark Mode)**: **PASS** (`target/live-e2e-b28e061/screenshots/settings-updater-markdown-dark-200dpi.png`) — live `检查更新` renders structured HTML (headings, wrapped blockquote callout without horizontal overflow, table, bulleted list), `.mono-inline` version badges (`v0.3.0` / `v0.2.1（当前已是最新）`), and primary `检查更新` button.
+- **Manual Windows Validation Queue (open interactive/environment items)**:
+  - Live Edge/Chrome `extension/` (`b28e061a`) X profile `批量归档` sibling placement (`x.com/tanabejyuukou_9`, `x.com/Chiyo_art_club`, `/media`, SPA navigation), tweet `保存`/`排队中`, `批量归档` -> Desktop 3-pane workspace E2E, `T2.2` mid-discovery cancel/kill, 「应用更新」download/open-folder handoff, browser auto-pairing cold-start/reconnect, multi-photo/video & Telegram send: **BLOCKED** (deferred per user instruction; requires interactive Edge + X login & Telegram credentials).
+  - `100% DPI` visual check: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
+## Prior Windows batch — 2026-12-02 (`25c79e1b`, `v0.3.0-pre1.2`)
 
 Owner: Windows Platform Owner (`WINDOWS_BATCH_CLOSED`). Branch: `dev`. Input revision: `25c79e1b` (`v0.3.0-pre1.2`, CI Run `46637876624`; verified from GitHub Release downloads without local compilation). Results are recorded in [Windows validation history](windows-validation-history.md).
 
