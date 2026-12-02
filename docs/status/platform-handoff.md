@@ -7,9 +7,13 @@
 
 ### Cursor
 
-- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_REVIEW_REQUIRED` for shared `desktop/src-tauri/src/commands/batches.rs`, `extension/src/content-core.js`, `desktop/src/pages/settings-page.jsx`, `desktop/src/pages/batches-page.jsx`, `desktop/src/style.css`, and `scripts/architecture-baseline.json`; `WINDOWS_BLOCKING`: none).
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_REVIEW_REQUIRED` for shared `desktop/src-tauri/src/batch/dispatch.rs`, `desktop/src-tauri/src/commands/batches.rs`, `extension/src/content-core.js`, `desktop/src/pages/settings-page.jsx`, `desktop/src/pages/batches-page.jsx`, `desktop/src/style.css`, and `scripts/architecture-baseline.json`; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`** (built on top of `e3317a7` / `b28e061a`).
 - Completed fixes (from live Windows manual testing & screenshot review):
+  5. **Account Batch cookie support, dispatch failure surfacing & UI polish (`desktop/src-tauri/src/batch/dispatch.rs`, `desktop/src/pages/batches-page.jsx`, `desktop/src/style.css`)**:
+     - Added browser Cookie selector (`edge` / `chrome` / `firefox` / none, defaulting to `edge`) to `BatchesPage` create form so X profile discovery receives `browser` cookies instead of silently returning 0 tweets unauthenticated.
+     - Surfaced `dispatch_batch_pass` errors via `set_account_batch_error` + `FAILED` instead of silently breaking out of the worker loop.
+     - Localized batch/discovery/candidate state badges (`进行中` / `发现已完成` / `已完成` / `待处理` etc.) with semantic `Badge` variants, kept `1px` border on disabled outline buttons, demoted `[当前队列]` and candidate filter tabs (Segmented Control) so `[创建并开始发现]` remains the sole primary CTA, unified `.batch-profile-url` monospace, fixed 0-candidate completed progress caption, and styled `.batch-empty-inline`.
   4. **Account-batch page bounce-back fix (`desktop/src-tauri/src/commands/batches.rs`)**:
      - `take_pending_account_batch` previously called `database.set_setting("ui.pending_account_batch", "", ...)` and ignored the `Err(InvalidMetadata("value_json must be valid JSON..."))` result via `let _ = ...`, leaving `ui.pending_account_batch` permanently in SQLite and causing `main.jsx`'s 1.5s poll to redirect every page back to `账号归档`. Replaced with `database.delete_setting("ui.pending_account_batch")?` and added unit test `take_pending_account_batch_deletes_consumed_intent`.
   1. **X profile `批量归档` button polish (`extension/src/content-core.js`)**:

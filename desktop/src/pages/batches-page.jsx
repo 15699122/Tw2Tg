@@ -23,9 +23,39 @@ function stateVariant(state) {
     ? "success"
     : state === "FAILED"
       ? "destructive"
-      : state === "PAUSED" || state === "SUBMITTED"
+      : state === "ACTIVE" || state === "PAUSED" || state === "SUBMITTED"
         ? "warning"
         : "secondary";
+}
+
+function batchStateLabel(state) {
+  return {
+    ACTIVE: "进行中",
+    PAUSED: "已暂停",
+    COMPLETED: "已完成",
+    CANCELLED: "已取消",
+    FAILED: "失败",
+  }[state] || state;
+}
+
+function discoveryStateLabel(state) {
+  return {
+    PENDING: "等待发现",
+    RUNNING: "发现进行中",
+    PAUSED: "发现已暂停",
+    COMPLETED: "发现已完成",
+    FAILED: "发现失败",
+  }[state] || state;
+}
+
+function candidateStateLabel(state) {
+  return {
+    PENDING: "待处理",
+    SUBMITTED: "已提交",
+    DONE: "已完成",
+    SKIPPED: "已跳过",
+    FAILED: "失败",
+  }[state] || state;
 }
 
 function batchCompletionPercent(batch) {
@@ -53,6 +83,7 @@ export default function BatchesPage({
   const [limit, setLimit] = useState("");
   const [includeReposts, setIncludeReposts] = useState(false);
   const [includeWithoutMedia, setIncludeWithoutMedia] = useState(false);
+  const [browserCookie, setBrowserCookie] = useState("edge");
   const [selectedBatchId, setSelectedBatchId] = useState("");
   const [candidateFilter, setCandidateFilter] = useState("ALL");
   const [candidates, setCandidates] = useState([]);
@@ -131,7 +162,7 @@ export default function BatchesPage({
     onCreate({
       username: normalized,
       profile_url: profileUrl.trim(),
-      browser: null,
+      browser: browserCookie || null,
       profile: null,
       metadata_output: outputSettings,
       filters: {
@@ -218,6 +249,20 @@ export default function BatchesPage({
             <div className="batch-form-options">
               <Toggle checked={includeReposts} onCheckedChange={setIncludeReposts}>包含转帖</Toggle>
               <Toggle checked={includeWithoutMedia} onCheckedChange={setIncludeWithoutMedia}>包含无媒体 Tweet</Toggle>
+              <label className="batch-cookie-label" htmlFor="batch-browser">
+                <span>Cookie</span>
+                <select
+                  id="batch-browser"
+                  className="batch-cookie-select"
+                  value={browserCookie}
+                  onChange={(event) => setBrowserCookie(event.target.value)}
+                >
+                  <option value="edge">Microsoft Edge</option>
+                  <option value="chrome">Google Chrome</option>
+                  <option value="firefox">Mozilla Firefox</option>
+                  <option value="">不使用</option>
+                </select>
+              </label>
               <Button size="sm" disabled={busy}>{busy ? "创建中…" : "创建并开始发现"}</Button>
             </div>
           </form>
@@ -263,24 +308,35 @@ export default function BatchesPage({
                   <div className="batch-row-main">
                     <div>
                       <strong>@{batch.username}</strong>
-                      <span>{batch.profile_url}</span>
-                      <small>{batch.id} · 发现 {batch.discovery_state}</small>
+                      <span className="batch-profile-url">{batch.profile_url}</span>
+                      <small>{batch.id} · {discoveryStateLabel(batch.discovery_state)}</small>
                     </div>
-                    <Badge variant={stateVariant(batch.state)}>{batch.state}</Badge>
+                    <Badge variant={stateVariant(batch.state)}>
+                      {batch.state === "ACTIVE" && <i className="status-pulse" />}
+                      {batchStateLabel(batch.state)}
+                    </Badge>
                   </div>
-                  <div className="batch-progress-track" aria-label="批次总进度">
-                    <div
-                      className={`batch-progress-fill${percent === null && batch.state === "ACTIVE" ? " batch-progress-indeterminate" : ""}`}
-                      style={{ width: percent === null ? (batch.state === "ACTIVE" ? "35%" : "0%") : `${percent}%` }}
-                    />
-                  </div>
-                  <div className="batch-progress-caption">
-                    <span>
-                      {percent === null
-                        ? `发现阶段（已发现 ${batch.counts.total} 条候选，不显示百分比）`
-                        : `总进度 ${percent}%（已完成 ${batch.counts.done} / ${batch.counts.total}）`}
-                    </span>
-                  </div>
+                  {batch.discovery_state === "COMPLETED" && batch.counts.total === 0 ? (
+                    <div className="batch-progress-caption">
+                      <span>发现已完成，共 0 条候选（当前筛选条件下无匹配推文）</span>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="batch-progress-track" aria-label="批次总进度">
+                        <div
+                          className={`batch-progress-fill${percent === null && batch.state === "ACTIVE" ? " batch-progress-indeterminate" : ""}`}
+                          style={{ width: percent === null ? (batch.state === "ACTIVE" ? "100%" : "0%") : `${percent}%` }}
+                        />
+                      </div>
+                      <div className="batch-progress-caption">
+                        <span>
+                          {percent === null
+                            ? `发现阶段（已发现 ${batch.counts.total} 条候选，不显示百分比）`
+                            : `总进度 ${percent}%（已完成 ${batch.counts.done} / ${batch.counts.total}）`}
+                        </span>
+                      </div>
+                    </>
+                  )}
                   <div className="batch-counts">
                     <span>候选 {batch.counts.total}</span>
                     <span>待处理 {batch.counts.pending}</span>
@@ -295,7 +351,9 @@ export default function BatchesPage({
                   <div className="button-row">
                     <Button
                       size="sm"
-                      variant={isSelected ? "default" : "outline"}
+                      variant="outline"
+                      className={isSelected ? "batch-queue-selected-btn" : ""}
+                      aria-pressed={isSelected}
                       onClick={() => setSelectedBatchId(batch.id)}
                     >
                       {isSelected ? "当前队列" : "查看队列"}
@@ -350,7 +408,7 @@ export default function BatchesPage({
             {showLogPanel && (
               <div className="batch-log-panel">
                 <div>批次 ID：{selectedBatch.id}</div>
-                <div>状态：{selectedBatch.state} · 发现：{selectedBatch.discovery_state}</div>
+                <div>状态：{batchStateLabel(selectedBatch.state)} · {discoveryStateLabel(selectedBatch.discovery_state)}</div>
                 <div>创建时间：{selectedBatch.created_at} · 最近更新：{selectedBatch.updated_at}</div>
                 {selectedBatch.last_error_message && (
                   <div className="batch-error">最近错误：{selectedBatch.last_error_code} — {selectedBatch.last_error_message}</div>
@@ -359,21 +417,23 @@ export default function BatchesPage({
             )}
             <div className="batch-filter-tabs" role="tablist" aria-label="候选状态过滤">
               {CANDIDATE_FILTERS.map((item) => (
-                <Button
+                <button
                   key={item.key}
-                  size="sm"
-                  variant={candidateFilter === item.key ? "default" : "outline"}
+                  type="button"
+                  role="tab"
+                  aria-selected={candidateFilter === item.key}
+                  className={`batch-filter-tab${candidateFilter === item.key ? " batch-filter-tab-active" : ""}`}
                   onClick={() => setCandidateFilter(item.key)}
                 >
                   {item.label}
-                </Button>
+                </button>
               ))}
             </div>
             {candidatesError && <Alert message={candidatesError} />}
             {candidatesLoading ? (
-              <p className="settings-help">正在加载候选队列…</p>
+              <div className="batch-empty-inline">正在加载候选队列…</div>
             ) : candidates.length === 0 ? (
-              <p className="settings-help">当前筛选条件下暂无候选记录。</p>
+              <div className="batch-empty-inline">当前筛选条件下暂无候选记录。</div>
             ) : (
               <div className="batch-candidate-list">
                 {candidates.map((candidate) => (
@@ -389,7 +449,7 @@ export default function BatchesPage({
                         </small>
                       )}
                     </div>
-                    <Badge variant={stateVariant(candidate.state)}>{candidate.state}</Badge>
+                    <Badge variant={stateVariant(candidate.state)}>{candidateStateLabel(candidate.state)}</Badge>
                   </div>
                 ))}
               </div>

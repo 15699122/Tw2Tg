@@ -295,7 +295,15 @@ pub(crate) fn spawn_batch_dispatch(
                 ) {
                     Ok(pass) if pass.completed => break,
                     Ok(_) => thread::sleep(Duration::from_millis(250)),
-                    Err(_) => break,
+                    Err(error) => {
+                        let _ = database.set_account_batch_error(
+                            &batch_id,
+                            Some("BATCH_DISPATCH_FAILED"),
+                            Some(&truncate_message(&error)),
+                        );
+                        let _ = database.set_account_batch_state(&batch_id, "FAILED");
+                        break;
+                    }
                 }
             }
         })
@@ -411,7 +419,15 @@ pub(crate) fn spawn_account_batch(
                 ) {
                     Ok(pass) if pass.completed => break,
                     Ok(_) => thread::sleep(Duration::from_millis(250)),
-                    Err(_) => break,
+                    Err(error) => {
+                        let _ = database.set_account_batch_error(
+                            &batch_id,
+                            Some("BATCH_DISPATCH_FAILED"),
+                            Some(&truncate_message(&error)),
+                        );
+                        let _ = database.set_account_batch_state(&batch_id, "FAILED");
+                        break;
+                    }
                 }
             }
         })
