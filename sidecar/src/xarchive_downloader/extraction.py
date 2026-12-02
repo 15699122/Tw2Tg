@@ -23,6 +23,7 @@ from typing import Callable
 from .errors import (
     GalleryDlError,
     cancelled_error,
+    classify_discovery_stderr,
     classify_returncode,
     interrupted_error,
     sanitize_error_text,
@@ -314,6 +315,10 @@ class DiscoveryRunner:
             emit({"event": "log", "level": "debug", "message": sanitize_error_text(result.stderr)[-4000:]})
         if result.returncode != 0:
             raise classify_returncode(result.returncode, result.stderr)
+        if not candidates:
+            discovery_error = classify_discovery_stderr(result.stderr, self.config.browser)
+            if discovery_error is not None:
+                raise discovery_error
         return candidates
 
 

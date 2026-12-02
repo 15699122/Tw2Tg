@@ -41,6 +41,7 @@ class ExtractionConfig:
     executable_args: tuple[str, ...] = ()
     browser: str | None = None
     profile: str | None = None
+    cookies_file: Path | str | None = None
     proxy: str | None = None
     timeout_seconds: float = 300.0
     #: ``system``, ``direct`` or ``manual``, supplied by the Desktop through
@@ -92,7 +93,6 @@ def build_extraction_command(config: ExtractionConfig, url: str) -> list[str]:
         *config.executable_args,
         "--config-ignore",
         "--no-input",
-        "--quiet",
         "--no-download",
         "--write-info-json",
         "--dump-json",
@@ -101,7 +101,9 @@ def build_extraction_command(config: ExtractionConfig, url: str) -> list[str]:
         "-o",
         "extractor.twitter.text-tweets=true",
     ]
-    if config.browser:
+    if config.cookies_file:
+        command.extend(["--cookies", str(config.cookies_file)])
+    elif config.browser:
         browser = config.browser
         if config.profile:
             browser = f"{browser}:{config.profile}"
@@ -156,7 +158,9 @@ def build_download_command(
         "-o",
         "extractor.twitter.text-tweets=true",
     ]
-    if config.browser:
+    if config.cookies_file:
+        command.extend(["--cookies", str(config.cookies_file)])
+    elif config.browser:
         browser = config.browser
         if config.profile:
             browser = f"{browser}:{config.profile}"

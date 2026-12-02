@@ -112,3 +112,27 @@ def test_extract_stderr_emit_is_redacted(tmp_path: Path) -> None:
     assert log_messages, events
     for message in log_messages:
         assert "topsecrettokenvalue" not in message
+
+
+def test_classify_discovery_stderr_detects_cookie_lock_and_auth_required() -> None:
+    from xarchive_downloader.errors import classify_discovery_stderr
+
+    cookie_err = classify_discovery_stderr(
+        "[twitter][warning] cookies: [Errno 13] Permission denied: 'C:\\\\Users\\\\u\\\\Cookies'\n"
+        "[twitter][info] Requesting guest token\n"
+        "[twitter][error] AuthRequired: authenticated cookies needed to access this timeline",
+        browser="edge",
+    )
+    assert cookie_err is not None
+    assert cookie_err.code == "AUTH_REQUIRED"
+    assert "edge cookies" in cookie_err.message
+    assert "Users" not in cookie_err.message
+
+    auth_err = classify_discovery_stderr(
+        "[twitter][info] Requesting guest token\n[twitter][warning] HttpError: 404 Not Found on UserMedia",
+        browser=None,
+    )
+    assert auth_err is not None
+    assert auth_err.code == "AUTH_REQUIRED"
+
+    assert classify_discovery_stderr("[twitter][info] 0 items processed", browser="edge") is None

@@ -35,5 +35,5 @@ flowchart LR
 1. Rust/主 SQLite 是唯一业务事实来源。
 2. Sidecar/aria2 只产生执行事件，不能自行决定归档最终成功。
 3. 当前下载使用 Job staging；C1 目标改为 attempt 隔离的 staging，由 Rust 校验并经可恢复工作流提交最终目录。不同进程可并发处理不同 Job；同 Job 和最终目的地竞争须由经过同进程与跨进程验证的协调及 no-replace 文件操作保护。现有 helper 与跨进程测试不构成生产保证；该目标尚未实现。
-4. Extension 与 Desktop 只传 metadata、命令和状态，不传媒体二进制或 Cookie。
+4. Extension 与 Desktop 只传 metadata、命令和状态，不传媒体二进制或 Cookie（Windows 运行时 Cookie 演进评估见 [runtime-cookie-handoff.md](runtime-cookie-handoff.md)）。
 5. 同一 Tweet ID 的活动归档任务必须幂等。

@@ -79,6 +79,61 @@ def classify_returncode(returncode: int, stderr: str) -> GalleryDlError:
     return GalleryDlError(code=code, message=sanitize_error_text(text), returncode=returncode)
 
 
+_COOKIE_ERROR_HINTS = (
+    "permission denied",
+    "errno 13",
+    "locked",
+    "app-bound",
+    "decrypt",
+    "dpapi",
+    "could not",
+    "cannot",
+    "failed",
+)
+
+
+def classify_discovery_stderr(stderr: str, browser: str | None = None) -> GalleryDlError | None:
+    """Detect auth/cookie/HTTP failures when discovery exits 0 with 0 candidates.
+
+    gallery-dl can catch AuthRequired in a sub-extractor or emit a cookie-lock
+    warning and still exit with status 0. Never report 0 candidates as a clean
+    empty timeline when stderr shows authentication or cookie access failed.
+    """
+    text = stderr.strip()
+    if not text:
+        return None
+    lowered = text.lower()
+    cookie_failed = (
+        ("cookies:" in lowered or "cookies-from-browser" in lowered)
+        and any(hint in lowered for hint in _COOKIE_ERROR_HINTS)
+    )
+    auth_failed = (
+        "authrequired" in lowered
+        or "authenticated cookies needed" in lowered
+        or "authentication" in lowered
+        or "login required" in lowered
+        or "unauthorized" in lowered
+        or "401" in lowered
+        or "403" in lowered
+        or ("404" in lowered and ("guest token" in lowered or "usermedia" in lowered or "httperror" in lowered))
+    )
+    if cookie_failed or auth_failed:
+        sanitized = sanitize_error_text(text)
+        if cookie_failed:
+            browser_label = browser or "browser"
+            prefix = (
+                f"Failed to read {browser_label} cookies (browser may be running/locked or App-Bound encrypted); "
+                "X timeline authentication failed. Close the browser or provide an exported cookies.txt. "
+            )
+            return GalleryDlError(code="AUTH_REQUIRED", message=sanitize_error_text(prefix + sanitized), returncode=0)
+        return GalleryDlError(code="AUTH_REQUIRED", message=sanitized, returncode=0)
+    if "429" in lowered or "too many requests" in lowered:
+        return GalleryDlError(code="RATE_LIMITED", message=sanitize_error_text(text), returncode=0)
+    if "[error]" in lowered or "httperror" in lowered:
+        return GalleryDlError(code="EXTRACT_OR_DOWNLOAD_FAILED", message=sanitize_error_text(text), returncode=0)
+    return None
+
+
 def cancelled_error() -> GalleryDlError:
     """Return the stable error used when a user cancel stopped the download."""
     return GalleryDlError(code="CANCELLED", message="download cancelled by the user")

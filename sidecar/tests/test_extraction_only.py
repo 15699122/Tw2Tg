@@ -256,6 +256,34 @@ def test_to_extraction_result_completes_extension_and_mime_for_x_media() -> None
     assert result.media[1].mime_type == "image/png"
 
 
+def test_discovery_runner_fails_when_gallery_dl_exits_zero_with_auth_required(
+    tmp_path: Path,
+) -> None:
+    from xarchive_downloader.extraction import DiscoveryRunner
+
+    script = tmp_path / "fake-gallery-dl-auth.py"
+    script.write_text(
+        "#!/usr/bin/env python3\n"
+        "import sys\n"
+        "print(\"[twitter][warning] cookies: [Errno 13] Permission denied\", file=sys.stderr)\n"
+        "print(\"[twitter][error] AuthRequired: authenticated cookies needed\", file=sys.stderr)\n"
+        "sys.exit(0)\n",
+        encoding="utf-8",
+    )
+    script.chmod(script.stat().st_mode | stat.S_IXUSR)
+    runner = DiscoveryRunner(
+        ExtractionConfig(
+            executable=sys.executable,
+            executable_args=(str(script),),
+            browser="edge",
+        )
+    )
+    with pytest.raises(GalleryDlError) as excinfo:
+        runner.run("https://x.com/798145343h", tmp_path / "w")
+    assert excinfo.value.code == "AUTH_REQUIRED"
+    assert "edge cookies" in excinfo.value.message
+
+
 def test_media_type_for_filename_returns_unknown_for_unrecognized_mime() -> None:
     from xarchive_downloader.gallery_metadata import media_type_for_filename
 

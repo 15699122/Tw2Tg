@@ -31,7 +31,6 @@ def test_executable_args_are_passed_as_argv_not_shell():
         "127.0.0.1:9",
         "--config-ignore",
         "--no-input",
-        "--quiet",
         "--no-download",
         "--write-info-json",
         "--dump-json",
@@ -41,6 +40,19 @@ def test_executable_args_are_passed_as_argv_not_shell():
         "extractor.twitter.text-tweets=true",
         "https://x.com/tweet/1",
     ]
+
+
+def test_cookies_file_takes_precedence_over_cookies_from_browser(tmp_path):
+    cookie_path = tmp_path / "cookies.txt"
+    config = ExtractionConfig(
+        executable="gallery-dl",
+        browser="edge",
+        cookies_file=cookie_path,
+    )
+    command = build_extraction_command(config, "https://x.com/alice/media")
+    assert "--cookies" in command
+    assert str(cookie_path) in command
+    assert "--cookies-from-browser" not in command
 
 
 def test_user_args_remain_task_scoped_argv_entries(tmp_path):

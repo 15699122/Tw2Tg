@@ -240,7 +240,7 @@ export default function BatchesPage({
                 required
               />
             </div>
-            <div className="settings-field batch-field-wide">
+            <div className="settings-field">
               <label htmlFor="batch-profile-url">X 主页地址</label>
               <input
                 id="batch-profile-url"
@@ -250,6 +250,19 @@ export default function BatchesPage({
                 placeholder="https://x.com/username"
                 required
               />
+            </div>
+            <div className="settings-field">
+              <label htmlFor="batch-browser">Cookie</label>
+              <select
+                id="batch-browser"
+                value={browserCookie}
+                onChange={(event) => setBrowserCookie(event.target.value)}
+              >
+                <option value="edge">Microsoft Edge</option>
+                <option value="chrome">Google Chrome</option>
+                <option value="firefox">Mozilla Firefox</option>
+                <option value="">不使用</option>
+              </select>
             </div>
             <div className="settings-field">
               <label htmlFor="batch-since">开始日期</label>
@@ -266,20 +279,6 @@ export default function BatchesPage({
             <div className="batch-form-options">
               <Toggle checked={includeReposts} onCheckedChange={setIncludeReposts}>包含转帖</Toggle>
               <Toggle checked={includeWithoutMedia} onCheckedChange={setIncludeWithoutMedia}>包含无媒体 Tweet</Toggle>
-              <label className="batch-cookie-label" htmlFor="batch-browser">
-                <span>Cookie</span>
-                <select
-                  id="batch-browser"
-                  className="batch-cookie-select"
-                  value={browserCookie}
-                  onChange={(event) => setBrowserCookie(event.target.value)}
-                >
-                  <option value="edge">Microsoft Edge</option>
-                  <option value="chrome">Google Chrome</option>
-                  <option value="firefox">Mozilla Firefox</option>
-                  <option value="">不使用</option>
-                </select>
-              </label>
               <Button size="sm" disabled={busy}>{busy ? "创建中…" : "创建并开始发现"}</Button>
             </div>
           </form>
@@ -337,6 +336,14 @@ export default function BatchesPage({
                     <div className="batch-progress-caption">
                       <span>发现已完成，共 0 条候选（当前筛选条件下无匹配推文）</span>
                     </div>
+                  ) : batch.discovery_state === "FAILED" ? (
+                    <div className="batch-progress-caption batch-progress-caption-failed">
+                      <span>
+                        {batch.counts.total === 0
+                          ? "发现失败（未发现可用候选）"
+                          : `发现失败（已发现 ${batch.counts.total} 条候选）`}
+                      </span>
+                    </div>
                   ) : (
                     <>
                       <div className="batch-progress-track" aria-label="批次总进度">
@@ -355,12 +362,12 @@ export default function BatchesPage({
                     </>
                   )}
                   <div className="batch-counts">
-                    <span>候选 {batch.counts.total}</span>
-                    <span>待处理 {batch.counts.pending}</span>
-                    <span>已提交 {batch.counts.submitted}</span>
-                    <span>完成 {batch.counts.done}</span>
-                    <span>跳过 {batch.counts.skipped}</span>
-                    <span>失败 {batch.counts.failed}</span>
+                    <span>候选<strong>{batch.counts.total}</strong></span>
+                    <span>待处理<strong>{batch.counts.pending}</strong></span>
+                    <span>已提交<strong>{batch.counts.submitted}</strong></span>
+                    <span>完成<strong>{batch.counts.done}</strong></span>
+                    <span>跳过<strong>{batch.counts.skipped}</strong></span>
+                    <span>失败<strong>{batch.counts.failed}</strong></span>
                   </div>
                   {batch.last_error_message && (
                     <p

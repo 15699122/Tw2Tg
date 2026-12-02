@@ -1,13 +1,13 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-02, `v0.3.0-pre3` verification & Cookie/AuthRequired + UI findings on `dev` @ `314779a`, `READY_FOR_CROSS_PLATFORM`)
+## Resume summary — authoritative cursor (2026-12-02, Sidecar `AuthRequired` surface + `BatchesPage` layout polish & `v0.3.0-pre4` on `dev`, `READY_FOR_WINDOWS`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_CHANGE_REQUIRED` for Sidecar `gallery-dl` silent `AuthRequired`/Edge Cookie lock handling in `sidecar/src/xarchive_downloader/gallery_commands.py` & `extraction.py`, plus `BatchesPage` overflow/layout/disabled-border polish in `desktop/src/pages/batches-page.jsx` & `desktop/src/style.css`; `WINDOWS_BLOCKING`: none).
+- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; fixed silent `AuthRequired`/Edge Cookie-lock swallowing in `sidecar/src/xarchive_downloader/gallery_commands.py`, `errors.py`, `extraction.py` + `cookies_file` foundation & `docs/architecture/runtime-cookie-handoff.md`; fixed 4 `BatchesPage` overflow/disabled-border/grid/caption issues in `desktop/src/pages/batches-page.jsx` & `desktop/src/style.css`; cut `v0.3.0-pre4`; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
 - Input revision: **`992bf784`** (`v0.3.0-pre3`; downloaded directly from GitHub Release without local compilation).
 - Verified `v0.3.0-pre3` GitHub Release assets (`dist-portable/v0.3.0-pre3/`):

@@ -1041,8 +1041,15 @@ test("batches page styles error alerts, crisp disabled outline buttons, neutral 
   assert.match(batchesSource, /export function countFailedBatches\(batches\)/);
   assert.match(batchesSource, /batch\.state === "FAILED" \|\| \(batch\.counts\?\.failed \?\? 0\) > 0/);
   assert.match(batchesSource, /detail="批次失败或含失败候选"/);
+  assert.match(batchesSource, /batch\.discovery_state === "FAILED"/);
+  assert.match(batchesSource, /发现失败（未发现可用候选）/);
+  assert.match(batchesSource, /<div className="settings-field">\s*<label htmlFor="batch-browser">Cookie<\/label>/);
+  assert.match(styleSource, /\.batch-list \{[^}]*minmax\(0, 1fr\)/);
+  assert.match(styleSource, /\.batch-row, \.batch-row > \.ui-card-content \{[^}]*min-width: 0; max-width: 100%/);
   assert.match(styleSource, /\.batch-error \{[^}]*var\(--danger-surface\)[^}]*var\(--font-mono\)/);
-  assert.match(styleSource, /\.batch-row \.batch-error \{[^}]*text-overflow: ellipsis/);
+  assert.match(styleSource, /\.batch-row \.batch-error \{[^}]*white-space: pre-wrap; overflow-wrap: anywhere/);
+  assert.match(styleSource, /\.ui-button-outline:disabled \{ border-color: var\(--border-strong\); \}/);
+  assert.match(styleSource, /\.batch-counts strong \{[^}]*font-variant-numeric: tabular-nums/);
   assert.doesNotMatch(styleSource, /\.ui-button-outline:disabled \{[^}]*opacity:/);
   assert.doesNotMatch(styleSource, /\.batch-row-selected \{[^}]*var\(--accent\)/);
   assert.doesNotMatch(styleSource, /\.batch-queue-selected-btn \{[^}]*var\(--accent\)/);
