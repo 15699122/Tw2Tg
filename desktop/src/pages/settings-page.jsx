@@ -35,19 +35,29 @@ export default function SettingsPage({
     <>
       <PageHeader eyebrow="XARCHIVE / SETTINGS" title="应用设置" description="管理归档输出、记录导入、运行组件、日志和浏览器连接。" action={<Button variant="outline" size="sm" onClick={refreshExtension} disabled={extensionBusy}><Icon name="refresh" size={14} />{extensionBusy ? "检测中…" : "重新检测"}</Button>} />
       <div className="settings-layout">
+          <h2 className="settings-group-heading">外观与偏好</h2>
           <SettingsSection id="theme-settings" title="外观主题" description="选择跟随系统，或固定使用浅色/深色 WebView 主题。" icon="settings" expanded={expandedSections.theme ?? false} onToggle={() => toggleSettingsSection("theme")}>
             <div className="settings-section-content">
               <p className="settings-help">此设置会立即应用并保存到本地数据库。系统模式跟随操作系统外观；原生标题栏和系统对话框仍由平台主题决定。</p>
               <div className="settings-fields">
                 <div className="settings-field">
                   <label htmlFor="theme-preference">主题</label>
-                  <select id="theme-preference" value={themePreference} disabled={themeBusy} onChange={(event) => saveThemePreference(event.target.value)}>
-                    <option value="system">跟随系统</option>
-                    <option value="light">浅色</option>
-                    <option value="dark">深色</option>
-                  </select>
+                  <div className="settings-field-inline">
+                    <select id="theme-preference" value={themePreference} disabled={themeBusy} onChange={(event) => saveThemePreference(event.target.value)}>
+                      <option value="system">跟随系统</option>
+                      <option value="light">浅色</option>
+                      <option value="dark">深色</option>
+                    </select>
+                    {themeMessage && (
+                      <span
+                        className={statusMessageClass(themeMessage).includes("error") ? "settings-message-error" : "ui-badge ui-badge-success"}
+                        role="status"
+                      >
+                        {themeMessage}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                {themeMessage && <span className={statusMessageClass(themeMessage)} role="status">{themeMessage}</span>}
               </div>
             </div>
           </SettingsSection>
@@ -64,6 +74,7 @@ export default function SettingsPage({
               <Button size="sm" disabled={outputSettingsBusy} onClick={saveOutputSettings}>{outputSettingsBusy ? "保存中…" : "保存输出设置"}</Button>
             </div>
           </SettingsSection>
+          <h2 className="settings-group-heading">数据管理</h2>
           <SettingsSection id="record-import-settings" title="记录导入" description="导出已归档记录或预览并提交导入记录。" icon="file" expanded={expandedSections.recordImport ?? false} onToggle={() => toggleSettingsSection("recordImport")}>
             <div className="settings-section-content">
               <RecordImportPanels
@@ -82,6 +93,7 @@ export default function SettingsPage({
               />
             </div>
           </SettingsSection>
+          <h2 className="settings-group-heading">运行组件与连接</h2>
           <SettingsSection id="bootstrap-settings" title="Core Bootstrap" description="查看本地运行组件的可用状态。" icon="folder" expanded={expandedSections.bootstrap ?? false} onToggle={() => toggleSettingsSection("bootstrap")}>
           <div className="settings-section-content bootstrap-content"><ComponentBootstrapStatus bootstrap={bootstrap} /><p className="settings-help">仅启用经过固定 catalog 校验的本地组件版本。</p></div>
         </SettingsSection>
@@ -104,6 +116,7 @@ export default function SettingsPage({
           </div>
         </SettingsSection>
         <div className="settings-layout-secondary">
+          <h2 className="settings-group-heading">通知、日志、网络与更新</h2>
           <TelegramSettings expanded={expandedSections.telegram ?? false} onToggle={() => toggleSettingsSection("telegram")} />
           <SettingsSection id="logging-settings" title="日志设置" description="设置日志级别和保留数量，查看日志目录。" icon="file" expanded={expandedSections.logging ?? false} onToggle={() => toggleSettingsSection("logging")}>
             <p className="settings-help">日志文件保存在应用程序旁的 <code>logs</code> 文件夹中。</p>

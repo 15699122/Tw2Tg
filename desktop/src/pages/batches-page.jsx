@@ -164,9 +164,13 @@ export default function BatchesPage({
       />
       {error && <Alert message={error} />}
       {pendingPrefill?.username && (
-        <Alert
-          message={`已从浏览器扩展带入账号 @${pendingPrefill.username}（${pendingPrefill.profile_url}），确认筛选条件后即可创建并开始抓取。`}
-        />
+        <div className="batch-import-notice" role="status">
+          <Icon name="check" size={16} />
+          <span>
+            已从浏览器扩展带入账号 <code className="mono-inline">@{pendingPrefill.username}</code>（
+            <code className="mono-inline">{pendingPrefill.profile_url}</code>），确认筛选条件后即可创建并开始抓取。
+          </span>
+        </div>
       )}
 
       {/* 1. 抓取配置与筛选面板 */}
@@ -244,7 +248,7 @@ export default function BatchesPage({
         {loading ? (
           <Card><CardContent>正在加载批次…</CardContent></Card>
         ) : batches.length === 0 ? (
-          <Card>
+          <Card className="batch-empty-panel">
             <CardContent>
               <EmptyState icon="archive" title="还没有账号归档批次" detail="创建批次并开始发现后，候选 Tweet 会显示在这里。" />
             </CardContent>

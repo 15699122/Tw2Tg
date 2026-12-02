@@ -1,11 +1,25 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-02, Windows `b28e061a` Desktop DWM dark titlebar & Markdown updater verification on `dev`, `WINDOWS_BATCH_CLOSED`)
+## Resume summary — authoritative cursor (2026-12-02, X profile batch-button alignment, Settings hierarchy/badge & Batch import notice fixes on `dev`, `READY_FOR_CROSS_PLATFORM`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_REVIEW_REQUIRED` for shared `extension/src/content-core.js`, `desktop/src/pages/settings-page.jsx`, `desktop/src/pages/batches-page.jsx`, `desktop/src/style.css`, and `scripts/architecture-baseline.json`; `WINDOWS_BLOCKING`: none).
+- Branch: **`dev`** (built on top of `e3317a7` / `b28e061a`).
+- Completed UI/Extension fixes (from live Windows manual screenshot review):
+  1. **X profile `批量归档` button polish (`extension/src/content-core.js`)**:
+     - Aligned height (`34px`), baseline (`margin: 0 8px 12px 0; align-self: flex-start`), `7px` radius, compact `padding: 0 10px`, `14px` `650`-weight typography, `stroke-width="2.2"` SVG, and dark-background (`isDarkPageBackground`) + `--warning`/`--success` state color adaptation.
+  2. **Settings page hierarchy & theme-saved badge (`desktop/src/pages/settings-page.jsx`, `desktop/src/style.css`)**:
+     - Added group headings (`外观与偏好`, `数据管理`, `运行组件与连接`, `通知、日志、网络与更新`) and rendered `themeMessage` horizontally inline next to `<select id="theme-preference">` as a softened `ui-badge ui-badge-success` instead of floating bare text.
+  3. **Account Batch import banner, monospace `YYYY-MM-DD` & viewport fit (`desktop/src/pages/batches-page.jsx`, `desktop/src/style.css`)**:
+     - Replaced red `<Alert>` for extension prefill notice with positive `--success-surface` `.batch-import-notice` (`12px 0 14px` margin + check icon + `.mono-inline` handle/URL).
+     - Fixed CSS specificity so `.batch-form .settings-field input.mono-input` / `.date-picker-control input.mono-input` render `YYYY-MM-DD` in `var(--font-mono)` with `tabular-nums`, and tightened `.batch-empty-panel` padding so `还没有账号归档批次` fits above the fold.
+- Verification after final edit: `npm --prefix extension test` **PASS 63/63**, `npm --prefix desktop test` **PASS 288/289 (1 skipped)**, `npm --prefix desktop run check` **PASS**, `node scripts/check-architecture.mjs` **PASS** (`291 files, 0 findings`), `node scripts/docs-audit.mjs` **PASS**.
+
+### Previous cursor (retained for context — 2026-12-02, Windows `b28e061a` Desktop DWM dark titlebar & Markdown updater verification on `dev`, `WINDOWS_BATCH_CLOSED`)
 
 - Owner: Windows Platform Owner (`WINDOWS_BATCH_CLOSED`; ready for `v0.3.0-pre2` pre-release decision by Cross-platform Owner; no new `CROSS_PLATFORM_CHANGE_REQUIRED` or `CROSS_PLATFORM_REVIEW_REQUIRED`; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.

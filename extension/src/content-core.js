@@ -200,42 +200,62 @@
     return "failed";
   }
 
+  function isDarkPageBackground(node) {
+    try {
+      const doc = node?.ownerDocument || document;
+      const bodyBg = doc?.defaultView?.getComputedStyle?.(doc.body)?.backgroundColor || "";
+      const match = bodyBg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+      if (match) {
+        const lum = (Number(match[1]) * 299 + Number(match[2]) * 587 + Number(match[3]) * 114) / 1000;
+        return lum < 128;
+      }
+      return Boolean(doc?.defaultView?.matchMedia?.("(prefers-color-scheme: dark)")?.matches);
+    } catch {
+      return false;
+    }
+  }
+
   function applyArchiveButtonAppearance(button, state, hovered) {
     if (!button?.style) return;
+    const dark = isDarkPageBackground(button);
     const dot = button.querySelector?.("[data-xarchive-dot]");
     if (state === "complete") {
-      button.style.borderColor = "#2e6f59";
-      button.style.color = "#2e6f59";
-      button.style.background = "rgba(46,111,89,0.10)";
+      button.style.borderColor = dark ? "rgba(78,184,148,0.55)" : "#2e6f59";
+      button.style.color = dark ? "#4eb894" : "#2e6f59";
+      button.style.background = dark ? "#1d3a31" : "rgba(46,111,89,0.10)";
       if (dot?.style) {
         dot.style.display = "inline-block";
-        dot.style.background = "#2e6f59";
+        dot.style.background = dark ? "#4eb894" : "#2e6f59";
       }
       return;
     }
     if (["checking", "submitting", "queued", "running"].includes(state)) {
-      button.style.borderColor = "rgba(154,91,0,0.40)";
-      button.style.color = "#9a5b00";
-      button.style.background = "rgba(154,91,0,0.12)";
+      button.style.borderColor = dark ? "rgba(241,189,98,0.45)" : "rgba(154,91,0,0.40)";
+      button.style.color = dark ? "#f1bd62" : "#9a5b00";
+      button.style.background = dark ? "#40351f" : "rgba(154,91,0,0.12)";
       if (dot?.style) {
         dot.style.display = "inline-block";
-        dot.style.background = "#9a5b00";
+        dot.style.background = dark ? "#f1bd62" : "#9a5b00";
       }
       return;
     }
     if (state === "failed" || state === "disconnected" || state === "auth_required") {
-      button.style.borderColor = "rgba(180,35,24,0.35)";
-      button.style.color = "#b42318";
-      button.style.background = hovered ? "rgba(180,35,24,0.10)" : "rgba(180,35,24,0.05)";
+      button.style.borderColor = dark ? "rgba(255,133,128,0.45)" : "rgba(180,35,24,0.35)";
+      button.style.color = dark ? "#ff8580" : "#b42318";
+      button.style.background = dark ? "#462725" : (hovered ? "rgba(180,35,24,0.10)" : "rgba(180,35,24,0.05)");
       if (dot?.style) {
         dot.style.display = "inline-block";
-        dot.style.background = "#b42318";
+        dot.style.background = dark ? "#ff8580" : "#b42318";
       }
       return;
     }
-    button.style.borderColor = hovered ? "rgba(128,128,128,0.42)" : "rgba(128,128,128,0.28)";
-    button.style.color = "inherit";
-    button.style.background = hovered ? "rgba(128,128,128,0.14)" : "rgba(128,128,128,0.06)";
+    button.style.borderColor = dark
+      ? (hovered ? "#555e69" : "#3b414a")
+      : (hovered ? "rgba(128,128,128,0.42)" : "rgba(128,128,128,0.28)");
+    button.style.color = dark ? "#f3f4f6" : "inherit";
+    button.style.background = dark
+      ? (hovered ? "#292d33" : "#202328")
+      : (hovered ? "rgba(128,128,128,0.14)" : "rgba(128,128,128,0.06)");
     if (dot?.style) dot.style.display = "none";
   }
 
@@ -432,11 +452,11 @@
     const button = documentRef.createElement("button");
     button.type = "button";
     button.setAttribute(ACCOUNT_BATCH_BUTTON_ATTRIBUTE, profile.username);
-    button.style.cssText = "margin:0 8px 0 0;display:inline-flex;align-items:center;align-self:center;flex-shrink:0;white-space:nowrap;gap:5px;height:34px;padding:0 12px;border:1px solid rgba(128,128,128,0.32);border-radius:999px;color:inherit;background:rgba(128,128,128,0.08);cursor:pointer;font:600 13px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;vertical-align:middle;transition:background-color .15s ease,border-color .15s ease";
+    button.style.cssText = "box-sizing:border-box;margin:0 8px 12px 0;display:inline-flex;align-items:center;align-self:flex-start;flex-shrink:0;white-space:nowrap;gap:5px;height:34px;padding:0 10px;border:1px solid rgba(128,128,128,0.32);border-radius:7px;color:inherit;background:rgba(128,128,128,0.08);cursor:pointer;font:650 14px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;vertical-align:middle;transition:background-color .15s ease,border-color .15s ease";
     const icon = documentRef.createElement("span");
     icon.setAttribute("aria-hidden", "true");
     icon.style.cssText = "display:inline-flex;align-items:center";
-    icon.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+    icon.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
     const dot = documentRef.createElement("span");
     dot.setAttribute("data-xarchive-dot", "true");
     dot.setAttribute("aria-hidden", "true");

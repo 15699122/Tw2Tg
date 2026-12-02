@@ -224,7 +224,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
    be restyled, so the height comes from `rows` instead. A disabled or read-only
    editor additionally drops to the muted surface and loses the caret. */
 .settings-field textarea:disabled, .settings-field textarea:read-only { color: var(--foreground-muted); background: var(--surface-muted); cursor: default; }
-.settings-field input.mono-input, .mono-input { font: 12px/1.5 var(--font-mono); }
+.settings-field input.mono-input, .mono-input, .batch-form .settings-field input.mono-input, .date-picker-control input.mono-input { font: 12px/1.5 var(--font-mono); font-variant-numeric: tabular-nums; }
 /* The WebView2 dropdown arrow differs per build and ignores the control padding,
    so every select draws the same stroke chevron in a theme-aware color. */
 .settings-field select, .logs-toolbar select { appearance: none; padding-right: 32px; background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; background-size: 14px 14px; }
@@ -378,3 +378,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .release-notes-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .release-notes-table th, .release-notes-table td { padding: 7px 10px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
 .release-notes-table th { color: var(--foreground); background: var(--surface-muted); font-weight: 650; }
+.settings-group-heading { margin: 10px 0 0; color: var(--foreground-muted); font-size: 12px; font-weight: 650; letter-spacing: .02em; }
+.settings-group-heading:first-child { margin-top: 0; }
+.settings-field-inline { display: flex; align-items: center; gap: 10px; }
+.settings-field-inline select { flex: 1 1 auto; min-width: 0; }
+.settings-field-inline .ui-badge { flex: none; }
+.batch-import-notice { display: flex; align-items: center; gap: 10px; margin: 12px 0 14px; border: 1px solid color-mix(in srgb, var(--success) 35%, transparent); border-radius: 7px; padding: 10px 12px; color: var(--success); background: var(--success-surface); font-size: 12px; line-height: 1.45; }
+.batch-import-notice span { min-width: 0; overflow-wrap: anywhere; }
+.batch-empty-panel .empty-jobs { min-height: 88px; padding: 14px 16px; }
+.batch-empty-panel .empty-icon { width: 40px; height: 40px; margin-bottom: 8px; }
