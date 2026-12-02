@@ -395,7 +395,10 @@ mod tests {
             .expect("seed pending intent");
 
         let first = take_pending_account_batch_from_db(&database).expect("first take");
-        assert_eq!(first.as_ref().map(|item| item.username.as_str()), Some("alice"));
+        assert_eq!(
+            first.as_ref().map(|item| item.username.as_str()),
+            Some("alice")
+        );
 
         let second = take_pending_account_batch_from_db(&database).expect("second take");
         assert!(second.is_none());

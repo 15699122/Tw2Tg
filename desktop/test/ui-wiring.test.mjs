@@ -1025,3 +1025,13 @@ test("dark-mode contrast, sidebar mono parity, and updater Markdown stay wired s
   assert.doesNotMatch(settingsSource, /<pre className="batch-log-panel">\{updateInfo\.release_notes\}/);
   assert.doesNotMatch(releaseNotesSource, /dangerouslySetInnerHTML/);
 });
+
+test("account batch page defaults Cookie by platform and uses positive import notice", () => {
+  const batchesSource = readFileSync(new URL("../src/pages/batches-page.jsx", import.meta.url), "utf8");
+  assert.match(batchesSource, /export function defaultBrowserCookie\(platform\)/);
+  assert.match(batchesSource, /platform\.toLowerCase\(\) === "windows" \? "edge" : ""/);
+  assert.match(batchesSource, /useState\(\(\) => defaultBrowserCookie\(platform\)\)/);
+  assert.match(batchesSource, /id="batch-browser"/);
+  assert.match(batchesSource, /className="batch-import-notice"/);
+  assert.match(mainSource, /platform=\{status\.platform\}/);
+});

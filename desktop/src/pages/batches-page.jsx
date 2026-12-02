@@ -64,11 +64,22 @@ function batchCompletionPercent(batch) {
   return Math.min(100, Math.round((settled / batch.counts.total) * 100));
 }
 
+export function defaultBrowserCookie(platform) {
+  if (typeof platform === "string" && platform) {
+    return platform.toLowerCase() === "windows" ? "edge" : "";
+  }
+  if (typeof navigator !== "undefined" && /win/i.test(navigator.platform || navigator.userAgent || "")) {
+    return "edge";
+  }
+  return "";
+}
+
 export default function BatchesPage({
   batches,
   loading,
   busy,
   error,
+  platform,
   outputSettings,
   pendingPrefill,
   onClearPrefill,
@@ -83,7 +94,7 @@ export default function BatchesPage({
   const [limit, setLimit] = useState("");
   const [includeReposts, setIncludeReposts] = useState(false);
   const [includeWithoutMedia, setIncludeWithoutMedia] = useState(false);
-  const [browserCookie, setBrowserCookie] = useState("edge");
+  const [browserCookie, setBrowserCookie] = useState(() => defaultBrowserCookie(platform));
   const [selectedBatchId, setSelectedBatchId] = useState("");
   const [candidateFilter, setCandidateFilter] = useState("ALL");
   const [candidates, setCandidates] = useState([]);

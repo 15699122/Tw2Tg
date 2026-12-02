@@ -312,6 +312,7 @@ function App() {
               loading={batchesLoading}
               busy={batchBusy}
               error={batchError}
+              platform={status.platform}
               outputSettings={outputSettings}
               pendingPrefill={pendingBatchPrefill}
               onClearPrefill={() => setPendingBatchPrefill(null)}

@@ -1,11 +1,32 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-02, X profile batch-button alignment, Settings hierarchy/badge & Batch import notice fixes on `dev`, `READY_FOR_CROSS_PLATFORM`)
+## Resume summary — authoritative cursor (2026-12-02, Cross-platform review of `6f9fedc` completed on `dev`, `READY_FOR_WINDOWS`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `WINDOWS_BLOCKING`: none).
+- Branch: **`dev`**.
+- Input revision: **`6f9fedc8`** (`80e37acb` -> `ef30373d` -> `6f9fedc8`).
+- Plan / Policy: [`docs/development/v0.3.0-plan.md`](../development/v0.3.0-plan.md), [`docs/release/release-policy.md`](../release/release-policy.md).
+- Cross-platform review of `6f9fedc8` (`CROSS_PLATFORM_REVIEW_REQUIRED`):
+  1. **Accepted `take_pending_account_batch` fix (`desktop/src-tauri/src/commands/batches.rs`)**:
+     - Verified `database.delete_setting("ui.pending_account_batch")?` removes consumed intents cleanly without triggering `InvalidMetadata` JSON validation errors; formatted `take_pending_account_batch_deletes_consumed_intent` with `cargo fmt`.
+  2. **Accepted `dispatch.rs` error surfacing (`desktop/src-tauri/src/batch/dispatch.rs`)**:
+     - Verified `spawn_batch_dispatch` and `spawn_account_batch` record `BATCH_DISPATCH_FAILED` + `FAILED` state via `truncate_message(&error)` before breaking on `dispatch_batch_pass` errors.
+  3. **Accepted UI & Extension polish with platform-aware Cookie default (`desktop/src/pages/batches-page.jsx`, `desktop/src/main.jsx`, `desktop/src/pages/settings-page.jsx`, `desktop/src/style.css`, `extension/src/content-core.js`)**:
+     - Added `defaultBrowserCookie(platform)` (`"edge"` on Windows, `""` on Linux/non-Windows) so Linux discovery does not default to an absent Edge profile, and added `ui-wiring.test.mjs` coverage.
+     - Verified `extension/src/content-core.js` `isDarkPageBackground` safely falls back when `getComputedStyle`/`matchMedia` are unavailable, and resealed `scripts/architecture-baseline.json` (`291 files`).
+- Linux full regression after final edits:
+  - `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --no-fail-fast` (**PASS**, 0 failures; `xarchive_desktop_lib` 387 passed / 15 ignored),
+  - `npm --prefix extension test` (**63/63 PASS**), `npm --prefix desktop test` (**287/290 PASS, 3 skipped**), `npm --prefix desktop run check` (`vite v8.4.0` **PASS**),
+  - `.venv/bin/pytest sidecar/tests` (**109/109 PASS**), `node scripts/check-architecture.mjs` (**291 files, 0 findings**), `node scripts/docs-audit.mjs` (**PASS**).
+- Release recommendation:
+  - Ready to cut **`v0.3.0-pre2`** from `dev` (or run final Windows end-to-end verification on `6f9fedc8` + review follow-ups before `v0.3.0` freeze).
+
+### Previous cursor (retained for context — 2026-12-02, X profile batch-button alignment, Settings hierarchy/badge & Batch import notice fixes on `dev`, `READY_FOR_CROSS_PLATFORM`)
 
 - Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_REVIEW_REQUIRED` for shared `desktop/src-tauri/src/batch/dispatch.rs`, `desktop/src-tauri/src/commands/batches.rs`, `extension/src/content-core.js`, `desktop/src/pages/settings-page.jsx`, `desktop/src/pages/batches-page.jsx`, `desktop/src/style.css`, and `scripts/architecture-baseline.json`; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`** (built on top of `e3317a7` / `b28e061a`).
