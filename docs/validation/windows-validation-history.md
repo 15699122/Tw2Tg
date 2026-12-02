@@ -1,5 +1,24 @@
 # Windows Validation History
 
+## Windows `v0.3.0-pre3` Verification at `992bf784` (`WINDOWS_BATCH_CLOSED`) — 2026-12-02
+
+Verified pre-built GitHub Pre-release `v0.3.0-pre3` assets (`dev` @ `992bf784`) downloaded directly to `dist-portable/v0.3.0-pre3/` with zero local compilation:
+
+- **Asset SHA-256 inventory**:
+  - `XArchive-v0.3.0-pre3-windows-x64-full.7z`: `1BA66F4D17553B51D527397D833E58E91E1DDB28CF6F8E4A8AF200FDF129FC3B`
+  - `XArchive-v0.3.0-pre3-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: `92756522E455A17DFE67762182B0F592F913BCC977AA76B528F034953D448F54`
+  - `XArchive-v0.3.0-pre3-windows-x64.7z`: `F50EDED51ED3A57A41D5B92163AF0BF35297FA51930435AEA007EE8F81860DC6`
+  - `XArchive-v0.3.0-pre3-extension.7z`: `C5276EEE7A0AF7FAC4FD963A55590EE463AD81B8B95FD0EC01007BFE97670AB5`
+  - `XArchive-v0.3.0-pre3-windows-x64-repository-dependencies.7z`: `FC36D26C0CF7761964E72F33A88200A768C20A0D778B3DDEF9CB20C581416867`
+  - Extracted `full/native-host/xarchive-native-host.exe`: `36E568B6304BD74ECC7AF90B8B443988A33C04785B7BA82486086225C6931DD2`
+  - Extracted `full/sidecar/xarchive-downloader/xarchive-downloader.exe`: `BC1964064807F19642D321F2DAEB2C9CAD8230A7A0DADD83C89F48A1CCE74078`
+- **Live WebView2 verification (`msedgedriver` `158.0.4370.45`, `200% DPI`, Light & Dark)**:
+  - **0-candidate batch (`batch-1796214465086`, `@798145343h`)**: **PASS** — `state = COMPLETED`, `discovery_state = COMPLETED`, `last_error_code = null`.
+  - **「账号归档」UI 4 项修复 (`batches-pre3-light-200dpi.png`, `batches-pre3-dark-200dpi.png`, `batches-failed-log-dark-200dpi.png`)**: **PASS** — `.batch-error` `--danger-surface` + `1px` border + `Cascadia Mono` + ellipsis & wrapped log panel (minor non-blocking `200% DPI` horizontal card widening from `nowrap`), `1px` disabled outline (`opacity: 1`), neutral gray selected `FAILED` card & `[当前队列]`, and「失败」metric card = `1` (`批次失败或含失败候选`).
+- **Blocked / Not-run items**:
+  - Interactive Edge/Chrome `v0.3.0-pre3` Extension (`ext/`) X profile `批量归档` visual alignment & dark mode (`tanabejyuukou_9`, `Chiyo_art_club`, `/media`, SPA), non-bounce-back after prefill, live Edge-cookie X discovery, `T2.2` mid-discovery cancel/kill, tweet `保存` -> multi-photo/video -> Telegram send & auto-pairing, 「应用设置 → 应用更新」download/open-folder handoff: **BLOCKED** (interactive browser/X login & Telegram credentials required).
+  - `100% DPI` visual check: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
 ## Windows `v0.3.0-pre2` Verification & `batch_candidate_counts` NULL Fix at `a742068a` (`READY_FOR_CROSS_PLATFORM`) — 2026-12-02
 
 Verified pre-built GitHub Pre-release `v0.3.0-pre2` assets (`dev` @ `a742068a`, Run `46842682784`) downloaded directly to `dist-portable/v0.3.0-pre2/` with zero local compilation:

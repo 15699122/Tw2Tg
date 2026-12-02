@@ -1,13 +1,35 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-02, `5e5e460` review & `BatchesPage` UI/metric-card fixes + `v0.3.0-pre3` on `dev`, `READY_FOR_WINDOWS`)
+## Resume summary — authoritative cursor (2026-12-02, `v0.3.0-pre3` verification on `dev` @ `992bf784`, `WINDOWS_BATCH_CLOSED`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; reviewed `5e5e460` `batch_candidate_counts` `COALESCE(..., 0)` fix + regression test; implemented 4 `BatchesPage` UI/metric-card fixes in `desktop/src/pages/batches-page.jsx` & `desktop/src/style.css` + `desktop/test/ui-wiring.test.mjs`; cut `v0.3.0-pre3`; `WINDOWS_BLOCKING`: none).
+- Owner: Windows Platform Owner (**`WINDOWS_BATCH_CLOSED`**; no `WINDOWS_BLOCKING` defect; optional non-blocking CSS `min-width: 0` note on `.batch-error` card width at 200% DPI).
+- Branch: **`dev`**.
+- Input revision: **`992bf784`** (`v0.3.0-pre3`; downloaded directly from GitHub Release without local compilation).
+- Verified `v0.3.0-pre3` GitHub Release assets (`dist-portable/v0.3.0-pre3/`):
+  - `XArchive-v0.3.0-pre3-windows-x64-full.7z`: SHA-256 `1BA66F4D17553B51D527397D833E58E91E1DDB28CF6F8E4A8AF200FDF129FC3B`
+  - `XArchive-v0.3.0-pre3-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: SHA-256 `92756522E455A17DFE67762182B0F592F913BCC977AA76B528F034953D448F54`
+  - `XArchive-v0.3.0-pre3-windows-x64.7z`: SHA-256 `F50EDED51ED3A57A41D5B92163AF0BF35297FA51930435AEA007EE8F81860DC6`
+  - `XArchive-v0.3.0-pre3-extension.7z`: SHA-256 `C5276EEE7A0AF7FAC4FD963A55590EE463AD81B8B95FD0EC01007BFE97670AB5`
+  - `XArchive-v0.3.0-pre3-windows-x64-repository-dependencies.7z`: SHA-256 `FC36D26C0CF7761964E72F33A88200A768C20A0D778B3DDEF9CB20C581416867`
+  - Extracted `full/native-host/xarchive-native-host.exe`: SHA-256 `36E568B6304BD74ECC7AF90B8B443988A33C04785B7BA82486086225C6931DD2`
+  - Extracted `full/sidecar/xarchive-downloader/xarchive-downloader.exe`: SHA-256 `BC1964064807F19642D321F2DAEB2C9CAD8230A7A0DADD83C89F48A1CCE74078`
+- Windows `v0.3.0-pre3` verification results (`msedgedriver` `158.0.4370.45` + WebView2 `200% DPI`, Light & Dark):
+  1. **0-candidate Account Batch (`batch-1796214465086`, `@798145343h`)**: **PASS** — live discovery completed cleanly with `state = COMPLETED`, `discovery_state = COMPLETED`, `last_error_code = null`, confirming `COALESCE(SUM(...), 0)` resolves the `Invalid column type Null` bug.
+  2. **「账号归档」UI 4 项修复 (`batches-pre3-light-200dpi.png`, `batches-pre3-dark-200dpi.png`, `batches-failed-log-dark-200dpi.png`)**: **PASS** —
+     - `.batch-error` renders inside `--danger-surface` (`rgb(255, 241, 240)` / `rgb(70, 39, 37)`) with `1px solid rgb(240, 184, 181)` (`border-radius: 7px`), `Cascadia Mono` font, single-line ellipsis + `title` tooltip on cards, and full wrapped detail inside「展开批次日志」(`white-space: normal`, `overflow-wrap: anywhere`); (minor observation: at `200% DPI` narrow card width, long `white-space: nowrap` `.batch-error` slightly widens the card container horizontally — non-blocking, can be tightened with `min-width: 0` in a future pass);
+     - Disabled `[继续]` / `[重试失败]` buttons retain crisp `1px` `--border` outlines (`opacity: 1`);
+     - Selected `FAILED` card (`.batch-row-selected`) and `[当前队列]` (`.batch-queue-selected-btn`) use neutral dark-gray border + muted surface instead of green `--accent`;
+     - Top「失败」metric card displays `1` (`批次失败或含失败候选`) when a `FAILED` batch is present (`批次数: 2`, `已完成: 1`, `失败: 1`).
+- Remaining Manual Validation Queue (`BLOCKED` / `NOT_RUN`, recorded in `docs/validation/windows-queue.md`):
+  - Interactive Edge/Chrome `v0.3.0-pre3` Extension (`ext/`) X profile `批量归档` visual alignment & dark mode (`tanabejyuukou_9`, `Chiyo_art_club`, `/media`, SPA), non-bounce-back after prefill, live Edge-cookie X discovery, `T2.2` mid-discovery cancel/kill, tweet `保存` -> multi-photo/video -> Telegram send & auto-pairing, 「应用设置 → 应用更新」download/open-folder handoff: **BLOCKED** (requires interactive user browser with X login & Telegram credentials).
+  - `100% DPI` visual check: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
+### Previous cursor (retained for context — 2026-12-02, `5e5e460` review & `BatchesPage` UI/metric-card fixes + `v0.3.0-pre3` on `dev`, `READY_FOR_WINDOWS`)
 - Branch: **`dev`**.
 - Input revision: **`a742068a`** (`v0.3.0-pre2`, Run `46842682784`; downloaded directly from GitHub Release without local compilation).
 - Verified `v0.3.0-pre2` GitHub Release assets (`dist-portable/v0.3.0-pre2/`):
