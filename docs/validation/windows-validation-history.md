@@ -1,5 +1,25 @@
 # Windows Validation History
 
+## Windows `v0.3.0-pre1.2` GitHub Release Verification at `25c79e1b` (`WINDOWS_BATCH_CLOSED`) — 2026-12-02
+
+Verified pre-built GitHub Pre-release `v0.3.0-pre1.2` assets (`dev` @ `25c79e1b`, CI Run `46637876624`) downloaded directly to `target/pre1.2-validation/` with zero local compilation:
+
+- **Asset SHA-256 inventory**:
+  - `XArchive-v0.3.0-pre1.2-windows-x64-full.7z`: `39070FD4303A6CA0F49D013D1FCAF94AA0039036BAE5A69E6E5CBC91A4286F92`
+  - `XArchive-v0.3.0-pre1.2-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: `31D4249D30BD4F796090986965D9660FD06E08988BFF568B2132C6642D2AB03F`
+  - `XArchive-v0.3.0-pre1.2-windows-x64.7z`: `BE1623D1D68EFDFD42765EB3DA9D5AFA489AF82107204A74F3372413936525C5`
+  - `XArchive-v0.3.0-pre1.2-extension.7z`: `88AC7883DF39E9DB68DE6884E96ED6ED0D9AB664D484C398B270ABC27F5C6A79`
+  - `XArchive-v0.3.0-pre1.2-windows-x64-repository-dependencies.7z`: `3F549264185D5EBEC54A69CD7619D80FDEB5DF7705B09FFB7B3308FAB215BE93`
+  - Extracted `native-host/xarchive-native-host.exe`: `23E8083410A04434709419735562ED8D646C3A496DE0B17D5662ACF5299A6EE8`
+  - Extracted `sidecar/xarchive-downloader/xarchive-downloader.exe`: `3B6000490A44CB82E941F951DEDF87A04844AF236DE68EE60B60A7504B0E02BB`
+- **Desktop WebView2 visual checks (`200% DPI`, Light & Dark)**:
+  - `工作台` (`dashboard-light-200dpi.png`, `dashboard-dark-200dpi.png`): **PASS** — Microsoft YaHei UI `下载方式` label (no SimSun fallback), monospace `aria2`, `Extension Host 未注册` parity between `运行环境` and sidebar `服务状态`, soft warning `● 等待服务`, solid `1px` `.empty-icon`.
+  - `账号归档` & custom `DatePicker` (`batches-datepicker-light-200dpi.png`, `batches-datepicker-dark-200dpi.png`): **PASS** — symmetric 2+3 grid, `mono-input` styling, custom `DatePicker` popover (`YYYY-MM-DD`, `1px solid var(--border)`, `10px`/`7px` radii, neutral `清除` + green `今天`, no Chromium blue controls, no overlap with `创建并开始发现`).
+- **Blocked / Not-run items**:
+  - `100% DPI` visual check: **NOT_RUN**.
+  - Edge/Chrome X profile `批量归档` sibling placement, live X `批量归档` -> Desktop workspace E2E, `T2.2` mid-discovery kill, 「应用设置 → 应用更新」UI download/folder handoff, auto-pairing cold-start/reconnect, multi-photo/video & Telegram send: **BLOCKED** (interactive browser/X login & Telegram credentials required).
+  - Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
 ## Windows `v0.3.0` Phase 4 Verification & `InternalRenameV2` Wiring at `ac9690b5` (`READY_FOR_CROSS_PLATFORM`) — 2026-12-01
 
 At input revision `ac9690b56e5f70d963598823a233243a0d4ce791` (`ac9690b5`) on `dev`:

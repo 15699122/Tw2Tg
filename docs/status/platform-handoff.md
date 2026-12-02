@@ -1,11 +1,32 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-01, `v0.3.0-pre1` pre-release preparation on `dev`, `READY_FOR_WINDOWS`)
+## Resume summary — authoritative cursor (2026-12-02, `v0.3.0-pre1.2` GitHub release verification on `dev` @ `25c79e1b`, `WINDOWS_BATCH_CLOSED`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Windows Platform Owner (`WINDOWS_BATCH_CLOSED`; no new `CROSS_PLATFORM_CHANGE_REQUIRED` or `CROSS_PLATFORM_REVIEW_REQUIRED`; `WINDOWS_BLOCKING`: none).
+- Branch: **`dev`**.
+- Input revision: **`25c79e1b`** (`v0.3.0-pre1.2`, CI Run `46637876624`; downloaded directly from GitHub Release without local compilation).
+- Verified GitHub Release `v0.3.0-pre1.2` assets (`target/pre1.2-validation/`):
+  - `XArchive-v0.3.0-pre1.2-windows-x64-full.7z`: SHA-256 `39070FD4303A6CA0F49D013D1FCAF94AA0039036BAE5A69E6E5CBC91A4286F92`
+  - `XArchive-v0.3.0-pre1.2-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: SHA-256 `31D4249D30BD4F796090986965D9660FD06E08988BFF568B2132C6642D2AB03F`
+  - `XArchive-v0.3.0-pre1.2-windows-x64.7z`: SHA-256 `BE1623D1D68EFDFD42765EB3DA9D5AFA489AF82107204A74F3372413936525C5`
+  - `XArchive-v0.3.0-pre1.2-extension.7z`: SHA-256 `88AC7883DF39E9DB68DE6884E96ED6ED0D9AB664D484C398B270ABC27F5C6A79`
+  - `XArchive-v0.3.0-pre1.2-windows-x64-repository-dependencies.7z`: SHA-256 `3F549264185D5EBEC54A69CD7619D80FDEB5DF7705B09FFB7B3308FAB215BE93`
+  - Extracted `native-host/xarchive-native-host.exe`: SHA-256 `23E8083410A04434709419735562ED8D646C3A496DE0B17D5662ACF5299A6EE8`
+  - Extracted `sidecar/xarchive-downloader/xarchive-downloader.exe`: SHA-256 `3B6000490A44CB82E941F951DEDF87A04844AF236DE68EE60B60A7504B0E02BB`
+- Completed Windows checks on `v0.3.0-pre1.2` (`200% DPI`, Light & Dark WebView2):
+  1. **Desktop Dashboard (`工作台`)**: **PASS** (`dashboard-light-200dpi.png`, `dashboard-dark-200dpi.png`) — `下载方式` renders in Microsoft YaHei UI (no SimSun fallback), `aria2` renders monospace, `Extension Host 未注册` (`--danger`) matches left sidebar `服务状态`, header `● 等待服务` uses soft warning style, `.empty-icon` uses unified `1px solid var(--border)` border.
+  2. **Desktop Account Batch (`账号归档`) & custom `DatePicker`**: **PASS** (`batches-datepicker-light-200dpi.png`, `batches-datepicker-dark-200dpi.png`) — 2+3 symmetric grid (`用户名` + `X 主页地址` / `开始日期` + `结束日期` + `数量上限`), monospace inputs (`mono-input`), custom `DatePicker` (`YYYY-MM-DD`, `1px solid var(--border)` + `10px` radius, `7px` button radius, neutral `清除` + green `今天`, no Chromium native blue controls, no overlap with `创建并开始发现`).
+- Remaining `BLOCKED` / `NOT_RUN` items (recorded in `docs/validation/windows-queue.md`):
+  - `100% DPI` Dashboard & BatchesPage screenshot check: **NOT_RUN** (host primary display kept at 200% DPI).
+  - Edge/Chrome X profile `批量归档` sibling button placement (`[data-testid="userActions"]`) & tweet `保存`/`排队中` live page verification, real X `批量归档` -> Desktop 3-pane workspace E2E, `T2.2` mid-discovery cancel/kill, 「应用设置 → 应用更新」UI download/folder handoff, browser auto-pairing cold-start/reconnect, multi-photo/video & Telegram send: **BLOCKED** (requires interactive user browser with X login & Telegram credentials; deferred to Manual Windows Validation Queue).
+  - Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
+### Previous cursor (retained for context — 2026-12-01, `v0.3.0-pre1` pre-release preparation on `dev`, `READY_FOR_WINDOWS`)
 
 - Owner: Cross-platform Owner → Windows Platform Owner (`READY_FOR_WINDOWS`; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**, base **`9b97df3c`** + uncommitted `v0.3.0-pre1` UI/Extension polish batch.

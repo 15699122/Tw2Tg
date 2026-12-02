@@ -1,4 +1,25 @@
-## Current Windows queue — 2026-12-01 (`ac9690b5`, `v0.3.0` Phase 4)
+## Current Windows queue — 2026-12-02 (`25c79e1b`, `v0.3.0-pre1.2`)
+
+Owner: Windows Platform Owner (`WINDOWS_BATCH_CLOSED`). Branch: `dev`. Input revision: `25c79e1b` (`v0.3.0-pre1.2`, CI Run `46637876624`; verified from GitHub Release downloads without local compilation). Results are recorded in [Windows validation history](windows-validation-history.md).
+
+### Verified `v0.3.0-pre1.2` GitHub Release assets (`target/pre1.2-validation/`)
+- `XArchive-v0.3.0-pre1.2-windows-x64-full.7z`: `39070FD4303A6CA0F49D013D1FCAF94AA0039036BAE5A69E6E5CBC91A4286F92`
+- `XArchive-v0.3.0-pre1.2-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: `31D4249D30BD4F796090986965D9660FD06E08988BFF568B2132C6642D2AB03F`
+- `XArchive-v0.3.0-pre1.2-windows-x64.7z`: `BE1623D1D68EFDFD42765EB3DA9D5AFA489AF82107204A74F3372413936525C5`
+- `XArchive-v0.3.0-pre1.2-extension.7z`: `88AC7883DF39E9DB68DE6884E96ED6ED0D9AB664D484C398B270ABC27F5C6A79`
+- `XArchive-v0.3.0-pre1.2-windows-x64-repository-dependencies.7z`: `3F549264185D5EBEC54A69CD7619D80FDEB5DF7705B09FFB7B3308FAB215BE93`
+- Extracted `native-host/xarchive-native-host.exe`: `23E8083410A04434709419735562ED8D646C3A496DE0B17D5662ACF5299A6EE8`
+- Extracted `sidecar/xarchive-downloader/xarchive-downloader.exe`: `3B6000490A44CB82E941F951DEDF87A04844AF236DE68EE60B60A7504B0E02BB`
+
+### Windows results at `v0.3.0-pre1.2` (`25c79e1b`)
+- **Desktop Dashboard (`工作台`, `200% DPI`, Light & Dark)**: **PASS** (`target/pre1.2-validation/screenshots/dashboard-light-200dpi.png`, `dashboard-dark-200dpi.png`) — `下载方式` body font (Microsoft YaHei UI, no SimSun fallback), monospace `aria2`, `Extension Host 未注册` parity between `运行环境` and sidebar `服务状态`, soft warning `● 等待服务`, solid `1px` `.empty-icon` border.
+- **Desktop Account Batch (`账号归档`) & custom `DatePicker` (`200% DPI`, Light & Dark)**: **PASS** (`target/pre1.2-validation/screenshots/batches-datepicker-light-200dpi.png`, `batches-datepicker-dark-200dpi.png`) — 2+3 symmetric grid, `mono-input` styling, token-styled custom `DatePicker` (`YYYY-MM-DD`, no Chromium blue controls, no overlap with `创建并开始发现`).
+- **Manual Windows Validation Queue (open interactive/environment items)**:
+  - `100% DPI` Dashboard & BatchesPage screenshot check: **NOT_RUN** (host display remained at `200% DPI`).
+  - Edge/Chrome `v0.3.0-pre1.2` Extension X profile `批量归档` sibling placement (`[data-testid="userActions"]`) & tweet `保存`/`排队中`, live X `批量归档` -> Desktop 3-pane workspace E2E, `T2.2` mid-discovery cancel/kill, 「应用设置 → 应用更新」UI download/folder handoff, browser auto-pairing cold-start/reconnect, multi-photo/video & Telegram send: **BLOCKED** (requires interactive user browser with X login & Telegram credentials).
+  - Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
+## Prior Windows batch — 2026-12-01 (`ac9690b5`, `v0.3.0` Phase 4)
 
 Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFORM`). Branch: `dev`. Input revision: `ac9690b56e5f70d963598823a233243a0d4ce791` (`ac9690b5`). Results are recorded in [Windows validation history](windows-validation-history.md).
 
