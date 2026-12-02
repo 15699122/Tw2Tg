@@ -1,4 +1,18 @@
-## Current Windows queue — 2026-12-02 (`b28e061a`)
+## Current Windows queue — 2026-12-02 (`6435ae2c`)
+
+Owner: Windows Platform Owner (`WINDOWS_BATCH_CLOSED`). Branch: `dev`. Input revision: `6435ae2c`. Results are recorded in [Windows validation history](windows-validation-history.md).
+
+### Verified targets & results at `6435ae2c`
+- **Local Release `xarchive-desktop.exe`** (`npm --prefix desktop run build:tauri`, `XARCHIVE_RELEASE_CHANNEL=dev`, `dist-portable/v0.3.0-6435ae2c/xarchive-desktop.exe`): SHA-256 `BDA73B5B95A84B9FF0CCAFD2E36A20567BA695961B97DD21F0860698A8FEED7D`.
+- **Automated gates**: `cargo clippy --workspace --all-targets -- -D warnings` **PASS**; `cargo test -p xarchive-desktop --lib batch` **PASS 17/17**; `cargo test -p xarchive-desktop --lib commands::batches` **PASS 1/1**; `npm --prefix extension test` **PASS 63/63**; `npm --prefix desktop test` **PASS 289/290 (1 skipped)**; `npm --prefix desktop run check` (`vite v8.4.0`) **PASS**; `node scripts/check-architecture.mjs` **PASS** (`291 files, 0 findings`).
+- **Desktop WebView2 live visual verification (`200% DPI`, Light & Dark)**:
+  - **BatchesPage (`dist-portable/v0.3.0-6435ae2c/screenshots/batches-cookie-default-light-200dpi.png`)**: **PASS** — `Cookie: Microsoft Edge` default, monospace `YYYY-MM-DD`, symmetric 2+3 grid.
+  - **SettingsPage (`dist-portable/v0.3.0-6435ae2c/screenshots/settings-groups-theme-badge-dark-200dpi.png`)**: **PASS** — 4 section group headings, softened green `主题设置已保存。` badge aligned with `<select>`, DWM dark titlebar.
+- **Manual Windows Validation Queue (open interactive/environment items)**:
+  - Live Edge/Chrome `extension/` (`6435ae2c`) X profile `批量归档` visual alignment & dark mode (`tanabejyuukou_9`, `Chiyo_art_club`, `/media`, SPA), non-bounce-back after prefill, live Edge-cookie X discovery + `BATCH_DISPATCH_FAILED` surfacing, `T2.2` mid-discovery kill, tweet `保存` -> multi-photo/video -> Telegram send & auto-pairing, 「应用设置 → 应用更新」download/open-folder handoff: **BLOCKED** (requires interactive Edge + X login & Telegram credentials).
+  - `100% DPI` visual check: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
+## Prior Windows batch — 2026-12-02 (`b28e061a`)
 
 Owner: Windows Platform Owner (`WINDOWS_BATCH_CLOSED`). Branch: `dev`. Input revision: `b28e061a`. Results are recorded in [Windows validation history](windows-validation-history.md).
 

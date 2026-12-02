@@ -1,5 +1,18 @@
 # Windows Validation History
 
+## Windows `6435ae2c` Verification & Release Build (`WINDOWS_BATCH_CLOSED`) — 2026-12-02
+
+At input revision `6435ae2c` on `dev`:
+
+- **Local Release Desktop build** (`npm --prefix desktop run build:tauri`, `XARCHIVE_RELEASE_CHANNEL=dev`, `dist-portable/v0.3.0-6435ae2c/xarchive-desktop.exe`): SHA-256 `BDA73B5B95A84B9FF0CCAFD2E36A20567BA695961B97DD21F0860698A8FEED7D`.
+- **Automated gates**: `cargo clippy --workspace --all-targets -- -D warnings` **PASS**; `cargo test -p xarchive-desktop --lib batch` **PASS 17/17**; `cargo test -p xarchive-desktop --lib commands::batches` **PASS 1/1**; `npm --prefix extension test` **PASS 63/63**; `npm --prefix desktop test` **PASS 289/290 (1 skipped)**; `npm --prefix desktop run check` (`vite v8.4.0`) **PASS**; `node scripts/check-architecture.mjs` **PASS** (`291 files, 0 findings`).
+- **Desktop WebView2 visual verification (`200% DPI`, Light & Dark)**:
+  - `batches-cookie-default-light-200dpi.png`: **PASS** — `Cookie: Microsoft Edge` default, monospace `YYYY-MM-DD`, symmetric grid.
+  - `settings-groups-theme-badge-dark-200dpi.png`: **PASS** — 4 section group headings, softened green `主题设置已保存。` badge aligned with `<select>`, DWM dark titlebar.
+- **Blocked / Not-run items**:
+  - Live Edge/Chrome `extension/` (`6435ae2c`) X profile `批量归档` visual alignment & dark mode (`tanabejyuukou_9`, `Chiyo_art_club`, `/media`, SPA), non-bounce-back after prefill, live Edge-cookie X discovery + `BATCH_DISPATCH_FAILED` surfacing, `T2.2` mid-discovery kill, tweet `保存` -> multi-photo/video -> Telegram send & auto-pairing, 「应用设置 → 应用更新」download/open-folder handoff: **BLOCKED** (interactive browser/X login & Telegram credentials required).
+  - `100% DPI` visual check: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
 ## Windows `b28e061a` Desktop DWM Dark Titlebar & Updater Markdown Verification (`WINDOWS_BATCH_CLOSED`) — 2026-12-02
 
 At input revision `b28e061a` on `dev`:
