@@ -7,9 +7,11 @@
 
 ### Cursor
 
-- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_REVIEW_REQUIRED` for shared `extension/src/content-core.js`, `desktop/src/pages/settings-page.jsx`, `desktop/src/pages/batches-page.jsx`, `desktop/src/style.css`, and `scripts/architecture-baseline.json`; `WINDOWS_BLOCKING`: none).
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_REVIEW_REQUIRED` for shared `desktop/src-tauri/src/commands/batches.rs`, `extension/src/content-core.js`, `desktop/src/pages/settings-page.jsx`, `desktop/src/pages/batches-page.jsx`, `desktop/src/style.css`, and `scripts/architecture-baseline.json`; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`** (built on top of `e3317a7` / `b28e061a`).
-- Completed UI/Extension fixes (from live Windows manual screenshot review):
+- Completed fixes (from live Windows manual testing & screenshot review):
+  4. **Account-batch page bounce-back fix (`desktop/src-tauri/src/commands/batches.rs`)**:
+     - `take_pending_account_batch` previously called `database.set_setting("ui.pending_account_batch", "", ...)` and ignored the `Err(InvalidMetadata("value_json must be valid JSON..."))` result via `let _ = ...`, leaving `ui.pending_account_batch` permanently in SQLite and causing `main.jsx`'s 1.5s poll to redirect every page back to `账号归档`. Replaced with `database.delete_setting("ui.pending_account_batch")?` and added unit test `take_pending_account_batch_deletes_consumed_intent`.
   1. **X profile `批量归档` button polish (`extension/src/content-core.js`)**:
      - Aligned height (`34px`), baseline (`margin: 0 8px 12px 0; align-self: flex-start`), `7px` radius, compact `padding: 0 10px`, `14px` `650`-weight typography, `stroke-width="2.2"` SVG, and dark-background (`isDarkPageBackground`) + `--warning`/`--success` state color adaptation.
   2. **Settings page hierarchy & theme-saved badge (`desktop/src/pages/settings-page.jsx`, `desktop/src/style.css`)**:

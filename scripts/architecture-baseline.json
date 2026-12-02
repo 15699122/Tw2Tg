@@ -753,8 +753,8 @@
     },
     "desktop/src-tauri/src/commands/batches.rs": {
       "category": "rust-desktop",
-      "lines": 370,
-      "sha256": "21ff062147da11e856836dc3264c0226bfee04648b08785692e4316ad5351056"
+      "lines": 409,
+      "sha256": "5e2181c4fb37894082dff3ad1dfbb80edaf2f47aa5ffead4cf7edc13963c5fea"
     },
     "desktop/src-tauri/src/commands/executor.rs": {
       "category": "rust-desktop",

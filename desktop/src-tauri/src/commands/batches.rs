@@ -54,6 +54,27 @@ pub(crate) struct PendingAccountBatchIntent {
     pub requested_at: String,
 }
 
+fn take_pending_account_batch_from_db(
+    database: &xarchive_storage::Database,
+) -> Result<Option<PendingAccountBatchIntent>, String> {
+    let Some(raw) = database
+        .get_setting("ui.pending_account_batch")
+        .map_err(|error| error.to_string())?
+    else {
+        return Ok(None);
+    };
+    if raw.trim().is_empty() {
+        let _ = database.delete_setting("ui.pending_account_batch");
+        return Ok(None);
+    }
+    let intent = serde_json::from_str::<PendingAccountBatchIntent>(&raw)
+        .map_err(|error| format!("invalid pending account batch intent: {error}"))?;
+    database
+        .delete_setting("ui.pending_account_batch")
+        .map_err(|error| error.to_string())?;
+    Ok(Some(intent))
+}
+
 #[tauri::command]
 pub(crate) fn take_pending_account_batch(
     state: State<'_, Mutex<RuntimeState>>,
@@ -62,23 +83,7 @@ pub(crate) fn take_pending_account_batch(
         .lock()
         .map_err(|_| "runtime state lock poisoned".to_owned())?;
     let database = open_batch_database(&state)?;
-    let Some(raw) = database
-        .get_setting("ui.pending_account_batch")
-        .map_err(|error| error.to_string())?
-    else {
-        return Ok(None);
-    };
-    if raw.trim().is_empty() {
-        return Ok(None);
-    }
-    let _ = database.set_setting(
-        "ui.pending_account_batch",
-        "",
-        &crate::runtime::timestamp_marker(),
-    );
-    let intent = serde_json::from_str::<PendingAccountBatchIntent>(&raw)
-        .map_err(|error| format!("invalid pending account batch intent: {error}"))?;
-    Ok(Some(intent))
+    take_pending_account_batch_from_db(&database)
 }
 
 #[tauri::command]
@@ -367,4 +372,38 @@ pub(crate) fn retry_account_batch(
         .account_batch(&batch_id)
         .map_err(|error| error.to_string())?
         .ok_or_else(|| "unknown batch".to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn take_pending_account_batch_deletes_consumed_intent() {
+        let database = xarchive_storage::Database::open_in_memory().expect("db");
+        let payload = serde_json::json!({
+            "username": "alice",
+            "profile_url": "https://x.com/alice",
+            "requested_at": "2026-12-02T00:00:00Z",
+        });
+        database
+            .set_setting(
+                "ui.pending_account_batch",
+                &payload.to_string(),
+                "2026-12-02T00:00:00Z",
+            )
+            .expect("seed pending intent");
+
+        let first = take_pending_account_batch_from_db(&database).expect("first take");
+        assert_eq!(first.as_ref().map(|item| item.username.as_str()), Some("alice"));
+
+        let second = take_pending_account_batch_from_db(&database).expect("second take");
+        assert!(second.is_none());
+        assert!(
+            database
+                .get_setting("ui.pending_account_batch")
+                .expect("read after delete")
+                .is_none()
+        );
+    }
 }
