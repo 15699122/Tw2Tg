@@ -1011,3 +1011,17 @@ test("micro-polish: toggle-to-help gap, error-to-button gap, aria2c code and pat
   assert.match(configSource, /<code>aria2c<\/code>/);
   assert.match(configSource, /renderAria2StatusText\(installation\)/);
 });
+
+test("dark-mode contrast, sidebar mono parity, and updater Markdown stay wired safely", () => {
+  const settingsSource = readFileSync(new URL("../src/pages/settings-page.jsx", import.meta.url), "utf8");
+  const connectionSource = readFileSync(new URL("../src/components/connection-status.jsx", import.meta.url), "utf8");
+  const releaseNotesSource = readFileSync(new URL("../src/lib/release-notes.jsx", import.meta.url), "utf8");
+  assert.match(styleSource, /\.nav-indicator \{[^}]*background: var\(--accent\)/);
+  assert.match(styleSource, /--success: #4eb894;/);
+  assert.match(styleSource, /--foreground-muted: #b4bcc7;/);
+  assert.match(connectionSource, /className="connection-name-mono"/);
+  assert.match(settingsSource, /<ReleaseNotesMarkdown markdown=\{updateInfo\.release_notes\}/);
+  assert.match(settingsSource, /当前已是最新/);
+  assert.doesNotMatch(settingsSource, /<pre className="batch-log-panel">\{updateInfo\.release_notes\}/);
+  assert.doesNotMatch(releaseNotesSource, /dangerouslySetInnerHTML/);
+});

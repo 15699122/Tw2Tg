@@ -516,14 +516,17 @@ pub(crate) fn get_system_proxy_status(
     })
 }
 
-pub(crate) fn apply_window_theme(app: &tauri::AppHandle, theme: ThemePreference) {
-    let target = match theme {
+pub(crate) fn tauri_theme_for_preference(theme: ThemePreference) -> Option<tauri::Theme> {
+    match theme {
         ThemePreference::Light => Some(tauri::Theme::Light),
         ThemePreference::Dark => Some(tauri::Theme::Dark),
         ThemePreference::System => None,
-    };
+    }
+}
+
+pub(crate) fn apply_window_theme(app: &tauri::AppHandle, theme: ThemePreference) {
     if let Some(window) = app.get_webview_window("main") {
-        let _ = window.set_theme(target);
+        let _ = window.set_theme(tauri_theme_for_preference(theme));
     }
 }
 
@@ -532,16 +535,18 @@ pub(crate) fn get_theme_preference(
     app: tauri::AppHandle,
     state: State<'_, Mutex<RuntimeState>>,
 ) -> Result<ThemePreference, String> {
-    let state = state
-        .lock()
-        .map_err(|_| "runtime state lock poisoned".to_owned())?;
-    let database = open_batch_database(&state)?;
-    let preference = match database
-        .get_setting(THEME_SETTINGS_KEY)
-        .map_err(|error| error.to_string())?
-    {
-        Some(value) => ThemePreference::parse(&value)?,
-        None => ThemePreference::System,
+    let preference = {
+        let state = state
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        let database = open_batch_database(&state)?;
+        match database
+            .get_setting(THEME_SETTINGS_KEY)
+            .map_err(|error| error.to_string())?
+        {
+            Some(value) => ThemePreference::parse(&value)?,
+            None => ThemePreference::System,
+        }
     };
     apply_window_theme(&app, preference);
     Ok(preference)
@@ -553,14 +558,16 @@ pub(crate) fn save_theme_preference(
     state: State<'_, Mutex<RuntimeState>>,
     theme: ThemePreference,
 ) -> Result<ThemePreference, String> {
-    let state = state
-        .lock()
-        .map_err(|_| "runtime state lock poisoned".to_owned())?;
-    let database = open_batch_database(&state)?;
-    let value = serde_json::to_string(&theme).map_err(|error| error.to_string())?;
-    database
-        .set_setting(THEME_SETTINGS_KEY, &value, &crate::clock::now_iso())
-        .map_err(|error| error.to_string())?;
+    {
+        let state = state
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        let database = open_batch_database(&state)?;
+        let value = serde_json::to_string(&theme).map_err(|error| error.to_string())?;
+        database
+            .set_setting(THEME_SETTINGS_KEY, &value, &crate::clock::now_iso())
+            .map_err(|error| error.to_string())?;
+    }
     apply_window_theme(&app, theme);
     Ok(theme)
 }
@@ -1024,6 +1031,22 @@ mod tests {
             .expect("fresh database downloader settings must succeed");
         assert_eq!(settings.gallery_dl_json, "[]");
         assert_eq!(settings.aria2_json, "[]");
+    }
+
+    #[test]
+    fn tauri_theme_for_preference_maps_explicit_and_system_themes() {
+        assert_eq!(
+            super::tauri_theme_for_preference(super::ThemePreference::Light),
+            Some(tauri::Theme::Light)
+        );
+        assert_eq!(
+            super::tauri_theme_for_preference(super::ThemePreference::Dark),
+            Some(tauri::Theme::Dark)
+        );
+        assert_eq!(
+            super::tauri_theme_for_preference(super::ThemePreference::System),
+            None
+        );
     }
 }
 
