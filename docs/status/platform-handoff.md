@@ -1,11 +1,25 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-02, Windows `6435ae2c` verification & Release build on `dev`, `WINDOWS_BATCH_CLOSED`)
+## Resume summary — authoritative cursor (2026-12-02, `v0.3.0-pre2` pre-release preparation on `dev`, `READY_FOR_WINDOWS`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `WINDOWS_BLOCKING`: none).
+- Branch: **`dev`**.
+- Input revision: **`d72098c8`** -> `v0.3.0-pre2` release notes/history prep.
+- Plan / Policy: [`docs/development/v0.3.0-plan.md`](../development/v0.3.0-plan.md), [`docs/release/release-policy.md`](../release/release-policy.md).
+- Release notes: [`docs/release/notes/v0.3.0-pre2.md`](../release/notes/v0.3.0-pre2.md); index: [`docs/release/release-history.md`](../release/release-history.md).
+- Summary:
+  - Reconciled Windows `WINDOWS_BATCH_CLOSED` verification at `6435ae2c` / `d72098c8` (`7/7` automated gates + `200% DPI` Light/Dark WebView2 screenshots PASS).
+  - Prepared and tagged **`v0.3.0-pre2`** on `dev` to verify GitHub Actions 5-asset publication and `Independent Windows WDIO` (`Medium Integrity` + `--verbose`) on the consolidated `v0.3.0` pre-release candidate, and to provide downloadable Windows artifacts for final interactive Edge/X & updater handoff verification.
+- Next actions:
+  1. Monitor `v0.3.0-pre2` `Windows Release Build` workflow (`build-windows`, `publish-release`, `validate-wdio`).
+  2. Windows Platform Owner downloads `v0.3.0-pre2` GitHub Release assets to execute the remaining interactive items in `docs/validation/windows-queue.md` before `v0.3.0` GA freeze.
+
+### Previous cursor (retained for context — 2026-12-02, Windows `6435ae2c` verification & Release build on `dev`, `WINDOWS_BATCH_CLOSED`)
 
 - Owner: Windows Platform Owner (`WINDOWS_BATCH_CLOSED`; no new `CROSS_PLATFORM_CHANGE_REQUIRED` or `CROSS_PLATFORM_REVIEW_REQUIRED`; `WINDOWS_BLOCKING`: none; ready for Cross-platform Owner `v0.3.0-pre2` / `v0.3.0` release decision).
 - Branch: **`dev`**.
