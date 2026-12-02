@@ -9,7 +9,7 @@
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{Manager, State};
 use xarchive_core::ProxyDecision;
 use xarchive_storage::Database;
 
@@ -516,25 +516,40 @@ pub(crate) fn get_system_proxy_status(
     })
 }
 
+pub(crate) fn apply_window_theme(app: &tauri::AppHandle, theme: ThemePreference) {
+    let target = match theme {
+        ThemePreference::Light => Some(tauri::Theme::Light),
+        ThemePreference::Dark => Some(tauri::Theme::Dark),
+        ThemePreference::System => None,
+    };
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_theme(target);
+    }
+}
+
 #[tauri::command]
 pub(crate) fn get_theme_preference(
+    app: tauri::AppHandle,
     state: State<'_, Mutex<RuntimeState>>,
 ) -> Result<ThemePreference, String> {
     let state = state
         .lock()
         .map_err(|_| "runtime state lock poisoned".to_owned())?;
     let database = open_batch_database(&state)?;
-    match database
+    let preference = match database
         .get_setting(THEME_SETTINGS_KEY)
         .map_err(|error| error.to_string())?
     {
-        Some(value) => ThemePreference::parse(&value),
-        None => Ok(ThemePreference::System),
-    }
+        Some(value) => ThemePreference::parse(&value)?,
+        None => ThemePreference::System,
+    };
+    apply_window_theme(&app, preference);
+    Ok(preference)
 }
 
 #[tauri::command]
 pub(crate) fn save_theme_preference(
+    app: tauri::AppHandle,
     state: State<'_, Mutex<RuntimeState>>,
     theme: ThemePreference,
 ) -> Result<ThemePreference, String> {
@@ -546,6 +561,7 @@ pub(crate) fn save_theme_preference(
     database
         .set_setting(THEME_SETTINGS_KEY, &value, &crate::clock::now_iso())
         .map_err(|error| error.to_string())?;
+    apply_window_theme(&app, theme);
     Ok(theme)
 }
 

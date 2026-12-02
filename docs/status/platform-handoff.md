@@ -1,11 +1,26 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-02, `v0.3.0-pre1.2` GitHub release verification on `dev` @ `25c79e1b`, `WINDOWS_BATCH_CLOSED`)
+## Resume summary — authoritative cursor (2026-12-02, dark titlebar, contrast/typography & updater Markdown polish on `dev`, `READY_FOR_CROSS_PLATFORM`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_REVIEW_REQUIRED` for shared `desktop/src-tauri/src/commands/settings.rs`, `desktop/src/components/connection-status.jsx`, `desktop/src/lib/release-notes.jsx`, `desktop/src/pages/settings-page.jsx`, `desktop/src/style.css`, and `scripts/architecture-baseline.json`; `WINDOWS_BLOCKING`: none).
+- Branch: **`dev`** (built on top of `391afff` / `25c79e1b`).
+- Completed UI/native polish fixes (addressing `v0.3.0-pre1.2` dark-mode screenshot review):
+  1. **Native window titlebar theme sync (`desktop/src-tauri/src/commands/settings.rs`)**: added `apply_window_theme(&app, theme)` in `get_theme_preference` and `save_theme_preference` so Windows DWM titlebar follows `Light` / `Dark` / `System` immediately on startup and theme change.
+  2. **Dark-mode contrast, brand green & typography consistency (`desktop/src/style.css`, `desktop/src/components/connection-status.jsx`)**:
+     - Replaced hardcoded `#2e6f59` on `.nav-indicator` with `var(--accent)`, brightened dark-mode `--success` / `--accent` (`#4eb894`) and `--foreground-muted` (`#b4bcc7`), balanced `.dashboard-component-link` typography/weight, and anchored `.jobs-footer` with `margin-top: auto; border-top: 1px solid var(--border)`.
+     - Unified left sidebar `服务状态` component names (`SQLite` / `Sidecar` / `Extension`) to `var(--font-mono)` (`.connection-name-mono`) matching the right `运行环境` panel.
+  3. **`应用设置 → 应用更新` Markdown rendering & layout (`desktop/src/lib/release-notes.jsx`, `desktop/src/pages/settings-page.jsx`, `desktop/src/style.css`)**:
+     - Replaced raw `<pre className="batch-log-panel">` release notes dump with `ReleaseNotesMarkdown` (headings, blockquotes, tables, lists, `**bold**`, `` `code` ``) inside `.release-notes-panel` with `overflow-wrap: anywhere` (no horizontal clipping).
+     - Applied `.mono-inline` to `当前版本` / `最新版本` strings, clarified `当前已是最新`, spaced vertical rhythm (`12px`/`10px`), and promoted `检查更新` to primary button when no download button is shown.
+- Verification after final edit: `cargo clippy --workspace --all-targets -- -D warnings` **PASS**, `cargo test -p xarchive-desktop --lib commands::settings` **PASS 12/12**, `npm --prefix desktop test` **PASS** (`288` tests, `17` suites), `npm --prefix desktop run check` **PASS**, `node scripts/check-architecture.mjs` **PASS** (`290 files, 45 js/ts, 28 relative edges, 0 findings`), `node scripts/docs-audit.mjs` **PASS**.
+- Note: live Windows GUI screenshot re-verification of these source edits requires a fresh build (`v0.3.0-pre1.3` or CI artifact) and remains pending after Cross-platform Owner review/build.
+
+### Previous cursor (retained for context — 2026-12-02, `v0.3.0-pre1.2` GitHub release verification on `dev` @ `25c79e1b`, `WINDOWS_BATCH_CLOSED`)
 
 - Owner: Windows Platform Owner (`WINDOWS_BATCH_CLOSED`; no new `CROSS_PLATFORM_CHANGE_REQUIRED` or `CROSS_PLATFORM_REVIEW_REQUIRED`; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.

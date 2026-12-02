@@ -6,7 +6,7 @@ export default function ConnectionStatus({ label, ready, loading, onClick }) {
   return (
     <button type="button" className="connection-line connection-line-button" onClick={onClick} aria-label={`${label}服务状态，打开设置`}>
       <i className={`dot ${tone}`} />
-      <span>{label}</span>
+      <span className="connection-name-mono">{label}</span>
       <small>{text}</small>
     </button>
   );
@@ -37,7 +37,7 @@ export function ExtensionConnectionStatus({ extension, initialLoad, checking, on
   return (
     <button type="button" className="connection-line connection-line-button" onClick={onClick} aria-label="Extension服务状态，打开设置">
       <i className={`dot dot-${state.tone}`} />
-      <span>Extension</span>
+      <span className="connection-name-mono">Extension</span>
       <small>{state.text}</small>
     </button>
   );
