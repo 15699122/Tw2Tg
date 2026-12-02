@@ -1,6 +1,6 @@
 # Windows Validation History
 
-## Windows `v0.3.0-pre3` Verification at `992bf784` (`WINDOWS_BATCH_CLOSED`) — 2026-12-02
+## Windows `v0.3.0-pre3` Verification at `992bf784` (`READY_FOR_CROSS_PLATFORM`) — 2026-12-02
 
 Verified pre-built GitHub Pre-release `v0.3.0-pre3` assets (`dev` @ `992bf784`) downloaded directly to `dist-portable/v0.3.0-pre3/` with zero local compilation:
 
@@ -14,7 +14,10 @@ Verified pre-built GitHub Pre-release `v0.3.0-pre3` assets (`dev` @ `992bf784`) 
   - Extracted `full/sidecar/xarchive-downloader/xarchive-downloader.exe`: `BC1964064807F19642D321F2DAEB2C9CAD8230A7A0DADD83C89F48A1CCE74078`
 - **Live WebView2 verification (`msedgedriver` `158.0.4370.45`, `200% DPI`, Light & Dark)**:
   - **0-candidate batch (`batch-1796214465086`, `@798145343h`)**: **PASS** — `state = COMPLETED`, `discovery_state = COMPLETED`, `last_error_code = null`.
-  - **「账号归档」UI 4 项修复 (`batches-pre3-light-200dpi.png`, `batches-pre3-dark-200dpi.png`, `batches-failed-log-dark-200dpi.png`)**: **PASS** — `.batch-error` `--danger-surface` + `1px` border + `Cascadia Mono` + ellipsis & wrapped log panel (minor non-blocking `200% DPI` horizontal card widening from `nowrap`), `1px` disabled outline (`opacity: 1`), neutral gray selected `FAILED` card & `[当前队列]`, and「失败」metric card = `1` (`批次失败或含失败候选`).
+  - **「账号归档」UI 4 项修复 (`batches-pre3-light-200dpi.png`, `batches-pre3-dark-200dpi.png`, `batches-failed-log-dark-200dpi.png`)**: **PASS** — `.batch-error` `--danger-surface` + `1px` border + `Cascadia Mono` + ellipsis & wrapped log panel, `1px` disabled outline (`opacity: 1`), neutral gray selected `FAILED` card & `[当前队列]`, and「失败」metric card = `1` (`批次失败或含失败候选`).
+- **Live Edge + Desktop E2E follow-up (`batch-1796215500171`, `@798145343h`, `CROSS_PLATFORM_CHANGE_REQUIRED`)**:
+  - **Silent `AuthRequired` / Edge Cookie lock (`gallery-dl.exe` reproduced)**: Running Edge locks `User Data\Default\Network\Cookies` (`[Errno 13] Permission denied`); `gallery-dl` falls back to guest token, hits `UserMedia` HTTP `404` -> `AuthRequired` while exiting `0` under `--quiet`, causing `DiscoveryRunner` to report `0` candidates instead of `FAILED`.
+  - **`BatchesPage` layout & UI polish**: `.batch-list`/`.batch-row`/`.batch-error` horizontal overflow (`min-width: 0` / wrapping), `.ui-button-outline:disabled` light-mode border visibility, `Cookie` `3×2` grid alignment & prefill banner spacing, failed-state progress caption, and `tabular-nums` count emphasis.
 - **Blocked / Not-run items**:
   - Interactive Edge/Chrome `v0.3.0-pre3` Extension (`ext/`) X profile `批量归档` visual alignment & dark mode (`tanabejyuukou_9`, `Chiyo_art_club`, `/media`, SPA), non-bounce-back after prefill, live Edge-cookie X discovery, `T2.2` mid-discovery cancel/kill, tweet `保存` -> multi-photo/video -> Telegram send & auto-pairing, 「应用设置 → 应用更新」download/open-folder handoff: **BLOCKED** (interactive browser/X login & Telegram credentials required).
   - `100% DPI` visual check: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).

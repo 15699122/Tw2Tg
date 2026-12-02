@@ -1,6 +1,6 @@
 ## Current Windows queue — 2026-12-02 (`992bf784`, `v0.3.0-pre3`)
 
-Owner: Windows Platform Owner (`WINDOWS_BATCH_CLOSED`). Branch: `dev`. Input revision: `992bf784` (`v0.3.0-pre3`; downloaded from GitHub Release without local compilation). Results are recorded in [Windows validation history](windows-validation-history.md).
+Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFORM`). Branch: `dev`. Input revision: `992bf784` (`v0.3.0-pre3`; downloaded from GitHub Release without local compilation). Results are recorded in [Windows validation history](windows-validation-history.md).
 
 ### Verified `v0.3.0-pre3` GitHub Release assets (`dist-portable/v0.3.0-pre3/`)
 - `XArchive-v0.3.0-pre3-windows-x64-full.7z`: `1BA66F4D17553B51D527397D833E58E91E1DDB28CF6F8E4A8AF200FDF129FC3B`
@@ -13,7 +13,10 @@ Owner: Windows Platform Owner (`WINDOWS_BATCH_CLOSED`). Branch: `dev`. Input rev
 
 ### Windows results at `v0.3.0-pre3` (`992bf784`)
 - **Live 0-candidate Account Batch (`batch-1796214465086`, `@798145343h`, `200% DPI`)**: **PASS** — `state = COMPLETED`, `discovery_state = COMPLETED`, `last_error_code = null` (no `SUM(state = 'PENDING')` `Null` error).
-- **「账号归档」UI 4 项修复 (`batches-pre3-light-200dpi.png`, `batches-pre3-dark-200dpi.png`, `batches-failed-log-dark-200dpi.png`)**: **PASS** — `.batch-error` uses `--danger-surface` + `1px` border + `Cascadia Mono` + ellipsis/expanded log wrapping (minor non-blocking `200% DPI` horizontal card widening from `nowrap` without `min-width: 0`), disabled `[继续]`/`[重试失败]` have `1px` `--border` (`opacity: 1`), selected `FAILED` card & `[当前队列]` use neutral gray, and「失败」metric card counts `FAILED` batches (`1`).
+- **「账号归档」UI 4 项修复 (`batches-pre3-light-200dpi.png`, `batches-pre3-dark-200dpi.png`, `batches-failed-log-dark-200dpi.png`)**: **PASS** — `.batch-error` uses `--danger-surface` + `1px` border + `Cascadia Mono` + ellipsis/expanded log wrapping (note: `nowrap` without `min-width: 0` widens the card horizontally), disabled `[继续]`/`[重试失败]` have `1px` `--border` (`opacity: 1`), selected `FAILED` card & `[当前队列]` use neutral gray, and「失败」metric card counts `FAILED` batches (`1`).
+- **Live user Edge + `v0.3.0-pre3` E2E findings (`batch-1796215500171`, `@798145343h`, `CROSS_PLATFORM_CHANGE_REQUIRED`)**:
+  - **Silent `AuthRequired` / Edge Cookie lock**: `gallery-dl.exe --verbose --cookies-from-browser edge` failed with `[Errno 13] Permission denied` on Edge's locked `Cookies` file -> guest-token `UserMedia` HTTP `404` -> `AuthRequired` while exiting `0` under `--quiet`, causing `DiscoveryRunner` to report `发现已完成，共 0 条候选` instead of `FAILED`.
+  - **`BatchesPage` layout & polish**: fix `.batch-list`/`.batch-row`/`.batch-error` `min-width: 0` horizontal overflow, `.ui-button-outline:disabled` border contrast, `3×2` `Cookie` grid placement + prefill banner spacing, failed-state progress caption, and `tabular-nums` count emphasis.
 - **Manual Windows Validation Queue (open interactive/environment items)**:
   - Interactive Edge/Chrome `v0.3.0-pre3` Extension (`ext/`) X profile `批量归档` visual alignment & dark mode (`tanabejyuukou_9`, `Chiyo_art_club`, `/media`, SPA), non-bounce-back after prefill, live Edge-cookie X discovery, `T2.2` mid-discovery cancel/kill, tweet `保存` -> multi-photo/video -> Telegram send & auto-pairing, 「应用设置 → 应用更新」download/open-folder handoff: **BLOCKED** (requires interactive Edge + X login & Telegram credentials).
   - `100% DPI` visual check: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).

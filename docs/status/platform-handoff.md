@@ -1,13 +1,13 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-02, `v0.3.0-pre3` verification on `dev` @ `992bf784`, `WINDOWS_BATCH_CLOSED`)
+## Resume summary — authoritative cursor (2026-12-02, `v0.3.0-pre3` verification & Cookie/AuthRequired + UI findings on `dev` @ `314779a`, `READY_FOR_CROSS_PLATFORM`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Windows Platform Owner (**`WINDOWS_BATCH_CLOSED`**; no `WINDOWS_BLOCKING` defect; optional non-blocking CSS `min-width: 0` note on `.batch-error` card width at 200% DPI).
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_CHANGE_REQUIRED` for Sidecar `gallery-dl` silent `AuthRequired`/Edge Cookie lock handling in `sidecar/src/xarchive_downloader/gallery_commands.py` & `extraction.py`, plus `BatchesPage` overflow/layout/disabled-border polish in `desktop/src/pages/batches-page.jsx` & `desktop/src/style.css`; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
 - Input revision: **`992bf784`** (`v0.3.0-pre3`; downloaded directly from GitHub Release without local compilation).
 - Verified `v0.3.0-pre3` GitHub Release assets (`dist-portable/v0.3.0-pre3/`):
@@ -25,6 +25,9 @@
      - Disabled `[继续]` / `[重试失败]` buttons retain crisp `1px` `--border` outlines (`opacity: 1`);
      - Selected `FAILED` card (`.batch-row-selected`) and `[当前队列]` (`.batch-queue-selected-btn`) use neutral dark-gray border + muted surface instead of green `--accent`;
      - Top「失败」metric card displays `1` (`批次失败或含失败候选`) when a `FAILED` batch is present (`批次数: 2`, `已完成: 1`, `失败: 1`).
+  3. **Live Edge + `v0.3.0-pre3` user E2E findings (`batch-1796215500171`, `@798145343h`, `CROSS_PLATFORM_CHANGE_REQUIRED`)**:
+     - **Silent `AuthRequired` / Edge Cookie lock (`gallery-dl.exe` verified)**: Live account batch for `@798145343h` (`Cookie: Microsoft Edge`, `2026-12-01`..`2026-12-02`) reported `发现已完成，共 0 条候选` even though `https://x.com/798145343h/status/2128094151095050569` was posted 46m earlier. Reproducing directly with `v0.3.0-pre3` `gallery-dl.exe --verbose --cookies-from-browser edge` showed: (1) running Edge locks `User Data\Default\Network\Cookies` (`[Errno 13] Permission denied`); (2) `gallery-dl` falls back to guest token, gets HTTP `404` on `UserMedia`, and raises `AuthRequired: authenticated cookies needed to access this timeline`; (3) `gallery_commands.py` passes `--quiet` and `gallery-dl` exits `0`, so `DiscoveryRunner` (`extraction.py:315`) swallows the auth failure and reports `0` candidates instead of `FAILED` (`CROSS_PLATFORM_CHANGE_REQUIRED` to surface `AuthRequired` / Cookie read errors and design a Windows runtime cookie path such as extension/cookies.txt).
+     - **`BatchesPage` layout & UI polish (`desktop/src/pages/batches-page.jsx`, `desktop/src/style.css`)**: (a) `.batch-list`/`.batch-row` lack `min-width: 0` and `.batch-row .batch-error` uses `white-space: nowrap`, causing long error strips to push batch cards past the right viewport edge and trigger a horizontal scrollbar; (b) `.ui-button-outline:disabled` (`border-color: var(--border)`) blends into `--surface-muted` on light backgrounds so `[继续]`/`[重试失败]` look borderless; (c) `Cookie` `<select>` sits inline inside `.batch-form-options` instead of the 3-column `.settings-field` grid, and the top prefill banner spacing is tight; (d) `discovery_state === "FAILED"` still shows `发现阶段（已发现 0 条候选...）`, and card metadata/count lines need clearer hierarchy (`tabular-nums` + `font-weight: 600` on counts).
 - Remaining Manual Validation Queue (`BLOCKED` / `NOT_RUN`, recorded in `docs/validation/windows-queue.md`):
   - Interactive Edge/Chrome `v0.3.0-pre3` Extension (`ext/`) X profile `批量归档` visual alignment & dark mode (`tanabejyuukou_9`, `Chiyo_art_club`, `/media`, SPA), non-bounce-back after prefill, live Edge-cookie X discovery, `T2.2` mid-discovery cancel/kill, tweet `保存` -> multi-photo/video -> Telegram send & auto-pairing, 「应用设置 → 应用更新」download/open-folder handoff: **BLOCKED** (requires interactive user browser with X login & Telegram credentials).
   - `100% DPI` visual check: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
