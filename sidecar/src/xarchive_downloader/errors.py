@@ -115,6 +115,7 @@ def classify_discovery_stderr(stderr: str, browser: str | None = None) -> Galler
         or "unauthorized" in lowered
         or "401" in lowered
         or "403" in lowered
+        or ("guest token" in lowered and "no results for" in lowered)
         or ("404" in lowered and ("guest token" in lowered or "usermedia" in lowered or "httperror" in lowered))
     )
     if cookie_failed or auth_failed:

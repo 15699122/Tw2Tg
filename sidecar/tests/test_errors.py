@@ -135,4 +135,11 @@ def test_classify_discovery_stderr_detects_cookie_lock_and_auth_required() -> No
     assert auth_err is not None
     assert auth_err.code == "AUTH_REQUIRED"
 
+    guest_no_results = classify_discovery_stderr(
+        "[twitter][info] Requesting guest token\n[twitter][info] No results for https://x.com/798145343h/timeline",
+        browser=None,
+    )
+    assert guest_no_results is not None
+    assert guest_no_results.code == "AUTH_REQUIRED"
+
     assert classify_discovery_stderr("[twitter][info] 0 items processed", browser="edge") is None

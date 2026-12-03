@@ -1418,18 +1418,18 @@
     },
     "sidecar/src/xarchive_downloader/errors.py": {
       "category": "python-sidecar",
-      "lines": 149,
-      "sha256": "ca75cf0c45ed812d7836e9a8ed50a9ef8899c7e4d32a8e77b58a699cac3a4b93"
+      "lines": 150,
+      "sha256": "cad1a757d73865ee859a92057620b99678bfa14d9cae36d21bcaec020360a37f"
     },
     "sidecar/src/xarchive_downloader/extraction.py": {
       "category": "python-sidecar",
-      "lines": 460,
-      "sha256": "512ae32644e26f03a03c09d3f0df6b0556e7d2f1dc89279b57f4f3811317f29c"
+      "lines": 461,
+      "sha256": "77f51e66ddfc3f29c1ae7ba7c5830622ba3a5afa54c135cf7907483808ecd8fd"
     },
     "sidecar/src/xarchive_downloader/gallery_commands.py": {
       "category": "python-sidecar",
-      "lines": 179,
-      "sha256": "1dfa15723cbdbc72ae6daf1fb98be9d58c35f226dc670b3a9e7d19aef6dd3b2a"
+      "lines": 209,
+      "sha256": "2f41562df5357afc9a9b1b985f27a28545ff3a3103227a84ffbcd8851f4b7fe5"
     },
     "sidecar/src/xarchive_downloader/gallery_metadata.py": {
       "category": "python-sidecar",

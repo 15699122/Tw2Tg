@@ -284,6 +284,41 @@ def test_discovery_runner_fails_when_gallery_dl_exits_zero_with_auth_required(
     assert "edge cookies" in excinfo.value.message
 
 
+def test_discovery_runner_uses_download_job_without_dump_json_and_reads_info_json(
+    tmp_path: Path,
+) -> None:
+    from xarchive_downloader.extraction import DiscoveryRunner
+
+    script = tmp_path / "fake-gallery-dl-discovery.py"
+    script.write_text(
+        "#!/usr/bin/env python3\n"
+        "import json, pathlib, sys\n"
+        "assert '--dump-json' not in sys.argv, sys.argv\n"
+        "assert '--no-download' in sys.argv, sys.argv\n"
+        "assert '--write-info-json' in sys.argv, sys.argv\n"
+        "info = {\n"
+        "    'tweet_id': '2128094151095050569',\n"
+        "    'url': 'https://x.com/798145343h/status/2128094151095050569',\n"
+        "    'date': '2026-12-02 10:00:00',\n"
+        "    'author': {'id': '798145343', 'name': '798145343h'},\n"
+        "    'count': 1,\n"
+        "}\n"
+        "pathlib.Path('2128094151095050569.info.json').write_text(json.dumps(info), encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+    script.chmod(script.stat().st_mode | stat.S_IXUSR)
+    runner = DiscoveryRunner(
+        ExtractionConfig(
+            executable=sys.executable,
+            executable_args=(str(script),),
+            browser="edge",
+        )
+    )
+    candidates = runner.run("https://x.com/798145343h", tmp_path / "w")
+    assert len(candidates) == 1
+    assert candidates[0].tweet_id == "2128094151095050569"
+
+
 def test_media_type_for_filename_returns_unknown_for_unrecognized_mime() -> None:
     from xarchive_downloader.gallery_metadata import media_type_for_filename
 

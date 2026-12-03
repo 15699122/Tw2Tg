@@ -1,13 +1,13 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-03, `v0.3.0-pre4` verification on `dev` @ `cdc9b21`, `READY_FOR_CROSS_PLATFORM`)
+## Resume summary — authoritative cursor (2026-12-03, account discovery `build_discovery_command` without `--dump-json` & `v0.3.0-pre5` on `dev`, `READY_FOR_WINDOWS`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `WINDOWS_BLOCKING`: account discovery `--dump-json` bug in `sidecar/src/xarchive_downloader/gallery_commands.py` (`CROSS_PLATFORM_CHANGE_REQUIRED`)).
+- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; split `build_discovery_command` without `--dump-json` for `DiscoveryRunner` in `sidecar/src/xarchive_downloader/gallery_commands.py` & `extraction.py` so `gallery-dl` runs `DownloadJob` -> `TwitterTimelineExtractor` and reads cookies; extended `classify_discovery_stderr` in `errors.py` for `Requesting guest token` + `No results for ...`; cut `v0.3.0-pre5`; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
 - Input revision: **`cdc9b21`** (`v0.3.0-pre4`; downloaded directly from GitHub Release without local compilation).
 - Verified `v0.3.0-pre4` GitHub Release assets (`dist-portable/v0.3.0-pre4/`):

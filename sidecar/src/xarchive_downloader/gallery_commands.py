@@ -82,11 +82,18 @@ def spawn_env(proxy: str | None, mode: str | None = None) -> dict[str, str] | No
 
 
 
-def build_extraction_command(config: ExtractionConfig, url: str) -> list[str]:
-    """Build a deterministic extraction-only gallery-dl command.
+def _build_metadata_command(
+    config: ExtractionConfig,
+    url: str,
+    *,
+    dump_json: bool,
+) -> list[str]:
+    """Build a deterministic metadata-only gallery-dl command.
 
-    The command must never contain media download flags: extraction-only
-    means gallery-dl discovers media and writes metadata, never media bytes.
+    Single-tweet extraction uses ``--dump-json`` (``DataJob``), whereas account
+    discovery omits ``--dump-json`` so ``gallery-dl`` runs ``DownloadJob``
+    (entering ``TwitterTimelineExtractor``, reading cookies, and writing
+    ``info.json`` without downloading media bytes).
     """
     command = [
         config.executable,
@@ -95,12 +102,17 @@ def build_extraction_command(config: ExtractionConfig, url: str) -> list[str]:
         "--no-input",
         "--no-download",
         "--write-info-json",
-        "--dump-json",
-        "-o",
-        "output.jsonl=true",
-        "-o",
-        "extractor.twitter.text-tweets=true",
     ]
+    if dump_json:
+        command.append("--dump-json")
+    command.extend(
+        [
+            "-o",
+            "output.jsonl=true",
+            "-o",
+            "extractor.twitter.text-tweets=true",
+        ]
+    )
     if config.cookies_file:
         command.extend(["--cookies", str(config.cookies_file)])
     elif config.browser:
@@ -118,6 +130,24 @@ def build_extraction_command(config: ExtractionConfig, url: str) -> list[str]:
             + ", ".join(sorted(leaked)),
         )
     return command
+
+
+def build_extraction_command(config: ExtractionConfig, url: str) -> list[str]:
+    """Build a deterministic extraction-only gallery-dl command.
+
+    The command must never contain media download flags: extraction-only
+    means gallery-dl discovers media and writes metadata, never media bytes.
+    """
+    return _build_metadata_command(config, url, dump_json=True)
+
+
+def build_discovery_command(config: ExtractionConfig, url: str) -> list[str]:
+    """Build a deterministic account-discovery gallery-dl command.
+
+    Omits ``--dump-json`` so ``gallery-dl`` runs ``DownloadJob`` instead of
+    ``DataJob`` and actually enters the profile timeline extractor with cookies.
+    """
+    return _build_metadata_command(config, url, dump_json=False)
 
 
 def build_download_command(

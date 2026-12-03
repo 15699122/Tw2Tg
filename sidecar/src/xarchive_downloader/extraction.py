@@ -33,6 +33,7 @@ from .models import normalize_metadata
 from .gallery_commands import (
     PROXY_ENVIRONMENT_KEYS as PROXY_ENVIRONMENT_KEYS,
     ExtractionConfig,
+    build_discovery_command,
     build_download_command,
     build_extraction_command,
     spawn_env,
@@ -215,7 +216,7 @@ class DiscoveryRunner:
     ) -> list[DiscoveryCandidate]:
         work_dir.mkdir(parents=True, exist_ok=True)
         purge_metadata_files(work_dir)
-        command = build_extraction_command(self.config, url)
+        command = build_discovery_command(self.config, url)
         candidates: list[DiscoveryCandidate] = []
         seen_ids: set[str] = set()
         seen_paths: set[Path] = set()

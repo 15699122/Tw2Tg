@@ -11,6 +11,7 @@ import pytest
 from xarchive_downloader.extraction import (
     DownloadRunner,
     ExtractionConfig,
+    build_discovery_command,
     build_download_command,
     build_extraction_command,
 )
@@ -53,6 +54,17 @@ def test_cookies_file_takes_precedence_over_cookies_from_browser(tmp_path):
     assert "--cookies" in command
     assert str(cookie_path) in command
     assert "--cookies-from-browser" not in command
+
+
+def test_discovery_command_omits_dump_json_so_gallery_dl_runs_download_job():
+    config = ExtractionConfig(executable="gallery-dl", browser="edge")
+    command = build_discovery_command(config, "https://x.com/798145343h")
+    assert "--dump-json" not in command
+    assert "--no-download" in command
+    assert "--write-info-json" in command
+    assert "--cookies-from-browser" in command
+    assert "edge" in command
+    assert command[-1] == "https://x.com/798145343h"
 
 
 def test_user_args_remain_task_scoped_argv_entries(tmp_path):
