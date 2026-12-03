@@ -1,13 +1,33 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-03, discovery `batch.state = FAILED` sync & error-prefix dedup + `v0.3.0-pre6` on `dev`, `READY_FOR_WINDOWS`)
+## Resume summary — authoritative cursor (2026-12-03, `v0.3.0-pre6` verification on `dev` @ `80d5441b`, `WINDOWS_BATCH_CLOSED`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; synced outer `batch.state` to `FAILED` on discovery/sidecar-start failures in `desktop/src-tauri/src/batch/discovery.rs` & `dispatch.rs`; deduplicated `AUTH_REQUIRED:` prefix in `discovery.rs` and `desktop/src/pages/batches-page.jsx` (`formatBatchError`); cut `v0.3.0-pre6`; `WINDOWS_BLOCKING`: none).
+- Owner: Windows Platform Owner (**`WINDOWS_BATCH_CLOSED`**; no `WINDOWS_BLOCKING` defect).
+- Branch: **`dev`**.
+- Input revision: **`80d5441b`** (`v0.3.0-pre6`; downloaded directly from GitHub Release without local compilation).
+- Verified `v0.3.0-pre6` GitHub Release assets (`dist-portable/v0.3.0-pre6/`):
+  - `XArchive-v0.3.0-pre6-windows-x64-full.7z`: SHA-256 `5A1DC6BCCFDE338D6544BA5AC5570E6EE5310B2BC5BED2423D256DB4BB05CF5C`
+  - `XArchive-v0.3.0-pre6-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: SHA-256 `2C85AD1B469AB7E36D536024B43652691B5CDD5F88230B75103A4046F4AF2484`
+  - `XArchive-v0.3.0-pre6-windows-x64.7z`: SHA-256 `BA81BE550FFC4A26188A03851C6CFA94F311F4CB3AD1D694D511DB602317A761`
+  - `XArchive-v0.3.0-pre6-extension.7z`: SHA-256 `C7AA59572098016F07144B867F87FC4C30DDFD954FC9EDE88F1BB27D55C5EA4C`
+  - `XArchive-v0.3.0-pre6-windows-x64-repository-dependencies.7z`: SHA-256 `F72D07CB28EF0ED53A7BD9AAC7EA122AA75ADAEEA3B4317FD5D6AF92F22AE9AC`
+  - Extracted `full/native-host/xarchive-native-host.exe`: SHA-256 `A2BB90E307CD75DA6E8813C7308B44FDD96B4D04B4CD36D58A90117C1507CA41`
+  - Extracted `full/sidecar/xarchive-downloader/xarchive-downloader.exe`: SHA-256 `4DBC665FF06B861D382077823EAD0729859E9A6A65FBF355A0C53A26494753B0`
+- Windows `v0.3.0-pre6` verification results (`msedgedriver` `158.0.4370.45` + WebView2 `200% DPI`, Light & Dark):
+  1. **Edge running-lock failure convergence & error prefix dedup (`batch-1796273720612`, `@798145343h`, `browser: "edge"`)**: **PASS** (`batches-pre6-failed-light-200dpi.png`, `batches-pre6-failed-dark-200dpi.png`) —
+     - Outer `batch.state` and `discovery_state` both converged to `FAILED` with `last_error_code = AUTH_REQUIRED`;
+     - Card badge shows `失败`, top「失败」metric card increments to `1` (`进行中 = 0`, `已完成 = 0`), `[重试失败]` button is enabled (`retryDisabled = false`), and disabled `[继续]` keeps a crisp `1px` `--border-strong` outline;
+     - `.batch-error` and expanded `批次日志` render a single `AUTH_REQUIRED: Failed to read edge cookies...` prefix without duplication, wrapping cleanly inside the card (`errFitsInCard = true`, `hasHorizontalOverflow = false`, `850/850`) in both Light & Dark modes.
+- Remaining Manual Validation Queue (`BLOCKED` / `NOT_RUN`, recorded in `docs/validation/windows-queue.md`):
+  - Populated `@798145343h` discovery with readable cookies / Edge closed, interactive Edge/Chrome `v0.3.0-pre6` Extension (`ext/`) X profile `批量归档`, `T2.2` mid-discovery cancel/kill, tweet `保存` -> multi-photo/video -> Telegram send & auto-pairing, 「应用设置 → 应用更新」download/open-folder handoff: **BLOCKED** (requires interactive user browser with X login / readable cookies & Telegram credentials).
+  - `100% DPI` visual check: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
+### Previous cursor (retained for context — 2026-12-03, discovery `batch.state = FAILED` sync & error-prefix dedup + `v0.3.0-pre6` on `dev`, `READY_FOR_WINDOWS`)
 - Branch: **`dev`**.
 - Input revision: **`0aa4899b`** (`v0.3.0-pre5`; downloaded directly from GitHub Release without local compilation).
 - Verified `v0.3.0-pre5` GitHub Release assets (`dist-portable/v0.3.0-pre5/`):

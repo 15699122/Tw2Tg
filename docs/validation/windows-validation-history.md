@@ -1,5 +1,22 @@
 # Windows Validation History
 
+## Windows `v0.3.0-pre6` Verification at `80d5441b` (`WINDOWS_BATCH_CLOSED`) — 2026-12-03
+
+Verified pre-built GitHub Pre-release `v0.3.0-pre6` assets (`dev` @ `80d5441b`) downloaded directly to `dist-portable/v0.3.0-pre6/` with zero local compilation:
+
+- **Asset SHA-256 inventory**:
+  - `XArchive-v0.3.0-pre6-windows-x64-full.7z`: `5A1DC6BCCFDE338D6544BA5AC5570E6EE5310B2BC5BED2423D256DB4BB05CF5C`
+  - `XArchive-v0.3.0-pre6-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: `2C85AD1B469AB7E36D536024B43652691B5CDD5F88230B75103A4046F4AF2484`
+  - `XArchive-v0.3.0-pre6-windows-x64.7z`: `BA81BE550FFC4A26188A03851C6CFA94F311F4CB3AD1D694D511DB602317A761`
+  - `XArchive-v0.3.0-pre6-extension.7z`: `C7AA59572098016F07144B867F87FC4C30DDFD954FC9EDE88F1BB27D55C5EA4C`
+  - `XArchive-v0.3.0-pre6-windows-x64-repository-dependencies.7z`: `F72D07CB28EF0ED53A7BD9AAC7EA122AA75ADAEEA3B4317FD5D6AF92F22AE9AC`
+  - Extracted `full/native-host/xarchive-native-host.exe`: `A2BB90E307CD75DA6E8813C7308B44FDD96B4D04B4CD36D58A90117C1507CA41`
+  - Extracted `full/sidecar/xarchive-downloader/xarchive-downloader.exe`: `4DBC665FF06B861D382077823EAD0729859E9A6A65FBF355A0C53A26494753B0`
+- **Live WebView2 verification (`msedgedriver` `158.0.4370.45`, `200% DPI`, Light & Dark)**:
+  - **Edge running-lock failure convergence & error prefix dedup (`batch-1796273720612`, `@798145343h`, `browser: "edge"`)**: **PASS** (`batches-pre6-failed-light-200dpi.png`, `batches-pre6-failed-dark-200dpi.png`) — `state = FAILED`, `discovery_state = FAILED`, `last_error_code = AUTH_REQUIRED`, badge `失败`,「失败」metric card = `1` (`进行中 = 0`), `[重试失败]` enabled (`retryDisabled = false`), single `AUTH_REQUIRED: ...` prefix, `errFitsInCard = true`, `hasHorizontalOverflow = false` (`850/850`).
+- **Blocked / Not-run items**:
+  - Populated `@798145343h` discovery with readable cookies / Edge closed, interactive Edge/X/Telegram E2E, `T2.2`, updater download/open-folder (`BLOCKED`), `100% DPI` (`NOT_RUN`), Authenticode signing (`NOT_RUN / BLOCKED`, `Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
 ## Windows `v0.3.0-pre5` Verification at `0aa4899b` (`READY_FOR_CROSS_PLATFORM`) — 2026-12-03
 
 Verified pre-built GitHub Pre-release `v0.3.0-pre5` assets (`dev` @ `0aa4899b`, Run `47021311605`) downloaded directly to `dist-portable/v0.3.0-pre5/` with zero local compilation:
