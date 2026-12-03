@@ -1,4 +1,22 @@
-## Current Windows queue — 2026-12-02 (`992bf784`, `v0.3.0-pre3`)
+## Current Windows queue — 2026-12-03 (`cdc9b21`, `v0.3.0-pre4`)
+
+Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFORM`). Branch: `dev`. Input revision: `cdc9b21` (`v0.3.0-pre4`; downloaded from GitHub Release without local compilation). Results are recorded in [Windows validation history](windows-validation-history.md).
+
+### Verified `v0.3.0-pre4` GitHub Release assets (`dist-portable/v0.3.0-pre4/`)
+- `XArchive-v0.3.0-pre4-windows-x64-full.7z`: `2275E8C4F985DA38921478F680CDCCFA57F0DED316A087DF278B2AD511293450`
+- `XArchive-v0.3.0-pre4-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: `1B35C29DE58F33AD5E86182B0777305AFDB2754D94582D693AF5484CF96F24AB`
+- `XArchive-v0.3.0-pre4-windows-x64.7z`: `5A1806741EB6F0895273B3E975059DDDB5A2A440FBFF101F1C39DB33451793F8`
+- `XArchive-v0.3.0-pre4-extension.7z`: `90573CA225869C66E26D9DCB2CE63C2047677A6F4AA146B59CFC91797D979770`
+- `XArchive-v0.3.0-pre4-windows-x64-repository-dependencies.7z`: `293E9BF63CB27E0032689C45E9BC9017241E1CFF4935B0C1ADE93A0C870979CA`
+- Extracted `full/native-host/xarchive-native-host.exe`: `B8103CFC798D29B0BF6DB38D6B51A33B602172EEA25B3EB1B83E935D2E215CCC`
+- Extracted `full/sidecar/xarchive-downloader/xarchive-downloader.exe`: `764F30B6C320E70E049D38E0AEB338F17296EA9F5FB5E63A95AAB096DCE1C90B`
+
+### Windows results at `v0.3.0-pre4` (`cdc9b21`)
+- **「账号归档」UI & Layout 4 项修复 (`batches-pre4-form-light-200dpi.png`, `batches-pre4-failed-light-200dpi.png`, `batches-pre4-failed-dark-200dpi.png`)**: **PASS** — `hasHorizontalOverflow = false` (`850/850`), `3×2` `Cookie` grid, `1px` `--border-strong` on disabled `[继续]`/`[取消]`/`[重试失败]` (`opacity: 1`).
+- **Sidecar `AUTH_REQUIRED` / Account Discovery (`batch-1796264078691`, `@798145343h`, `browser: "edge"`)**: **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)** — still completed as `COMPLETED` (`0 条候选`, `last_error_code = null`) because `gallery_commands.py` passes `--dump-json` (`DataJob` stops at `[6, ".../timeline", ...]` with exit `0` and empty `stderr`, never running `TwitterTimelineExtractor` or reading cookies). Omitting `--dump-json` runs `DownloadJob` and emits `[twitter][warning] cookies: [Errno 13] Permission denied` to `stderr`.
+- **Manual Windows Validation Queue**: blocked on `--dump-json` discovery fix + interactive Edge/X login/Telegram (`BLOCKED`); `100% DPI`: `NOT_RUN`; Authenticode: `NOT_RUN / BLOCKED` (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
+## Prior Windows batch — 2026-12-02 (`992bf784`, `v0.3.0-pre3`)
 
 Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFORM`). Branch: `dev`. Input revision: `992bf784` (`v0.3.0-pre3`; downloaded from GitHub Release without local compilation). Results are recorded in [Windows validation history](windows-validation-history.md).
 

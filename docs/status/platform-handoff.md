@@ -1,13 +1,36 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-02, Sidecar `AuthRequired` surface + `BatchesPage` layout polish & `v0.3.0-pre4` on `dev`, `READY_FOR_WINDOWS`)
+## Resume summary — authoritative cursor (2026-12-03, `v0.3.0-pre4` verification on `dev` @ `cdc9b21`, `READY_FOR_CROSS_PLATFORM`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; fixed silent `AuthRequired`/Edge Cookie-lock swallowing in `sidecar/src/xarchive_downloader/gallery_commands.py`, `errors.py`, `extraction.py` + `cookies_file` foundation & `docs/architecture/runtime-cookie-handoff.md`; fixed 4 `BatchesPage` overflow/disabled-border/grid/caption issues in `desktop/src/pages/batches-page.jsx` & `desktop/src/style.css`; cut `v0.3.0-pre4`; `WINDOWS_BLOCKING`: none).
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `WINDOWS_BLOCKING`: account discovery `--dump-json` bug in `sidecar/src/xarchive_downloader/gallery_commands.py` (`CROSS_PLATFORM_CHANGE_REQUIRED`)).
+- Branch: **`dev`**.
+- Input revision: **`cdc9b21`** (`v0.3.0-pre4`; downloaded directly from GitHub Release without local compilation).
+- Verified `v0.3.0-pre4` GitHub Release assets (`dist-portable/v0.3.0-pre4/`):
+  - `XArchive-v0.3.0-pre4-windows-x64-full.7z`: SHA-256 `2275E8C4F985DA38921478F680CDCCFA57F0DED316A087DF278B2AD511293450`
+  - `XArchive-v0.3.0-pre4-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: SHA-256 `1B35C29DE58F33AD5E86182B0777305AFDB2754D94582D693AF5484CF96F24AB`
+  - `XArchive-v0.3.0-pre4-windows-x64.7z`: SHA-256 `5A1806741EB6F0895273B3E975059DDDB5A2A440FBFF101F1C39DB33451793F8`
+  - `XArchive-v0.3.0-pre4-extension.7z`: SHA-256 `90573CA225869C66E26D9DCB2CE63C2047677A6F4AA146B59CFC91797D979770`
+  - `XArchive-v0.3.0-pre4-windows-x64-repository-dependencies.7z`: SHA-256 `293E9BF63CB27E0032689C45E9BC9017241E1CFF4935B0C1ADE93A0C870979CA`
+  - Extracted `full/native-host/xarchive-native-host.exe`: SHA-256 `B8103CFC798D29B0BF6DB38D6B51A33B602172EEA25B3EB1B83E935D2E215CCC`
+  - Extracted `full/sidecar/xarchive-downloader/xarchive-downloader.exe`: SHA-256 `764F30B6C320E70E049D38E0AEB338F17296EA9F5FB5E63A95AAB096DCE1C90B`
+- Windows `v0.3.0-pre4` verification results (`msedgedriver` `158.0.4370.45` + WebView2 `200% DPI`, Light & Dark):
+  1. **「账号归档」UI & Layout 4 项修复 (`batches-pre4-form-light-200dpi.png`, `batches-pre4-failed-light-200dpi.png`, `batches-pre4-failed-dark-200dpi.png`)**: **PASS** —
+     - Zero horizontal overflow (`mainScrollWidth = 850`, `mainClientWidth = 850`, `hasHorizontalOverflow = false`); right card borders & status badges fully visible;
+     - `3×2` form grid places `用户名`, `X 主页地址`, `Cookie`, `开始日期`, `结束日期`, `数量上限` uniformly, leaving `.batch-form-options` with toggles + primary CTA only;
+     - Disabled `[继续]` / `[取消]` / `[重试失败]` buttons have crisp `1px` `--border-strong` outlines (`rgb(207, 207, 207)` in light mode, `opacity: 1`).
+  2. **Sidecar `AUTH_REQUIRED` / Account Discovery (`batch-1796264078691`, `@798145343h`, `browser: "edge"`)**: **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)** —
+     - Live account batch with `Cookie: Microsoft Edge` still ended as `state = COMPLETED`, `discovery_state = COMPLETED`, `last_error_code = null` (`0 条候选`) even though `--quiet` was removed in `cdc9b21`.
+     - Direct reproduction with `v0.3.0-pre4` `gallery-dl.exe` pinpointed the root cause: `build_extraction_command` (`sidecar/src/xarchive_downloader/gallery_commands.py`) passes **`--dump-json`** for account discovery too. In `gallery-dl`, `--dump-json` runs **`DataJob`** instead of **`DownloadJob`**, which emits only `[6,"https://x.com/798145343h/timeline",{"category":"twitter","subcategory":"user"}]` and **exits `0` with empty `stderr` without ever entering `TwitterTimelineExtractor`, reading `--cookies-from-browser edge`, or fetching any tweets** (even valid `cookies.txt` would return `0` tweets under `--dump-json`!).
+     - Running `gallery-dl.exe` **without `--dump-json`** (`--no-download --write-info-json -o output.jsonl=true`) enters `DownloadJob` -> `TwitterTimelineExtractor`, reads cookies, and emits `[twitter][warning] cookies: [Errno 13] Permission denied` + `[twitter][info] Requesting guest token` + `[twitter][info] No results for ...` to `stderr`, which `classify_discovery_stderr` in `errors.py` can catch.
+- Remaining Manual Validation Queue (`BLOCKED` / `NOT_RUN`, recorded in `docs/validation/windows-queue.md`):
+  - Re-test live `@798145343h` discovery & `AUTH_REQUIRED` surface after Cross-platform Owner fixes `--dump-json` on discovery commands; interactive Edge/Chrome Extension (`ext/`) X profile `批量归档`, `T2.2` mid-discovery cancel/kill, tweet `保存` -> multi-photo/video -> Telegram send & auto-pairing, 「应用设置 → 应用更新」download/open-folder handoff: **BLOCKED**; `100% DPI`: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
+### Previous cursor (retained for context — 2026-12-02, Sidecar `AuthRequired` surface + `BatchesPage` layout polish & `v0.3.0-pre4` on `dev`, `READY_FOR_WINDOWS`)
 - Branch: **`dev`**.
 - Input revision: **`992bf784`** (`v0.3.0-pre3`; downloaded directly from GitHub Release without local compilation).
 - Verified `v0.3.0-pre3` GitHub Release assets (`dist-portable/v0.3.0-pre3/`):
