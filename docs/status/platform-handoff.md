@@ -1,13 +1,33 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-03, account discovery `build_discovery_command` without `--dump-json` & `v0.3.0-pre5` on `dev`, `READY_FOR_WINDOWS`)
+## Resume summary — authoritative cursor (2026-12-03, `v0.3.0-pre5` verification on `dev` @ `0aa4899b`, `READY_FOR_CROSS_PLATFORM`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; split `build_discovery_command` without `--dump-json` for `DiscoveryRunner` in `sidecar/src/xarchive_downloader/gallery_commands.py` & `extraction.py` so `gallery-dl` runs `DownloadJob` -> `TwitterTimelineExtractor` and reads cookies; extended `classify_discovery_stderr` in `errors.py` for `Requesting guest token` + `No results for ...`; cut `v0.3.0-pre5`; `WINDOWS_BLOCKING`: none).
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_CHANGE_REQUIRED`: when `discovery_state` transitions to `FAILED`, outer `batch.state` remains `ACTIVE` — leaving `● 进行中`, `失败 = 0`, and `[重试失败]` disabled — plus duplicate `AUTH_REQUIRED: AUTH_REQUIRED:` prefix; `WINDOWS_BLOCKING`: none).
+- Branch: **`dev`**.
+- Input revision: **`0aa4899b`** (`v0.3.0-pre5`; downloaded directly from GitHub Release without local compilation).
+- Verified `v0.3.0-pre5` GitHub Release assets (`dist-portable/v0.3.0-pre5/`):
+  - `XArchive-v0.3.0-pre5-windows-x64-full.7z`: SHA-256 `DB3306D57E55F237D8E6D87CC72002CBCA99AFD8D111687691F071446565BAF5`
+  - `XArchive-v0.3.0-pre5-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: SHA-256 `6FE8B6F4FF80E478856392FF3EB454F15D5D024FEC3DE774D60F66A985E00E8F`
+  - `XArchive-v0.3.0-pre5-windows-x64.7z`: SHA-256 `17868A17B63BF2CAECA6D38ACADEE3584AF46AB6BED41F202F62BBC13F34B0D6`
+  - `XArchive-v0.3.0-pre5-extension.7z`: SHA-256 `967DEC3E39123FA1B2ECA5DDBDF45A28B52C1D285064C380B2C241AA4E281861`
+  - `XArchive-v0.3.0-pre5-windows-x64-repository-dependencies.7z`: SHA-256 `9A543249E12099369E912AC36473FD652FD0F1C0265F22627C8F881E6C01D6B0`
+  - Extracted `full/native-host/xarchive-native-host.exe`: SHA-256 `BC04FB18B5313FCDDE96FD9898E50FF35C5D4AF0A9E42D15E6FC79FF9341249C`
+  - Extracted `full/sidecar/xarchive-downloader/xarchive-downloader.exe`: SHA-256 `43D8CE5A9DAD4E127ED5FE727D721959095D98B2711E275819EBC64A36D519B`
+- Windows `v0.3.0-pre5` verification results (`msedgedriver` `158.0.4370.45` + WebView2 `200% DPI`, Light & Dark):
+  1. **Edge running-lock account discovery (`batch-1796266764117`, `@798145343h`, `browser: "edge"`)**: **PASS (Sidecar `DownloadJob` + `AUTH_REQUIRED` surface) / PARTIAL (`batch.state` stays `ACTIVE`)** (`batches-pre5-failed-light-200dpi.png`, `batches-pre5-failed-dark-200dpi.png`) —
+     - `DiscoveryRunner` now enters `DownloadJob`, hits Edge's locked `Cookies` file (`Permission denied`), and surfaces `discovery_state = FAILED`, `last_error_code = AUTH_REQUIRED` with actionable `Close the browser or provide an exported cookies.txt` guidance instead of silent `COMPLETED (0 条候选)`.
+     - `.batch-error` wraps cleanly inside the card (`errFitsInCard = true`, `hasHorizontalOverflow = false`, `850/850`), `发现失败（未发现可用候选）` caption renders accurately, and Light & Dark modes both render cleanly.
+     - **New finding (`CROSS_PLATFORM_CHANGE_REQUIRED`)**: when `discovery_state` transitions to `FAILED`, the batch's outer `state` remains `ACTIVE` (`● 进行中` badge, `进行中 = 1`, `失败 = 0`, `[重试失败]` disabled), and `last_error_message` repeats `AUTH_REQUIRED: AUTH_REQUIRED: ...`.
+- Remaining Manual Validation Queue (`BLOCKED` / `NOT_RUN`, recorded in `docs/validation/windows-queue.md`):
+  - Populated `@798145343h` discovery with readable cookies / Edge closed, interactive Edge/Chrome `v0.3.0-pre5` Extension (`ext/`) X profile `批量归档`, `T2.2` mid-discovery cancel/kill, tweet `保存` -> multi-photo/video -> Telegram send & auto-pairing, 「应用设置 → 应用更新」download/open-folder handoff: **BLOCKED** (requires interactive user browser with X login / readable cookies & Telegram credentials).
+  - `100% DPI` visual check: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
+### Previous cursor (retained for context — 2026-12-03, account discovery `build_discovery_command` without `--dump-json` & `v0.3.0-pre5` on `dev`, `READY_FOR_WINDOWS`)
 - Branch: **`dev`**.
 - Input revision: **`cdc9b21`** (`v0.3.0-pre4`; downloaded directly from GitHub Release without local compilation).
 - Verified `v0.3.0-pre4` GitHub Release assets (`dist-portable/v0.3.0-pre4/`):

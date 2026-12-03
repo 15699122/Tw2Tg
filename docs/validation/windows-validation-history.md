@@ -1,5 +1,22 @@
 # Windows Validation History
 
+## Windows `v0.3.0-pre5` Verification at `0aa4899b` (`READY_FOR_CROSS_PLATFORM`) — 2026-12-03
+
+Verified pre-built GitHub Pre-release `v0.3.0-pre5` assets (`dev` @ `0aa4899b`, Run `47021311605`) downloaded directly to `dist-portable/v0.3.0-pre5/` with zero local compilation:
+
+- **Asset SHA-256 inventory**:
+  - `XArchive-v0.3.0-pre5-windows-x64-full.7z`: `DB3306D57E55F237D8E6D87CC72002CBCA99AFD8D111687691F071446565BAF5`
+  - `XArchive-v0.3.0-pre5-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: `6FE8B6F4FF80E478856392FF3EB454F15D5D024FEC3DE774D60F66A985E00E8F`
+  - `XArchive-v0.3.0-pre5-windows-x64.7z`: `17868A17B63BF2CAECA6D38ACADEE3584AF46AB6BED41F202F62BBC13F34B0D6`
+  - `XArchive-v0.3.0-pre5-extension.7z`: `967DEC3E39123FA1B2ECA5DDBDF45A28B52C1D285064C380B2C241AA4E281861`
+  - `XArchive-v0.3.0-pre5-windows-x64-repository-dependencies.7z`: `9A543249E12099369E912AC36473FD652FD0F1C0265F22627C8F881E6C01D6B0`
+  - Extracted `full/native-host/xarchive-native-host.exe`: `BC04FB18B5313FCDDE96FD9898E50FF35C5D4AF0A9E42D15E6FC79FF9341249C`
+  - Extracted `full/sidecar/xarchive-downloader/xarchive-downloader.exe`: `43D8CE5A9DAD4E127ED5FE727D721959095D98B2711E275819EBC64A36D519B`
+- **Live WebView2 verification (`msedgedriver` `158.0.4370.45`, `200% DPI`, Light & Dark)**:
+  - **Edge running-lock account discovery (`batch-1796266764117`, `@798145343h`, `browser: "edge"`)**: **PASS (Sidecar `DownloadJob` + `AUTH_REQUIRED` surface + UI wrapping) / PARTIAL (`batch.state` remains `ACTIVE`)** (`batches-pre5-failed-light-200dpi.png`, `batches-pre5-failed-dark-200dpi.png`) — `discovery_state = FAILED`, `last_error_code = AUTH_REQUIRED`, `errFitsInCard = true`, `hasHorizontalOverflow = false` (`850/850`), `发现失败（未发现可用候选）` caption verified. Follow-up (`CROSS_PLATFORM_CHANGE_REQUIRED`): outer `batch.state` stays `ACTIVE` when `discovery_state = FAILED` (`● 进行中`, `失败 = 0`, `[重试失败]` disabled), and `AUTH_REQUIRED: AUTH_REQUIRED:` prefix is duplicated.
+- **Blocked / Not-run items**:
+  - Populated `@798145343h` discovery with readable cookies, interactive Edge/X/Telegram E2E, `T2.2`, updater download/open-folder (`BLOCKED`), `100% DPI` (`NOT_RUN`), Authenticode signing (`NOT_RUN / BLOCKED`, `Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
 ## Windows `v0.3.0-pre4` Verification at `cdc9b21` (`READY_FOR_CROSS_PLATFORM`) — 2026-12-03
 
 Verified pre-built GitHub Pre-release `v0.3.0-pre4` assets (`dev` @ `cdc9b21`) downloaded directly to `dist-portable/v0.3.0-pre4/` with zero local compilation:
