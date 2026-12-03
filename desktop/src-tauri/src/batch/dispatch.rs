@@ -392,6 +392,7 @@ pub(crate) fn spawn_account_batch(
                         Some(&truncate_message(&error.to_string())),
                     );
                     let _ = database.set_account_batch_discovery_state(&batch_id, "FAILED");
+                    let _ = database.set_account_batch_state(&batch_id, "FAILED");
                     return;
                 }
             };

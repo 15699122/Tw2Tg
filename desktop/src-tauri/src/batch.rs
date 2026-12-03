@@ -812,12 +812,10 @@ for line in sys.stdin:
             .account_batch("batch-1")
             .expect("get")
             .expect("row");
+        assert_eq!(batch.state, "FAILED");
         assert_eq!(batch.discovery_state, "FAILED");
         assert_eq!(batch.last_error_code.as_deref(), Some("HTTP_401"));
-        assert_eq!(
-            batch.last_error_message.as_deref(),
-            Some("HTTP_401: login required")
-        );
+        assert_eq!(batch.last_error_message.as_deref(), Some("login required"));
         assert_eq!(batch.counts.total, 0);
         supervisor
             .shutdown()

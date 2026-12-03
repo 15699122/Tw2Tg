@@ -698,18 +698,18 @@
     },
     "desktop/src-tauri/src/batch.rs": {
       "category": "rust-desktop",
-      "lines": 1060,
-      "sha256": "8e087e822091489078186ce7e7092200a426c619b53b43a12d8b602dadbb99b9"
+      "lines": 1058,
+      "sha256": "57008b601817cff114685d6ee28802a30b77a253bc4eb5406d5150670e59cde6"
     },
     "desktop/src-tauri/src/batch/discovery.rs": {
       "category": "rust-desktop",
-      "lines": 257,
-      "sha256": "c8f91f903dcdee2c09b9bbc5efc6ee606d5853f1d3800895ab265dc4d08f590e"
+      "lines": 264,
+      "sha256": "8bd5ccfdb11787cc95b8bec59c81e44a79ef1af997c95d1e8b129e7f5d4cb6b7"
     },
     "desktop/src-tauri/src/batch/dispatch.rs": {
       "category": "rust-desktop",
-      "lines": 445,
-      "sha256": "bfb207f81555b8cd011ad188f9719ad1cac4a2495d5059a9b93dede1ed7e6c2f"
+      "lines": 446,
+      "sha256": "b331938bb33cd3c4f63fcfbd0094d8942e8180988587d0b79da8d90c388559d1"
     },
     "desktop/src-tauri/src/batch/selection.rs": {
       "category": "rust-desktop",
@@ -1283,8 +1283,8 @@
     },
     "desktop/src/pages/batches-page.jsx": {
       "category": "frontend-source",
-      "lines": 492,
-      "sha256": "a4886cbe4af9893b4c7fa6aa1e4eece5c889a6b40209ba9fa403c8e21b4f5cda"
+      "lines": 501,
+      "sha256": "16956d39f35a7f892f54c9325179f5f387e927e0cbf26fe9c36878ea75bb8dbe"
     },
     "desktop/src/pages/dashboard-page.jsx": {
       "category": "frontend-source",

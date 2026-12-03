@@ -1039,6 +1039,8 @@ test("account batch page defaults Cookie by platform and uses positive import no
 test("batches page styles error alerts, crisp disabled outline buttons, neutral selection, and counts FAILED batches", () => {
   const batchesSource = readFileSync(new URL("../src/pages/batches-page.jsx", import.meta.url), "utf8");
   assert.match(batchesSource, /export function countFailedBatches\(batches\)/);
+  assert.match(batchesSource, /export function formatBatchError\(code, message\)/);
+  assert.match(batchesSource, /formatBatchError\(batch\.last_error_code, batch\.last_error_message\)/);
   assert.match(batchesSource, /batch\.state === "FAILED" \|\| \(batch\.counts\?\.failed \?\? 0\) > 0/);
   assert.match(batchesSource, /detail="批次失败或含失败候选"/);
   assert.match(batchesSource, /batch\.discovery_state === "FAILED"/);

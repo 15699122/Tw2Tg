@@ -1,13 +1,13 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-03, `v0.3.0-pre5` verification on `dev` @ `0aa4899b`, `READY_FOR_CROSS_PLATFORM`)
+## Resume summary — authoritative cursor (2026-12-03, discovery `batch.state = FAILED` sync & error-prefix dedup + `v0.3.0-pre6` on `dev`, `READY_FOR_WINDOWS`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_CHANGE_REQUIRED`: when `discovery_state` transitions to `FAILED`, outer `batch.state` remains `ACTIVE` — leaving `● 进行中`, `失败 = 0`, and `[重试失败]` disabled — plus duplicate `AUTH_REQUIRED: AUTH_REQUIRED:` prefix; `WINDOWS_BLOCKING`: none).
+- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; synced outer `batch.state` to `FAILED` on discovery/sidecar-start failures in `desktop/src-tauri/src/batch/discovery.rs` & `dispatch.rs`; deduplicated `AUTH_REQUIRED:` prefix in `discovery.rs` and `desktop/src/pages/batches-page.jsx` (`formatBatchError`); cut `v0.3.0-pre6`; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
 - Input revision: **`0aa4899b`** (`v0.3.0-pre5`; downloaded directly from GitHub Release without local compilation).
 - Verified `v0.3.0-pre5` GitHub Release assets (`dist-portable/v0.3.0-pre5/`):

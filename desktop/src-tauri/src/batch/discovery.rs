@@ -195,7 +195,11 @@ pub(crate) fn run_account_discovery(
                     return Err(error);
                 }
                 let code = discovery_error_code(&error);
-                let message = truncate_message(&error);
+                let stripped = error
+                    .strip_prefix(&format!("{code}:"))
+                    .map(str::trim_start)
+                    .unwrap_or(&error);
+                let message = truncate_message(stripped);
                 database
                     .set_account_batch_error(&request.batch_id, Some(&code), Some(&message))
                     .map_err(|storage| {
@@ -206,6 +210,9 @@ pub(crate) fn run_account_discovery(
                     .map_err(|storage| {
                         storage_error("failed to record discovery failure", storage)
                     })?;
+                database
+                    .set_account_batch_state(&request.batch_id, "FAILED")
+                    .map_err(|storage| storage_error("failed to record batch failure", storage))?;
                 return Err(error);
             }
         };

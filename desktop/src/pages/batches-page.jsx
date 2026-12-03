@@ -80,6 +80,16 @@ export function countFailedBatches(batches) {
   ).length;
 }
 
+export function formatBatchError(code, message) {
+  const text = String(message ?? "").trim();
+  if (!code) return text;
+  const prefix = `${code}:`;
+  if (text.startsWith(prefix)) {
+    return `${code}: ${text.slice(prefix.length).trimStart()}`;
+  }
+  return text ? `${code}: ${text}` : code;
+}
+
 export default function BatchesPage({
   batches,
   loading,
@@ -372,10 +382,9 @@ export default function BatchesPage({
                   {batch.last_error_message && (
                     <p
                       className="batch-error"
-                      title={`${batch.last_error_code ? `${batch.last_error_code}: ` : ""}${batch.last_error_message}`}
+                      title={formatBatchError(batch.last_error_code, batch.last_error_message)}
                     >
-                      {batch.last_error_code ? `${batch.last_error_code}: ` : ""}
-                      {batch.last_error_message}
+                      {formatBatchError(batch.last_error_code, batch.last_error_message)}
                     </p>
                   )}
                   <div className="button-row">
@@ -441,7 +450,7 @@ export default function BatchesPage({
                 <div>状态：{batchStateLabel(selectedBatch.state)} · {discoveryStateLabel(selectedBatch.discovery_state)}</div>
                 <div>创建时间：{selectedBatch.created_at} · 最近更新：{selectedBatch.updated_at}</div>
                 {selectedBatch.last_error_message && (
-                  <div className="batch-error">最近错误：{selectedBatch.last_error_code} — {selectedBatch.last_error_message}</div>
+                  <div className="batch-error">最近错误：{formatBatchError(selectedBatch.last_error_code, selectedBatch.last_error_message)}</div>
                 )}
               </div>
             )}
