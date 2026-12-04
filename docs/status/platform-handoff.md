@@ -1,13 +1,38 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-04, runtime cookie handoff Option B/A + BatchesPage UI polish & `v0.3.0-pre7` on `dev`, `READY_FOR_WINDOWS`)
+## Resume summary — authoritative cursor (2026-12-04, `v0.3.0-pre7` verification on `dev` @ `84189906`, `READY_FOR_CROSS_PLATFORM`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `v0.3.0-pre7` on `dev` implements Option B Extension live session cookie handoff + Option A Settings `cookies.txt` fallback + 3 `BatchesPage` UI polish items).
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_CHANGE_REQUIRED`: Option A `save_cookies_file_path` in `desktop/src-tauri/src/commands/archive.rs` & `read_saved_cookies_file_path` in `desktop/src-tauri/src/runtime_cookies.rs` pass raw unquoted path strings into `Database::set_setting` (`value_json`), failing with `invalid archive metadata: value_json must be valid JSON and within the size limit`; `WINDOWS_BLOCKING`: Option A `cookies.txt` fallback cannot be saved/cleared).
+- Branch: **`dev`**.
+- Input revision: **`84189906`** (`v0.3.0-pre7`, Run `47268999672`; downloaded directly from GitHub Release without local compilation).
+- Verified `v0.3.0-pre7` GitHub Release assets (`dist-portable/v0.3.0-pre7/`):
+  - `XArchive-v0.3.0-pre7-windows-x64-full.7z`: SHA-256 `B3FC21B23543414327F01D6C7ADC8ECA9EF06B55A2D9BC5271DEFD028929E153`
+  - `XArchive-v0.3.0-pre7-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: SHA-256 `6EED85A6A90BFE49C3C7918BF7D3222060009DC62DF851FF15197E08F1CB1180`
+  - `XArchive-v0.3.0-pre7-windows-x64.7z`: SHA-256 `E0B1B7D823CA524FF3D21F5D9CDC382FB8030BEDC48828100E2B92EA20D7D719`
+  - `XArchive-v0.3.0-pre7-extension.7z`: SHA-256 `72F6285AE925F3D1FABC33A4BF4EDDC43C50DFF4E58DEC3813B88177FC8F4853`
+  - `XArchive-v0.3.0-pre7-windows-x64-repository-dependencies.7z`: SHA-256 `4C3BBC651B8E44571CA8AB64BCF012D2D38FEE92EEFE8FB6F3BE6B6F5202823F`
+  - Extracted `full/native-host/xarchive-native-host.exe`: SHA-256 `719D427525927C7A4B9B40A6AF74FDB590624F73893F29474304888E140241B1`
+  - Extracted `full/sidecar/xarchive-downloader/xarchive-downloader.exe`: SHA-256 `9551BF3AB0E5DFF5F65BE76AB6299BE6626094FFDA8D899B070AF62B51CBC2B2`
+- Windows `v0.3.0-pre7` verification results (`msedgedriver` `158.0.4370.45` + WebView2 `200% DPI`, Light & Dark):
+  1. **`BatchesPage` 3 UI polish items (`batches-pre7-ui-light-200dpi.png`, `batches-pre7-ui-dark-200dpi.png`)**: **PASS** —
+     - `.batch-queue-panel` has `marginTop: 16px` and `visualGapPx: 16` below `.batch-list`;
+     - Disabled `[继续]` inside white cards keeps crisp `1px` `--border-strong` (`rgb(207, 207, 207)`) on `--surface-subtle` (`rgb(250, 250, 250)`);
+     - `.batch-progress-caption-failed` renders neutral muted `未发现可用候选` (`rgb(82, 82, 82)`), reserving `--danger` for the `失败` badge and `.batch-error` container.
+  2. **Option A (`应用设置 → Sidecar 配置 → cookies.txt 文件路径（可选兜底）`, `settings-pre7-cookies-light-200dpi.png`)**: **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)** —
+     - UI section renders cleanly, but calling `save_cookies_file_path` (both saving a valid file path and clearing with `""`) fails with `保存 cookies.txt 路径失败：invalid archive metadata: value_json must be valid JSON and within the size limit`.
+     - Root cause: `save_cookies_file_path` (`desktop/src-tauri/src/commands/archive.rs:257`) passes raw `&stored` directly to `database.set_setting(..., &stored, &now)` instead of `serde_json::to_string(&stored)` (or deleting the setting on empty), and `read_saved_cookies_file_path` (`desktop/src-tauri/src/runtime_cookies.rs:116`) does not deserialize JSON.
+  3. **Option B (`Extension` `cookies` permission & temp cleanup)**: **PASS (manifest & cleanup) / BLOCKED (live interactive Edge X session)** —
+     - `ext/manifest.json` includes `"cookies"` permission; zero leftover `%TEMP%\xarchive-cookies-*.txt` files (`TEMP_LEFTOVERS = []`); no plaintext `cookies_txt` in SQLite or logs.
+     - Live interactive Edge + X login `批量归档` -> `@798145343h` discovery requires interactive user browser (`BLOCKED`).
+- Remaining Manual Validation Queue (`BLOCKED` / `NOT_RUN`, recorded in `docs/validation/windows-queue.md`):
+  - Re-verify Option A `save_cookies_file_path` / `get_cookies_file_path` after JSON fix; live interactive Edge `v0.3.0-pre7` Extension (`ext/`) X profile `批量归档` (`@798145343h` populated discovery while Edge is open), `T2.2` mid-discovery cancel/kill, tweet `保存` -> multi-photo/video -> Telegram send & auto-pairing, 「应用设置 → 应用更新」download/open-folder handoff: **BLOCKED**; `100% DPI`: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
+### Previous cursor (retained for context — 2026-12-04, runtime cookie handoff Option B/A + BatchesPage UI polish & `v0.3.0-pre7` on `dev`, `READY_FOR_WINDOWS`)
 - Branch: **`dev`**.
 - Target tag: **`v0.3.0-pre7`**.
 - Linux Cross-platform Owner verification (all PASS):

@@ -1,5 +1,24 @@
 # Windows Validation History
 
+## Windows `v0.3.0-pre7` Verification at `84189906` (`READY_FOR_CROSS_PLATFORM`) — 2026-12-04
+
+Verified pre-built GitHub Pre-release `v0.3.0-pre7` assets (`dev` @ `84189906`, Run `47268999672`) downloaded directly to `dist-portable/v0.3.0-pre7/` with zero local compilation:
+
+- **Asset SHA-256 inventory**:
+  - `XArchive-v0.3.0-pre7-windows-x64-full.7z`: `B3FC21B23543414327F01D6C7ADC8ECA9EF06B55A2D9BC5271DEFD028929E153`
+  - `XArchive-v0.3.0-pre7-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: `6EED85A6A90BFE49C3C7918BF7D3222060009DC62DF851FF15197E08F1CB1180`
+  - `XArchive-v0.3.0-pre7-windows-x64.7z`: `E0B1B7D823CA524FF3D21F5D9CDC382FB8030BEDC48828100E2B92EA20D7D719`
+  - `XArchive-v0.3.0-pre7-extension.7z`: `72F6285AE925F3D1FABC33A4BF4EDDC43C50DFF4E58DEC3813B88177FC8F4853`
+  - `XArchive-v0.3.0-pre7-windows-x64-repository-dependencies.7z`: `4C3BBC651B8E44571CA8AB64BCF012D2D38FEE92EEFE8FB6F3BE6B6F5202823F`
+  - Extracted `full/native-host/xarchive-native-host.exe`: `719D427525927C7A4B9B40A6AF74FDB590624F73893F29474304888E140241B1`
+  - Extracted `full/sidecar/xarchive-downloader/xarchive-downloader.exe`: `9551BF3AB0E5DFF5F65BE76AB6299BE6626094FFDA8D899B070AF62B51CBC2B2`
+- **Live WebView2 verification (`msedgedriver` `158.0.4370.45`, `200% DPI`, Light & Dark)**:
+  - **`BatchesPage` 3 UI polish items (`batches-pre7-ui-light-200dpi.png`, `batches-pre7-ui-dark-200dpi.png`)**: **PASS** — `.batch-queue-panel` `marginTop = 16px` (`visualGapPx = 16`), disabled `[继续]` crisp `1px` `--border-strong` (`rgb(207, 207, 207)`) on `--surface-subtle` (`rgb(250, 250, 250)`), neutral muted `未发现可用候选` (`rgb(82, 82, 82)`).
+  - **Option A (`save_cookies_file_path` / `get_cookies_file_path`, `settings-pre7-cookies-light-200dpi.png`)**: **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)** — `save_cookies_file_path` passes raw `&stored` to `Database::set_setting` (`value_json`), failing with `invalid archive metadata: value_json must be valid JSON and within the size limit`.
+  - **Option B (`ext/manifest.json` `"cookies"`, `TEMP_LEFTOVERS = []`)**: **PASS (manifest & cleanup) / BLOCKED (live interactive Edge X session)**.
+- **Blocked / Not-run items**:
+  - Re-verify Option A after JSON fix, live interactive Edge `批量归档` (`@798145343h`), `T2.2`, tweet `保存` -> Telegram, updater handoff (`BLOCKED`), `100% DPI` (`NOT_RUN`), Authenticode signing (`NOT_RUN / BLOCKED`, `Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
 ## Windows `v0.3.0-pre6` Verification at `80d5441b` (`READY_FOR_CROSS_PLATFORM`) — 2026-12-03 / 2026-12-04
 
 Verified pre-built GitHub Pre-release `v0.3.0-pre6` assets (`dev` @ `80d5441b`) downloaded directly to `dist-portable/v0.3.0-pre6/` with zero local compilation:
