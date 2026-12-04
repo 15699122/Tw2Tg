@@ -1,13 +1,13 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-03, `v0.3.0-pre6` verification on `dev` @ `80d5441b`, `WINDOWS_BATCH_CLOSED`)
+## Resume summary — authoritative cursor (2026-12-04, `v0.3.0-pre6` user feedback & runtime cookie blocker on `dev` @ `b3a6dc2`, `READY_FOR_CROSS_PLATFORM`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Windows Platform Owner (**`WINDOWS_BATCH_CLOSED`**; no `WINDOWS_BLOCKING` defect).
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_CHANGE_REQUIRED`: implement Option B/Option A runtime cookie handoff from `docs/architecture/runtime-cookie-handoff.md` so Edge Extension Account Batch Archiving works while Edge is running, plus 3 `BatchesPage` UI polish items in `desktop/src/pages/batches-page.jsx` & `desktop/src/style.css`; `WINDOWS_BLOCKING`: Extension Account Batch Archiving on Windows while Edge holds cookie lock).
 - Branch: **`dev`**.
 - Input revision: **`80d5441b`** (`v0.3.0-pre6`; downloaded directly from GitHub Release without local compilation).
 - Verified `v0.3.0-pre6` GitHub Release assets (`dist-portable/v0.3.0-pre6/`):
@@ -23,6 +23,9 @@
      - Outer `batch.state` and `discovery_state` both converged to `FAILED` with `last_error_code = AUTH_REQUIRED`;
      - Card badge shows `失败`, top「失败」metric card increments to `1` (`进行中 = 0`, `已完成 = 0`), `[重试失败]` button is enabled (`retryDisabled = false`), and disabled `[继续]` keeps a crisp `1px` `--border-strong` outline;
      - `.batch-error` and expanded `批次日志` render a single `AUTH_REQUIRED: Failed to read edge cookies...` prefix without duplication, wrapping cleanly inside the card (`errFitsInCard = true`, `hasHorizontalOverflow = false`, `850/850`) in both Light & Dark modes.
+  2. **Manual user `v0.3.0-pre6` review & blocker (`CROSS_PLATFORM_CHANGE_REQUIRED`, 2026-12-04)**:
+     - **Extension Account Batch Archiving blocked while Edge is open**: `docs/architecture/runtime-cookie-handoff.md` Option B (`Extension` `chrome.cookies.getAll` -> local transport/Native Host -> ephemeral `cookies.txt` -> Sidecar `cookies_file`) and Option A (`cookies.txt` fallback) are not wired yet, so Edge Extension batches still fail with `AUTH_REQUIRED` on Windows.
+     - **3 remaining `BatchesPage` UI details (`desktop/src/pages/batches-page.jsx`, `desktop/src/style.css`)**: (a) `.batch-queue-panel` lacks `margin-top: 16px`, leaving 0px gap below `.batch-list`; (b) `.ui-button:disabled` (`--surface-muted` `#f4f4f4` + `#cfcfcf`) still reads softer than adjacent white-surface buttons; (c) `.batch-progress-caption-failed` red `发现失败（未发现可用候选）` duplicates the `失败` badge, `发现失败` subtitle, and `.batch-error` container (prefer neutral muted `未发现可用候选`).
 - Remaining Manual Validation Queue (`BLOCKED` / `NOT_RUN`, recorded in `docs/validation/windows-queue.md`):
   - Populated `@798145343h` discovery with readable cookies / Edge closed, interactive Edge/Chrome `v0.3.0-pre6` Extension (`ext/`) X profile `批量归档`, `T2.2` mid-discovery cancel/kill, tweet `保存` -> multi-photo/video -> Telegram send & auto-pairing, 「应用设置 → 应用更新」download/open-folder handoff: **BLOCKED** (requires interactive user browser with X login / readable cookies & Telegram credentials).
   - `100% DPI` visual check: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).

@@ -1,6 +1,6 @@
-## Current Windows queue — 2026-12-03 (`80d5441b`, `v0.3.0-pre6`)
+## Current Windows queue — 2026-12-04 (`b3a6dc2`, `v0.3.0-pre6`)
 
-Owner: Windows Platform Owner (`WINDOWS_BATCH_CLOSED`). Branch: `dev`. Input revision: `80d5441b` (`v0.3.0-pre6`; downloaded from GitHub Release without local compilation). Results are recorded in [Windows validation history](windows-validation-history.md).
+Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFORM`). Branch: `dev`. Input revision: `80d5441b` (`v0.3.0-pre6`; downloaded from GitHub Release without local compilation). Results are recorded in [Windows validation history](windows-validation-history.md).
 
 ### Verified `v0.3.0-pre6` GitHub Release assets (`dist-portable/v0.3.0-pre6/`)
 - `XArchive-v0.3.0-pre6-windows-x64-full.7z`: `5A1DC6BCCFDE338D6544BA5AC5570E6EE5310B2BC5BED2423D256DB4BB05CF5C`
@@ -13,6 +13,9 @@ Owner: Windows Platform Owner (`WINDOWS_BATCH_CLOSED`). Branch: `dev`. Input rev
 
 ### Windows results at `v0.3.0-pre6` (`80d5441b`)
 - **Edge running-lock failure convergence & error prefix dedup (`batch-1796273720612`, `@798145343h`, `browser: "edge"`, `200% DPI`, Light & Dark)**: **PASS** (`batches-pre6-failed-light-200dpi.png`, `batches-pre6-failed-dark-200dpi.png`) — `state = FAILED`, `discovery_state = FAILED`, `last_error_code = AUTH_REQUIRED`, badge `失败`,「失败」metric card = `1` (`进行中 = 0`), `[重试失败]` enabled (`retryDisabled = false`), single `AUTH_REQUIRED: ...` prefix, `errFitsInCard = true`, `hasHorizontalOverflow = false` (`850/850`).
+- **Manual user `v0.3.0-pre6` review (`CROSS_PLATFORM_CHANGE_REQUIRED`, 2026-12-04)**:
+  - **Extension Account Batch Archiving blocked**: requires implementing `docs/architecture/runtime-cookie-handoff.md` Option B (Extension live cookie handoff) / Option A (`cookies.txt` config) so discovery succeeds while Edge is open.
+  - **3 `BatchesPage` UI details**: add `margin-top: 16px` to `.batch-queue-panel`, improve `.ui-button:disabled` border/surface contrast on `[继续]`, and switch `.batch-progress-caption-failed` (`发现失败（未发现可用候选）`) to neutral muted `未发现可用候选`.
 - **Manual Windows Validation Queue**: populated `@798145343h` discovery with readable cookies / Edge closed, interactive Edge/X/Telegram E2E, `T2.2`, updater download/open-folder (`BLOCKED`); `100% DPI`: `NOT_RUN`; Authenticode: `NOT_RUN / BLOCKED` (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
 
 ## Prior Windows batch — 2026-12-03 (`0aa4899b`, `v0.3.0-pre5`)

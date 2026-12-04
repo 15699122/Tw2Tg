@@ -1,6 +1,6 @@
 # Windows Validation History
 
-## Windows `v0.3.0-pre6` Verification at `80d5441b` (`WINDOWS_BATCH_CLOSED`) — 2026-12-03
+## Windows `v0.3.0-pre6` Verification at `80d5441b` (`READY_FOR_CROSS_PLATFORM`) — 2026-12-03 / 2026-12-04
 
 Verified pre-built GitHub Pre-release `v0.3.0-pre6` assets (`dev` @ `80d5441b`) downloaded directly to `dist-portable/v0.3.0-pre6/` with zero local compilation:
 
@@ -14,6 +14,8 @@ Verified pre-built GitHub Pre-release `v0.3.0-pre6` assets (`dev` @ `80d5441b`) 
   - Extracted `full/sidecar/xarchive-downloader/xarchive-downloader.exe`: `4DBC665FF06B861D382077823EAD0729859E9A6A65FBF355A0C53A26494753B0`
 - **Live WebView2 verification (`msedgedriver` `158.0.4370.45`, `200% DPI`, Light & Dark)**:
   - **Edge running-lock failure convergence & error prefix dedup (`batch-1796273720612`, `@798145343h`, `browser: "edge"`)**: **PASS** (`batches-pre6-failed-light-200dpi.png`, `batches-pre6-failed-dark-200dpi.png`) — `state = FAILED`, `discovery_state = FAILED`, `last_error_code = AUTH_REQUIRED`, badge `失败`,「失败」metric card = `1` (`进行中 = 0`), `[重试失败]` enabled (`retryDisabled = false`), single `AUTH_REQUIRED: ...` prefix, `errFitsInCard = true`, `hasHorizontalOverflow = false` (`850/850`).
+- **Manual user review & blocker (`CROSS_PLATFORM_CHANGE_REQUIRED`, 2026-12-04)**:
+  - Extension Account Batch Archiving remains blocked while Edge is running until `docs/architecture/runtime-cookie-handoff.md` Option B/Option A is wired; logged 3 `BatchesPage` UI polish items (`.batch-queue-panel` `margin-top: 16px`, `.ui-button:disabled` contrast, neutral muted `未发现可用候选` caption).
 - **Blocked / Not-run items**:
   - Populated `@798145343h` discovery with readable cookies / Edge closed, interactive Edge/X/Telegram E2E, `T2.2`, updater download/open-folder (`BLOCKED`), `100% DPI` (`NOT_RUN`), Authenticode signing (`NOT_RUN / BLOCKED`, `Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
 
