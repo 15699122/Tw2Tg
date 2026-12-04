@@ -133,7 +133,8 @@ impl BrowserTransportAdapter {
                 request_id,
                 username,
                 profile_url,
-            } => self.handle_account_batch_request(request_id, username, profile_url),
+                cookies_txt,
+            } => self.handle_account_batch_request(request_id, username, profile_url, cookies_txt),
         }
     }
 
@@ -339,7 +340,9 @@ impl BrowserTransportAdapter {
         request_id: String,
         username: String,
         profile_url: String,
+        cookies_txt: Option<String>,
     ) -> BrowserResponse {
+        crate::runtime_cookies::set_runtime_cookies(cookies_txt);
         let normalized_username = username.trim().trim_start_matches('@').to_owned();
         if let Some(database_path) = &self.database_path {
             let now = crate::runtime::timestamp_marker();

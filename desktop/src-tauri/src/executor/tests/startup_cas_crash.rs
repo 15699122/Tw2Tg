@@ -41,6 +41,7 @@ fn sidecar_internal_v1_hello_ready_and_shutdown_exits() {
             browser: None,
             profile: None,
             staging_dir: None,
+            cookies_file: None,
             user_args: Vec::new(),
         })
         .expect("send active extraction");

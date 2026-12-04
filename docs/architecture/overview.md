@@ -15,7 +15,7 @@ flowchart LR
 
 ## 组件边界
 
-- **Extension**：识别 Tweet、提取当前 DOM metadata、注入按钮、批量查询状态；不读 Cookie、不访问文件、不调用 Telegram。当前已实现 classic content script、Tweet DOM adapter、MutationObserver、按钮去重和 Native Messaging Bridge。
+- **Extension**：识别 Tweet、提取当前 DOM metadata、注入按钮、批量查询状态，并在用户显式发起账号批量归档等动作时读取当前已登录 `x.com`/`twitter.com` 会话 Cookie 透传给 Desktop；不访问本地文件、不调用 Telegram。当前已实现 classic content script、Tweet DOM adapter、MutationObserver、按钮去重、Native Messaging / WebSocket Bridge 与 `chrome.cookies` 会话透传。
 - **Native Host**：Native Messaging 与 Named Pipe 的 framing、校验和转发；不保存业务数据。当前已实现 Chromium 长度前缀 framing、消息校验和结构化错误响应，以及 Windows Named Pipe server、ACL 与浏览器安装接线；真实 Windows 注册与浏览器验收仍待执行。
 - **Desktop/Rust**：Archive Manager、Job Queue、SQLite、Metadata Merger、FileStore、executor、Sidecar/aria2 Supervisor、Telegram、恢复和 GUI；U8 后不再有旧 `DownloadRouter` fallback 或同步 `archive_tweet` 业务入口。
 - **事务与工作流边界（生产 publication 接线已存在；InternalV1 验收仍进行中）**：独立 `xarchive-workflow` crate 定义 attempt identity、协调与 writer 生命周期抽象；Unix `flock` adapter 有真实跨进程锁测试。Desktop `SessionExecutionBoundary` 持有 Job/destination scopes 并在 guard 下执行 durable claim；attempt facts 与 pending publication 为 move-only，生产 InternalV1 publication 经真实 `PublicationPermit` facade 完成。旧的跨 crate 可见性阻塞已解决，不得继续作为当前状态。PREPARED/cancel 仲裁、attempt/path/hash 检查和 COMMITTED terminal-gap 收敛路径存在；journaled InternalV1 runner recovery 与 session-derived adapter drain evidence 已接线，仍需相应生产验收。Recovery Option B 于 2026-11-01 获用户批准，可信 adapter-minted drain-evidence boundary 于 2026-11-02 获用户批准；批准不是实现或验收证据。bounded no-journal `DOWNLOADING` successor retirement/CAS/takeover 已获准在既有范围内实施，shared contract 标为 `CROSS_PLATFORM_CHANGE_REQUIRED`；当前仍属未完成目标。当前 dirty-source validation 及授权限制见 [active platform handoff](../status/platform-handoff.md)。aria2 专属验收由用户明确延期并保持 NOT_RUN。SQLite 数据事实事务与文件移动是分离的可恢复步骤，Telegram 网络发送不属于本地 finalize 事务。目标范围是同主机受支持本地工作区，不承诺跨主机或网络文件系统分布式执行。Windows coordination/no-replace adapter、NTFS 与原生进程/GUI验收由 Windows Owner 负责；缺少该 adapter 不阻止共享 Linux 实现。
@@ -35,5 +35,5 @@ flowchart LR
 1. Rust/主 SQLite 是唯一业务事实来源。
 2. Sidecar/aria2 只产生执行事件，不能自行决定归档最终成功。
 3. 当前下载使用 Job staging；C1 目标改为 attempt 隔离的 staging，由 Rust 校验并经可恢复工作流提交最终目录。不同进程可并发处理不同 Job；同 Job 和最终目的地竞争须由经过同进程与跨进程验证的协调及 no-replace 文件操作保护。现有 helper 与跨进程测试不构成生产保证；该目标尚未实现。
-4. Extension 与 Desktop 只传 metadata、命令和状态，不传媒体二进制或 Cookie（Windows 运行时 Cookie 演进评估见 [runtime-cookie-handoff.md](runtime-cookie-handoff.md)）。
+4. Extension 与 Desktop 只传 metadata、命令、状态及用户显式授权的临时会话 Cookie（用于绕过运行中浏览器 Cookie 文件锁与 App-Bound Encryption，见 [runtime-cookie-handoff.md](runtime-cookie-handoff.md)）；Cookie 不落入 SQLite 或日志，仅写入即用即删的受限临时文件供 Sidecar `--cookies` 使用。不传媒体二进制。
 5. 同一 Tweet ID 的活动归档任务必须幂等。

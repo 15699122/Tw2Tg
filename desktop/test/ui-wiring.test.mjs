@@ -782,7 +782,7 @@ test("disabled and destructive buttons are visually distinct", () => {
   // different frame from the disabled outline sitting next to it.
   const disabled = styleSource.match(/\.ui-button:disabled[^{]*\{[^}]*\}/)?.[0] ?? "";
   assert.match(disabled, /background: var\(--surface-muted\)/);
-  assert.match(disabled, /border-color: var\(--border\)/);
+  assert.match(disabled, /border-color: var\(--border-strong\)/);
   for (const variant of ["default", "secondary", "outline", "ghost", "destructive"]) {
     assert.match(disabled, new RegExp(`\\.ui-button-${variant}:disabled`), variant);
   }
@@ -1044,15 +1044,22 @@ test("batches page styles error alerts, crisp disabled outline buttons, neutral 
   assert.match(batchesSource, /batch\.state === "FAILED" \|\| \(batch\.counts\?\.failed \?\? 0\) > 0/);
   assert.match(batchesSource, /detail="批次失败或含失败候选"/);
   assert.match(batchesSource, /batch\.discovery_state === "FAILED"/);
-  assert.match(batchesSource, /发现失败（未发现可用候选）/);
+  assert.match(batchesSource, /未发现可用候选/);
   assert.match(batchesSource, /<div className="settings-field">\s*<label htmlFor="batch-browser">Cookie<\/label>/);
   assert.match(styleSource, /\.batch-list \{[^}]*minmax\(0, 1fr\)/);
   assert.match(styleSource, /\.batch-row, \.batch-row > \.ui-card-content \{[^}]*min-width: 0; max-width: 100%/);
   assert.match(styleSource, /\.batch-error \{[^}]*var\(--danger-surface\)[^}]*var\(--font-mono\)/);
   assert.match(styleSource, /\.batch-row \.batch-error \{[^}]*white-space: pre-wrap; overflow-wrap: anywhere/);
-  assert.match(styleSource, /\.ui-button-outline:disabled \{ border-color: var\(--border-strong\); \}/);
+  assert.match(styleSource, /\.batch-queue-panel \{ margin-top: 16px; \}/);
+  assert.match(styleSource, /\.batch-progress-caption-failed \{ color: var\(--foreground-muted\); \}/);
+  assert.match(styleSource, /\.ui-button-outline:disabled \{ border-color: var\(--border-strong\); background: var\(--surface-subtle\); \}/);
   assert.match(styleSource, /\.batch-counts strong \{[^}]*font-variant-numeric: tabular-nums/);
   assert.doesNotMatch(styleSource, /\.ui-button-outline:disabled \{[^}]*opacity:/);
   assert.doesNotMatch(styleSource, /\.batch-row-selected \{[^}]*var\(--accent\)/);
   assert.doesNotMatch(styleSource, /\.batch-queue-selected-btn \{[^}]*var\(--accent\)/);
+
+  const settingsSource = readFileSync(new URL("../src/pages/settings-page.jsx", import.meta.url), "utf8");
+  assert.match(settingsSource, /cookies\.txt 文件路径（可选兜底）/);
+  assert.match(mainSource, /invoke\("get_cookies_file_path"\)/);
+  assert.match(mainSource, /invoke\("save_cookies_file_path"/);
 });

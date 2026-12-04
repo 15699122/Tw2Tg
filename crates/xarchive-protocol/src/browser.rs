@@ -21,6 +21,8 @@ pub enum BrowserRequest {
         request_id: String,
         username: String,
         profile_url: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cookies_txt: Option<String>,
     },
 }
 
@@ -156,6 +158,7 @@ impl BrowserRequest {
                 request_id,
                 username,
                 profile_url,
+                cookies_txt,
             } => {
                 let normalized = username.trim().trim_start_matches('@');
                 if !is_valid_x_handle(normalized) {
@@ -166,6 +169,12 @@ impl BrowserRequest {
                 };
                 if !extracted.eq_ignore_ascii_case(normalized) {
                     return Err(ProtocolError::InvalidTweetUrl);
+                }
+                if cookies_txt
+                    .as_ref()
+                    .is_some_and(|raw| raw.len() > 1_048_576)
+                {
+                    return Err(ProtocolError::InvalidRequestId);
                 }
                 (protocol_version, request_id)
             }

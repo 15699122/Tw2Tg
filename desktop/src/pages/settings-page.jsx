@@ -20,6 +20,11 @@ export default function SettingsPage({
   registerNativeHost, unregisterNativeHost,
   isWindows,
   galleryDlPath,
+  cookiesFilePath = "",
+  cookiesFileBusy = false,
+  cookiesFileMessage = "",
+  chooseCookiesFile = () => {},
+  clearCookiesFile = () => {},
   copyPath, copied, loggingLevel, setLoggingLevel, maxLogFiles, setMaxLogFiles,
   settingsBusy, settingsMessage, saveSettings, folderBusy, openFolder,
   themePreference = "system", saveThemePreference = () => {}, themeBusy = false, themeMessage = "",
@@ -104,6 +109,22 @@ export default function SettingsPage({
           <StatusRow icon={sidecarReady ? "check" : "activity"} showIcon={false} label={sidecarReady ? "Sidecar 正在运行" : "Sidecar 未启动"} detail={sidecarReady ? "已完成 hello → ready 握手" : "当前未检测到可用的运行进程"} ready={sidecarReady} />
           <div className="button-row"><Button disabled={busy || sidecarReady} onClick={() => runSidecar("start_sidecar")}><Icon name="play" size={14} />启动 Sidecar</Button><Button variant="outline" disabled={busy || !sidecarReady} onClick={() => runSidecar("stop_sidecar")}><Icon name="stop" size={14} />停止</Button></div>
           {galleryDlPath && <CopyablePath label="gallery-dl 可执行文件" value={galleryDlPath} copied={copied === "sidecar"} onCopy={() => copyPath("sidecar", galleryDlPath)} />}
+          <div className="settings-field">
+            <label htmlFor="cookies-file-path">cookies.txt 文件路径（可选兜底）</label>
+            <p className="settings-help">浏览器扩展发起批量归档时会自动透传当前会话 Cookie；仅在未使用扩展或扩展未登录时，才需要手动指定 Netscape 格式的 <code>cookies.txt</code>。</p>
+            <div className="button-row">
+              <Button id="cookies-file-path" size="sm" variant="outline" disabled={cookiesFileBusy} onClick={chooseCookiesFile}>
+                <Icon name="folder" size={14} />{cookiesFileBusy ? "保存中…" : "选择 cookies.txt"}
+              </Button>
+              {cookiesFilePath && (
+                <Button size="sm" variant="outline" disabled={cookiesFileBusy} onClick={clearCookiesFile}>
+                  清除
+                </Button>
+              )}
+            </div>
+            {cookiesFilePath && <CopyablePath label="当前 cookies.txt" value={cookiesFilePath} copied={copied === "cookies-file"} onCopy={() => copyPath("cookies-file", cookiesFilePath)} />}
+            {cookiesFileMessage && <span className={statusMessageClass(cookiesFileMessage)} role="status">{cookiesFileMessage}</span>}
+          </div>
           </div>
         </SettingsSection>
         <SettingsSection id="extension-settings" title="浏览器 Extension" description="查看浏览器扩展文件与连接状态，管理连接配置。" icon="extension" expanded={expandedSections.extension ?? false} onToggle={() => toggleSettingsSection("extension")}>

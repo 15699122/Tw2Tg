@@ -15,6 +15,7 @@ mod portable;
 mod production;
 mod proxy;
 mod runtime;
+mod runtime_cookies;
 #[cfg(windows)]
 mod system_proxy_resolver;
 mod telegram_control;
@@ -163,6 +164,8 @@ pub fn run() {
             commands::settings::save_aria2_path,
             commands::archive::validate_gallery_dl_path,
             commands::archive::save_gallery_dl_path,
+            commands::archive::get_cookies_file_path,
+            commands::archive::save_cookies_file_path,
             commands::extension::import_extension_directory,
             commands::settings::get_sidecar_path,
             commands::archive::copy_text_to_clipboard,

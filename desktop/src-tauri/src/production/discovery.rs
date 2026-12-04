@@ -12,7 +12,7 @@
 
 use std::time::Duration;
 
-use xarchive_protocol::SidecarV2EventType;
+use xarchive_protocol::{SidecarV2Command, SidecarV2EventType};
 use xarchive_sidecar_supervisor::{SidecarSupervisor, SupervisorEvent};
 
 use crate::executor::CancellationToken;
@@ -24,6 +24,7 @@ pub(crate) struct DiscoveryRequest {
     pub(crate) profile_url: String,
     pub(crate) browser: Option<String>,
     pub(crate) profile: Option<String>,
+    pub(crate) cookies_file: Option<String>,
 }
 
 /// Durable discovery output: every accepted candidate plus the worker's count.
@@ -45,14 +46,16 @@ pub(crate) fn execute_v2_discovery(
     timeout: Duration,
     mut on_candidate: impl FnMut(&xarchive_protocol::DiscoveryCandidate) -> Result<(), String>,
 ) -> Result<DiscoveryOutcome, String> {
+    let command = SidecarV2Command::discover(
+        request.request_id.clone(),
+        request.batch_id.clone(),
+        request.profile_url.clone(),
+        request.browser.clone(),
+        request.profile.clone(),
+    )
+    .with_cookies_file(request.cookies_file.clone());
     supervisor
-        .send_v2_discover(
-            request.request_id.clone(),
-            request.batch_id.clone(),
-            request.profile_url.clone(),
-            request.browser.clone(),
-            request.profile.clone(),
-        )
+        .send_v2(&command)
         .map_err(|error| format!("failed to send v2 discovery command: {error}"))?;
 
     let mut candidates = Vec::new();

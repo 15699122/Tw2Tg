@@ -30,13 +30,16 @@ pub(super) fn extract_v2(
     request: &SidecarDownloadRequest,
     cancellation: &CancellationToken,
 ) -> Result<ExtractionResult, String> {
+    let cookies_guard = crate::runtime_cookies::resolve_cookies_file(None);
+    let cookies_file = cookies_guard.as_ref().and_then(|guard| guard.path_string());
     let command = SidecarV2Command::extract(
         request.request_id.clone(),
         request.job_id.clone(),
         request.url.clone(),
         request.browser.clone(),
         request.profile.clone(),
-    );
+    )
+    .with_cookies_file(cookies_file);
     supervisor
         .send_v2(&command)
         .map_err(|error| format!("failed to send v2 extraction command: {error}"))?;

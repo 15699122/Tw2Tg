@@ -5,7 +5,7 @@
   "version": "0.3.0",
   "minimum_chrome_version": "116",
   "description": "Archive X posts through the XArchive Desktop application.",
-  "permissions": ["nativeMessaging", "storage", "activeTab"],
+  "permissions": ["nativeMessaging", "storage", "activeTab", "cookies"],
   "host_permissions": ["https://x.com/*", "https://twitter.com/*", "http://127.0.0.1/*"],
   "background": {
     "service_worker": "src/background.js",

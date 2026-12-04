@@ -350,8 +350,8 @@ export default function BatchesPage({
                     <div className="batch-progress-caption batch-progress-caption-failed">
                       <span>
                         {batch.counts.total === 0
-                          ? "发现失败（未发现可用候选）"
-                          : `发现失败（已发现 ${batch.counts.total} 条候选）`}
+                          ? "未发现可用候选"
+                          : `已发现 ${batch.counts.total} 条候选`}
                       </span>
                     </div>
                   ) : (

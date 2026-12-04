@@ -223,6 +223,9 @@ pub struct SidecarV2Command {
     pub browser: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile: Option<String>,
+    /// Path to an ephemeral or user-configured Netscape `cookies.txt` file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cookies_file: Option<String>,
     /// Absolute job staging directory. Only `download` may carry it: the
     /// worker writes media bytes there directly, so both sides must agree on
     /// one directory. Extraction-only commands never receive it.
@@ -274,6 +277,7 @@ impl SidecarV2Command {
             url: None,
             browser: None,
             profile: None,
+            cookies_file: None,
             staging_dir: None,
             user_args: Vec::new(),
         }
@@ -294,6 +298,7 @@ impl SidecarV2Command {
             url: Some(url.into()),
             browser,
             profile,
+            cookies_file: None,
             staging_dir: None,
             user_args: Vec::new(),
         }
@@ -316,6 +321,7 @@ impl SidecarV2Command {
             url: Some(url.into()),
             browser,
             profile,
+            cookies_file: None,
             staging_dir: Some(staging_dir.into()),
             user_args,
         }
@@ -336,9 +342,15 @@ impl SidecarV2Command {
             url: Some(profile_url.into()),
             browser,
             profile,
+            cookies_file: None,
             staging_dir: None,
             user_args: Vec::new(),
         }
+    }
+
+    pub fn with_cookies_file(mut self, cookies_file: Option<String>) -> Self {
+        self.cookies_file = cookies_file;
+        self
     }
 
     /// Validate framing plus command-specific identity rules.
@@ -349,7 +361,11 @@ impl SidecarV2Command {
 
         match self.cmd {
             SidecarV2CommandType::Hello | SidecarV2CommandType::Shutdown => {
-                if self.url.is_some() || self.staging_dir.is_some() || !self.user_args.is_empty() {
+                if self.url.is_some()
+                    || self.cookies_file.is_some()
+                    || self.staging_dir.is_some()
+                    || !self.user_args.is_empty()
+                {
                     return Err(ProtocolError::InvalidSidecarV2Command);
                 }
             }

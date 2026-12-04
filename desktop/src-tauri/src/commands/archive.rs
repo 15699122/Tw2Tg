@@ -222,6 +222,49 @@ pub(crate) fn save_gallery_dl_path(
 }
 
 #[tauri::command]
+pub(crate) fn get_cookies_file_path(
+    state: State<'_, Mutex<RuntimeState>>,
+) -> Result<Option<String>, String> {
+    let state = state
+        .lock()
+        .map_err(|_| "runtime state lock poisoned".to_owned())?;
+    let Some(database) = state.database.as_ref() else {
+        return Ok(None);
+    };
+    Ok(crate::runtime_cookies::read_saved_cookies_file_path(
+        database,
+    ))
+}
+
+#[tauri::command]
+pub(crate) fn save_cookies_file_path(
+    state: State<'_, Mutex<RuntimeState>>,
+    path: String,
+) -> Result<Option<String>, String> {
+    let validated = crate::runtime_cookies::validate_cookies_file_path(&path)?;
+    let state = state
+        .lock()
+        .map_err(|_| "runtime state lock poisoned".to_owned())?;
+    let database = state
+        .database
+        .as_ref()
+        .ok_or_else(|| "数据库尚未就绪，无法保存 cookies.txt 路径".to_owned())?;
+    let stored = validated
+        .as_ref()
+        .map(|value| value.display().to_string())
+        .unwrap_or_default();
+    let now = crate::runtime::timestamp_marker();
+    database
+        .set_setting(
+            crate::runtime_cookies::COOKIES_FILE_PATH_SETTING,
+            &stored,
+            &now,
+        )
+        .map_err(|error| format!("保存 cookies.txt 路径失败：{error}"))?;
+    Ok(validated.map(|value| value.display().to_string()))
+}
+
+#[tauri::command]
 pub(crate) fn copy_text_to_clipboard(text: String) -> Result<(), String> {
     arboard::Clipboard::new()
         .and_then(|mut clipboard| clipboard.set_text(text.as_str()))

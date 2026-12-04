@@ -14,23 +14,21 @@ When cookie loading failed, `gallery-dl` fell back to a guest token, received HT
 2. `sidecar/src/xarchive_downloader/errors.py` & `extraction.py`:
    - Added `classify_discovery_stderr` to detect cookie-lock (`Permission denied` / `Errno 13` / `App-Bound` / `decrypt`), `AuthRequired`, `401`/`403`, and guest-token `404` failures when `DiscoveryRunner.run` exits `0` with `0` candidates, surfacing `AUTH_REQUIRED` instead of reporting `COMPLETED (0 candidates)`.
 
-## Runtime Cookie Options for Windows
+## Runtime Cookie Options for Windows (Implemented)
 
-Per [`overview.md`](overview.md) invariant #4, the Extension currently does not read or transmit cookies (`"permissions": ["nativeMessaging", "storage", "activeTab"]`). Two paths are available without relying on locked on-disk browser databases:
+Per [`overview.md`](overview.md) invariant #4, Extension may read live `x.com`/`twitter.com` session cookies on explicit user batch/auth actions and forward them over the authenticated local channel to Desktop (`"permissions": ["nativeMessaging", "storage", "activeTab", "cookies"]`). Two complementary paths avoid relying on locked on-disk browser databases:
 
-### Option A — User-Configured `cookies.txt` File Path (No Extension Invariant Change)
+### Option A — User-Configured `cookies.txt` File Path (Fallback)
 
-- **Mechanism**: Allow users in Desktop Settings / Account Batch to select an exported Netscape `cookies.txt` file path (or close Edge before discovery).
-- **Execution**: Desktop passes `cookies_file` to Sidecar (`gallery-dl --cookies <path>`).
-- **Pros**: Preserves `overview.md` invariant #4; minimal surface area; works immediately with `ExtractionConfig.cookies_file`.
-- **Cons**: Requires manual user cookie export when cookies rotate.
+- **Mechanism**: Users can configure an exported Netscape `cookies.txt` file path in Desktop Settings (`cookies.file_path`).
+- **Execution**: When no live Extension session cookies are held in memory, Desktop passes the configured `cookies_file` to Sidecar (`gallery-dl --cookies <path>`).
+- **Pros**: Works without Extension or across browsers.
 
-### Option B — Extension Live Session Cookie Handoff (Recommended Next Batch, `CROSS_PLATFORM_CHANGE_REQUIRED`)
+### Option B — Extension Live Session Cookie Handoff (Primary)
 
 - **Mechanism**:
-  1. Add `"cookies"` permission to `extension/manifest.json` (already has `host_permissions` for `https://x.com/*` and `https://twitter.com/*`).
-  2. On explicit user batch/auth request, `background.js` reads in-memory cookies via `chrome.cookies.getAll({ domain: "x.com" })` and `{ domain: "twitter.com" }`, bypassing both Windows file locking and App-Bound Encryption.
-  3. Extension transmits the Netscape-formatted cookie payload over the authenticated local transport / Native Messaging channel directly to Desktop.
-  4. Desktop writes an ephemeral `cookies.txt` inside a user-private temporary directory (Windows DACL restricted to current user; `0600` on Unix), passes `cookies_file` to Sidecar `discover`/`extract`, and deletes the temporary file immediately upon completion.
-  5. **Security boundary**: Cookies are never persisted in SQLite, never logged, and `errors.py` already redacts `--cookies <path>` and `cookie=` strings.
-- **Prerequisite**: Explicit approval to amend `overview.md` invariant #4 and `extension/manifest.json` permissions.
+  1. `extension/manifest.json` includes `"cookies"` permission alongside `host_permissions` for `https://x.com/*` and `https://twitter.com/*`.
+  2. On explicit `account_batch_request`, `extension/src/background.js` reads in-memory cookies via `chrome.cookies.getAll({ domain: "x.com" })` and `{ domain: "twitter.com" }`, bypassing both Windows file locking and App-Bound Encryption.
+  3. Extension formats the cookies as Netscape `cookies.txt` and sends `cookies_txt` over the authenticated local transport / Native Messaging channel to Desktop.
+  4. Desktop holds `cookies_txt` only in process memory (`runtime_cookies`), writes an ephemeral `cookies.txt` (`0600` on Unix / user-private temp file on Windows) via `EphemeralCookiesFile` when running Sidecar `discover`/`extract`, passes `cookies_file` (`--cookies <path>`), and deletes the temporary file immediately on `Drop`.
+  5. **Security boundary**: Cookies are never persisted in SQLite, never logged, and `errors.py` redacts `--cookies <path>` and `cookie=` strings.

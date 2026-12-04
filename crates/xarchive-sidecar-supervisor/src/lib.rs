@@ -320,6 +320,7 @@ impl SidecarSupervisor {
             browser: None,
             profile: None,
             staging_dir: None,
+            cookies_file: None,
             user_args: Vec::new(),
         })
     }
@@ -337,6 +338,7 @@ impl SidecarSupervisor {
             browser: None,
             profile: None,
             staging_dir: None,
+            cookies_file: None,
             user_args: Vec::new(),
         })
     }

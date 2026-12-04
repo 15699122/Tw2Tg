@@ -51,6 +51,7 @@ pub(crate) fn discovery_request(batch: &AccountBatchSummary) -> DiscoveryRequest
         profile_url: batch.profile_url.clone(),
         browser: batch.browser.clone(),
         profile: batch.profile.clone(),
+        cookies_file: None,
     }
 }
 
@@ -150,6 +151,22 @@ pub(crate) fn run_account_discovery(
     database
         .set_account_batch_discovery_state(&request.batch_id, "RUNNING")
         .map_err(|error| storage_error("failed to start discovery", error))?;
+
+    let cookies_guard = crate::runtime_cookies::resolve_cookies_file(Some(database));
+    let effective_request;
+    let request = if let Some(path) = cookies_guard.as_ref().and_then(|guard| guard.path_string()) {
+        effective_request = DiscoveryRequest {
+            batch_id: request.batch_id.clone(),
+            request_id: request.request_id.clone(),
+            profile_url: request.profile_url.clone(),
+            browser: request.browser.clone(),
+            profile: request.profile.clone(),
+            cookies_file: request.cookies_file.clone().or(Some(path)),
+        };
+        &effective_request
+    } else {
+        request
+    };
 
     let mut inserted = 0_u64;
     let mut discovered_user_id = None;

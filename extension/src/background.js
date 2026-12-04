@@ -28,14 +28,58 @@ export function createQueryStatusRequest(tweetIds, requestId = createRequestId("
   };
 }
 
-export function createAccountBatchRequest(username, profileUrl, requestId = createRequestId("batch")) {
-  return {
+export function formatNetscapeCookiesTxt(cookies) {
+  if (!Array.isArray(cookies) || cookies.length === 0) return null;
+  const lines = ["# Netscape HTTP Cookie File"];
+  const seen = new Set();
+  for (const cookie of cookies) {
+    if (!cookie || typeof cookie.domain !== "string" || typeof cookie.name !== "string") continue;
+    const domain = cookie.domain.replace(/[\r\n\t]/g, "").trim();
+    const name = cookie.name.replace(/[\r\n\t]/g, "");
+    const value = String(cookie.value ?? "").replace(/[\r\n\t]/g, "");
+    const path = String(cookie.path || "/").replace(/[\r\n\t]/g, "") || "/";
+    if (!domain || !name) continue;
+    const key = `${domain}\t${path}\t${name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const includeSubdomains = domain.startsWith(".") ? "TRUE" : "FALSE";
+    const secure = cookie.secure ? "TRUE" : "FALSE";
+    const expiry = Number.isFinite(cookie.expirationDate) ? Math.max(0, Math.floor(cookie.expirationDate)) : 0;
+    lines.push(`${domain}\t${includeSubdomains}\t${path}\t${secure}\t${expiry}\t${name}\t${value}`);
+  }
+  return lines.length > 1 ? `${lines.join("\n")}\n` : null;
+}
+
+export async function readLiveXCookiesTxt(api = globalThis.chrome) {
+  if (!api?.cookies?.getAll) return null;
+  try {
+    const [xCookies, twitterCookies] = await Promise.all([
+      api.cookies.getAll({ domain: "x.com" }),
+      api.cookies.getAll({ domain: "twitter.com" }),
+    ]);
+    return formatNetscapeCookiesTxt([...(xCookies || []), ...(twitterCookies || [])]);
+  } catch {
+    return null;
+  }
+}
+
+export function createAccountBatchRequest(
+  username,
+  profileUrl,
+  requestId = createRequestId("batch"),
+  cookiesTxt = null,
+) {
+  const payload = {
     protocol_version: 1,
     request_id: requestId,
     message_type: "account_batch_request",
     username: String(username || "").trim().replace(/^@/, ""),
     profile_url: String(profileUrl || "").trim(),
   };
+  if (typeof cookiesTxt === "string" && cookiesTxt.trim()) {
+    payload.cookies_txt = cookiesTxt;
+  }
+  return payload;
 }
 
 export function isProtocolResponse(message) {
@@ -346,7 +390,16 @@ export function installBackground(api = globalThis.chrome, bridge = new Transpor
       return true;
     }
     if (message?.type === "account_batch_request") {
-      ready.then(() => bridge.send(createAccountBatchRequest(message.username, message.profile_url, message.request_id)))
+      ready
+        .then(async () => {
+          const cookiesTxt =
+            typeof message.cookies_txt === "string" && message.cookies_txt.trim()
+              ? message.cookies_txt
+              : await readLiveXCookiesTxt(api);
+          return bridge.send(
+            createAccountBatchRequest(message.username, message.profile_url, message.request_id, cookiesTxt),
+          );
+        })
         .then(sendResponse)
         .catch((error) => sendResponse(errorResponse(error, message.request_id)));
       return true;

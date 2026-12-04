@@ -1,11 +1,37 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-04, `v0.3.0-pre6` user feedback & runtime cookie blocker on `dev` @ `b3a6dc2`, `READY_FOR_CROSS_PLATFORM`)
+## Resume summary — authoritative cursor (2026-12-04, runtime cookie handoff Option B/A + BatchesPage UI polish & `v0.3.0-pre7` on `dev`, `READY_FOR_WINDOWS`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `v0.3.0-pre7` on `dev` implements Option B Extension live session cookie handoff + Option A Settings `cookies.txt` fallback + 3 `BatchesPage` UI polish items).
+- Branch: **`dev`**.
+- Target tag: **`v0.3.0-pre7`**.
+- Linux Cross-platform Owner verification (all PASS):
+  - `cargo fmt --all -- --check`
+  - `cargo clippy --workspace --all-targets -- -D warnings`
+  - `cargo test --workspace --no-fail-fast`
+  - `npm --prefix extension test` (`66/66`)
+  - `npm --prefix desktop test` (`288/291`, `3` Windows-only skipped)
+  - `npm --prefix desktop run check` (`vite build`)
+  - `.venv/bin/pytest sidecar/tests` (`114/114`)
+  - `node scripts/check-architecture.mjs` (`291 files`, `0 findings`)
+  - `node scripts/docs-audit.mjs` (`0` dead links, `0` unlinked docs)
+- Windows Platform Owner verification items on `v0.3.0-pre7`:
+  1. Wait for `windows-release.yml` on `v0.3.0-pre7` to publish all 5 assets, download `XArchive-v0.3.0-pre7-windows-x64-full.7z` & `XArchive-v0.3.0-pre7-extension.7z`, and verify SHA-256 checksums.
+  2. **Runtime Cookie Handoff (Option B + Option A)**:
+     - Load updated Extension (`cookies` permission) in Edge while Edge is running & logged into X, click `批量归档` on an X profile (e.g. `@798145343h`), confirm Desktop receives `cookies_txt` in memory only (not SQLite/logs), passes ephemeral `--cookies` to Sidecar, discovers candidates without `AUTH_REQUIRED`, and deletes the temp cookie file on completion.
+     - Verify Settings → Sidecar → `cookies.txt 文件路径（可选兜底）` picker & `清除` button (`get_cookies_file_path` / `save_cookies_file_path`).
+  3. **`BatchesPage` 3 UI polish items** (Light & Dark, 200% DPI):
+     - `.batch-queue-panel` has `16px` top margin below `.batch-list`.
+     - Disabled `[继续]` / `[重试失败]` outline buttons render crisp `1px` `--border-strong` border on `--surface-subtle` inside white cards.
+     - Failed discovery caption renders neutral `未发现可用候选` (muted, not red `--danger`).
+  4. Update `docs/status/platform-handoff.md` and `docs/validation/windows-queue.md`, commit, and push `origin dev`.
+
+### Previous cursor (retained for context — 2026-12-04, `v0.3.0-pre6` user feedback & runtime cookie blocker on `dev` @ `b3a6dc2`, `READY_FOR_CROSS_PLATFORM`)
 
 - Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_CHANGE_REQUIRED`: implement Option B/Option A runtime cookie handoff from `docs/architecture/runtime-cookie-handoff.md` so Edge Extension Account Batch Archiving works while Edge is running, plus 3 `BatchesPage` UI polish items in `desktop/src/pages/batches-page.jsx` & `desktop/src/style.css`; `WINDOWS_BLOCKING`: Extension Account Batch Archiving on Windows while Edge holds cookie lock).
 - Branch: **`dev`**.

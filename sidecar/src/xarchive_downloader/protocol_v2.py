@@ -24,6 +24,7 @@ ALLOWED_V2_COMMAND_FIELDS = frozenset(
         "url",
         "browser",
         "profile",
+        "cookies_file",
         "staging_dir",
         "user_args",
     }

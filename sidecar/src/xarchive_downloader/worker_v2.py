@@ -250,6 +250,7 @@ def handle_extract(
             "executable": gallery_dl_executable,
             "browser": command.get("browser"),
             "profile": command.get("profile"),
+            "cookies_file": command.get("cookies_file"),
         }
         if proxy:
             config_kwargs["proxy"] = proxy
@@ -367,6 +368,7 @@ def handle_download(
             "executable": gallery_dl_executable,
             "browser": command.get("browser"),
             "profile": command.get("profile"),
+            "cookies_file": command.get("cookies_file"),
         }
         if proxy:
             config_kwargs["proxy"] = proxy
@@ -490,6 +492,7 @@ def handle_discover(
             "executable": gallery_dl_executable,
             "browser": command.get("browser"),
             "profile": command.get("profile"),
+            "cookies_file": command.get("cookies_file"),
         }
         if proxy:
             config_kwargs["proxy"] = proxy
