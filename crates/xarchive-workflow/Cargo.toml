@@ -10,7 +10,7 @@ rustix = { version = "1", default-features = false, features = ["fs", "std"] }
 [target.'cfg(windows)'.dependencies]
 atomicwrites = "=0.4.4"
 firehazard = "=0.0.0-2022-09-10"
-sha2 = "0.10"
+sha2 = "0.11"
 widestring = "1"
 xarchive-win-job-iocp = { path = "../xarchive-win-job-iocp" }
 
