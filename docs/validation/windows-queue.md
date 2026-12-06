@@ -1,4 +1,22 @@
-## Current Windows queue — 2026-12-04 (`84189906`, `v0.3.0-pre7`)
+## Current Windows queue — 2026-12-06 (`be385842`, `v0.3.0-pre8`)
+
+Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFORM`). Branch: `dev`. Input revision: `be385842` (`v0.3.0-pre8`, Run `47627692556`; downloaded from GitHub Release without local compilation). Results are recorded in [Windows validation history](windows-validation-history.md).
+
+### Verified `v0.3.0-pre8` GitHub Release assets (`dist-portable/v0.3.0-pre8/`)
+- `XArchive-v0.3.0-pre8-windows-x64-full.7z`: `CC24BF1DE1546AA246F01EF08CFDE36CB9758E7E435EF0EFC71A3F20EDD5AFEB`
+- `XArchive-v0.3.0-pre8-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: `B950D997836E4AF5362FBCB5D3FA2FA5E142C4641A53DEE200F21FA64BEC31F0`
+- `XArchive-v0.3.0-pre8-windows-x64.7z`: `CE4977BE15964C416C54FD1873D472CCF459C3E817AADD15750A743238942C4E`
+- `XArchive-v0.3.0-pre8-extension.7z`: `1475936E2CA1CECC376F7BA8E3E29C0CF660D5DC4CEAD483E4D9D53B63278539`
+- `XArchive-v0.3.0-pre8-windows-x64-repository-dependencies.7z`: `5D75DBFA56D95F66A45C2CA6592A7D24E00DCB6A5E291DCDADCF7ADF8D7A5C86`
+- Extracted `full/native-host/xarchive-native-host.exe`: `F53E11DE113159B6950AB87DAD59754ADA599E1590A7BA06F16E3F1566AFFEBF`
+- Extracted `full/sidecar/xarchive-downloader/xarchive-downloader.exe`: `B8B65C78C3DA8F1E1A64541FFACC89462C441C36350F94C3A43E2060EFDC51D7`
+
+### Windows results at `v0.3.0-pre8` (`be385842`)
+- **Option A (`save_cookies_file_path` / `get_cookies_file_path` & `cookie_source=configured_file`)**: **PASS** (`settings-pre8-light-200dpi.png`, `logs-pre8-light-200dpi.png`) — save/read/clear roundtrip clean (no `value_json` error), `cookie_source=configured_file, using_cookies_file=true` logged without secret leakage (`leakedSecret = false`).
+- **`SettingsPage` / `LogsPage` / `BatchesPage` & `--focus-ring` UI polish**: **PASS** (`settings-pre8-light-200dpi.png`, `logs-pre8-light-200dpi.png`, `batches-pre8-light-200dpi.png`, `batches-pre8-dark-200dpi.png`) — `marginTop = 22px`, `系统与网络`, `Cascadia Mono` `gallery-dl`, `367px` `.logs-search-field` + icon + `thin` scrollbar, `--focus-ring = #2e6f5973`, `#171717`/`#f4f4f4` selected card/button, softened `.metric-red strong`, sans-serif `input::placeholder`.
+- **Manual Windows Validation Queue**: live interactive Edge `v0.3.0-pre8` Extension (`full/extension`) `批量归档` + on-demand `CookiesRequest`/`CookiesSnapshot` retry, `T2.2`, updater handoff (`BLOCKED`); `100% DPI`: `NOT_RUN`; Authenticode: `NOT_RUN / BLOCKED` (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
+## Prior Windows batch — 2026-12-04 (`84189906`, `v0.3.0-pre7`)
 
 Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFORM`). Branch: `dev`. Input revision: `84189906` (`v0.3.0-pre7`, Run `47268999672`; downloaded from GitHub Release without local compilation). Results are recorded in [Windows validation history](windows-validation-history.md).
 

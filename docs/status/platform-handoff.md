@@ -1,13 +1,35 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-06, Option B/A cookie fixes + UI polish & `v0.3.0-pre8` on `dev`, `READY_FOR_WINDOWS`)
+## Resume summary — authoritative cursor (2026-12-06, `v0.3.0-pre8` verification on `dev` @ `be385842`, `READY_FOR_CROSS_PLATFORM`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `v0.3.0-pre8` on `dev` fixes Option B `WebSocketBridge` `account_batch_accepted` + adds redacted diagnostics & on-demand `CookiesRequest`/`CookiesSnapshot` fetch, fixes Option A `save_cookies_file_path` JSON serialization, applies `SettingsPage`/`LogsPage`/`BatchesPage`/`--focus-ring` UI polish, and syncs `architecture-baseline.json`).
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `v0.3.0-pre8` Option A `cookies.txt` JSON fix, redacted diagnostics, and `SettingsPage`/`LogsPage`/`BatchesPage`/`--focus-ring` UI polish verified **PASS** on Windows; ready to advance `docs/architecture/extension-batch-discovery.md` Phase 2–3; `WINDOWS_BLOCKING`: none).
+- Branch: **`dev`**.
+- Input revision: **`be385842`** (`v0.3.0-pre8`, Run `47627692556`; downloaded directly from GitHub Release without local compilation).
+- Verified `v0.3.0-pre8` GitHub Release assets (`dist-portable/v0.3.0-pre8/`):
+  - `XArchive-v0.3.0-pre8-windows-x64-full.7z`: SHA-256 `CC24BF1DE1546AA246F01EF08CFDE36CB9758E7E435EF0EFC71A3F20EDD5AFEB`
+  - `XArchive-v0.3.0-pre8-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: SHA-256 `B950D997836E4AF5362FBCB5D3FA2FA5E142C4641A53DEE200F21FA64BEC31F0`
+  - `XArchive-v0.3.0-pre8-windows-x64.7z`: SHA-256 `CE4977BE15964C416C54FD1873D472CCF459C3E817AADD15750A743238942C4E`
+  - `XArchive-v0.3.0-pre8-extension.7z`: SHA-256 `1475936E2CA1CECC376F7BA8E3E29C0CF660D5DC4CEAD483E4D9D53B63278539`
+  - `XArchive-v0.3.0-pre8-windows-x64-repository-dependencies.7z`: SHA-256 `5D75DBFA56D95F66A45C2CA6592A7D24E00DCB6A5E291DCDADCF7ADF8D7A5C86`
+  - Extracted `full/native-host/xarchive-native-host.exe`: SHA-256 `F53E11DE113159B6950AB87DAD59754ADA599E1590A7BA06F16E3F1566AFFEBF`
+  - Extracted `full/sidecar/xarchive-downloader/xarchive-downloader.exe`: SHA-256 `B8B65C78C3DA8F1E1A64541FFACC89462C441C36350F94C3A43E2060EFDC51D7`
+- Windows `v0.3.0-pre8` verification results (`msedgedriver` `158.0.4370.45` + WebView2 `200% DPI`, Light & Dark):
+  1. **Option A (`save_cookies_file_path` / `get_cookies_file_path` & `cookie_source=configured_file`)**: **PASS** (`settings-pre8-light-200dpi.png`, `logs-pre8-light-200dpi.png`) —
+     - `save_cookies_file_path` saves and clears cleanly (`saved = "...\\test-cookies.txt"`, `readBack = "...\\test-cookies.txt"`, `cleared = null`, `afterClear = null`), eliminating the `value_json` JSON error;
+     - Batch `batch-1796548211017` ran with `cookie_source=configured_file, using_cookies_file=true` without touching Edge's locked `Cookies` DB, while `batch-1796548222000` (after clearing) logged `cookie_source=browser, using_cookies_file=false` with zero plaintext cookie leakage (`leakedSecret = false`).
+  2. **`SettingsPage` / `LogsPage` / `BatchesPage` & `--focus-ring` UI polish**: **PASS** (`settings-pre8-light-200dpi.png`, `logs-pre8-light-200dpi.png`, `batches-pre8-light-200dpi.png`, `batches-pre8-dark-200dpi.png`) —
+     - `SettingsPage`: `.settings-group-heading` `marginTop = 22px`, concise `系统与网络` heading, and `gallery-dl` rendered in `Cascadia Mono`;
+     - `LogsPage`: widened `367px` `.logs-search-field` with leading search icon and `scrollbarWidth = thin` on `.log-viewport`;
+     - Global / `BatchesPage`: `--focus-ring = #2e6f5973`, `.batch-row-selected` & `.batch-queue-selected-btn` use `rgb(23, 23, 23)` border + `rgb(244, 244, 244)` fill, softened `.metric-red strong`, and sans-serif `input::placeholder` (`"Segoe UI", "Microsoft YaHei UI", ...`) avoiding SimSun fallback on `不限`.
+- Remaining Manual Validation Queue (`BLOCKED` / `NOT_RUN`, recorded in `docs/validation/windows-queue.md`):
+  - Live interactive Edge `v0.3.0-pre8` Extension (`full/extension`) `批量归档` (`account_batch_accepted` + `has_cookies_txt=true`) & on-demand `CookiesRequest`/`CookiesSnapshot` retry (`T2.2`, tweet `保存` -> Telegram, updater handoff): **BLOCKED** (requires interactive user Edge with X login & Telegram credentials); `100% DPI`: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
+### Previous cursor (retained for context — 2026-12-06, Option B/A cookie fixes + UI polish & `v0.3.0-pre8` on `dev`, `READY_FOR_WINDOWS`)
 - Branch: **`dev`**.
 - Target tag: **`v0.3.0-pre8`**.
 - Architecture proposal status (`docs/architecture/extension-batch-discovery.md`): **Reviewed & endorsed** — Phase 1 shipped in `v0.3.0-pre8`; Phase 2–3 (`AccountBatchDiscoveryChunk`/`Complete`/`Failed` + page-world GraphQL interceptor) queued after `v0.3.0-pre8` Windows verification.

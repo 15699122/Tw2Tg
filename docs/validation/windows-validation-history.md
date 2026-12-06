@@ -1,5 +1,23 @@
 # Windows Validation History
 
+## Windows `v0.3.0-pre8` Verification at `be385842` (`READY_FOR_CROSS_PLATFORM`) — 2026-12-06
+
+Verified pre-built GitHub Pre-release `v0.3.0-pre8` assets (`dev` @ `be385842`, Run `47627692556`) downloaded directly to `dist-portable/v0.3.0-pre8/` with zero local compilation:
+
+- **Asset SHA-256 inventory**:
+  - `XArchive-v0.3.0-pre8-windows-x64-full.7z`: `CC24BF1DE1546AA246F01EF08CFDE36CB9758E7E435EF0EFC71A3F20EDD5AFEB`
+  - `XArchive-v0.3.0-pre8-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: `B950D997836E4AF5362FBCB5D3FA2FA5E142C4641A53DEE200F21FA64BEC31F0`
+  - `XArchive-v0.3.0-pre8-windows-x64.7z`: `CE4977BE15964C416C54FD1873D472CCF459C3E817AADD15750A743238942C4E`
+  - `XArchive-v0.3.0-pre8-extension.7z`: `1475936E2CA1CECC376F7BA8E3E29C0CF660D5DC4CEAD483E4D9D53B63278539`
+  - `XArchive-v0.3.0-pre8-windows-x64-repository-dependencies.7z`: `5D75DBFA56D95F66A45C2CA6592A7D24E00DCB6A5E291DCDADCF7ADF8D7A5C86`
+  - Extracted `full/native-host/xarchive-native-host.exe`: `F53E11DE113159B6950AB87DAD59754ADA599E1590A7BA06F16E3F1566AFFEBF`
+  - Extracted `full/sidecar/xarchive-downloader/xarchive-downloader.exe`: `B8B65C78C3DA8F1E1A64541FFACC89462C441C36350F94C3A43E2060EFDC51D7`
+- **Live WebView2 verification (`msedgedriver` `158.0.4370.45`, `200% DPI`, Light & Dark)**:
+  - **Option A (`save_cookies_file_path` / `get_cookies_file_path` & `cookie_source=configured_file`)**: **PASS** (`settings-pre8-light-200dpi.png`, `logs-pre8-light-200dpi.png`).
+  - **`SettingsPage` / `LogsPage` / `BatchesPage` & `--focus-ring` UI polish**: **PASS** (`settings-pre8-light-200dpi.png`, `logs-pre8-light-200dpi.png`, `batches-pre8-light-200dpi.png`, `batches-pre8-dark-200dpi.png`).
+- **Blocked / Not-run items**:
+  - Live interactive Edge `v0.3.0-pre8` Extension (`full/extension`) `批量归档` & on-demand `CookiesRequest`/`CookiesSnapshot` retry, `T2.2`, updater handoff (`BLOCKED`), `100% DPI` (`NOT_RUN`), Authenticode signing (`NOT_RUN / BLOCKED`, `Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
 ## Windows `v0.3.0-pre7` Verification at `84189906` (`READY_FOR_CROSS_PLATFORM`) — 2026-12-04
 
 Verified pre-built GitHub Pre-release `v0.3.0-pre7` assets (`dev` @ `84189906`, Run `47268999672`) downloaded directly to `dist-portable/v0.3.0-pre7/` with zero local compilation:
