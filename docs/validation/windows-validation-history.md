@@ -17,6 +17,8 @@ Verified pre-built GitHub Pre-release `v0.3.0-pre8` assets (`dev` @ `be385842`, 
   - **`SettingsPage` / `LogsPage` / `BatchesPage` & `--focus-ring` UI polish**: **PASS** (`settings-pre8-light-200dpi.png`, `logs-pre8-light-200dpi.png`, `batches-pre8-light-200dpi.png`, `batches-pre8-dark-200dpi.png`).
 - **Blocked / Not-run items**:
   - Live interactive Edge `v0.3.0-pre8` Extension (`full/extension`) `批量归档` & on-demand `CookiesRequest`/`CookiesSnapshot` retry, `T2.2`, updater handoff (`BLOCKED`), `100% DPI` (`NOT_RUN`), Authenticode signing (`NOT_RUN / BLOCKED`, `Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+- **Additional UI design & layout review (`CROSS_PLATFORM_CHANGE_REQUIRED`, 2026-12-06, `屏幕截图 2026-12-06 182036.png`)**:
+  - Logged prioritized `BatchesPage` & App Shell polish items in `docs/validation/windows-queue.md`: High (indeterminate `h-1` discovery progress bar, converging 3 greens + black CTA palette, sticky header + `服务状态` `border-t` divider), Medium (form font-family unification, `font-medium` labels/buttons, sidebar nav scale & unified left baseline, muted `0` KPIs, form width allocation + `CardFooter`, task-card count grid & left/right action split), Low (`6–8px` card radius & `grid-cols-4 divide-x` KPI container).
 
 ## Windows `v0.3.0-pre7` Verification at `84189906` (`READY_FOR_CROSS_PLATFORM`) — 2026-12-04
 
