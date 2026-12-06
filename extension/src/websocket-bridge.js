@@ -21,6 +21,7 @@ export class WebSocketBridge {
     this.authenticationTimeoutMs = options.authenticationTimeoutMs ?? DEFAULT_AUTHENTICATION_TIMEOUT_MS;
     this.socketFactory = options.socketFactory ?? globalThis.WebSocket;
     this.onStatusChanged = options.onStatusChanged ?? (() => {});
+    this.onCookiesRequest = options.onCookiesRequest ?? null;
     this.settings = { enabled: false, port: 17321, token: "" };
     this.socket = null;
     this.endpointPort = null;
@@ -216,7 +217,11 @@ export class WebSocketBridge {
 
   handleMessage(message) {
     if (message?.protocol_version !== 1 || typeof message.request_id !== "string") return;
-    if (!["archive_status", "archive_status_batch", "error"].includes(message.message_type)) return;
+    if (message.message_type === "cookies_request") {
+      this.onCookiesRequest?.(message);
+      return;
+    }
+    if (!["archive_status", "archive_status_batch", "account_batch_accepted", "cookies_accepted", "error"].includes(message.message_type)) return;
     const waiter = this.pending.get(message.request_id);
     if (!waiter) return;
     this.pending.delete(message.request_id); clearTimeout(waiter.timer);

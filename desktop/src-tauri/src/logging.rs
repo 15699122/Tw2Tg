@@ -16,6 +16,7 @@ fn sanitize(message: &str) -> String {
     message.replace(['\n', '\r'], " ")
 }
 
+#[derive(Clone)]
 pub struct LogFile {
     pub path: PathBuf,
     pub level: LogLevel,

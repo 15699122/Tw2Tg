@@ -24,6 +24,12 @@ pub enum BrowserRequest {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         cookies_txt: Option<String>,
     },
+    CookiesSnapshot {
+        protocol_version: u32,
+        request_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cookies_txt: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,6 +54,14 @@ pub enum BrowserResponse {
         request_id: String,
         username: String,
         profile_url: String,
+    },
+    CookiesRequest {
+        protocol_version: u32,
+        request_id: String,
+    },
+    CookiesAccepted {
+        protocol_version: u32,
+        request_id: String,
     },
     Error {
         protocol_version: u32,
@@ -170,6 +184,19 @@ impl BrowserRequest {
                 if !extracted.eq_ignore_ascii_case(normalized) {
                     return Err(ProtocolError::InvalidTweetUrl);
                 }
+                if cookies_txt
+                    .as_ref()
+                    .is_some_and(|raw| raw.len() > 1_048_576)
+                {
+                    return Err(ProtocolError::InvalidRequestId);
+                }
+                (protocol_version, request_id)
+            }
+            Self::CookiesSnapshot {
+                protocol_version,
+                request_id,
+                cookies_txt,
+            } => {
                 if cookies_txt
                     .as_ref()
                     .is_some_and(|raw| raw.len() > 1_048_576)

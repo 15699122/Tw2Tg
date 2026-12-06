@@ -5,6 +5,7 @@ import {
   formatNetscapeCookiesTxt,
   readLiveXCookiesTxt,
 } from "../src/background.js";
+import { WebSocketBridge } from "../src/websocket-bridge.js";
 
 test("formatNetscapeCookiesTxt formats deduplicated Netscape cookie lines", () => {
   const txt = formatNetscapeCookiesTxt([
@@ -40,4 +41,27 @@ test("createAccountBatchRequest attaches cookies_txt only when provided", () => 
 
   const withCookies = createAccountBatchRequest("@alice", "https://x.com/alice", "req-2", "# Netscape HTTP Cookie File\n");
   assert.equal(withCookies.cookies_txt, "# Netscape HTTP Cookie File\n");
+});
+
+test("WebSocketBridge accepts account_batch_accepted and routes cookies_request", async () => {
+  const requested = [];
+  const bridge = new WebSocketBridge({}, { onCookiesRequest: (msg) => requested.push(msg) });
+  let resolved = null;
+  const timer = setTimeout(() => {}, 5000);
+  bridge.pending.set("batch-1", { resolve: (msg) => { resolved = msg; }, reject: () => {}, timer });
+  bridge.handleMessage({
+    protocol_version: 1,
+    request_id: "batch-1",
+    message_type: "account_batch_accepted",
+    username: "alice",
+    profile_url: "https://x.com/alice",
+  });
+  assert.equal(resolved?.username, "alice");
+  bridge.handleMessage({
+    protocol_version: 1,
+    request_id: "cookies-req-1",
+    message_type: "cookies_request",
+  });
+  assert.equal(requested.length, 1);
+  assert.equal(requested[0].request_id, "cookies-req-1");
 });

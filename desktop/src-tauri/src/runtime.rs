@@ -627,6 +627,7 @@ impl RuntimeState {
         .map(|log| log.with_secrets(config.log_secrets()))
         .ok();
         if let Some(log) = log_file.as_ref() {
+            crate::runtime_cookies::install_diagnostic_log(log.clone());
             // Record how the effective level was chosen, otherwise a user who
             // wonders why a pre-release is verbose has no way to tell the
             // channel default apart from an inherited setting.

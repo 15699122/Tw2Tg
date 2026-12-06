@@ -14,20 +14,61 @@ use std::sync::{Mutex, OnceLock};
 
 use xarchive_storage::Database;
 
+use crate::config::LogLevel;
+use crate::logging::LogFile;
+
 pub(crate) const COOKIES_FILE_PATH_SETTING: &str = "download.cookies_file_path";
 
 static RUNTIME_COOKIES: OnceLock<Mutex<Option<String>>> = OnceLock::new();
+static DIAGNOSTIC_LOG: OnceLock<Mutex<Option<LogFile>>> = OnceLock::new();
 
 fn runtime_cookies_store() -> &'static Mutex<Option<String>> {
     RUNTIME_COOKIES.get_or_init(|| Mutex::new(None))
 }
 
+pub(crate) fn install_diagnostic_log(log: LogFile) {
+    let store = DIAGNOSTIC_LOG.get_or_init(|| Mutex::new(None));
+    if let Ok(mut guard) = store.lock() {
+        *guard = Some(log);
+    }
+}
+
+pub(crate) fn diagnostic_log(level: LogLevel, message: &str) {
+    if let Some(store) = DIAGNOSTIC_LOG.get()
+        && let Ok(guard) = store.lock()
+        && let Some(log) = guard.as_ref()
+    {
+        let _ = log.append(level, message);
+    }
+}
+
+pub(crate) fn cookie_line_count(cookies_txt: Option<&str>) -> usize {
+    cookies_txt
+        .map(|raw| {
+            raw.lines()
+                .filter(|line| {
+                    let trimmed = line.trim();
+                    !trimmed.is_empty() && !trimmed.starts_with('#')
+                })
+                .count()
+        })
+        .unwrap_or(0)
+}
+
 /// Store or clear the in-memory live Netscape `cookies.txt` payload sent by the extension.
 pub(crate) fn set_runtime_cookies(cookies_txt: Option<String>) {
     let normalized = cookies_txt.filter(|raw| !raw.trim().is_empty());
+    let has_cookies = normalized.is_some();
+    let lines = cookie_line_count(normalized.as_deref());
     if let Ok(mut guard) = runtime_cookies_store().lock() {
         *guard = normalized;
     }
+    diagnostic_log(
+        LogLevel::Info,
+        &format!(
+            "runtime_cookies: updated in-memory session cookies (has_cookies={has_cookies}, cookie_count={lines})"
+        ),
+    );
 }
 
 pub(crate) fn runtime_cookies_snapshot() -> Option<String> {
@@ -37,6 +78,21 @@ pub(crate) fn runtime_cookies_snapshot() -> Option<String> {
         .and_then(|guard| guard.clone())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CookieSource {
+    RuntimeEphemeral,
+    ConfiguredFile,
+}
+
+impl CookieSource {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::RuntimeEphemeral => "runtime_ephemeral",
+            Self::ConfiguredFile => "configured_file",
+        }
+    }
+}
+
 /// Guard for a `cookies.txt` path passed to the sidecar.
 ///
 /// Ephemeral files materialized from `RUNTIME_COOKIES` are removed on drop;
@@ -44,6 +100,7 @@ pub(crate) fn runtime_cookies_snapshot() -> Option<String> {
 pub(crate) struct EphemeralCookiesFile {
     ephemeral: Option<PathBuf>,
     configured: Option<PathBuf>,
+    source: CookieSource,
 }
 
 impl EphemeralCookiesFile {
@@ -52,6 +109,10 @@ impl EphemeralCookiesFile {
             .as_ref()
             .or(self.configured.as_ref())
             .map(|path| path.display().to_string())
+    }
+
+    pub(crate) fn source(&self) -> CookieSource {
+        self.source
     }
 }
 
@@ -94,6 +155,7 @@ fn write_ephemeral_cookies_file(content: &str) -> Result<EphemeralCookiesFile, S
     Ok(EphemeralCookiesFile {
         ephemeral: Some(path),
         configured: None,
+        source: CookieSource::RuntimeEphemeral,
     })
 }
 
@@ -118,20 +180,50 @@ pub(crate) fn read_saved_cookies_file_path(database: &Database) -> Option<String
         .get_setting(COOKIES_FILE_PATH_SETTING)
         .ok()
         .flatten()
+        .and_then(|raw| serde_json::from_str::<String>(&raw).ok().or(Some(raw)))
         .map(|value| value.trim().to_owned())
         .filter(|value| !value.is_empty())
+}
+
+pub(crate) fn write_saved_cookies_file_path(
+    database: &Database,
+    path: Option<&Path>,
+    now: &str,
+) -> Result<Option<String>, String> {
+    match path {
+        Some(path) => {
+            let display = path.display().to_string();
+            let encoded = serde_json::to_string(&display).map_err(|error| error.to_string())?;
+            database
+                .set_setting(COOKIES_FILE_PATH_SETTING, &encoded, now)
+                .map_err(|error| format!("保存 cookies.txt 路径失败：{error}"))?;
+            Ok(Some(display))
+        }
+        None => {
+            database
+                .delete_setting(COOKIES_FILE_PATH_SETTING)
+                .map_err(|error| format!("清除 cookies.txt 路径失败：{error}"))?;
+            Ok(None)
+        }
+    }
 }
 
 /// Resolve the active `cookies.txt` file for a sidecar invocation.
 ///
 /// Priority:
 /// 1. Option B: live session cookies in process memory -> ephemeral temp file (deleted on Drop).
-/// 2. Option A: persisted `cookies.file_path` setting if it points to an existing regular file.
+/// 2. Option A: persisted `download.cookies_file_path` setting if it points to an existing regular file.
 pub(crate) fn resolve_cookies_file(database: Option<&Database>) -> Option<EphemeralCookiesFile> {
-    if let Some(cookies_txt) = runtime_cookies_snapshot()
-        && let Ok(guard) = write_ephemeral_cookies_file(&cookies_txt)
-    {
-        return Some(guard);
+    if let Some(cookies_txt) = runtime_cookies_snapshot() {
+        match write_ephemeral_cookies_file(&cookies_txt) {
+            Ok(guard) => return Some(guard),
+            Err(error) => {
+                diagnostic_log(
+                    LogLevel::Warning,
+                    &format!("runtime_cookies: failed to materialize ephemeral file ({error})"),
+                );
+            }
+        }
     }
     if let Some(database) = database
         && let Some(saved) = read_saved_cookies_file_path(database)
@@ -141,6 +233,7 @@ pub(crate) fn resolve_cookies_file(database: Option<&Database>) -> Option<Epheme
             return Some(EphemeralCookiesFile {
                 ephemeral: None,
                 configured: Some(path.to_path_buf()),
+                source: CookieSource::ConfiguredFile,
             });
         }
     }
@@ -161,6 +254,7 @@ mod tests {
             let path = PathBuf::from(&path_str);
             assert!(path.is_file());
             assert_eq!(std::fs::read_to_string(&path).expect("read"), content);
+            assert_eq!(guard.source(), CookieSource::RuntimeEphemeral);
             path
         };
         assert!(
@@ -183,6 +277,7 @@ mod tests {
             "runtime cookies must never be written to SQLite"
         );
         let guard = resolve_cookies_file(Some(&database)).expect("resolved");
+        assert_eq!(guard.source(), CookieSource::RuntimeEphemeral);
         let temp_path = PathBuf::from(guard.path_string().expect("temp path"));
         assert!(temp_path.is_file());
         drop(guard);
@@ -190,5 +285,32 @@ mod tests {
 
         set_runtime_cookies(None);
         assert!(resolve_cookies_file(Some(&database)).is_none());
+    }
+
+    #[test]
+    fn saved_cookies_file_path_round_trips_valid_json_and_clears_cleanly() {
+        let database = Database::open_in_memory().expect("db");
+        let temp_file =
+            std::env::temp_dir().join(format!("xarchive-option-a-test-{}.txt", std::process::id()));
+        std::fs::write(&temp_file, "# Netscape HTTP Cookie File\n").expect("write temp file");
+
+        let validated = validate_cookies_file_path(&temp_file.display().to_string())
+            .expect("validate")
+            .expect("some path");
+        let saved =
+            write_saved_cookies_file_path(&database, Some(&validated), "2026-12-06T00:00:00Z")
+                .expect("save valid json setting");
+        assert_eq!(saved.as_deref(), Some(temp_file.to_string_lossy().as_ref()));
+        assert_eq!(
+            read_saved_cookies_file_path(&database).as_deref(),
+            Some(temp_file.to_string_lossy().as_ref())
+        );
+
+        let cleared = write_saved_cookies_file_path(&database, None, "2026-12-06T00:00:01Z")
+            .expect("clear setting");
+        assert!(cleared.is_none());
+        assert!(read_saved_cookies_file_path(&database).is_none());
+
+        let _ = std::fs::remove_file(&temp_file);
     }
 }

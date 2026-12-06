@@ -150,6 +150,9 @@ pub(crate) struct WebSocketSessionState {
     authenticated_once: AtomicBool,
     last_request: std::sync::Mutex<Option<Instant>>,
     diagnostics: WebSocketDiagnostics,
+    pending_cookie_requests: std::sync::Mutex<Vec<String>>,
+    cookie_waiters:
+        std::sync::Mutex<std::collections::HashMap<String, std::sync::mpsc::Sender<()>>>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -222,6 +225,40 @@ impl WebSocketSessionState {
             .ok()
             .and_then(|last| *last)
             .map(|last| last.elapsed().as_secs())
+    }
+
+    pub(crate) fn request_live_cookies(&self, timeout: Duration) -> bool {
+        if self.active.load(Ordering::Relaxed) == 0 {
+            return false;
+        }
+        let request_id = format!("cookies-req-{}", crate::runtime::timestamp_marker());
+        let (tx, rx) = std::sync::mpsc::channel();
+        if let Ok(mut waiters) = self.cookie_waiters.lock() {
+            waiters.insert(request_id.clone(), tx);
+        }
+        if let Ok(mut pending) = self.pending_cookie_requests.lock() {
+            pending.push(request_id.clone());
+        }
+        let arrived = rx.recv_timeout(timeout).is_ok();
+        if let Ok(mut waiters) = self.cookie_waiters.lock() {
+            waiters.remove(&request_id);
+        }
+        arrived
+    }
+
+    fn take_pending_cookie_requests(&self) -> Vec<String> {
+        self.pending_cookie_requests
+            .lock()
+            .map(|mut pending| std::mem::take(&mut *pending))
+            .unwrap_or_default()
+    }
+
+    fn notify_cookies_snapshot(&self, request_id: &str) {
+        if let Ok(mut waiters) = self.cookie_waiters.lock()
+            && let Some(tx) = waiters.remove(request_id)
+        {
+            let _ = tx.send(());
+        }
     }
 }
 
@@ -431,19 +468,29 @@ fn handle_websocket_connection(
     }
     socket.get_mut().deadline = None;
     socket.get_mut().remaining_bytes = None;
-    #[cfg(not(windows))]
-    let _ = socket.get_ref().stream.set_read_timeout(None);
-    // Winsock shutdown from a cloned handle does not reliably interrupt an
-    // in-flight recv. Poll stop without expiring the authenticated session.
-    #[cfg(windows)]
+    // Poll stop and outbound server-initiated requests (such as on-demand cookie
+    // refreshes) without expiring the authenticated session.
     let _ = socket
         .get_ref()
         .stream
         .set_read_timeout(Some(Duration::from_millis(100)));
     while !stop.load(Ordering::Relaxed) {
+        for request_id in session.take_pending_cookie_requests() {
+            let outbound = BrowserResponse::CookiesRequest {
+                protocol_version: PROTOCOL_VERSION,
+                request_id,
+            };
+            if socket
+                .send(Message::Text(
+                    serde_json::to_string(&outbound).unwrap_or_default().into(),
+                ))
+                .is_err()
+            {
+                break;
+            }
+        }
         let message = match socket.read() {
             Ok(message) => message,
-            #[cfg(windows)]
             Err(tungstenite::Error::Io(error))
                 if matches!(
                     error.kind(),
@@ -457,23 +504,35 @@ fn handle_websocket_connection(
         match message {
             Message::Text(text) => {
                 let response = match serde_json::from_str::<BrowserRequest>(&text) {
-                    Ok(request) => match StorageJobPersistence::open(database_path) {
-                        Ok(mut persistence) => BrowserTransportAdapter::with_database_path(
-                            service.clone(),
-                            database_path.to_owned(),
-                        )
-                        .with_output_settings(output_settings.clone())
-                        .with_use_aria2(use_aria2)
-                        .with_tool_compatibility(tool_compatibility.clone())
-                        .handle_request(&mut persistence, request),
-                        Err(error) => BrowserResponse::Error {
-                            protocol_version: PROTOCOL_VERSION,
-                            request_id: None,
-                            error_code: "PERSISTENCE_ERROR".to_owned(),
-                            error_message: error,
-                            retryable: true,
-                        },
-                    },
+                    Ok(request) => {
+                        let snapshot_request_id = match &request {
+                            BrowserRequest::CookiesSnapshot { request_id, .. } => {
+                                Some(request_id.clone())
+                            }
+                            _ => None,
+                        };
+                        let response = match StorageJobPersistence::open(database_path) {
+                            Ok(mut persistence) => BrowserTransportAdapter::with_database_path(
+                                service.clone(),
+                                database_path.to_owned(),
+                            )
+                            .with_output_settings(output_settings.clone())
+                            .with_use_aria2(use_aria2)
+                            .with_tool_compatibility(tool_compatibility.clone())
+                            .handle_request(&mut persistence, request),
+                            Err(error) => BrowserResponse::Error {
+                                protocol_version: PROTOCOL_VERSION,
+                                request_id: None,
+                                error_code: "PERSISTENCE_ERROR".to_owned(),
+                                error_message: error,
+                                retryable: true,
+                            },
+                        };
+                        if let Some(id) = snapshot_request_id {
+                            session.notify_cookies_snapshot(&id);
+                        }
+                        response
+                    }
                     Err(error) => BrowserResponse::Error {
                         protocol_version: PROTOCOL_VERSION,
                         request_id: None,

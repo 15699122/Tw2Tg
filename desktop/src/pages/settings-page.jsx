@@ -102,7 +102,7 @@ export default function SettingsPage({
           <SettingsSection id="bootstrap-settings" title="Core Bootstrap" description="查看本地运行组件的可用状态。" icon="folder" expanded={expandedSections.bootstrap ?? false} onToggle={() => toggleSettingsSection("bootstrap")}>
           <div className="settings-section-content bootstrap-content"><ComponentBootstrapStatus bootstrap={bootstrap} /><p className="settings-help">仅启用经过固定 catalog 校验的本地组件版本。</p></div>
         </SettingsSection>
-        <SettingsSection id="sidecar-settings" title="Sidecar 配置" description="查看归档处理服务和 gallery-dl 路径。" icon="activity" expanded={expandedSections.sidecar ?? false} onToggle={() => toggleSettingsSection("sidecar")}>
+        <SettingsSection id="sidecar-settings" title="Sidecar 配置" description={<>查看归档处理服务和 <code className="mono-inline">gallery-dl</code> 路径。</>} icon="activity" expanded={expandedSections.sidecar ?? false} onToggle={() => toggleSettingsSection("sidecar")}>
           <div className="settings-section-content">
           <p className="settings-help">Sidecar 使用 JSONL（每行一个 JSON 对象）格式的 v2 命令与事件；协议事件写入标准输出，诊断日志写入标准错误。<code>gallery-dl</code> 默认提取元数据并直接下载媒体文件，媒体传输可选用 <code>aria2</code>（在侧边栏「下载配置」中管理）。</p>
           {errors.sidecar && <Alert message={errors.sidecar} />}
@@ -137,7 +137,7 @@ export default function SettingsPage({
           </div>
         </SettingsSection>
         <div className="settings-layout-secondary">
-          <h2 className="settings-group-heading">通知、日志、网络与更新</h2>
+          <h2 className="settings-group-heading">系统与网络</h2>
           <TelegramSettings expanded={expandedSections.telegram ?? false} onToggle={() => toggleSettingsSection("telegram")} />
           <SettingsSection id="logging-settings" title="日志设置" description="设置日志级别和保留数量，查看日志目录。" icon="file" expanded={expandedSections.logging ?? false} onToggle={() => toggleSettingsSection("logging")}>
             <p className="settings-help">日志文件保存在应用程序旁的 <code>logs</code> 文件夹中。</p>

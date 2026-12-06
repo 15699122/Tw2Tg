@@ -153,8 +153,21 @@ pub(crate) fn run_account_discovery(
         .map_err(|error| storage_error("failed to start discovery", error))?;
 
     let cookies_guard = crate::runtime_cookies::resolve_cookies_file(Some(database));
+    let cookie_source = cookies_guard
+        .as_ref()
+        .map(|guard| guard.source().as_str())
+        .unwrap_or("browser");
+    let resolved_path = cookies_guard.as_ref().and_then(|guard| guard.path_string());
+    crate::runtime_cookies::diagnostic_log(
+        crate::config::LogLevel::Info,
+        &format!(
+            "discovery: batch_id={}, cookie_source={cookie_source}, using_cookies_file={}",
+            request.batch_id,
+            resolved_path.is_some()
+        ),
+    );
     let effective_request;
-    let request = if let Some(path) = cookies_guard.as_ref().and_then(|guard| guard.path_string()) {
+    let request = if let Some(path) = resolved_path {
         effective_request = DiscoveryRequest {
             batch_id: request.batch_id.clone(),
             request_id: request.request_id.clone(),

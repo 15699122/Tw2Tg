@@ -112,7 +112,10 @@ export default function LogsPage({ loggingLevel }) {
               {LOG_LEVEL_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
             <label className="logs-search-label" htmlFor="log-search">搜索</label>
-            <input className="logs-search-input" id="log-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索日志内容" />
+            <div className="logs-search-field">
+              <Icon name="search" size={14} />
+              <input className="logs-search-input" id="log-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索日志内容" />
+            </div>
             <Toggle className="logs-follow" checked={follow} onCheckedChange={setFollow}>自动跟随</Toggle>
           </div>
           <div className="log-viewport" ref={viewportRef} onScroll={handleScroll} role="log" aria-live="polite" aria-label="运行日志内容">

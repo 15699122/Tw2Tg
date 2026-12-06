@@ -596,7 +596,7 @@ test("settings panels use concise purpose descriptions and preserve detailed hel
   const telegram = readFileSync(new URL("../src/components/telegram-settings.jsx", import.meta.url), "utf8");
   const descriptions = [
     settingsSource.match(/title="Core Bootstrap" description="([^"]+)"/)?.[1],
-    settingsSource.match(/title="Sidecar 配置" description="([^"]+)"/)?.[1],
+    settingsSource.match(/title="Sidecar 配置" description=\{<>(.*?)<\/>\}/)?.[1],
     settingsSource.match(/title="浏览器 Extension" description="([^"]+)"/)?.[1],
     settingsSource.match(/title="日志设置" description="([^"]+)"/)?.[1],
     settingsSource.match(/title="网络代理" description="([^"]+)"/)?.[1],
@@ -774,7 +774,7 @@ test("the page scroller is the only scroll container and stays subtle", () => {
   const panel = styleSource.match(/\.main-panel \{[^}]*\}/)?.[0] ?? "";
   assert.match(panel, /background: var\(--surface-subtle\)/);
   assert.match(panel, /scrollbar-width: thin/);
-  assert.match(styleSource, /\.main-panel::-webkit-scrollbar[^{]*\{ width: 10px/);
+  assert.match(styleSource, /\.main-panel::-webkit-scrollbar, \.log-viewport::-webkit-scrollbar[^{]*\{ width: 8px/);
 });
 
 test("disabled and destructive buttons are visually distinct", () => {
@@ -989,9 +989,8 @@ test("only one scroll container exists and the focus ring stays a platform cue",
   // the viewport is not a second scroller on any WebView2 build.
   assert.match(styleSource, /html \{ overflow: hidden; \}/);
   assert.match(styleSource, /html, body, #root \{ height: 100%; \}/);
-  // Decision: the focus ring keeps the platform blue. The brand green now means
-  // "selected/active control" (toggle track, brand mark) and would be ambiguous.
-  assert.match(styleSource, /--focus-ring: #0067c0/);
+  // Decision: the focus ring uses a translucent brand green cue.
+  assert.match(styleSource, /--focus-ring: rgba\(46, 111, 89, 0\.45\)/);
   assert.match(styleSource, /--accent: #2e6f59/);
   const focus = styleSource.match(/button:focus-visible[^{]*\{[^}]*\}/)?.[0] ?? "";
   assert.match(focus, /outline: 2px solid var\(--focus-ring\)/);
@@ -1060,6 +1059,11 @@ test("batches page styles error alerts, crisp disabled outline buttons, neutral 
 
   const settingsSource = readFileSync(new URL("../src/pages/settings-page.jsx", import.meta.url), "utf8");
   assert.match(settingsSource, /cookies\.txt 文件路径（可选兜底）/);
+  assert.match(settingsSource, /<code className="mono-inline">gallery-dl<\/code>/);
+  assert.match(styleSource, /\.settings-group-heading \{ margin: 22px 0 0;/);
+  assert.match(styleSource, /input::placeholder, textarea::placeholder \{/);
+  assert.match(styleSource, /\.logs-search-field \{[^}]*flex: 1 1 280px/);
+  assert.match(styleSource, /\.log-viewport \{[^}]*scrollbar-width: thin/);
   assert.match(mainSource, /invoke\("get_cookies_file_path"\)/);
   assert.match(mainSource, /invoke\("save_cookies_file_path"/);
 });

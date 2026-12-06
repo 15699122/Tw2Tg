@@ -249,19 +249,8 @@ pub(crate) fn save_cookies_file_path(
         .database
         .as_ref()
         .ok_or_else(|| "数据库尚未就绪，无法保存 cookies.txt 路径".to_owned())?;
-    let stored = validated
-        .as_ref()
-        .map(|value| value.display().to_string())
-        .unwrap_or_default();
     let now = crate::runtime::timestamp_marker();
-    database
-        .set_setting(
-            crate::runtime_cookies::COOKIES_FILE_PATH_SETTING,
-            &stored,
-            &now,
-        )
-        .map_err(|error| format!("保存 cookies.txt 路径失败：{error}"))?;
-    Ok(validated.map(|value| value.display().to_string()))
+    crate::runtime_cookies::write_saved_cookies_file_path(database, validated.as_deref(), &now)
 }
 
 #[tauri::command]

@@ -105,7 +105,8 @@ impl BrowserTransportAdapter {
         let request_id = match &request {
             BrowserRequest::ArchiveRequest { request_id, .. }
             | BrowserRequest::QueryStatus { request_id, .. }
-            | BrowserRequest::AccountBatchRequest { request_id, .. } => request_id.clone(),
+            | BrowserRequest::AccountBatchRequest { request_id, .. }
+            | BrowserRequest::CookiesSnapshot { request_id, .. } => request_id.clone(),
         };
         if let Err(error) = request.validate() {
             return BrowserResponse::Error {
@@ -135,6 +136,27 @@ impl BrowserTransportAdapter {
                 profile_url,
                 cookies_txt,
             } => self.handle_account_batch_request(request_id, username, profile_url, cookies_txt),
+            BrowserRequest::CookiesSnapshot {
+                protocol_version: _,
+                request_id,
+                cookies_txt,
+            } => {
+                let has_cookies_txt = cookies_txt
+                    .as_deref()
+                    .is_some_and(|raw| !raw.trim().is_empty());
+                let line_count = crate::runtime_cookies::cookie_line_count(cookies_txt.as_deref());
+                crate::runtime_cookies::diagnostic_log(
+                    crate::config::LogLevel::Info,
+                    &format!(
+                        "cookies_snapshot: request_id={request_id}, has_cookies_txt={has_cookies_txt}, cookie_count={line_count}"
+                    ),
+                );
+                crate::runtime_cookies::set_runtime_cookies(cookies_txt);
+                BrowserResponse::CookiesAccepted {
+                    protocol_version: PROTOCOL_VERSION,
+                    request_id,
+                }
+            }
         }
     }
 
@@ -342,8 +364,18 @@ impl BrowserTransportAdapter {
         profile_url: String,
         cookies_txt: Option<String>,
     ) -> BrowserResponse {
-        crate::runtime_cookies::set_runtime_cookies(cookies_txt);
         let normalized_username = username.trim().trim_start_matches('@').to_owned();
+        let has_cookies_txt = cookies_txt
+            .as_deref()
+            .is_some_and(|raw| !raw.trim().is_empty());
+        let line_count = crate::runtime_cookies::cookie_line_count(cookies_txt.as_deref());
+        crate::runtime_cookies::diagnostic_log(
+            crate::config::LogLevel::Info,
+            &format!(
+                "account_batch_request: username=@{normalized_username}, has_cookies_txt={has_cookies_txt}, cookie_count={line_count}"
+            ),
+        );
+        crate::runtime_cookies::set_runtime_cookies(cookies_txt);
         if let Some(database_path) = &self.database_path {
             let now = crate::runtime::timestamp_marker();
             let payload = serde_json::json!({

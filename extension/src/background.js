@@ -87,7 +87,7 @@ export function isProtocolResponse(message) {
     message &&
       message.protocol_version === 1 &&
       typeof message.request_id === "string" &&
-      ["archive_status", "archive_status_batch", "account_batch_accepted", "error"].includes(message.message_type),
+      ["archive_status", "archive_status_batch", "account_batch_accepted", "cookies_accepted", "error"].includes(message.message_type),
   );
 }
 
@@ -222,8 +222,31 @@ export class TransportBridge {
   constructor(api = globalThis.chrome, options = {}) {
     this.api = api;
     this.native = options.native || new NativeBridge(api);
-    this.websocket = options.websocket || new WebSocketBridge(api, { ...options, bootstrap: () => this.native.bootstrap(), onStatusChanged: () => this.notifyStatusChanged() });
+    this.websocket = options.websocket || new WebSocketBridge(api, {
+      ...options,
+      bootstrap: () => this.native.bootstrap(),
+      onStatusChanged: () => this.notifyStatusChanged(),
+      onCookiesRequest: (message) => this.handleCookiesRequest(message),
+    });
     this.channel = options.compatibilityMode === "native" ? "native" : "websocket";
+  }
+
+  async handleCookiesRequest(message) {
+    const requestId = typeof message?.request_id === "string" ? message.request_id : createRequestId("cookies");
+    const cookiesTxt = await readLiveXCookiesTxt(this.api);
+    const payload = {
+      protocol_version: 1,
+      request_id: requestId,
+      message_type: "cookies_snapshot",
+    };
+    if (typeof cookiesTxt === "string" && cookiesTxt.trim()) {
+      payload.cookies_txt = cookiesTxt;
+    }
+    try {
+      await this.websocket.send(payload);
+    } catch {
+      // Best-effort on-demand cookie push; discovery falls back if unavailable.
+    }
   }
 
   notifyStatusChanged() {

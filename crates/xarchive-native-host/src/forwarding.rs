@@ -40,6 +40,14 @@ fn validate_response(
             protocol_version,
             request_id,
             ..
+        }
+        | BrowserResponse::CookiesRequest {
+            protocol_version,
+            request_id,
+        }
+        | BrowserResponse::CookiesAccepted {
+            protocol_version,
+            request_id,
         } => {
             if *protocol_version != PROTOCOL_VERSION {
                 return Err(NativeMessagingError::ProtocolViolation(format!(
@@ -90,7 +98,8 @@ pub fn request_id(request: &BrowserRequest) -> Option<String> {
     match request {
         BrowserRequest::ArchiveRequest { request_id, .. }
         | BrowserRequest::QueryStatus { request_id, .. }
-        | BrowserRequest::AccountBatchRequest { request_id, .. } => Some(request_id.clone()),
+        | BrowserRequest::AccountBatchRequest { request_id, .. }
+        | BrowserRequest::CookiesSnapshot { request_id, .. } => Some(request_id.clone()),
     }
 }
 

@@ -91,6 +91,18 @@ pub(crate) fn create_account_batch(
     state: State<'_, Mutex<RuntimeState>>,
     request: CreateAccountBatchRequest,
 ) -> Result<xarchive_storage::AccountBatchSummary, String> {
+    let ws_session = {
+        let state = state
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        state
+            .websocket_server
+            .as_ref()
+            .map(|server| server.session.clone())
+    };
+    if let Some(session) = ws_session {
+        let _ = session.request_live_cookies(std::time::Duration::from_millis(1500));
+    }
     let state = state
         .lock()
         .map_err(|_| "runtime state lock poisoned".to_owned())?;
@@ -314,6 +326,18 @@ pub(crate) fn retry_account_batch(
     state: State<'_, Mutex<RuntimeState>>,
     batch_id: String,
 ) -> Result<xarchive_storage::AccountBatchSummary, String> {
+    let ws_session = {
+        let state = state
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        state
+            .websocket_server
+            .as_ref()
+            .map(|server| server.session.clone())
+    };
+    if let Some(session) = ws_session {
+        let _ = session.request_live_cookies(std::time::Duration::from_millis(1500));
+    }
     let state = state
         .lock()
         .map_err(|_| "runtime state lock poisoned".to_owned())?;

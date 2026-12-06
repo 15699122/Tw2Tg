@@ -1,11 +1,40 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-04, `v0.3.0-pre7` verification on `dev` @ `84189906`, `READY_FOR_CROSS_PLATFORM`)
+## Resume summary — authoritative cursor (2026-12-06, Option B/A cookie fixes + UI polish & `v0.3.0-pre8` on `dev`, `READY_FOR_WINDOWS`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `v0.3.0-pre8` on `dev` fixes Option B `WebSocketBridge` `account_batch_accepted` + adds redacted diagnostics & on-demand `CookiesRequest`/`CookiesSnapshot` fetch, fixes Option A `save_cookies_file_path` JSON serialization, applies `SettingsPage`/`LogsPage`/`BatchesPage`/`--focus-ring` UI polish, and syncs `architecture-baseline.json`).
+- Branch: **`dev`**.
+- Target tag: **`v0.3.0-pre8`**.
+- Architecture proposal status (`docs/architecture/extension-batch-discovery.md`): **Reviewed & endorsed** — Phase 1 shipped in `v0.3.0-pre8`; Phase 2–3 (`AccountBatchDiscoveryChunk`/`Complete`/`Failed` + page-world GraphQL interceptor) queued after `v0.3.0-pre8` Windows verification.
+- Linux Cross-platform Owner verification (all PASS):
+  - `cargo fmt --all -- --check`
+  - `cargo clippy --workspace --all-targets -- -D warnings`
+  - `cargo test --workspace --no-fail-fast`
+  - `npm --prefix extension test` (`67/67`)
+  - `npm --prefix desktop test` (`288/291`, `3` Windows-only skipped)
+  - `npm --prefix desktop run check` (`vite build`)
+  - `.venv/bin/pytest sidecar/tests` (`114/114`)
+  - `node scripts/check-architecture.mjs` (`293 files`, `0 findings`)
+  - `node scripts/docs-audit.mjs` (`0` dead links, `0` unlinked docs)
+- Windows Platform Owner verification items on `v0.3.0-pre8`:
+  1. Wait for `windows-release.yml` on `v0.3.0-pre8` to publish all 5 assets, download `XArchive-v0.3.0-pre8-windows-x64-full.7z` & `XArchive-v0.3.0-pre8-extension.7z`, and verify SHA-256 checksums.
+  2. **Option B live Edge Extension `批量归档` & on-demand fetch**:
+     - Reload `full/extension` in Edge, verify `WebSocketBridge` accepts `account_batch_accepted` (no 10s timeout), and verify `运行日志` shows redacted `account_batch_request: ... has_cookies_txt=true, cookie_count=...` and `discovery: ... cookie_source=runtime_ephemeral, using_cookies_file=true`.
+     - Verify manual batch creation and `[重试失败]` pull live cookies from the connected Extension (`cookies_snapshot: ... has_cookies_txt=true`).
+  3. **Option A (`save_cookies_file_path` / `get_cookies_file_path`)**:
+     - Verify selecting a valid `cookies.txt` saves cleanly without `value_json` errors, persists across reload, and `清除` removes it cleanly.
+  4. **`SettingsPage` / `LogsPage` / `BatchesPage` / `--focus-ring` UI polish** (Light & Dark, 200% DPI):
+     - `SettingsPage`: `22px` group-heading `margin-top`, `系统与网络` heading, monospace `gallery-dl` in `Sidecar 配置` subtitle.
+     - `LogsPage`: wider search input with leading search icon and `8px` / `thin` scrollbar on `.log-viewport`.
+     - Global / `BatchesPage`: translucent `#2e6f59` `--focus-ring`, distinct `#171717` border + `#f4f4f4` background on selected batch card / `[当前队列]`, softer `.metric-red strong`, sans-serif `不限` placeholder in `#batch-limit`.
+  5. Update `docs/status/platform-handoff.md`, `docs/validation/windows-queue.md`, and `docs/validation/windows-validation-history.md`, commit, and push `origin dev`.
+
+### Previous cursor (retained for context — 2026-12-04, `v0.3.0-pre7` verification on `dev` @ `84189906`, `READY_FOR_CROSS_PLATFORM`)
 
 - Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_CHANGE_REQUIRED`: (1) Option B live Edge Extension `批量归档` (`batch-1796540729549`, `@slime2078`) still falls back to `--cookies-from-browser edge` (`Permission denied`) even with `v0.3.0-pre7` Extension (`chrome.cookies.getAll` returns 8 `x.com` cookies), `v0.3.0-pre7` Native Host, and authenticated WebSocket `54619` — needs redacted diagnostics (`has_cookies_txt`, `cookies_file_resolved`) + fixing why `RUNTIME_COOKIES`/`cookies_file` was `None` + on-demand cookie fetch from connected Extension on manual create/retry; (2) Option A `save_cookies_file_path` JSON bug; (3) `SettingsPage` / `LogsPage` / `BatchesPage` / `--focus-ring` UI polish + `architecture-baseline.json` sync; `WINDOWS_BLOCKING`: Extension Account Batch Archiving on Windows while Edge is running).
 - Branch: **`dev`**.
