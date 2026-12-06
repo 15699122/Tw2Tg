@@ -16,6 +16,8 @@ Verified pre-built GitHub Pre-release `v0.3.0-pre7` assets (`dev` @ `84189906`, 
   - **`BatchesPage` 3 UI polish items (`batches-pre7-ui-light-200dpi.png`, `batches-pre7-ui-dark-200dpi.png`)**: **PASS** — `.batch-queue-panel` `marginTop = 16px` (`visualGapPx = 16`), disabled `[继续]` crisp `1px` `--border-strong` (`rgb(207, 207, 207)`) on `--surface-subtle` (`rgb(250, 250, 250)`), neutral muted `未发现可用候选` (`rgb(82, 82, 82)`).
   - **Option A (`save_cookies_file_path` / `get_cookies_file_path`, `settings-pre7-cookies-light-200dpi.png`)**: **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)** — `save_cookies_file_path` passes raw `&stored` to `Database::set_setting` (`value_json`), failing with `invalid archive metadata: value_json must be valid JSON and within the size limit`.
   - **Option B (`ext/manifest.json` `"cookies"`, `TEMP_LEFTOVERS = []`)**: **PASS (manifest & cleanup) / BLOCKED (live interactive Edge X session)**.
+- **Additional UI polish review (`CROSS_PLATFORM_CHANGE_REQUIRED`, 2026-12-06)**:
+  - Logged `SettingsPage` (heading `margin-top`, concise section title, monospace `gallery-dl`), `LogsPage` (search width/icon, scrollbar check), and Global/`BatchesPage` (`--focus-ring`, `[当前队列]` selection fill/border, `.metric-red` brightness, `input::placeholder` SimSun fallback on `不限`).
 - **Blocked / Not-run items**:
   - Re-verify Option A after JSON fix, live interactive Edge `批量归档` (`@798145343h`), `T2.2`, tweet `保存` -> Telegram, updater handoff (`BLOCKED`), `100% DPI` (`NOT_RUN`), Authenticode signing (`NOT_RUN / BLOCKED`, `Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
 

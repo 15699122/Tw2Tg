@@ -15,6 +15,10 @@ Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFOR
 - **`BatchesPage` 3 UI polish items (`batches-pre7-ui-light-200dpi.png`, `batches-pre7-ui-dark-200dpi.png`)**: **PASS** — `.batch-queue-panel` `marginTop = 16px` (`visualGapPx = 16`), disabled `[继续]` crisp `1px` `--border-strong` (`rgb(207, 207, 207)`) on `--surface-subtle` (`rgb(250, 250, 250)`), neutral muted `未发现可用候选` (`rgb(82, 82, 82)`).
 - **Option A (`save_cookies_file_path` / `get_cookies_file_path`, `settings-pre7-cookies-light-200dpi.png`)**: **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)** — `save_cookies_file_path` passes raw `&stored` to `Database::set_setting` (`value_json`), failing with `invalid archive metadata: value_json must be valid JSON and within the size limit`.
 - **Option B (`ext/manifest.json` `"cookies"` permission, `TEMP_LEFTOVERS = []`)**: **PASS (manifest & cleanup) / BLOCKED (live interactive Edge X session)** — live Edge Extension `@798145343h` discovery, `T2.2`, tweet `保存` -> Telegram, updater handoff (`BLOCKED`); `100% DPI`: `NOT_RUN`; Authenticode: `NOT_RUN / BLOCKED` (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+- **Additional `v0.3.0-pre7` UI polish review (`CROSS_PLATFORM_CHANGE_REQUIRED`, 2026-12-06)**:
+  - `SettingsPage`: `20–24px` group-heading `margin-top`, concise heading for `通知、日志、网络与更新`, monospace `gallery-dl` in `Sidecar 配置` subtitle.
+  - `LogsPage`: wider `搜索日志内容` input with leading search icon; verify `.log-viewport` thin scrollbar.
+  - Global / `BatchesPage`: `--focus-ring` to `#2e6f59` / `#171717`, distinct `#f4f4f4` / `#171717` `[当前队列]` selection, softer `.metric-red strong`, sans-serif `input::placeholder` / `tabular-nums` so `不限` does not fall back to SimSun.
 
 ## Prior Windows batch — 2026-12-04 (`b3a6dc2`, `v0.3.0-pre6`)
 

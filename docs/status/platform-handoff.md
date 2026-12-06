@@ -7,7 +7,7 @@
 
 ### Cursor
 
-- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_CHANGE_REQUIRED`: Option A `save_cookies_file_path` in `desktop/src-tauri/src/commands/archive.rs` & `read_saved_cookies_file_path` in `desktop/src-tauri/src/runtime_cookies.rs` pass raw unquoted path strings into `Database::set_setting` (`value_json`), failing with `invalid archive metadata: value_json must be valid JSON and within the size limit`; `WINDOWS_BLOCKING`: Option A `cookies.txt` fallback cannot be saved/cleared).
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_CHANGE_REQUIRED`: Option A `save_cookies_file_path` in `desktop/src-tauri/src/commands/archive.rs` & `read_saved_cookies_file_path` in `desktop/src-tauri/src/runtime_cookies.rs` pass raw unquoted path strings into `Database::set_setting` (`value_json`), failing with `invalid archive metadata: value_json must be valid JSON and within the size limit`; plus `SettingsPage` / `LogsPage` / `BatchesPage` / `--focus-ring` UI polish batch logged 2026-12-06; `WINDOWS_BLOCKING`: Option A `cookies.txt` fallback cannot be saved/cleared).
 - Branch: **`dev`**.
 - Input revision: **`84189906`** (`v0.3.0-pre7`, Run `47268999672`; downloaded directly from GitHub Release without local compilation).
 - Verified `v0.3.0-pre7` GitHub Release assets (`dist-portable/v0.3.0-pre7/`):
@@ -29,6 +29,10 @@
   3. **Option B (`Extension` `cookies` permission & temp cleanup)**: **PASS (manifest & cleanup) / BLOCKED (live interactive Edge X session)** —
      - `ext/manifest.json` includes `"cookies"` permission; zero leftover `%TEMP%\xarchive-cookies-*.txt` files (`TEMP_LEFTOVERS = []`); no plaintext `cookies_txt` in SQLite or logs.
      - Live interactive Edge + X login `批量归档` -> `@798145343h` discovery requires interactive user browser (`BLOCKED`).
+  4. **Additional `v0.3.0-pre7` UI polish review (`CROSS_PLATFORM_CHANGE_REQUIRED`, 2026-12-06)**:
+     - **Settings (`SettingsPage`)**: increase group heading `margin-top` to `20–24px`; shorten/split `通知、日志、网络与更新` (e.g. `通知与网络` / `日志与更新` or `系统与网络`); render `gallery-dl` in the `Sidecar 配置` subtitle with monospace font (`.mono-inline`).
+     - **Logs (`LogsPage`)**: widen search input `搜索日志内容` and add a leading minimalist search icon; verify narrow custom scrollbar styling inside `.log-viewport`.
+     - **Global / Batches (`BatchesPage`, `style.css`)**: unify `--focus-ring` from bright blue to translucent `#2e6f59` (or `#171717`); differentiate `[当前队列]` / selected card with `#f4f4f4` background or `#171717` border; slightly tone down `.metric-red strong` brightness; set `input::placeholder` to sans-serif (`"Segoe UI", "Microsoft YaHei UI", ...`) or use sans-serif + `tabular-nums` so `数量上限` placeholder `不限` never falls back to SimSun.
 - Remaining Manual Validation Queue (`BLOCKED` / `NOT_RUN`, recorded in `docs/validation/windows-queue.md`):
   - Re-verify Option A `save_cookies_file_path` / `get_cookies_file_path` after JSON fix; live interactive Edge `v0.3.0-pre7` Extension (`ext/`) X profile `批量归档` (`@798145343h` populated discovery while Edge is open), `T2.2` mid-discovery cancel/kill, tweet `保存` -> multi-photo/video -> Telegram send & auto-pairing, 「应用设置 → 应用更新」download/open-folder handoff: **BLOCKED**; `100% DPI`: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
 
