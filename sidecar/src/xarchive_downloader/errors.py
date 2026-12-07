@@ -112,6 +112,8 @@ def classify_discovery_stderr(stderr: str, browser: str | None = None) -> Galler
         or "authenticated cookies needed" in lowered
         or "authentication" in lowered
         or "login required" in lowered
+        or "login page" in lowered
+        or "redirect to login" in lowered
         or "unauthorized" in lowered
         or "401" in lowered
         or "403" in lowered
@@ -130,7 +132,7 @@ def classify_discovery_stderr(stderr: str, browser: str | None = None) -> Galler
         return GalleryDlError(code="AUTH_REQUIRED", message=sanitized, returncode=0)
     if "429" in lowered or "too many requests" in lowered:
         return GalleryDlError(code="RATE_LIMITED", message=sanitize_error_text(text), returncode=0)
-    if "[error]" in lowered or "httperror" in lowered:
+    if "[error]" in lowered or "httperror" in lowered or "api error" in lowered:
         return GalleryDlError(code="EXTRACT_OR_DOWNLOAD_FAILED", message=sanitize_error_text(text), returncode=0)
     return None
 

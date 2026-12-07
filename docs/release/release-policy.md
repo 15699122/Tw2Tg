@@ -99,6 +99,14 @@ An authorization does not change a real result, does not promote an unverified c
 - Existing tags are never rewritten and existing history is never force-pushed. A renumbering migration is a separate, recorded event; see [`migration/pre-release-renumbering.md`](migration/pre-release-renumbering.md).
 - Deleting or replacing a published Release is a separate authorized decision, performed only after the replacement is verified, and it is recorded in the history.
 
+### 7.1 GitHub Release title and Release Notes conventions (mandatory)
+
+Every GitHub Release and pre-release must pass the following format checks **before publication**:
+
+- **Release title format**: MUST match `XArchive vMAJOR.MINOR.PATCH` (formal release) or `XArchive vMAJOR.MINOR.PATCH-preN[.M]` (pre-release) — i.e., `XArchive <tag>`. Bare tag titles without the `XArchive ` prefix are rejected.
+- **Release Notes language**: Both `docs/release/notes/<tag>.md` and the published GitHub Release body MUST be written in **Simplified Chinese（简体中文）**. English-only release notes are not permitted for publication.
+- **Pre-release gate**: `.github/workflows/pre-release.yml` enforces `RELEASE_TITLE == "XArchive $RELEASE_TAG"` and verifies Chinese content in `docs/release/notes/$RELEASE_TAG.md` before creating the GitHub Release; formal releases verify the same items via [`release-checklist.md`](release-checklist.md).
+
 ## 8. Candidate tag spelling
 
 This policy defines the release candidate as a state and deliberately introduces no `-rcN` tag. No workflow currently accepts that spelling, so creating one would break the tag validation that guards the publish path. If a distinct RC series is ever required, it is a separate change covering the tag pattern, the GitHub pre-release flag and the workflow routing, executed before any RC tag exists.

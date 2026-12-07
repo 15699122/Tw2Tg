@@ -142,4 +142,18 @@ def test_classify_discovery_stderr_detects_cookie_lock_and_auth_required() -> No
     assert guest_no_results is not None
     assert guest_no_results.code == "AUTH_REQUIRED"
 
+    login_redirect = classify_discovery_stderr(
+        "[twitter][warning] Redirect to login page",
+        browser=None,
+    )
+    assert login_redirect is not None
+    assert login_redirect.code == "AUTH_REQUIRED"
+
+    api_error = classify_discovery_stderr(
+        "[twitter][warning] API error: UserUnavailable",
+        browser=None,
+    )
+    assert api_error is not None
+    assert api_error.code == "EXTRACT_OR_DOWNLOAD_FAILED"
+
     assert classify_discovery_stderr("[twitter][info] 0 items processed", browser="edge") is None

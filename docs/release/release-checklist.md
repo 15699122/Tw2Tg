@@ -20,9 +20,11 @@ States are `PASS`, `FAIL`, `BLOCKED`, `NOT_RUN`, `NOT_APPLICABLE`. Every non-PAS
 | # | Item | State | Evidence | Owner | Note |
 |---|---|---|---|---|---|
 | 1.1 | Target tag matches the `vMAJOR.MINOR.PATCH-preN` or `vMAJOR.MINOR.PATCH` pattern | | | | |
+| 1.1a | GitHub Release title matches `XArchive vMAJOR.MINOR.PATCH[-preN[.M]]` (mandatory pre-release check) | | | | |
 | 1.2 | Branch, source commit, handoff commit and current owner recorded | | | | |
 | 1.3 | Working tree has no uncommitted source change | | | | |
 | 1.4 | Maturity and advertised scope stated in the notes | | | | |
+| 1.4a | `docs/release/notes/<tag>.md` and GitHub Release body are written in Simplified Chinese（简体中文） (mandatory pre-release check) | | | | |
 | 1.5 | Deferred items listed explicitly | | | | |
 
 ## 2. Scope freeze
@@ -87,6 +89,7 @@ Decision: `GO` / `NO-GO` / `RESTRICTED` (requires an explicit authorization reco
 | 7.2 | Published notes do not advertise an unverified capability | | | | |
 | 7.3 | Independent UI validation is tied to the same build run, source SHA and executable hash | | | | |
 | 7.4 | Diagnostics artifact retained for any failed or blocked run | | | | |
+| 7.5 | Published GitHub Release title matches `XArchive <tag>` and body is Simplified Chinese（简体中文） | | | | |
 
 ## 8. Documentation closeout
 

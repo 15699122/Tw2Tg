@@ -1428,8 +1428,8 @@
     },
     "sidecar/src/xarchive_downloader/errors.py": {
       "category": "python-sidecar",
-      "lines": 150,
-      "sha256": "cad1a757d73865ee859a92057620b99678bfa14d9cae36d21bcaec020360a37f"
+      "lines": 152,
+      "sha256": "5a33f7f315cbec2212a1189ebcad1342d361d4ecaabf9e5ad539d15f3c52aff0"
     },
     "sidecar/src/xarchive_downloader/extraction.py": {
       "category": "python-sidecar",
