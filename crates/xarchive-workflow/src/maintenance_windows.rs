@@ -29,7 +29,7 @@ fn lock(file: &PinnedPath, shared: bool) -> Result<(), LockError> {
 impl WorkspaceGuard {
     pub fn try_enter(directory: &Path) -> Result<Self, LockError> {
         let turnstile = PinnedPath::lock_file(&directory.join("workspace-admission.lock"))?;
-        lock(&turnstile, false)?;
+        lock(&turnstile, true)?;
         let active = PinnedPath::lock_file(&directory.join("workspace-active.lock"))?;
         lock(&active, true)?;
         drop(turnstile);

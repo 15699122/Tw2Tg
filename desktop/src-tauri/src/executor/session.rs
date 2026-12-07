@@ -379,6 +379,12 @@ impl<P: JobPersistence, C: Coordinator> SessionExecutionBoundary<P, C> {
                     ) {
                         Ok(Some(attempt)) => attempt,
                         Ok(None) => return ClaimOutcome::Lost,
+                        Err(ExecutorError::Persistence(message))
+                            if message.to_ascii_lowercase().contains("locked")
+                                || message.to_ascii_lowercase().contains("busy") =>
+                        {
+                            return ClaimOutcome::Lost;
+                        }
                         Err(_) => return ClaimOutcome::Failed,
                     },
                     None => match self.persistence.begin_attempt(job_id) {

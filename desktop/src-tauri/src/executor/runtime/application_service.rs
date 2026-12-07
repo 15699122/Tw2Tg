@@ -888,8 +888,8 @@ impl ArchiveApplicationService {
     }
 }
 
-const MAX_SCHEDULE_RESCHEDULE_ATTEMPTS: usize = 50;
-const SCHEDULE_RESCHEDULE_DELAY: std::time::Duration = std::time::Duration::from_millis(100);
+const MAX_SCHEDULE_RESCHEDULE_ATTEMPTS: usize = 3000;
+const SCHEDULE_RESCHEDULE_DELAY: std::time::Duration = std::time::Duration::from_millis(200);
 
 fn run_scheduled_session(
     service: ArchiveApplicationService,

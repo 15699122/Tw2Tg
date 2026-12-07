@@ -41,7 +41,7 @@ impl WorkspaceGuard {
     pub fn try_enter(directory: &Path) -> Result<Self, LockError> {
         let turnstile =
             LinuxCoordinator::open_lock_file(&directory.join("workspace-admission.lock"))?;
-        lock(&turnstile, false)?;
+        lock(&turnstile, true)?;
         let active = LinuxCoordinator::open_lock_file(&directory.join("workspace-active.lock"))?;
         lock(&active, true)?;
         drop(turnstile);
