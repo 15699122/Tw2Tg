@@ -1,6 +1,34 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-07, `extension-batch-discovery` Phase 2–3 + Vercel/Shadcn UI refactor & `v0.3.0-pre9` on `dev`, `READY_FOR_WINDOWS`)
+## Resume summary — authoritative cursor (2026-12-07, `v0.3.0-pre9` verification on `dev` @ `95b785f2`, `READY_FOR_CROSS_PLATFORM`)
+
+> Start here. Everything below this section is retained history and its state claims
+> are not current.
+
+### Cursor
+
+- Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `v0.3.0-pre9` `sidecar_discovery:` diagnostic log forwarding, `SettingsPage` / `BatchesPage` / Global Shell Vercel-style UI refactor, and `gallery-dl 2026.12.07` verified **PASS** on Windows, with one CSS overflow bug found on `.batch-form` at `1280px` / `200% DPI` [`CROSS_PLATFORM_CHANGE_REQUIRED`]; `extension-batch-discovery` Phase 2–3 live interactive Edge E2E queued for user manual test; `WINDOWS_BLOCKING`: none).
+- Branch: **`dev`**.
+- Input revision: **`95b785f2`** (`v0.3.0-pre9`, GitHub Release title `XArchive v0.3.0-pre9`, Run `47762015652`; downloaded directly from GitHub Release without local compilation; `Build Windows executable` & `Publish verified Windows assets` PASS; CI `Independent Windows WDIO` failed with `WaitForApplicationDocumentError` blank document on runner whereas local WebView2 rendered cleanly).
+- Verified `v0.3.0-pre9` GitHub Release assets (`dist-portable/v0.3.0-pre9/`):
+  - `XArchive-v0.3.0-pre9-windows-x64-full.7z`: SHA-256 `A2740DDE0EC9A26D1DD6DFE3E318F92E7FB59A45B679C032532305B92376B7DD`
+  - `XArchive-v0.3.0-pre9-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: SHA-256 `44F36D4C58174B4170CA63BE918F08D80B28BF54B1AC5FBD0023AAF730ED83F2`
+  - `XArchive-v0.3.0-pre9-windows-x64.7z`: SHA-256 `DCE280F2A7A867459E5C4CA8F1FD03EF504785B6FD4DB7BE398253A03E62281A`
+  - `XArchive-v0.3.0-pre9-extension.7z`: SHA-256 `FE7D4412C891FCBB96EDC09088A59CA50D2EC87F0F21C5DBD35F25E243D0104F`
+  - `XArchive-v0.3.0-pre9-windows-x64-repository-dependencies.7z`: SHA-256 `9263AB669A75EE00DDBBFA4EC0C0ECEA1ED7B098D6ACFD3DD25FF726A1AFFB4F`
+  - Extracted `full/native-host/xarchive-native-host.exe`: SHA-256 `0F97F4FA2B8834F4542E825CDFF078F9BC3BA429B523C412B320F967825BB8C5`
+  - Extracted `full/sidecar/xarchive-downloader/xarchive-downloader.exe`: SHA-256 `6BB99D4B1F2F1B766D2AB80406D09D6C993912B8F7A628328EA3D169229CAD23`
+  - Extracted `full/sidecar/gallery-dl/gallery-dl.exe`: SHA-256 `51D940617A67EAB75C4B4401D786A9E423652F80759D33f38926C9F168E7079A` (`2026.12.07`)
+- Windows `v0.3.0-pre9` verification results (`msedgedriver` `158.0.4370.45` + WebView2 `200% DPI`, `1280×860`, Light & Dark):
+  1. **Sidecar fallback & `sidecar_discovery:` diagnostic log forwarding (`batch-1796625621324`, `@slime2078`, `browser: "edge"`)**: **PASS** (`batches-pre9-failed-light-200dpi.png`) — `execute_v2_discovery` forwarded `sidecar_discovery: [twitter][warning] cookies=[REDACTED] 13] Permission denied: '[REDACTED_PATH] Data\\Default\\Network\\Cookies' [twitter][error] AuthRequired: authenticated cookies needed to access this timeline` to `xarchive-*.log` and converged batch to `FAILED` / `AUTH_REQUIRED`.
+  2. **Vercel / Shadcn UI refactor**: **PASS (`SettingsPage`, Global Shell, KPI `divide-x`, Deployment Row, non-shifting `1px` `.batch-row-selected`) / FAIL (`.batch-form` 6-column `min-width` overflow, `CROSS_PLATFORM_CHANGE_REQUIRED`)** (`batches-pre9-light-200dpi.png`, `batches-pre9-dark-200dpi.png`, `batches-pre9-failed-light-200dpi.png`, `settings-pre9-light-200dpi.png`, `settings-pre9-dark-200dpi.png`):
+     - **PASS**: sticky `.topbar` (`position: sticky`), `border-t` above `服务状态`, aligned sidebar baselines, zero nav green dot, high-contrast red `未连接` / `Host 未注册`, `SettingsPage` group headings (`外观与偏好` / `数据管理` / `运行组件与连接`), single-line `Sidecar` status bar, empty `cookies.txt` path bar, clean icons without bordered boxes, `grid-cols-4 divide-x` KPI strip, Deployment Row task card, and non-shifting `1px` `.batch-row-selected` (`rowHeight = selRowHeight = 243.2px`, `rgb(255, 255, 255)` background).
+     - **FAIL (`CROSS_PLATFORM_CHANGE_REQUIRED`)**: `.batch-form` (`desktop/src/style.css:146`) defines 6 `minmax(...)` columns summing to `920px` minimum width (`140+220+150+130+130+90+60`), while `@media (max-width: 960px)` checks viewport width instead of card width (`710px–880px` at `1280×860`). As a result, `数量上限` (`不限`) overflows past the right border of `.batch-create-panel` (and `结束日期`/`数量上限` clip with a horizontal scrollbar when the batch list is empty). Fix: switch breakpoint to `max-width: 1200px` (or container query / `3×2` grid) and add `min-width: 0` on `.batch-form > .settings-field` and inputs.
+     - **Architecture baseline gap (`CROSS_PLATFORM_CHANGE_REQUIRED`)**: `node scripts/check-architecture.mjs` reports `2` findings (`baseline-missing-entry` for `extension/src/page-interceptor.js` and `extension/tests/discovery_interceptor.test.js` added in `95b785f2`).
+- Remaining Manual Validation Queue (`BLOCKED` / `NOT_RUN`, recorded in `docs/validation/windows-queue.md`):
+  - Live interactive Edge `v0.3.0-pre9` Extension (`full/extension`) `extension-batch-discovery` Phase 2–3 (`page-interceptor.js` `UserTweets`/`UserMedia` streaming -> `aria2`/Telegram) & `EXTENSION_NO_TAB` fallback with `gallery-dl 2026.12.07`, `4px` amber indeterminate bar / `无匹配` neutral badge / terminal `0`-failure button hiding, `T2.2`, tweet `保存` -> Telegram, updater handoff: **BLOCKED** (requires interactive user Edge with X login & Telegram credentials); `100% DPI`: **NOT_RUN**; Authenticode signing: **NOT_RUN / BLOCKED** (`Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
+### Previous cursor (retained for context — 2026-12-07, `extension-batch-discovery` Phase 2–3 + Vercel/Shadcn UI refactor & `v0.3.0-pre9` on `dev`, `READY_FOR_WINDOWS`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.

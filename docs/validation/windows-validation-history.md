@@ -1,5 +1,24 @@
 # Windows Validation History
 
+## Windows `v0.3.0-pre9` Verification at `95b785f2` (`READY_FOR_CROSS_PLATFORM`) — 2026-12-07
+
+Verified pre-built GitHub Pre-release `v0.3.0-pre9` assets (`dev` @ `95b785f2`, Run `47762015652`, title `XArchive v0.3.0-pre9`) downloaded directly to `dist-portable/v0.3.0-pre9/` with zero local compilation:
+
+- **Asset SHA-256 inventory**:
+  - `XArchive-v0.3.0-pre9-windows-x64-full.7z`: `A2740DDE0EC9A26D1DD6DFE3E318F92E7FB59A45B679C032532305B92376B7DD`
+  - `XArchive-v0.3.0-pre9-windows-x64.exe` / extracted `full/xarchive-desktop.exe`: `44F36D4C58174B4170CA63BE918F08D80B28BF54B1AC5FBD0023AAF730ED83F2`
+  - `XArchive-v0.3.0-pre9-windows-x64.7z`: `DCE280F2A7A867459E5C4CA8F1FD03EF504785B6FD4DB7BE398253A03E62281A`
+  - `XArchive-v0.3.0-pre9-extension.7z`: `FE7D4412C891FCBB96EDC09088A59CA50D2EC87F0F21C5DBD35F25E243D0104F`
+  - `XArchive-v0.3.0-pre9-windows-x64-repository-dependencies.7z`: `9263AB669A75EE00DDBBFA4EC0C0ECEA1ED7B098D6ACFD3DD25FF726A1AFFB4F`
+  - Extracted `full/native-host/xarchive-native-host.exe`: `0F97F4FA2B8834F4542E825CDFF078F9BC3BA429B523C412B320F967825BB8C5`
+  - Extracted `full/sidecar/xarchive-downloader/xarchive-downloader.exe`: `6BB99D4B1F2F1B766D2AB80406D09D6C993912B8F7A628328EA3D169229CAD23`
+  - Extracted `full/sidecar/gallery-dl/gallery-dl.exe`: `51D940617A67EAB75C4B4401D786A9E423652F80759D33F38926C9F168E7079A` (`2026.12.07`)
+- **Live WebView2 verification (`msedgedriver` `158.0.4370.45`, `1280×860`, `200% DPI`, Light & Dark)**:
+  - **Sidecar fallback & `sidecar_discovery:` diagnostic log forwarding (`batch-1796625621324`, `@slime2078`)**: **PASS** (`batches-pre9-failed-light-200dpi.png`).
+  - **Vercel / Shadcn UI refactor**: **PASS (`SettingsPage`, Global Shell, KPI `divide-x`, Deployment Row, non-shifting `1px` `.batch-row-selected`) / FAIL (`.batch-form` 6-column `920px` min-width overflow past card right edge at `1280px` viewport, `CROSS_PLATFORM_CHANGE_REQUIRED`)** (`batches-pre9-light-200dpi.png`, `batches-pre9-dark-200dpi.png`, `batches-pre9-failed-light-200dpi.png`, `settings-pre9-light-200dpi.png`, `settings-pre9-dark-200dpi.png`).
+- **Blocked / Not-run items**:
+  - Live interactive Edge `v0.3.0-pre9` Extension (`full/extension`) `extension-batch-discovery` Phase 2–3 & `EXTENSION_NO_TAB` fallback with `gallery-dl 2026.12.07`, `4px` amber bar / `无匹配` badge / terminal `0`-failure button hiding, `T2.2`, tweet `保存` -> Telegram, updater handoff (`BLOCKED`), `100% DPI` (`NOT_RUN`), Authenticode signing (`NOT_RUN / BLOCKED`, `Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+
 ## Windows `v0.3.0-pre8` Verification at `be385842` (`READY_FOR_CROSS_PLATFORM`) — 2026-12-06
 
 Verified pre-built GitHub Pre-release `v0.3.0-pre8` assets (`dev` @ `be385842`, Run `47627692556`) downloaded directly to `dist-portable/v0.3.0-pre8/` with zero local compilation:
