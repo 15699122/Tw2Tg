@@ -76,22 +76,48 @@ impl BatchFilters {
             return Some(SKIP_NO_MEDIA);
         }
         if let Some(created_at) = candidate.created_at.as_deref() {
-            if self
-                .since
-                .as_deref()
-                .is_some_and(|since| created_at < since)
-            {
+            if self.since.as_deref().is_some_and(|since| {
+                let bound = normalize_since_bound(since);
+                created_at < bound.as_ref()
+            }) {
                 return Some(SKIP_BEFORE_RANGE);
             }
-            if self
-                .until
-                .as_deref()
-                .is_some_and(|until| created_at > until)
-            {
+            if self.until.as_deref().is_some_and(|until| {
+                let bound = normalize_until_bound(until);
+                created_at > bound.as_ref()
+            }) {
                 return Some(SKIP_AFTER_RANGE);
             }
         }
         None
+    }
+}
+
+fn is_date_only(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    bytes.len() == 10
+        && bytes[4] == b'-'
+        && bytes[7] == b'-'
+        && bytes[..4].iter().all(u8::is_ascii_digit)
+        && bytes[5..7].iter().all(u8::is_ascii_digit)
+        && bytes[8..10].iter().all(u8::is_ascii_digit)
+}
+
+fn normalize_since_bound(since: &str) -> std::borrow::Cow<'_, str> {
+    let trimmed = since.trim();
+    if is_date_only(trimmed) {
+        std::borrow::Cow::Owned(format!("{trimmed}T00:00:00.000Z"))
+    } else {
+        std::borrow::Cow::Borrowed(trimmed)
+    }
+}
+
+fn normalize_until_bound(until: &str) -> std::borrow::Cow<'_, str> {
+    let trimmed = until.trim();
+    if is_date_only(trimmed) {
+        std::borrow::Cow::Owned(format!("{trimmed}T23:59:59.999999999Z"))
+    } else {
+        std::borrow::Cow::Borrowed(trimmed)
     }
 }
 

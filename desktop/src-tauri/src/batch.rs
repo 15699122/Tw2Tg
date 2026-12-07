@@ -1055,4 +1055,32 @@ for line in sys.stdin:
         );
         let _ = fs::remove_dir_all(root);
     }
+
+    #[test]
+    fn date_only_until_filter_includes_all_timestamps_on_that_day() {
+        let root = temp_root("batch-date-only");
+        let files = FileStore::new(&root).expect("files");
+        let database = Database::open_in_memory().expect("database");
+        open_batch(&database, "batch-date-only");
+        persist_discovered_candidates(
+            &database,
+            "batch-date-only",
+            &outcome(vec![
+                candidate_full("400", Some("2026-12-06T23:37:00.000Z"), 1, false),
+                candidate_full("401", Some("2026-12-07T01:25:00.000Z"), 1, false),
+                candidate_full("402", Some("2026-12-07T23:59:59.000Z"), 1, false),
+                candidate_full("403", Some("2026-12-08T00:00:00.000Z"), 1, false),
+            ]),
+        )
+        .expect("persist");
+        let filters = BatchFilters {
+            since: Some("2026-12-07".to_owned()),
+            until: Some("2026-12-07".to_owned()),
+            ..BatchFilters::default()
+        };
+        let selected = select_dispatch_candidates(&database, &files, "batch-date-only", &filters, 10)
+            .expect("select");
+        assert_eq!(selected_ids(&selected), ["402", "401"]);
+        let _ = fs::remove_dir_all(root);
+    }
 }
