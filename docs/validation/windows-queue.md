@@ -26,6 +26,40 @@ Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFOR
     - **Alignment & visual balance**: Unify the 3 mismatched left baselines in the sidebar (dividers/active pill vs Logo/`服务状态`/version vs nav icons/status dots) and drop the active pill's green dot; allocate form column widths by content (`用户名`/`X 主页地址` vs narrow `数量上限`), add `CardFooter` (`border-t bg-muted/30`) for toggles + primary CTA, and match date calendar icon weight to select chevron; constrain task-card count row (`候选/待处理/已提交/完成/跳过/失败`) with fixed-width/tabular micro-grid so multi-digit numbers do not jitter; split task-card actions (`查看队列` secondary/outline + `暂停` ghost on left; `重试失败` + hover-destructive `取消` pushed right via `ml-auto` or `...` menu) to balance right-half whitespace and prevent accidental cancellation.
   - **Priority — Low**:
     - **Container polish**: Tighten card outer radius to `6–8px` with crisper `1px` border on `#fafafa` (note: bottom edge was `#e7e7e7`–`#f1f1f1` + `1px` `#f8f8f8`, not heavy shadow, but large radius softens crispness); consolidate the 4 KPI cards into a single `grid-cols-4 divide-x` container without boxed icon borders.
+- **Additional `v0.3.0-pre8` UI design & layout review — `SettingsPage` (`CROSS_PLATFORM_CHANGE_REQUIRED`, 2026-12-07, `屏幕截图 2026-12-07 143626.png`)**:
+  - **Vertical spacing imbalance**:
+    - In expanded `Sidecar 配置`, the gap between the `gallery-dl.exe` path box and `cookies.txt 文件路径（可选兜底）` heading is only ~`3px` (reads like a footnote of the previous box), while the gap between `cookies.txt` description text and `选择 cookies.txt` button is ~`34px` (looks like an empty conditional placeholder).
+    - `系统与网络` group heading sits ~`13px` below `浏览器 Extension` and ~`12px` above `Telegram` (ambiguous ownership; needs top-loose/bottom-tight `mt-7 mb-2` rhythm).
+    - Protocol note, runtime controls, `gallery-dl` path, and `cookies.txt` path share one flat white card without `border-t` / `Separator` dividers.
+  - **Button sizing, fills & status semantics**:
+    - Disabled `启动 Sidecar` (`#f4f4f4`) collides visually with clickable secondary `选择 cookies.txt` (`#f4f4f4`).
+    - Button height/font-size mismatch inside the same card (`启动 Sidecar` / `停止` ~`31px` vs `选择 cookies.txt` ~`27px`).
+    - `Sidecar 正在运行` + `启动 / 停止` stack vertically with bold black text and no status dot/badge; replace with a single-line status bar (`green dot + 运行中 · hello → ready` on left, action buttons on right with hover `destructive` hint on `停止`).
+  - **Accordion card structure & alignment**:
+    - Left-aligned baseline jumps between header title (indented by bordered icon box) and expanded body (flush with icon box left edge), with no `border-b` separator between header and body.
+    - Remove repetitive bordered icon boxes on `Core Bootstrap`, `Sidecar 配置`, `浏览器 Extension`, `Telegram` in favor of clean `16–18px` line icons.
+    - Unify path-row representation: `cookies.txt` has no read-only path bar when unset (show `未指定（默认透传扩展 Cookie）` with inline `选择` button on the right, matching `gallery-dl` path bar).
+    - Reduce excessive accordion folding for low-level settings (prefer flat `CardHeader`/`CardContent`/`CardFooter` cards or `divide-y` list with anchor nav).
+  - **Typography, copy density & local status color**:
+    - Condense heavy 2-line JSONL protocol copy above action buttons to one line or move into `?` tooltip / collapsible technical details.
+    - Remove `#f4f4f3` pill backgrounds from inline code in subtitles (`gallery-dl`, `aria2`, `cookies.txt`), keeping monospace font only so CJK baselines stay smooth.
+    - Sidebar `未连接` text remains same neutral gray as `已连接` (relying solely on small `#bb393a` dot), and active `应用设置` pill's green dot visually collides with service status dots.
+  - **Shared App Shell issues**: sticky header missing (scrolled `H1` clipped at top), missing `border-t` between `应用设置` and `服务状态`, 3 mismatched sidebar left baselines, large card radius / soft border on `#fafafa`, and Windows `#eff4f8` titlebar contrast.
+- **Additional `v0.3.0-pre8` UI design & layout review — `BatchesPage` multi-batch / completed cards (`CROSS_PLATFORM_CHANGE_REQUIRED`, 2026-12-07, `屏幕截图 2026-12-07 144255.png`)**:
+  - **Selected card triple-stacking & layout shift**:
+    - Unselected card (`#ffffff` + `1px` `#e5e5e5`) vs selected card stacking `2px` `#171717` border + `#f4f4f4` card fill + `1px` `#171717` border on `当前队列`; `2px` border adds ~`2px` logical height vs `1px` unselected cards (causes vertical jitter on selection switch). Keep white/`#fafafa` fill and use non-layout-shifting `1px` `border-foreground` or `ring-1 ring-foreground`, with solid black or lightweight `Badge` for `当前队列`.
+  - **Disabled button contrast & inverted background bug**:
+    - In completed `0`-candidate / `0`-failure cards, disabled `继续` / `取消` / `重试失败` share the exact `#cfcfcf` border and `#525252` text as clickable `查看队列` (missing `disabled:opacity-50`).
+    - On the selected `#f4f4f4` card, those 3 disabled buttons still hardcode `#fafafa`, appearing **lighter/brighter** than the card itself while `当前队列` sinks into `#f4f4f4`.
+    - Hide inapplicable runtime control buttons on terminal `0`-failure batches (keep `查看队列` + `...` menu for re-fetch/delete).
+  - **Inconsistent status badge & misleading `0`-match green**:
+    - `• 进行中` has a status dot while `已完成` drops the dot; `已完成` (`#eaf4f0` fill / `#b9d7cc` border / `#404040` text) looks washed out — use matching dark green text or white/thin-border + `6px` green dot; use neutral gray badge (`无匹配` / `已完成 · 空`) for `0`-candidate results instead of success green.
+    - Vertical text alignment inside `• 进行中` and `已完成` pills sits noticeably high above center.
+  - **Copy duplication, flat gray hierarchy & missing human-readable anchors**:
+    - `已完成` repeats 3 times across 4 lines (`已完成` badge → `· 发现已完成` → `发现已完成，共 0 条候选…`); remove redundant third-line status copy.
+    - Secondary text (`#404040`/`#525252`) clusters in one luminance band while `0` counts are near-black `#171717`; mute secondary metadata and `0` counts to `text-muted-foreground` (`#737373`), highlighting only `> 0`.
+    - Add human-readable relative time (`14:42`) and filter date range (`12-05 ~ 12-07`) to distinguish same-account batches (`@slime2078`), demoting `batch-...` ID to secondary monospace metadata.
+  - **Left-heavy wide card**: adopt Vercel Deployment Row layout (account + time/date range left, compact counts center, status badge + `查看队列` + `...` right) to eliminate right-half whitespace and fit more history rows per screen.
 
 ## Prior Windows batch — 2026-12-04 (`84189906`, `v0.3.0-pre7`)
 
