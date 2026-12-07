@@ -734,6 +734,33 @@
     return null;
   }
 
+  function extractArticleHandle(article, tweet) {
+    const link = primaryTweetLink(article);
+    const href = linkHref(link);
+    if (href) {
+      try {
+        const parsed = new URL(href, pageBaseUrl());
+        const segments = parsed.pathname.split("/").filter(Boolean);
+        if (segments.length >= 3 && TWEET_STATUS_SEGMENTS.has(segments[1])) {
+          const handle = segments[0].replace(/^@/, "").trim();
+          if (handle && handle.toLowerCase() !== "i") return handle;
+        }
+      } catch {
+        // Ignore malformed link href.
+      }
+    }
+    const profileLinks = queryAll(article, '[data-testid="User-Name"] a[href^="/"]');
+    for (const anchor of profileLinks) {
+      const rawHref = anchor?.getAttribute?.("href") || "";
+      const firstSegment = rawHref.split("/").filter(Boolean)[0]?.replace(/^@/, "").trim() || "";
+      if (firstSegment && !["i", "intent", "search", "hashtag"].includes(firstSegment.toLowerCase())) {
+        return firstSegment;
+      }
+    }
+    const rawUsername = typeof tweet?.username === "string" ? tweet.username.trim().replace(/^@/, "") : "";
+    return /^[A-Za-z0-9_]{1,30}$/.test(rawUsername) ? rawUsername : null;
+  }
+
   function extractDomTimelineCandidates(root, targetUsername = null) {
     const articles = findTweetArticles(root);
     const seen = new Set();
@@ -746,7 +773,8 @@
       if (!tweet?.tweet_id || seen.has(tweet.tweet_id)) continue;
       seen.add(tweet.tweet_id);
       const isRepost = Boolean(article.querySelector?.('[data-testid="socialContext"]'));
-      const username = tweet.username || (!isRepost ? normalizedTarget : null);
+      const extractedHandle = extractArticleHandle(article, tweet);
+      const username = extractedHandle || (!isRepost ? normalizedTarget : null);
       if (username && normalizedTarget && username.toLowerCase() !== normalizedTarget && !isRepost) {
         continue;
       }

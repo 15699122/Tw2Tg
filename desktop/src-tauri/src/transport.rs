@@ -581,7 +581,7 @@ impl BrowserTransportAdapter {
         );
         let fallback_to_sidecar = matches!(
             error_code.as_str(),
-            "EXTENSION_DISCOVERY_UNAVAILABLE" | "EXTENSION_NO_TAB"
+            "EXTENSION_DISCOVERY_UNAVAILABLE" | "EXTENSION_NO_TAB" | "EXTENSION_NO_DATA"
         );
         if !fallback_to_sidecar
             && let Some(database_path) = &self.database_path

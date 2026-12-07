@@ -94,7 +94,23 @@
       },
     };
 
+    const collectDomFallbackIfNeeded = () => {
+      if (typeof extractDomTimelineCandidates !== "function") return 0;
+      const domEntries = extractDomTimelineCandidates(document, targetUser);
+      let added = 0;
+      for (const entry of domEntries) {
+        if (!discoveredById.has(entry.tweet_id)) {
+          discoveredById.set(entry.tweet_id, entry);
+          added += 1;
+        }
+      }
+      return added;
+    };
+
     try {
+      if (discoveredById.size === 0) {
+        collectDomFallbackIfNeeded();
+      }
       await flushPending(true);
       let idleScrolls = 0;
       while (!stoppedReason && idleScrolls < 3) {
@@ -102,6 +118,9 @@
         window.scrollTo?.(0, document.documentElement?.scrollHeight || document.body?.scrollHeight || 0);
         const jitterMs = 1200 + Math.floor(Math.random() * 1300);
         await new Promise((resolve) => setTimeout(resolve, jitterMs));
+        if (discoveredById.size === beforeCount) {
+          collectDomFallbackIfNeeded();
+        }
         const newlySent = await flushPending(true);
         const stop = evaluateDiscoveryStop({
           entries: [...discoveredById.values()],
