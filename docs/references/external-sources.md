@@ -173,7 +173,7 @@ Same position as Cline: reimplementation only, so `none identified` today. Copyi
 | Field | Value |
 |---|---|
 | Source | `mikf/gallery-dl` |
-| Pinned at | Windows release asset `2026.09.20`, SHA-256 `80a92ecd47eb73268c7b8e58b6466e2d746f59ad06c0dbfa719c2c5801c7375a`, in `desktop/scripts/windows-external-assets.json` |
+| Pinned at | Windows release asset `2026.12.07`, SHA-256 `51d940617a67eab75c4b4401d786a9e423652f80759d33f38926c9f168e7079a`, in `desktop/scripts/windows-external-assets.json` |
 | Verified | release asset pin recorded below; licence/source obligations **unresolved** |
 | Use | `redistribute` (planned, not yet confirmed) |
 | Licence | GPL-2.0 per the upstream repository; the upstream README notes active development moved to Codeberg |

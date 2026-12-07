@@ -30,7 +30,7 @@ jobs:
 
     env:
       RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
-      GALLERY_DL_RELEASE: "2026.09.20"
+      GALLERY_DL_RELEASE: "2026.12.07"
       ARIA2_RELEASE: "release-1.37.0"
       TAURI_DRIVER_VERSION: "2.1.0-alpha.0"
       XARCHIVE_EXTENSION_ID: ${{ vars.XARCHIVE_EXTENSION_ID }}

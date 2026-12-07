@@ -1,9 +1,9 @@
 {
   "gallery": {
-    "version": "2026.09.20",
-    "url": "https://github.com/gdl-org/builds/releases/download/2026.09.20/gallery-dl_windows.exe",
-    "sha256": "80a92ecd47eb73268c7b8e58b6466e2d746f59ad06c0dbfa719c2c5801c7375a",
-    "digest_source": "https://api.github.com/repos/gdl-org/builds/releases/tags/2026.09.20"
+    "version": "2026.12.07",
+    "url": "https://github.com/gdl-org/builds/releases/download/2026.12.07/gallery-dl_windows.exe",
+    "sha256": "51d940617a67eab75c4b4401d786a9e423652f80759d33f38926c9f168e7079a",
+    "digest_source": "https://api.github.com/repos/gdl-org/builds/releases/tags/2026.12.07"
   },
   "aria": {
     "version": "release-1.37.0",
