@@ -113,10 +113,21 @@
       }
       await flushPending(true);
       let idleScrolls = 0;
-      while (!stoppedReason && idleScrolls < 3) {
+      while (!stoppedReason && idleScrolls < 5) {
         const beforeCount = discoveredById.size;
+        const articles = document.querySelectorAll?.('article[data-testid="tweet"], article');
+        const lastArticle = articles && articles.length > 0 ? articles[articles.length - 1] : null;
+        if (idleScrolls > 0) {
+          window.scrollBy?.(0, -180);
+          await new Promise((resolve) => setTimeout(resolve, 150));
+        }
+        if (typeof lastArticle?.scrollIntoView === "function") {
+          lastArticle.scrollIntoView({ behavior: "auto", block: "center" });
+        }
+        window.scrollBy?.(0, Math.max(700, window.innerHeight || 800));
         window.scrollTo?.(0, document.documentElement?.scrollHeight || document.body?.scrollHeight || 0);
-        const jitterMs = 1200 + Math.floor(Math.random() * 1300);
+        const baseDelay = idleScrolls > 0 ? 2200 : 1400;
+        const jitterMs = baseDelay + Math.floor(Math.random() * 1200);
         await new Promise((resolve) => setTimeout(resolve, jitterMs));
         if (discoveredById.size === beforeCount) {
           collectDomFallbackIfNeeded();
