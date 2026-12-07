@@ -53,17 +53,31 @@ function App() {
   const [downloadsPage, setDownloadsPage] = useState(0);
   const [focusedJobId, setFocusedJobId] = useState("");
   const [expandedSettings, setExpandedSettings] = useState({});
+  const [pendingSettingsFocus, setPendingSettingsFocus] = useState("");
   const toggleSettingsSection = (key) => setExpandedSettings((current) => ({ ...current, [key]: !current[key] }));
   const openSettingsSection = (key) => {
     setExpandedSettings((current) => ({ ...current, [key]: true }));
     setPage("settings");
-    window.setTimeout(() => {
-      const section = document.getElementById(`${key}-settings`);
-      if (!section) return;
-      section.scrollIntoView({ block: "nearest", behavior: "smooth" });
-      (section.querySelector(".settings-panel-toggle") || section).focus();
-    }, 0);
+    setPendingSettingsFocus(key);
   };
+  useEffect(() => {
+    if (page !== "settings" || !pendingSettingsFocus) return;
+    const targetKey = pendingSettingsFocus;
+    setPendingSettingsFocus("");
+    let innerRaf = 0;
+    const outerRaf = window.requestAnimationFrame(() => {
+      innerRaf = window.requestAnimationFrame(() => {
+        const section = document.getElementById(`${targetKey}-settings`);
+        if (!section) return;
+        section.scrollIntoView({ block: "start", behavior: "smooth" });
+        (section.querySelector(".settings-panel-toggle") || section).focus({ preventScroll: true });
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(outerRaf);
+      if (innerRaf) window.cancelAnimationFrame(innerRaf);
+    };
+  }, [page, pendingSettingsFocus]);
   const [status, setStatus] = useState(initialStatus); const [jobs, setJobs] = useState([]); const [metrics, setMetrics] = useState({ total: 0, active: 0, completed: 0, failed: 0 }); const [aria2, setAria2] = useState(initialAria2); const [aria2CustomPath, setAria2CustomPath] = useState(""); const [aria2PathBusy, setAria2PathBusy] = useState(false); const [aria2PathMessage, setAria2PathMessage] = useState(""); const [sidecarPath, setSidecarPath] = useState(""); const [galleryDlPath, setGalleryDlPath] = useState(""); const [galleryDlMessage, setGalleryDlMessage] = useState(""); const [galleryDlBusy, setGalleryDlBusy] = useState(false); const [cookiesFilePath, setCookiesFilePath] = useState(""); const [cookiesFileBusy, setCookiesFileBusy] = useState(false); const [cookiesFileMessage, setCookiesFileMessage] = useState(""); const [copied, setCopied] = useState(""); const [extension, setExtension] = useState(initialExtension);
   const [errors, setErrors] = useState({ status: "", jobs: "", aria2: "", sidecar: "", folder: "", extension: "" }); const [busy, setBusy] = useState(false); const [aria2Busy, setAria2Busy] = useState(false); const [extensionBusy, setExtensionBusy] = useState(false); const [folderBusy, setFolderBusy] = useState(false); const [setupBusy, setSetupBusy] = useState(false); const [settingsBusy, setSettingsBusy] = useState(false); const [settingsMessage, setSettingsMessage] = useState(""); const [loggingLevel, setLoggingLevel] = useState("info"); const [maxLogFiles, setMaxLogFiles] = useState(5); const [initialLoad, setInitialLoad] = useState(true);
   const [archiveBusy, setArchiveBusy] = useState(false); const [archiveMessage, setArchiveMessage] = useState("");

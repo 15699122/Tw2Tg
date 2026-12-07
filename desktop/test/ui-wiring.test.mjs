@@ -586,7 +586,7 @@ test("settings sections use accessible disclosure buttons and preserve service n
   assert.match(component, /settings-panel-toggle/);
   assert.match(mainSource, /const openSettingsSection = \(key\) => \{/);
   assert.match(mainSource, /setExpandedSettings\(\(current\) => \(\{ \.\.\.current, \[key\]: true \}\)\)/);
-  assert.match(mainSource, /section\.querySelector\("\.settings-panel-toggle"\) \|\| section\)\.focus\(\)/);
+  assert.match(mainSource, /section\.querySelector\("\.settings-panel-toggle"\) \|\| section\)\.focus\(/);
   assert.match(mainSource, /onClick=\{\(\) => openSettingsSection\("sidecar"\)\}/);
   assert.match(mainSource, /onClick=\{\(\) => openSettingsSection\("extension"\)\}/);
   assert.match(mainSource, /setPage\("downloads"\); void refreshDownloadPage\(\)/);

@@ -1283,8 +1283,8 @@
     },
     "desktop/src/main.jsx": {
       "category": "frontend-source",
-      "lines": 507,
-      "sha256": "41aa0350abc5bbdd09386fe981983d08bbf1e7beb8760aa576692a14a6ce08c8"
+      "lines": 521,
+      "sha256": "b5145384435ccdbd100577791e8d69b89d6c5266b0ec9765ce9d8cb7aedce79a"
     },
     "desktop/src/pages/batches-page.jsx": {
       "category": "frontend-source",
