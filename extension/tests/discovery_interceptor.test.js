@@ -143,3 +143,120 @@ test("evaluateDiscoveryStop ignores pinned tweets for since_reached and stops on
     "limit_reached",
   );
 });
+
+test("page-interceptor replays cursor pagination directly and falls back on HTTP 429", async () => {
+  const vm = await import("node:vm");
+  const fs = await import("node:fs");
+  const source = fs.readFileSync(new URL("../src/page-interceptor.js", import.meta.url), "utf8");
+
+  const posted = [];
+  const listeners = [];
+  const fetchCalls = [];
+  let pageCount = 0;
+
+  const page1Payload = {
+    data: {
+      user: {
+        result: {
+          timeline_v2: {
+            timeline: {
+              instructions: [
+                {
+                  type: "TimelineAddEntries",
+                  entries: [
+                    {
+                      content: {
+                        entryType: "TimelineTimelineCursor",
+                        cursorType: "Bottom",
+                        value: "CURSOR_PAGE_2",
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      },
+    },
+  };
+
+  const sandbox = {
+    URL,
+    Date,
+    Math,
+    JSON,
+    Array,
+    Object,
+    String,
+    Number,
+    Boolean,
+    setTimeout,
+    clearTimeout,
+    Headers: globalThis.Headers,
+  };
+  sandbox.window = sandbox;
+  sandbox.location = { origin: "https://x.com" };
+  sandbox.addEventListener = (type, fn) => {
+    if (type === "message") listeners.push(fn);
+  };
+  sandbox.postMessage = (data, origin) => {
+    posted.push({ data, origin });
+  };
+  sandbox.fetch = async (url, init) => {
+    fetchCalls.push({ url, init });
+    pageCount += 1;
+    if (pageCount === 1) {
+      return {
+        ok: true,
+        status: 200,
+        headers: new Headers({ "x-rate-limit-remaining": "480" }),
+        clone() {
+          return this;
+        },
+        async json() {
+          return page1Payload;
+        },
+      };
+    }
+    return {
+      ok: false,
+      status: 429,
+      headers: new Headers({ "x-rate-limit-remaining": "0" }),
+      clone() {
+        return this;
+      },
+      async json() {
+        return {};
+      },
+    };
+  };
+
+  const vmWindow = vm.runInNewContext(`${source}\n;window;`, sandbox);
+
+  // Initial page load intercepted by X's own fetch
+  await sandbox.fetch(
+    "https://x.com/i/api/graphql/abc123/UserTweets?variables=%7B%22userId%22%3A%2242%22%2C%22count%22%3A20%7D",
+    { headers: { authorization: "Bearer token", "x-csrf-token": "ct0" } },
+  );
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(sandbox.__xarchiveGraphqlContext.nextCursor, "CURSOR_PAGE_2");
+
+  // Direct cursor pagination without DOM scroll (first direct call waits ~0ms because lastDirectFetchAt === 0)
+  for (const fn of listeners) {
+    fn({
+      source: vmWindow,
+      origin: "https://x.com",
+      data: { source: "xarchive-content", type: "xarchive-fetch-next-page", requestId: "req-429" },
+    });
+  }
+  await new Promise((r) => setTimeout(r, 40));
+
+  assert.equal(fetchCalls.length, 2, `posted=${JSON.stringify(posted)}`);
+  const replayedUrl = new URL(fetchCalls[1].url);
+  assert.equal(JSON.parse(replayedUrl.searchParams.get("variables")).cursor, "CURSOR_PAGE_2");
+  const reply = posted.find((item) => item.data?.type === "graphql_next_page_result");
+  assert.equal(reply?.data?.ok, false);
+  assert.equal(reply?.data?.status, 429);
+  assert.equal(reply?.data?.fallbackToScroll, true);
+});

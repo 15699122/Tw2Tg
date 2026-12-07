@@ -30,10 +30,40 @@
     };
   }
 
+  const pendingNextPageWaiters = new Map();
+
+  function requestDirectNextPage(timeoutMs = 15000) {
+    if (typeof window === "undefined" || typeof window.postMessage !== "function") {
+      return Promise.resolve({ ok: false, fallbackToScroll: true, reason: "no_window" });
+    }
+    const requestId = `next-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        pendingNextPageWaiters.delete(requestId);
+        resolve({ ok: false, fallbackToScroll: true, reason: "timeout" });
+      }, timeoutMs);
+      pendingNextPageWaiters.set(requestId, (result) => {
+        clearTimeout(timer);
+        pendingNextPageWaiters.delete(requestId);
+        resolve(result);
+      });
+      window.postMessage(
+        { source: "xarchive-content", type: "xarchive-fetch-next-page", requestId },
+        window.location.origin,
+      );
+    });
+  }
+
   if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
     window.addEventListener("message", (event) => {
       if (event.source !== window || event.origin !== window.location.origin) return;
-      if (event.data?.source !== "xarchive-page-interceptor" || event.data?.type !== "graphql_timeline") return;
+      if (event.data?.source !== "xarchive-page-interceptor") return;
+      if (event.data?.type === "graphql_next_page_result" && event.data?.requestId) {
+        const waiter = pendingNextPageWaiters.get(event.data.requestId);
+        if (waiter) waiter(event.data);
+        return;
+      }
+      if (event.data?.type !== "graphql_timeline") return;
       const entries = parseGraphqlTimelineEntries(event.data.payload);
       for (const entry of entries) {
         if (!discoveredById.has(entry.tweet_id)) {
@@ -112,8 +142,48 @@
         collectDomFallbackIfNeeded();
       }
       await flushPending(true);
+      const initialStop = evaluateDiscoveryStop({
+        entries: [...discoveredById.values()],
+        since: command.since || null,
+        limit: command.limit ?? null,
+        collectedCount: sentIds.size,
+      });
+      if (initialStop) {
+        stoppedReason = initialStop;
+      }
+
+      // Phase 1: Direct GraphQL cursor pagination (no DOM scroll required).
+      // Falls back to Phase 2 DOM scroll if cursor is unavailable, rate-limited,
+      // or rejected by X (e.g. x-client-transaction-id / 403 / 429).
+      let directFinishedCleanly = false;
+      const MAX_DIRECT_CURSOR_PAGES = 100;
+      for (let page = 0; !stoppedReason && page < MAX_DIRECT_CURSOR_PAGES; page += 1) {
+        const result = await requestDirectNextPage();
+        if (!result?.ok) {
+          break;
+        }
+        await flushPending(true);
+        const stop = evaluateDiscoveryStop({
+          entries: [...discoveredById.values()],
+          since: command.since || null,
+          limit: command.limit ?? null,
+          collectedCount: sentIds.size,
+        });
+        if (stop) {
+          stoppedReason = stop;
+          directFinishedCleanly = true;
+          break;
+        }
+        if (!result.hasNextCursor) {
+          directFinishedCleanly = true;
+          break;
+        }
+      }
+
+      // Phase 2: DOM auto-scroll fallback when direct cursor pagination did not
+      // complete the timeline cleanly.
       let idleScrolls = 0;
-      while (!stoppedReason && idleScrolls < 5) {
+      while (!stoppedReason && !directFinishedCleanly && idleScrolls < 5) {
         const beforeCount = discoveredById.size;
         const articles = document.querySelectorAll?.('article[data-testid="tweet"], article');
         const lastArticle = articles && articles.length > 0 ? articles[articles.length - 1] : null;

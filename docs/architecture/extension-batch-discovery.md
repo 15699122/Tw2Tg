@@ -61,15 +61,29 @@ flowchart LR
 - **优势**：完全复用 X 前端自身的 `queryId`、`features`、`x-client-transaction-id` 与登录会话，不受 X 定期轮换参数影响；
 - 页面脚本仅提取公开推文结构并经 `window.postMessage` 发给 `content.js`，`content.js` 严格校验消息来源与 `x.com` URL 白名单。
 
-### 4.2 限速自动滚动与提前终止
+### 4.2 GraphQL Cursor 直连翻页（方案 A）与临时软限流
 
-- **限速与防风控**：自动滚动间隔默认 `1.2s–2.5s` 随机抖动；遇到连续空页或 `429` 提示时自动退避并允许用户一键暂停/停止；
+- **直连游标翻页（免手动/免 DOM 滚动主路径）**：
+  - `extension/src/page-interceptor.js` 在拦截到首包 `UserTweets` / `UserTweetsAndReplies` / `UserMedia` 请求后，缓存请求模板（URL、`queryId`、`variables`、`features`、请求头）并提取响应中的 `Bottom` 分页游标（`TimelineTimelineCursor`）；
+  - `extension/src/content.js` 优先通过 `xarchive-fetch-next-page` 消息在 `MAIN` world 直接替换 `variables.cursor` 发起后续 `fetch`，无需滚动页面即可按 `since` / `limit` 向后定位；
+  - 若遇到无游标、HTTP `403` / `404` / `429` 或 `x-client-transaction-id` 校验失败，自动无缝回退到第 4.3 节的 DOM 自动滚动兜底。
+- **临时软限流参数（基于公开观测数据）**：
+  - 公开社区（`twscrape` / `twitter-api-client` / `gallery-dl`）对 X 内部 Web GraphQL（`UserTweets` / `UserMedia`）的观测窗口为 **每 15 分钟约 500 次请求**（按登录账号 `auth_token` + `ct0` 绑定，`x-rate-limit-limit: 500`，`gallery-dl` 建议 `sleep-request: 2.0s`）。
+  - 本项目在 `extension/src/page-interceptor.js` 中采用保守的**临时软限流**：
+    - 单次直连翻页最小间隔：`1500ms + 0~500ms` 随机抖动（`≤ 0.67 req/s`）；
+    - 滑动 1 分钟上限：`30` 次请求（`SOFT_MAX_PER_MINUTE = 30`）；
+    - 滑动 15 分钟上限：`300` 次请求（`SOFT_MAX_PER_15MIN = 300`，预留 40% 余量给正常浏览）；
+    - 响应头 `x-rate-limit-remaining <= 5` 或返回 `429` 时立即停止直连翻页并回退。
+
+### 4.3 限速自动滚动兜底与提前终止
+
+- **限速与防风控**：当直连游标翻页不可用或被拒时，自动滚动兜底按 `1.4s–3.4s` 随机抖动（含回拉微调以触发 X 无限加载监听）继续分页；遇到连续空页或 `429` 提示时自动退避并允许用户一键暂停/停止；
 - **提前终止判定**：
   - 按每条非置顶推文的 `created_at` 判断：一旦连续非置顶推文早于批次 `since` 下界，立即停止滚动并发送 `AccountBatchDiscoveryComplete { stopped_reason: "since_reached" }`；
   - 置顶推文（pinned tweet）不触发 `since` 提前终止，避免错漏时间线上的新推文；
   - 若配置了 `limit` 且已发现足够非过滤候选，可提前结束发现。
 
-### 4.3 增量与时间预设支持
+### 4.4 增量与时间预设支持
 
 - Desktop 侧向扩展下发或由扩展读取账号最近一次成功归档时间 `last_archived_at`（如“从上次归档至今”快捷选项，以及 `近 1 天 / 近 3 天 / 近 7 天 / 近 30 天` 预设），减少重复翻页。
 
