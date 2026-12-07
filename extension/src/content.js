@@ -7,6 +7,7 @@
     createStatusQueryBatches,
     evaluateDiscoveryStop,
     extractAccountProfile,
+    extractDomTimelineCandidates,
     parseGraphqlTimelineEntries,
     setAccountBatchButtonState,
     setArchiveButtonState,
@@ -43,6 +44,10 @@
         activeDiscovery.onNewEntries(entries);
       }
     });
+    window.postMessage(
+      { source: "xarchive-content", type: "xarchive-flush-graphql-buffer" },
+      window.location.origin,
+    );
   }
 
   async function runInterceptedDiscovery(command) {
@@ -115,6 +120,25 @@
         }
       }
       await flushPending(false);
+      if (sentIds.size === 0 && discoveredById.size === 0 && typeof extractDomTimelineCandidates === "function") {
+        const domEntries = extractDomTimelineCandidates(document, targetUser);
+        for (const entry of domEntries) {
+          if (!discoveredById.has(entry.tweet_id)) {
+            discoveredById.set(entry.tweet_id, entry);
+          }
+        }
+        await flushPending(false);
+      }
+      if (sentIds.size === 0 && discoveredById.size === 0) {
+        await sendRuntimeMessage({
+          type: "account_batch_discovery_failed",
+          request_id: `failed-${batchId}-${Date.now()}`,
+          batch_id: batchId,
+          error_code: "EXTENSION_NO_DATA",
+          error_message: "no timeline GraphQL or DOM entries captured on active X tab; falling back to sidecar",
+        });
+        return;
+      }
       await sendRuntimeMessage({
         type: "account_batch_discovery_complete",
         request_id: `complete-${batchId}-${Date.now()}`,

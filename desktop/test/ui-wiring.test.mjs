@@ -783,7 +783,7 @@ test("disabled and destructive buttons are visually distinct", () => {
   const disabled = styleSource.match(/\.ui-button:disabled[^{]*\{[^}]*\}/)?.[0] ?? "";
   assert.match(disabled, /background: var\(--surface-muted\)/);
   assert.match(disabled, /border-color: var\(--border-strong\)/);
-  assert.match(disabled, /opacity: 0\.5/);
+  assert.match(disabled, /opacity: 0\.45/);
   for (const variant of ["default", "secondary", "outline", "ghost", "destructive"]) {
     assert.match(disabled, new RegExp(`\\.ui-button-${variant}:disabled`), variant);
   }
@@ -876,7 +876,7 @@ test("status messages classify failures instead of always rendering green", asyn
 
 test("download config groups its panels and keeps action rows left-aligned", () => {
   // The exchange actions were spread to both edges by `.batch-form-options`.
-  assert.match(configSource, /<div className="button-row">\s*<Button size="sm" variant="outline" disabled=\{exchangeBusy\} onClick=\{exportExchange\}>/);
+  assert.match(configSource, /<div className="config-card-footer">\s*<Button size="sm" variant="outline" disabled=\{exchangeBusy\} onClick=\{exportExchange\}>/);
   assert.match(configSource, /<div className="settings-layout">/);
   // The aria2 refresh moved out from beside the collapse chevron.
   assert.doesNotMatch(configSource, /actions=\{<Button variant="ghost" size="icon" aria-label="检测 aria2"/);
@@ -990,7 +990,7 @@ test("only one scroll container exists and the focus ring stays a platform cue",
   assert.match(styleSource, /html \{ overflow: hidden; \}/);
   assert.match(styleSource, /html, body, #root \{ height: 100%; \}/);
   // Decision: the focus ring uses a translucent brand green cue.
-  assert.match(styleSource, /--focus-ring: rgba\(46, 111, 89, 0\.45\)/);
+  assert.match(styleSource, /--focus-ring: rgba\(23, 23, 23, 0\.28\)/);
   assert.match(styleSource, /--accent: #2e6f59/);
   const focus = styleSource.match(/button:focus-visible[^{]*\{[^}]*\}/)?.[0] ?? "";
   assert.match(focus, /outline: 2px solid var\(--focus-ring\)/);

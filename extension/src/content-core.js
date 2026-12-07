@@ -734,6 +734,53 @@
     return null;
   }
 
+  function extractDomTimelineCandidates(root, targetUsername = null) {
+    const articles = findTweetArticles(root);
+    const seen = new Set();
+    const candidates = [];
+    const normalizedTarget = typeof targetUsername === "string" && targetUsername.trim()
+      ? targetUsername.trim().replace(/^@/, "").toLowerCase()
+      : null;
+    for (const article of articles) {
+      const tweet = extractTweet(article);
+      if (!tweet?.tweet_id || seen.has(tweet.tweet_id)) continue;
+      seen.add(tweet.tweet_id);
+      const isRepost = Boolean(article.querySelector?.('[data-testid="socialContext"]'));
+      const username = tweet.username || (!isRepost ? normalizedTarget : null);
+      if (username && normalizedTarget && username.toLowerCase() !== normalizedTarget && !isRepost) {
+        continue;
+      }
+      const timeNode = article.querySelector?.("time[datetime]") || article.querySelector?.("time");
+      const rawDate = timeNode?.getAttribute?.("datetime") || null;
+      const createdAt = rawDate ? parseTwitterTimestampIso(rawDate) : null;
+      const mediaNodes = queryAll(
+        article,
+        '[data-testid="tweetPhoto"], [data-testid="videoPlayer"], video, img[src*="pbs.twimg.com/media/"]',
+      );
+      const hasMedia = mediaNodes.length > 0;
+      const tweetType = isRepost
+        ? "retweet"
+        : quoteLinkFor(article)
+          ? "quote"
+          : replyLinkFor(article)
+            ? "reply"
+            : "post";
+      candidates.push({
+        tweet_id: tweet.tweet_id,
+        url: tweet.url || `https://x.com/${username || "i"}/status/${tweet.tweet_id}`,
+        created_at: createdAt,
+        tweet_type: tweetType,
+        is_repost: isRepost,
+        has_media: hasMedia,
+        media_count: hasMedia ? Math.min(mediaNodes.length, 64) : 0,
+        user_id: null,
+        username,
+        pinned: false,
+      });
+    }
+    return candidates;
+  }
+
   global.XArchiveContent = {
     parseTweetId,
     parseTweetTarget,
@@ -757,5 +804,6 @@
     startContentScript,
     parseGraphqlTimelineEntries,
     evaluateDiscoveryStop,
+    extractDomTimelineCandidates,
   };
 })(globalThis);

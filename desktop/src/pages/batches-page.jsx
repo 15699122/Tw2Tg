@@ -133,8 +133,11 @@ export default function BatchesPage({
   const [candidatesError, setCandidatesError] = useState("");
   const [showLogPanel, setShowLogPanel] = useState(false);
 
+  const [prefillDismissed, setPrefillDismissed] = useState(false);
+
   useEffect(() => {
     if (!pendingPrefill?.username) return;
+    setPrefillDismissed(false);
     setUsername(pendingPrefill.username);
     setProfileUrl(pendingPrefill.profile_url || `https://x.com/${pendingPrefill.username}`);
   }, [pendingPrefill]);
@@ -235,14 +238,26 @@ export default function BatchesPage({
           </Button>
         }
       />
-      {error && <Alert message={error} />}
-      {pendingPrefill?.username && (
+      {error && (
+        <Alert
+          message={
+            error.includes("download directory setup is required")
+              ? "请先前往「工作台」完成首次下载目录设置，然后再创建账号批量归档。"
+              : error
+          }
+        />
+      )}
+      {pendingPrefill?.username && !prefillDismissed && (
         <div className="batch-import-notice" role="status">
-          <Icon name="check" size={16} />
-          <span>
-            已从浏览器扩展带入账号 <code className="mono-inline">@{pendingPrefill.username}</code>（
-            <code className="mono-inline">{pendingPrefill.profile_url}</code>），确认筛选条件后即可创建并开始抓取。
-          </span>
+          <div className="batch-import-notice-main">
+            <Icon name="check" size={16} />
+            <span>
+              已从浏览器扩展带入 <code className="mono-inline">@{pendingPrefill.username}</code>，确认筛选条件后即可创建并开始抓取。
+            </span>
+          </div>
+          <Button type="button" variant="ghost" size="sm" aria-label="关闭扩展带入提示" onClick={() => setPrefillDismissed(true)}>
+            ×
+          </Button>
         </div>
       )}
 

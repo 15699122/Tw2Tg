@@ -1288,8 +1288,8 @@
     },
     "desktop/src/pages/batches-page.jsx": {
       "category": "frontend-source",
-      "lines": 543,
-      "sha256": "cfd6e384a3e11e1a457c8925eec9510cc88f8b32e47664d579a2833a76a1be06"
+      "lines": 558,
+      "sha256": "9429186a39d29f3f8963b9833ecc74ab94db61bee5a6e48c2656afea39f29d04"
     },
     "desktop/src/pages/dashboard-page.jsx": {
       "category": "frontend-source",
@@ -1298,8 +1298,8 @@
     },
     "desktop/src/pages/download-config-page.jsx": {
       "category": "frontend-source",
-      "lines": 74,
-      "sha256": "814c5a8b4422501925d96286e5776c8188538ffcbc53298565c37ea0cd8384da"
+      "lines": 92,
+      "sha256": "55ae5ee275740048592d69b74a3fd274013c43c3745ac81a4e785dd05a97cd23"
     },
     "desktop/src/pages/download-jobs-page.jsx": {
       "category": "frontend-source",
@@ -1353,13 +1353,13 @@
     },
     "extension/src/content-core.js": {
       "category": "frontend-source",
-      "lines": 761,
-      "sha256": "ef1bd02e894656743d126823ac9d9f0b481ba865cf8a4dca730e3f5edf5dd91b"
+      "lines": 809,
+      "sha256": "a7a7c97b817896d7691872e69dfd8da37fd6f9e239cab02e06bd4b2a07024708"
     },
     "extension/src/content.js": {
       "category": "frontend-source",
-      "lines": 266,
-      "sha256": "eabca45772a05849287e31c08dda517244deca93301153ab215ddf64b4633ba4"
+      "lines": 290,
+      "sha256": "2ed0bffc0715e719dba7ea41039149cd2a75868f2c49c0b5fa2d3374bb4dfd5c"
     },
     "extension/src/websocket-bridge.js": {
       "category": "frontend-source",
@@ -1465,6 +1465,16 @@
       "category": "python-sidecar",
       "lines": 736,
       "sha256": "2a12fc23f9037cda2b9d06ed1dca5b59d44095ddb3b2dace871c02e49393cee4"
+    },
+    "extension/src/page-interceptor.js": {
+      "category": "extension-js",
+      "lines": 102,
+      "sha256": "7399c574fdbc595b757fa72e000d5e43e7b58a2b97b0374b5efd98a649846607"
+    },
+    "extension/tests/discovery_interceptor.test.js": {
+      "category": "extension-test",
+      "lines": 145,
+      "sha256": "7ede6e4eeae88ac4df66afb22d122db4219bfc5b21dcf32cd8e05d1573ead4dd"
     }
   }
 }

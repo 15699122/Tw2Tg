@@ -2,7 +2,12 @@
   if (typeof window === "undefined" || window.__xarchivePageInterceptorInstalled) return;
   window.__xarchivePageInterceptorInstalled = true;
 
-  var TARGET_OPERATIONS = /\/i\/api\/graphql\/[^/]+\/(UserTweets|UserTweetsAndReplies|UserMedia)(?:\?|$)/;
+  var TARGET_OPERATIONS = /\/graphql\/[^/]+\/(UserTweets|UserTweetsAndReplies|UserMedia)(?:\?|$)/;
+  var BUFFER_KEY = "__xarchiveGraphqlBuffer";
+  var MAX_BUFFERED = 40;
+  if (!Array.isArray(window[BUFFER_KEY])) {
+    window[BUFFER_KEY] = [];
+  }
 
   function matchOperation(url) {
     if (typeof url !== "string") return null;
@@ -10,8 +15,7 @@
     return match ? match[1] : null;
   }
 
-  function postTimelinePayload(operation, payload) {
-    if (!operation || !payload || typeof payload !== "object") return;
+  function emitPayload(operation, payload) {
     try {
       window.postMessage(
         {
@@ -26,6 +30,28 @@
       // Ignore cross-origin or serialization errors on unrelated frames.
     }
   }
+
+  function postTimelinePayload(operation, payload) {
+    if (!operation || !payload || typeof payload !== "object") return;
+    var buffer = window[BUFFER_KEY];
+    if (Array.isArray(buffer)) {
+      buffer.push({ operation: operation, payload: payload });
+      if (buffer.length > MAX_BUFFERED) {
+        buffer.splice(0, buffer.length - MAX_BUFFERED);
+      }
+    }
+    emitPayload(operation, payload);
+  }
+
+  window.addEventListener("message", function (event) {
+    if (event.source !== window || event.origin !== window.location.origin) return;
+    if (!event.data || event.data.source !== "xarchive-content" || event.data.type !== "xarchive-flush-graphql-buffer") return;
+    var buffer = window[BUFFER_KEY];
+    if (!Array.isArray(buffer) || buffer.length === 0) return;
+    for (var i = 0; i < buffer.length; i += 1) {
+      emitPayload(buffer[i].operation, buffer[i].payload);
+    }
+  });
 
   if (typeof window.fetch === "function") {
     var originalFetch = window.fetch;

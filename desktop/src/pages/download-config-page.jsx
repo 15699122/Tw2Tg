@@ -30,23 +30,41 @@ export default function DownloadConfigPage({
       <div className="settings-section-content">
         <div className="settings-field"><label htmlFor="gallery-dl-arguments">gallery-dl JSON 参数数组（当前策略暂不开放选项）</label><textarea id="gallery-dl-arguments" rows={3} value={downloaderSettings?.gallery_dl_json ?? "[]"} disabled /></div>
         <div className="settings-field"><label htmlFor="aria2-arguments">aria2 JSON 参数数组</label><textarea id="aria2-arguments" rows={3} value={downloaderSettings?.aria2_json ?? "[]"} disabled={downloaderSettingsBusy} onChange={(event) => setDownloaderSettings((current) => ({ ...current, aria2_json: event.target.value }))} /></div>
-        <p className="settings-help">参数按独立 argv 元素传递，不经 shell。<code>gallery-dl</code> 当前仅接受空数组；<code>aria2</code> 只接受 Rust 明确审核的选项。参数值不会写入诊断日志。</p>
         {downloaderSettingsMessage && <p className={statusMessageClass(downloaderSettingsMessage)} role="status">{downloaderSettingsMessage}</p>}
-        <Button size="sm" disabled={downloaderSettingsBusy} onClick={saveDownloaderSettings}>{downloaderSettingsBusy ? "保存中…" : "保存下载器参数"}</Button>
+        <div className="config-card-footer">
+          <span className="config-footer-note">参数按独立 argv 传递，不写入诊断日志。</span>
+          <div className="config-footer-actions">
+            <Button size="sm" disabled={downloaderSettingsBusy} onClick={saveDownloaderSettings}>{downloaderSettingsBusy ? "保存中…" : "保存参数"}</Button>
+          </div>
+        </div>
       </div>
     </SettingsSection>
     <SettingsSection id="configuration-exchange" title="配置交换" description="在机器间导出/导入核心配置；不含数据库、缓存、日志路径、代理与凭据。" icon="file" expanded={expandedSections.configurationExchange ?? false} onToggle={() => toggleSettingsSection("configurationExchange")}>
       <div className="settings-section-content">
-        <div className="settings-field"><label htmlFor="configuration-exchange-document">配置文档（JSON）</label><textarea id="configuration-exchange-document" rows={8} value={exchangeDocument} disabled={exchangeBusy} onChange={(event) => { setExchangeDocument(event.target.value); }} placeholder="粘贴目标机器导出的配置文档，或先导出本机配置" /></div>
-        <p className="settings-help">导出仅包含归档目录、<code>sidecar</code> / <code>gallery-dl</code> / <code>aria2</code> 可执行文件路径、传输后端与日志级别/数量。不含数据库与缓存路径、初始化标记、代理地址、Telegram/扩展设置、凭据或下载器参数。路径以目标机器为准校验：目录须已存在，可执行文件须为常规文件；不匹配的项保留目标机器原值。</p>
-        <p className="settings-help" role="note">应用会先关闭新任务准入并等待运行中的任务排空，再原子写入配置；写入失败不会改动当前运行时。需要重启的设置（归档目录、工具路径、传输后端）不会自动重启，重启后生效。</p>
+        <div className="settings-field">
+          <div className="config-field-header">
+            <label htmlFor="configuration-exchange-document">配置文档（JSON）</label>
+            <div className="config-field-actions">
+              <Button type="button" size="sm" variant="ghost" disabled={exchangeBusy} onClick={async () => { try { const text = await navigator.clipboard?.readText?.(); if (text) setExchangeDocument(text); } catch {} }}>粘贴</Button>
+              <Button type="button" size="sm" variant="ghost" disabled={exchangeBusy || !exchangeDocument} onClick={() => setExchangeDocument("")}>清空</Button>
+            </div>
+          </div>
+          <textarea id="configuration-exchange-document" rows={8} value={exchangeDocument} disabled={exchangeBusy} onChange={(event) => { setExchangeDocument(event.target.value); }} placeholder="粘贴目标机器导出的配置文档，或先导出本机配置" />
+        </div>
+        <p className="settings-help settings-help-compact">不含数据库、代理与凭据；归档目录、工具路径与传输后端等核心项需重启生效。</p>
+        <details className="proxy-system-details">
+          <summary>查看导入规则与字段范围</summary>
+          <p className="settings-help" style={{ marginTop: 8 }}>导出仅包含归档目录、<code>sidecar</code> / <code>gallery-dl</code> / <code>aria2</code> 可执行文件路径、传输后端与日志级别/数量。路径以目标机器为准校验：目录须已存在，可执行文件须为常规文件；不匹配的项保留目标机器原值。应用时会先关闭新任务准入并等待队列排空，再原子写入。</p>
+        </details>
         {exchangePreview && <p className="settings-message" role="status">预览修订：<code>{exchangePreview.revision}</code>{exchangePreview.restart_required ? "；需重启生效" : ""}{exchangePreview.preserved?.length ? `；保留 ${exchangePreview.preserved.length} 项` : ""}</p>}
         {exchangeMessage && <p className={statusMessageClass(exchangeMessage)} role="status">{exchangeMessage}</p>}
-        <div className="button-row">
+        <div className="config-card-footer">
           <Button size="sm" variant="outline" disabled={exchangeBusy} onClick={exportExchange}>导出本机配置</Button>
-          <Button size="sm" variant="outline" disabled={exchangeBusy || !exchangeDocument.trim()} onClick={previewExchange}>预览导入</Button>
-          <Button size="sm" disabled={exchangeBusy || !exchangePreview} onClick={applyExchange}>{exchangeBusy ? "处理中…" : "应用导入"}</Button>
-          {exchangeBusy && <Button size="sm" variant="outline" onClick={cancelExchange}>取消等待</Button>}
+          <div className="config-footer-actions">
+            <Button size="sm" variant="outline" disabled={exchangeBusy || !exchangeDocument.trim()} onClick={previewExchange}>预览导入</Button>
+            <Button size="sm" disabled={exchangeBusy || !exchangePreview} onClick={applyExchange}>{exchangeBusy ? "处理中…" : "应用导入"}</Button>
+            {exchangeBusy && <Button size="sm" variant="outline" onClick={cancelExchange}>取消等待</Button>}
+          </div>
         </div>
       </div>
     </SettingsSection>
