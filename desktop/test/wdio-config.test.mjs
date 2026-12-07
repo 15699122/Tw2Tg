@@ -199,6 +199,7 @@ describe("wdio.conf direct msedgedriver mode (WQ-ENG-09b-ORD reviewed recipe)", 
   it("emits the round-3 proven W3C capability shape", () => {
     const [cap] = loadCapabilities({ WDIO_DIRECT_DRIVER: "1" });
     assert.equal(cap.browserName, "webview2");
+    assert.equal(cap["wdio:enforceWebDriverClassic"], true);
     assert.deepEqual(cap["ms:edgeOptions"], { binary: appBinary });
     assert.equal("webviewOptions" in cap, false);
     // tauri:options is tauri-driver currency; msedgedriver must not see it, and

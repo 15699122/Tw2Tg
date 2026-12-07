@@ -138,7 +138,12 @@ export const config = {
         // (windows-validation.md step 4: session 200, app PID launched,
         // dashboard screenshot). No tauri:options — msedgedriver launches the
         // binary in ms:edgeOptions as a WebView2 app directly.
+        // Disable WebDriver BiDi (`webSocketUrl: true`): msedgedriver's BiDi-CDP
+        // Mapper sends `Page.navigate("about:blank")` during InitSession, which
+        // races with and overwrites Tauri's initial `http://tauri.localhost/` load
+        // (observed in v0.3.0-pre9 run 47762015652).
         browserName: "webview2",
+        "wdio:enforceWebDriverClassic": true,
         "ms:edgeOptions": { binary: appBinaryPath },
       }]
     : [{
