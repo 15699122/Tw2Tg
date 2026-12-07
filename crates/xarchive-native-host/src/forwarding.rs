@@ -48,6 +48,16 @@ fn validate_response(
         | BrowserResponse::CookiesAccepted {
             protocol_version,
             request_id,
+        }
+        | BrowserResponse::StartAccountBatchDiscovery {
+            protocol_version,
+            request_id,
+            ..
+        }
+        | BrowserResponse::AccountBatchDiscoveryAck {
+            protocol_version,
+            request_id,
+            ..
         } => {
             if *protocol_version != PROTOCOL_VERSION {
                 return Err(NativeMessagingError::ProtocolViolation(format!(
@@ -99,7 +109,12 @@ pub fn request_id(request: &BrowserRequest) -> Option<String> {
         BrowserRequest::ArchiveRequest { request_id, .. }
         | BrowserRequest::QueryStatus { request_id, .. }
         | BrowserRequest::AccountBatchRequest { request_id, .. }
-        | BrowserRequest::CookiesSnapshot { request_id, .. } => Some(request_id.clone()),
+        | BrowserRequest::CookiesSnapshot { request_id, .. }
+        | BrowserRequest::AccountBatchDiscoveryChunk { request_id, .. }
+        | BrowserRequest::AccountBatchDiscoveryComplete { request_id, .. }
+        | BrowserRequest::AccountBatchDiscoveryFailed { request_id, .. } => {
+            Some(request_id.clone())
+        }
     }
 }
 

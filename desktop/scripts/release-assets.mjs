@@ -112,6 +112,7 @@ export const EXTENSION_PACKAGE_REQUIRED_FILES = [
   "src/websocket-bridge.js",
   "src/content-core.js",
   "src/content.js",
+  "src/page-interceptor.js",
 ];
 
 // Paths which must never be shipped inside the loadable Extension package: test

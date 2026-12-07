@@ -106,7 +106,10 @@ impl BrowserTransportAdapter {
             BrowserRequest::ArchiveRequest { request_id, .. }
             | BrowserRequest::QueryStatus { request_id, .. }
             | BrowserRequest::AccountBatchRequest { request_id, .. }
-            | BrowserRequest::CookiesSnapshot { request_id, .. } => request_id.clone(),
+            | BrowserRequest::CookiesSnapshot { request_id, .. }
+            | BrowserRequest::AccountBatchDiscoveryChunk { request_id, .. }
+            | BrowserRequest::AccountBatchDiscoveryComplete { request_id, .. }
+            | BrowserRequest::AccountBatchDiscoveryFailed { request_id, .. } => request_id.clone(),
         };
         if let Err(error) = request.validate() {
             return BrowserResponse::Error {
@@ -157,6 +160,32 @@ impl BrowserTransportAdapter {
                     request_id,
                 }
             }
+            BrowserRequest::AccountBatchDiscoveryChunk {
+                protocol_version: _,
+                request_id,
+                batch_id,
+                candidates,
+                has_more: _,
+            } => self.handle_discovery_chunk(request_id, batch_id, candidates),
+            BrowserRequest::AccountBatchDiscoveryComplete {
+                protocol_version: _,
+                request_id,
+                batch_id,
+                total_discovered,
+                stopped_reason,
+            } => self.handle_discovery_complete(
+                request_id,
+                batch_id,
+                total_discovered,
+                stopped_reason,
+            ),
+            BrowserRequest::AccountBatchDiscoveryFailed {
+                protocol_version: _,
+                request_id,
+                batch_id,
+                error_code,
+                error_message,
+            } => self.handle_discovery_failed(request_id, batch_id, error_code, error_message),
         }
     }
 
@@ -403,6 +432,174 @@ impl BrowserTransportAdapter {
             request_id,
             username: normalized_username,
             profile_url,
+        }
+    }
+
+    fn handle_discovery_chunk(
+        &self,
+        request_id: String,
+        batch_id: String,
+        candidates: Vec<xarchive_protocol::BrowserDiscoveredCandidate>,
+    ) -> BrowserResponse {
+        let Some(database_path) = &self.database_path else {
+            return BrowserResponse::Error {
+                protocol_version: PROTOCOL_VERSION,
+                request_id: Some(request_id),
+                error_code: "PERSISTENCE_ERROR".to_owned(),
+                error_message: "database unavailable for discovery chunk".to_owned(),
+                retryable: false,
+            };
+        };
+        let database = match xarchive_storage::Database::open(database_path) {
+            Ok(database) => database,
+            Err(error) => {
+                return BrowserResponse::Error {
+                    protocol_version: PROTOCOL_VERSION,
+                    request_id: Some(request_id),
+                    error_code: "PERSISTENCE_ERROR".to_owned(),
+                    error_message: format!("failed to open database: {error}"),
+                    retryable: true,
+                };
+            }
+        };
+        let records: Vec<xarchive_storage::NewBatchCandidate> = candidates
+            .iter()
+            .map(|candidate| xarchive_storage::NewBatchCandidate {
+                tweet_id: candidate.tweet_id.clone(),
+                url: candidate.url.clone(),
+                created_at: candidate.created_at.clone(),
+                tweet_type: candidate.tweet_type.clone(),
+                is_repost: candidate.is_repost,
+                has_media: candidate.has_media,
+                media_count: u64::from(candidate.media_count),
+                user_id: candidate.user_id.clone(),
+                username: candidate.username.clone(),
+                state: "PENDING".to_owned(),
+                skip_reason: None,
+            })
+            .collect();
+        let inserted = match database.insert_batch_candidates(&batch_id, &records) {
+            Ok(count) => count,
+            Err(error) => {
+                return BrowserResponse::Error {
+                    protocol_version: PROTOCOL_VERSION,
+                    request_id: Some(request_id),
+                    error_code: "PERSISTENCE_ERROR".to_owned(),
+                    error_message: format!("failed to persist discovery chunk: {error}"),
+                    retryable: true,
+                };
+            }
+        };
+        let user_id = candidates.iter().find_map(|c| c.user_id.clone());
+        let username = candidates.iter().find_map(|c| c.username.clone());
+        if user_id.is_some() || username.is_some() {
+            let _ = database.resolve_account_batch_identity(
+                &batch_id,
+                user_id.as_deref(),
+                username.as_deref(),
+            );
+        }
+        crate::runtime_cookies::diagnostic_log(
+            crate::config::LogLevel::Info,
+            &format!(
+                "extension_discovery_chunk: batch_id={batch_id}, received={}, inserted={inserted}",
+                candidates.len()
+            ),
+        );
+        BrowserResponse::AccountBatchDiscoveryAck {
+            protocol_version: PROTOCOL_VERSION,
+            request_id,
+            batch_id,
+            accepted_count: inserted,
+        }
+    }
+
+    fn handle_discovery_complete(
+        &self,
+        request_id: String,
+        batch_id: String,
+        total_discovered: u64,
+        stopped_reason: String,
+    ) -> BrowserResponse {
+        let Some(database_path) = &self.database_path else {
+            return BrowserResponse::Error {
+                protocol_version: PROTOCOL_VERSION,
+                request_id: Some(request_id),
+                error_code: "PERSISTENCE_ERROR".to_owned(),
+                error_message: "database unavailable for discovery completion".to_owned(),
+                retryable: false,
+            };
+        };
+        let database = match xarchive_storage::Database::open(database_path) {
+            Ok(database) => database,
+            Err(error) => {
+                return BrowserResponse::Error {
+                    protocol_version: PROTOCOL_VERSION,
+                    request_id: Some(request_id),
+                    error_code: "PERSISTENCE_ERROR".to_owned(),
+                    error_message: format!("failed to open database: {error}"),
+                    retryable: true,
+                };
+            }
+        };
+        let _ = database.set_account_batch_error(&batch_id, None, None);
+        if let Err(error) = database.set_account_batch_discovery_state(&batch_id, "COMPLETED") {
+            return BrowserResponse::Error {
+                protocol_version: PROTOCOL_VERSION,
+                request_id: Some(request_id),
+                error_code: "PERSISTENCE_ERROR".to_owned(),
+                error_message: format!("failed to complete discovery: {error}"),
+                retryable: true,
+            };
+        }
+        crate::runtime_cookies::diagnostic_log(
+            crate::config::LogLevel::Info,
+            &format!(
+                "extension_discovery_complete: batch_id={batch_id}, total_discovered={total_discovered}, stopped_reason={stopped_reason}"
+            ),
+        );
+        BrowserResponse::AccountBatchDiscoveryAck {
+            protocol_version: PROTOCOL_VERSION,
+            request_id,
+            batch_id,
+            accepted_count: total_discovered,
+        }
+    }
+
+    fn handle_discovery_failed(
+        &self,
+        request_id: String,
+        batch_id: String,
+        error_code: String,
+        error_message: String,
+    ) -> BrowserResponse {
+        crate::runtime_cookies::diagnostic_log(
+            crate::config::LogLevel::Warning,
+            &format!(
+                "extension_discovery_failed: batch_id={batch_id}, error_code={error_code}, error_message={error_message}"
+            ),
+        );
+        let fallback_to_sidecar = matches!(
+            error_code.as_str(),
+            "EXTENSION_DISCOVERY_UNAVAILABLE" | "EXTENSION_NO_TAB"
+        );
+        if !fallback_to_sidecar
+            && let Some(database_path) = &self.database_path
+            && let Ok(database) = xarchive_storage::Database::open(database_path)
+        {
+            let _ = database.set_account_batch_error(
+                &batch_id,
+                Some(&error_code),
+                Some(&error_message),
+            );
+            let _ = database.set_account_batch_discovery_state(&batch_id, "FAILED");
+            let _ = database.set_account_batch_state(&batch_id, "FAILED");
+        }
+        BrowserResponse::AccountBatchDiscoveryAck {
+            protocol_version: PROTOCOL_VERSION,
+            request_id,
+            batch_id,
+            accepted_count: 0,
         }
     }
 }

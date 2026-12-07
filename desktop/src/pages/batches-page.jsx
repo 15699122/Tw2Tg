@@ -1,10 +1,10 @@
 import { Toggle } from "../components/ui/toggle.jsx";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Alert, EmptyState, MetricCard, PageHeader } from "./shared.jsx";
+import { Alert, EmptyState, PageHeader, formatTime } from "./shared.jsx";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../components/ui/card";
 import { DatePicker } from "../components/ui/date-picker.jsx";
 import Icon from "../components/icon.jsx";
 
@@ -88,6 +88,21 @@ export function formatBatchError(code, message) {
     return `${code}: ${text.slice(prefix.length).trimStart()}`;
   }
   return text ? `${code}: ${text}` : code;
+}
+
+export function formatBatchDateRange(filtersJson) {
+  if (!filtersJson) return "";
+  try {
+    const parsed = JSON.parse(filtersJson);
+    const since = parsed?.since || "";
+    const until = parsed?.until || "";
+    if (since && until) return `${since} ~ ${until}`;
+    if (since) return `${since} 起`;
+    if (until) return `截至 ${until}`;
+  } catch {
+    // Ignore malformed filters JSON.
+  }
+  return "";
 }
 
 export default function BatchesPage({
@@ -237,83 +252,91 @@ export default function BatchesPage({
           <CardTitle>抓取配置与筛选</CardTitle>
           <CardDescription>默认只处理本人发布的含媒体 Tweet；发现阶段未结束前不显示百分比。已归档 Tweet 将自动复用历史记录避免重复下载。</CardDescription>
         </CardHeader>
-        <CardContent>
-          <form className="batch-form" onSubmit={submit}>
-            <div className="settings-field">
-              <label htmlFor="batch-username">用户名</label>
-              <input
-                id="batch-username"
-                className="mono-input"
-                value={username}
-                onChange={(event) => handleUsernameChange(event.target.value)}
-                placeholder="@username"
-                required
-              />
+        <form onSubmit={submit}>
+          <CardContent>
+            <div className="batch-form">
+              <div className="settings-field batch-field-username">
+                <label htmlFor="batch-username">用户名</label>
+                <input
+                  id="batch-username"
+                  value={username}
+                  onChange={(event) => handleUsernameChange(event.target.value)}
+                  placeholder="@username"
+                  required
+                />
+              </div>
+              <div className="settings-field batch-field-url">
+                <label htmlFor="batch-profile-url">X 主页地址</label>
+                <input
+                  id="batch-profile-url"
+                  value={profileUrl}
+                  onChange={(event) => setProfileUrl(event.target.value)}
+                  placeholder="https://x.com/username"
+                  required
+                />
+              </div>
+              <div className="settings-field batch-field-browser">
+                <label htmlFor="batch-browser">Cookie</label>
+                <select
+                  id="batch-browser"
+                  value={browserCookie}
+                  onChange={(event) => setBrowserCookie(event.target.value)}
+                >
+                  <option value="edge">Microsoft Edge</option>
+                  <option value="chrome">Google Chrome</option>
+                  <option value="firefox">Mozilla Firefox</option>
+                  <option value="">不使用</option>
+                </select>
+              </div>
+              <div className="settings-field batch-field-date">
+                <label htmlFor="batch-since">开始日期</label>
+                <DatePicker id="batch-since" value={since} max={until || undefined} onChange={setSince} />
+              </div>
+              <div className="settings-field batch-field-date">
+                <label htmlFor="batch-until">结束日期</label>
+                <DatePicker id="batch-until" value={until} min={since || undefined} onChange={setUntil} />
+              </div>
+              <div className="settings-field batch-field-limit">
+                <label htmlFor="batch-limit">数量上限</label>
+                <input id="batch-limit" className="tabular-input" type="number" min="1" max="100000" value={limit} onChange={(event) => setLimit(event.target.value)} placeholder="不限" />
+              </div>
             </div>
-            <div className="settings-field">
-              <label htmlFor="batch-profile-url">X 主页地址</label>
-              <input
-                id="batch-profile-url"
-                className="mono-input"
-                value={profileUrl}
-                onChange={(event) => setProfileUrl(event.target.value)}
-                placeholder="https://x.com/username"
-                required
-              />
-            </div>
-            <div className="settings-field">
-              <label htmlFor="batch-browser">Cookie</label>
-              <select
-                id="batch-browser"
-                value={browserCookie}
-                onChange={(event) => setBrowserCookie(event.target.value)}
-              >
-                <option value="edge">Microsoft Edge</option>
-                <option value="chrome">Google Chrome</option>
-                <option value="firefox">Mozilla Firefox</option>
-                <option value="">不使用</option>
-              </select>
-            </div>
-            <div className="settings-field">
-              <label htmlFor="batch-since">开始日期</label>
-              <DatePicker id="batch-since" value={since} max={until || undefined} onChange={setSince} />
-            </div>
-            <div className="settings-field">
-              <label htmlFor="batch-until">结束日期</label>
-              <DatePicker id="batch-until" value={until} min={since || undefined} onChange={setUntil} />
-            </div>
-            <div className="settings-field">
-              <label htmlFor="batch-limit">数量上限</label>
-              <input id="batch-limit" className="mono-input" type="number" min="1" max="100000" value={limit} onChange={(event) => setLimit(event.target.value)} placeholder="不限" />
-            </div>
-            <div className="batch-form-options">
+          </CardContent>
+          <CardFooter className="batch-form-footer">
+            <div className="batch-form-toggles">
               <Toggle checked={includeReposts} onCheckedChange={setIncludeReposts}>包含转帖</Toggle>
               <Toggle checked={includeWithoutMedia} onCheckedChange={setIncludeWithoutMedia}>包含无媒体 Tweet</Toggle>
-              <Button size="sm" disabled={busy}>{busy ? "创建中…" : "创建并开始发现"}</Button>
             </div>
-          </form>
-        </CardContent>
+            <Button size="sm" disabled={busy}>{busy ? "创建中…" : "创建并开始发现"}</Button>
+          </CardFooter>
+        </form>
       </Card>
 
       {/* 2. 进度与控制中枢 */}
-      <section className="summary-grid batch-summary">
-        <MetricCard label="批次数" value={loading ? "…" : batches.length} detail="当前账号归档批次" icon="archive" />
-        <MetricCard label="进行中" value={batches.filter((batch) => batch.state === "ACTIVE").length} detail="发现或派发中" icon="activity" />
-        <MetricCard
-          label="已完成"
-          value={completedBatchCount}
-          detail="所有候选已终结"
-          icon="check"
-          accent={completedBatchCount > 0 ? "green" : "default"}
-        />
-        <MetricCard
-          label="失败"
-          value={failedBatchCount}
-          detail="批次失败或含失败候选"
-          icon="alert"
-          accent={failedBatchCount > 0 ? "red" : "default"}
-        />
-      </section>
+      <Card className="batch-summary-card">
+        <section className="batch-summary">
+          <div className={`batch-kpi-cell${batches.length === 0 ? " metric-zero" : ""}`}>
+            <span className="batch-kpi-label">批次数</span>
+            <strong>{loading ? "…" : batches.length}</strong>
+            <small>当前账号归档批次</small>
+          </div>
+          <div className={`batch-kpi-cell${batches.filter((batch) => batch.state === "ACTIVE").length === 0 ? " metric-zero" : ""}`}>
+            <span className="batch-kpi-label">进行中</span>
+            <strong>{batches.filter((batch) => batch.state === "ACTIVE").length}</strong>
+            <small>发现或派发中</small>
+          </div>
+          <div className={`batch-kpi-cell${completedBatchCount > 0 ? " metric-green" : " metric-zero"}`}>
+            <span className="batch-kpi-label">已完成</span>
+            <strong>{completedBatchCount}</strong>
+            <small>所有候选已终结</small>
+          </div>
+          <div className={`batch-kpi-cell${failedBatchCount > 0 ? " metric-red" : " metric-zero"}`}>
+            <span className="batch-kpi-label">失败</span>
+            <strong>{failedBatchCount}</strong>
+            <small>批次失败或含失败候选</small>
+          </div>
+        </section>
+      </Card>
 
       <section className="batch-list">
         {loading ? (
@@ -328,25 +351,40 @@ export default function BatchesPage({
           batches.map((batch) => {
             const isSelected = batch.id === selectedBatch?.id;
             const percent = batchCompletionPercent(batch);
+            const dateRange = formatBatchDateRange(batch.filters_json);
+            const isEmptyCompleted = batch.state === "COMPLETED" && batch.discovery_state === "COMPLETED" && batch.counts.total === 0;
+            const isTerminalNoFailure = ["COMPLETED", "CANCELLED"].includes(batch.state) && batch.counts.failed === 0 && batch.discovery_state !== "FAILED";
+            const badgeVariant = isEmptyCompleted ? "secondary" : stateVariant(batch.state);
+            const badgeText = isEmptyCompleted ? "无匹配" : batchStateLabel(batch.state);
             return (
               <Card className={`batch-row${isSelected ? " batch-row-selected" : ""}`} key={batch.id}>
                 <CardContent>
-                  <div className="batch-row-main">
-                    <div>
-                      <strong>@{batch.username}</strong>
+                  <div className="batch-row-deployment">
+                    <div className="batch-row-identity">
+                      <div className="batch-row-title-line">
+                        <strong>@{batch.username}</strong>
+                        {dateRange && <span className="batch-date-range">{dateRange}</span>}
+                        <span className="batch-time-rel">{formatTime(batch.created_at)}</span>
+                      </div>
                       <span className="batch-profile-url">{batch.profile_url}</span>
-                      <small>{batch.id} · {discoveryStateLabel(batch.discovery_state)}</small>
+                      <small className="batch-id-meta">{batch.id}</small>
                     </div>
-                    <Badge variant={stateVariant(batch.state)}>
-                      {batch.state === "ACTIVE" && <i className="status-pulse" />}
-                      {batchStateLabel(batch.state)}
-                    </Badge>
+                    <div className="batch-counts">
+                      <span>候选<strong className={batch.counts.total === 0 ? "batch-count-zero" : ""}>{batch.counts.total}</strong></span>
+                      <span>待处理<strong className={batch.counts.pending === 0 ? "batch-count-zero" : ""}>{batch.counts.pending}</strong></span>
+                      <span>已提交<strong className={batch.counts.submitted === 0 ? "batch-count-zero" : ""}>{batch.counts.submitted}</strong></span>
+                      <span>完成<strong className={batch.counts.done === 0 ? "batch-count-zero" : ""}>{batch.counts.done}</strong></span>
+                      <span>跳过<strong className={batch.counts.skipped === 0 ? "batch-count-zero" : ""}>{batch.counts.skipped}</strong></span>
+                      <span>失败<strong className={batch.counts.failed === 0 ? "batch-count-zero" : ""}>{batch.counts.failed}</strong></span>
+                    </div>
+                    <div className="batch-row-right">
+                      <Badge variant={badgeVariant}>
+                        <i className={`status-pulse${batch.state === "ACTIVE" ? " status-pulse-live" : ""}`} />
+                        {badgeText}
+                      </Badge>
+                    </div>
                   </div>
-                  {batch.discovery_state === "COMPLETED" && batch.counts.total === 0 ? (
-                    <div className="batch-progress-caption">
-                      <span>发现已完成，共 0 条候选（当前筛选条件下无匹配推文）</span>
-                    </div>
-                  ) : batch.discovery_state === "FAILED" ? (
+                  {isEmptyCompleted ? null : batch.discovery_state === "FAILED" ? (
                     <div className="batch-progress-caption batch-progress-caption-failed">
                       <span>
                         {batch.counts.total === 0
@@ -359,26 +397,18 @@ export default function BatchesPage({
                       <div className="batch-progress-track" aria-label="批次总进度">
                         <div
                           className={`batch-progress-fill${percent === null && batch.state === "ACTIVE" ? " batch-progress-indeterminate" : ""}`}
-                          style={{ width: percent === null ? (batch.state === "ACTIVE" ? "100%" : "0%") : `${percent}%` }}
+                          style={{ width: percent === null ? (batch.state === "ACTIVE" ? "42%" : "0%") : `${percent}%` }}
                         />
                       </div>
                       <div className="batch-progress-caption">
                         <span>
                           {percent === null
-                            ? `发现阶段（已发现 ${batch.counts.total} 条候选，不显示百分比）`
+                            ? `已发现 ${batch.counts.total} 条候选`
                             : `总进度 ${percent}%（已完成 ${batch.counts.done} / ${batch.counts.total}）`}
                         </span>
                       </div>
                     </>
                   )}
-                  <div className="batch-counts">
-                    <span>候选<strong>{batch.counts.total}</strong></span>
-                    <span>待处理<strong>{batch.counts.pending}</strong></span>
-                    <span>已提交<strong>{batch.counts.submitted}</strong></span>
-                    <span>完成<strong>{batch.counts.done}</strong></span>
-                    <span>跳过<strong>{batch.counts.skipped}</strong></span>
-                    <span>失败<strong>{batch.counts.failed}</strong></span>
-                  </div>
                   {batch.last_error_message && (
                     <p
                       className="batch-error"
@@ -387,40 +417,52 @@ export default function BatchesPage({
                       {formatBatchError(batch.last_error_code, batch.last_error_message)}
                     </p>
                   )}
-                  <div className="button-row">
+                  <div className="button-row batch-card-actions">
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant={isSelected ? "default" : "outline"}
                       className={isSelected ? "batch-queue-selected-btn" : ""}
                       aria-pressed={isSelected}
                       onClick={() => setSelectedBatchId(batch.id)}
                     >
                       {isSelected ? "当前队列" : "查看队列"}
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy || !["ACTIVE", "PAUSED"].includes(batch.state)}
-                      onClick={() => onControl(batch.id, batch.state === "ACTIVE" ? "pause_account_batch" : "resume_account_batch")}
-                    >
-                      {batch.state === "ACTIVE" ? "暂停" : "继续"}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy || batch.state === "CANCELLED" || batch.state === "COMPLETED"}
-                      onClick={() => onControl(batch.id, "cancel_account_batch")}
-                    >
-                      取消
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy || !["PAUSED", "FAILED"].includes(batch.state) || (batch.counts.failed === 0 && batch.discovery_state !== "FAILED")}
-                      onClick={() => onControl(batch.id, "retry_account_batch")}
-                    >
-                      重试失败
-                    </Button>
+                    {!isTerminalNoFailure && (
+                      <>
+                        {["ACTIVE", "PAUSED"].includes(batch.state) && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={busy}
+                            onClick={() => onControl(batch.id, batch.state === "ACTIVE" ? "pause_account_batch" : "resume_account_batch")}
+                          >
+                            {batch.state === "ACTIVE" ? "暂停" : "继续"}
+                          </Button>
+                        )}
+                        <div className="batch-actions-right">
+                          {(batch.counts.failed > 0 || batch.discovery_state === "FAILED") && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={busy || !["PAUSED", "FAILED"].includes(batch.state)}
+                              onClick={() => onControl(batch.id, "retry_account_batch")}
+                            >
+                              重试失败
+                            </Button>
+                          )}
+                          {batch.state !== "CANCELLED" && batch.state !== "COMPLETED" && (
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              disabled={busy}
+                              onClick={() => onControl(batch.id, "cancel_account_batch")}
+                            >
+                              取消
+                            </Button>
+                          )}
+                        </div>
+                      </>
+                    )}
                   </div>
                 </CardContent>
               </Card>

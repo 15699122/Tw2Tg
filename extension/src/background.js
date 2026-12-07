@@ -87,7 +87,7 @@ export function isProtocolResponse(message) {
     message &&
       message.protocol_version === 1 &&
       typeof message.request_id === "string" &&
-      ["archive_status", "archive_status_batch", "account_batch_accepted", "cookies_accepted", "error"].includes(message.message_type),
+      ["archive_status", "archive_status_batch", "account_batch_accepted", "cookies_accepted", "account_batch_discovery_ack", "error"].includes(message.message_type),
   );
 }
 
@@ -227,6 +227,7 @@ export class TransportBridge {
       bootstrap: () => this.native.bootstrap(),
       onStatusChanged: () => this.notifyStatusChanged(),
       onCookiesRequest: (message) => this.handleCookiesRequest(message),
+      onStartAccountBatchDiscovery: (message) => this.handleStartAccountBatchDiscovery(message),
     });
     this.channel = options.compatibilityMode === "native" ? "native" : "websocket";
   }
@@ -246,6 +247,57 @@ export class TransportBridge {
       await this.websocket.send(payload);
     } catch {
       // Best-effort on-demand cookie push; discovery falls back if unavailable.
+    }
+  }
+
+  async handleStartAccountBatchDiscovery(message) {
+    const batchId = String(message?.batch_id || "");
+    const username = String(message?.username || "").trim().replace(/^@/, "").toLowerCase();
+    const failFallback = async (code, detail) => {
+      try {
+        await this.websocket.send({
+          protocol_version: 1,
+          request_id: createRequestId("ext-fail"),
+          message_type: "account_batch_discovery_failed",
+          batch_id: batchId,
+          error_code: code,
+          error_message: detail,
+        });
+      } catch { /* Best-effort fallback signal. */ }
+    };
+    if (!this.api?.tabs?.query || !this.api?.tabs?.sendMessage || !username) {
+      await failFallback("EXTENSION_NO_TAB", "extension tabs API unavailable");
+      return;
+    }
+    try {
+      const tabs = await this.api.tabs.query({ url: ["https://x.com/*", "https://twitter.com/*"] });
+      const matchingTab = (tabs || []).find((tab) => {
+        try {
+          const parsed = new URL(tab.url || "");
+          const firstSegment = parsed.pathname.split("/").filter(Boolean)[0] || "";
+          return firstSegment.toLowerCase() === username;
+        } catch {
+          return false;
+        }
+      });
+      if (!matchingTab?.id) {
+        await failFallback("EXTENSION_NO_TAB", "no matching X profile tab open");
+        return;
+      }
+      const reply = await this.api.tabs.sendMessage(matchingTab.id, {
+        type: "start_account_batch_discovery",
+        batch_id: batchId,
+        username,
+        profile_url: message.profile_url,
+        since: message.since || null,
+        until: message.until || null,
+        limit: message.limit ?? null,
+      });
+      if (!reply?.ok) {
+        await failFallback(reply?.error_code || "EXTENSION_NO_TAB", "tab rejected discovery start");
+      }
+    } catch (error) {
+      await failFallback("EXTENSION_NO_TAB", String(error?.message || error || "tab unreachable"));
     }
   }
 
@@ -366,7 +418,7 @@ export function authorizedSender(api, sender, message) {
   const content = url.protocol === "https:" && ["x.com", "twitter.com"].includes(url.hostname)
     && !url.port && !url.username && !url.password && Boolean(sender.tab);
   if (["get_websocket_settings", "save_websocket_settings", "reconnect_transport"].includes(message?.type)) return trustedPage;
-  if (!["get_extension_status", "archive_request", "query_status", "account_batch_request"].includes(message?.type)) return false;
+  if (!["get_extension_status", "archive_request", "query_status", "account_batch_request", "account_batch_discovery_chunk", "account_batch_discovery_complete", "account_batch_discovery_failed"].includes(message?.type)) return false;
   if (!(trustedPage || content)) return false;
   if (message.type === "query_status") return Array.isArray(message.tweet_ids) && message.tweet_ids.length > 0 && message.tweet_ids.length <= 100
     && message.tweet_ids.every((id) => typeof id === "string" && /^[0-9]{1,32}$/.test(id));
@@ -423,6 +475,45 @@ export function installBackground(api = globalThis.chrome, bridge = new Transpor
             createAccountBatchRequest(message.username, message.profile_url, message.request_id, cookiesTxt),
           );
         })
+        .then(sendResponse)
+        .catch((error) => sendResponse(errorResponse(error, message.request_id)));
+      return true;
+    }
+    if (message?.type === "account_batch_discovery_chunk") {
+      ready.then(() => bridge.send({
+        protocol_version: 1,
+        request_id: message.request_id || createRequestId("chunk"),
+        message_type: "account_batch_discovery_chunk",
+        batch_id: message.batch_id,
+        candidates: message.candidates || [],
+        has_more: Boolean(message.has_more),
+      }))
+        .then(sendResponse)
+        .catch((error) => sendResponse(errorResponse(error, message.request_id)));
+      return true;
+    }
+    if (message?.type === "account_batch_discovery_complete") {
+      ready.then(() => bridge.send({
+        protocol_version: 1,
+        request_id: message.request_id || createRequestId("complete"),
+        message_type: "account_batch_discovery_complete",
+        batch_id: message.batch_id,
+        total_discovered: Number(message.total_discovered) || 0,
+        stopped_reason: message.stopped_reason || "completed",
+      }))
+        .then(sendResponse)
+        .catch((error) => sendResponse(errorResponse(error, message.request_id)));
+      return true;
+    }
+    if (message?.type === "account_batch_discovery_failed") {
+      ready.then(() => bridge.send({
+        protocol_version: 1,
+        request_id: message.request_id || createRequestId("failed"),
+        message_type: "account_batch_discovery_failed",
+        batch_id: message.batch_id,
+        error_code: message.error_code || "EXTENSION_DISCOVERY_FAILED",
+        error_message: message.error_message || "extension discovery failed",
+      }))
         .then(sendResponse)
         .catch((error) => sendResponse(errorResponse(error, message.request_id)));
       return true;

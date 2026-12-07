@@ -169,7 +169,27 @@ pub(crate) fn create_account_batch(
         database.create_account_batch(batch)
     }
     .map_err(|error| error.to_string())?;
-    spawn_batch_from_state(&state, &id)?;
+    let started_via_extension = state.websocket_server.as_ref().is_some_and(|server| {
+        let command = xarchive_protocol::BrowserResponse::StartAccountBatchDiscovery {
+            protocol_version: xarchive_protocol::PROTOCOL_VERSION,
+            request_id: format!("ext-discover-{id}"),
+            batch_id: id.clone(),
+            username: username.clone(),
+            profile_url: request.profile_url.trim().to_owned(),
+            since: request.filters.since.clone(),
+            until: request.filters.until.clone(),
+            limit: request.filters.limit.map(u64::from),
+        };
+        if server.session.start_account_batch_discovery(command) {
+            let _ = database.set_account_batch_discovery_state(&id, "RUNNING");
+            true
+        } else {
+            false
+        }
+    });
+    if !started_via_extension {
+        spawn_batch_from_state(&state, &id)?;
+    }
     database
         .account_batch(&id)
         .map_err(|error| error.to_string())?
@@ -365,10 +385,37 @@ pub(crate) fn retry_account_batch(
         .map_err(|error| error.to_string())?;
     let discovery_state = batch.discovery_state.clone();
     let spawn_result = if discovery_state == "FAILED" {
-        database
-            .set_account_batch_discovery_state(&batch_id, "PENDING")
-            .map_err(|error| error.to_string())?;
-        spawn_batch_from_state(&state, &batch_id)
+        let started_via_extension = state.websocket_server.as_ref().is_some_and(|server| {
+            let filters: crate::batch::BatchFilters =
+                serde_json::from_str(&batch.filters_json).unwrap_or_default();
+            let command = xarchive_protocol::BrowserResponse::StartAccountBatchDiscovery {
+                protocol_version: xarchive_protocol::PROTOCOL_VERSION,
+                request_id: format!(
+                    "ext-discover-{batch_id}-{}",
+                    crate::runtime::timestamp_marker()
+                ),
+                batch_id: batch_id.clone(),
+                username: batch.username.clone(),
+                profile_url: batch.profile_url.clone(),
+                since: filters.since,
+                until: filters.until,
+                limit: filters.limit.map(u64::from),
+            };
+            if server.session.start_account_batch_discovery(command) {
+                let _ = database.set_account_batch_discovery_state(&batch_id, "RUNNING");
+                true
+            } else {
+                false
+            }
+        });
+        if started_via_extension {
+            Ok(())
+        } else {
+            database
+                .set_account_batch_discovery_state(&batch_id, "PENDING")
+                .map_err(|error| error.to_string())?;
+            spawn_batch_from_state(&state, &batch_id)
+        }
     } else {
         let files = xarchive_storage::FileStore::with_staging_root(
             state.download_root.clone(),

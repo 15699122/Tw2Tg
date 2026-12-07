@@ -1,8 +1,154 @@
 (function () {
   if (typeof document === "undefined" || typeof MutationObserver === "undefined" || !globalThis.XArchiveContent) return;
 
-  const { applyArchiveStatus, createStatusPoller, createStatusQueryBatches, setAccountBatchButtonState, setArchiveButtonState } = globalThis.XArchiveContent;
+  const {
+    applyArchiveStatus,
+    createStatusPoller,
+    createStatusQueryBatches,
+    evaluateDiscoveryStop,
+    extractAccountProfile,
+    parseGraphqlTimelineEntries,
+    setAccountBatchButtonState,
+    setArchiveButtonState,
+  } = globalThis.XArchiveContent;
   const inFlightStatusIds = new Set();
+  const discoveredById = new Map();
+  let activeDiscovery = null;
+
+  function toProtocolCandidate(entry) {
+    return {
+      tweet_id: entry.tweet_id,
+      url: entry.url,
+      created_at: entry.created_at || undefined,
+      tweet_type: entry.tweet_type || "post",
+      is_repost: Boolean(entry.is_repost),
+      has_media: Boolean(entry.has_media),
+      media_count: Number(entry.media_count) || 0,
+      user_id: entry.user_id || undefined,
+      username: entry.username || undefined,
+    };
+  }
+
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("message", (event) => {
+      if (event.source !== window || event.origin !== window.location.origin) return;
+      if (event.data?.source !== "xarchive-page-interceptor" || event.data?.type !== "graphql_timeline") return;
+      const entries = parseGraphqlTimelineEntries(event.data.payload);
+      for (const entry of entries) {
+        if (!discoveredById.has(entry.tweet_id)) {
+          discoveredById.set(entry.tweet_id, entry);
+        }
+      }
+      if (activeDiscovery) {
+        activeDiscovery.onNewEntries(entries);
+      }
+    });
+  }
+
+  async function runInterceptedDiscovery(command) {
+    const batchId = String(command.batch_id || "");
+    const targetUser = String(command.username || "").trim().replace(/^@/, "").toLowerCase();
+    const sentIds = new Set();
+    let stoppedReason = null;
+
+    const flushPending = async (hasMore) => {
+      const pending = [];
+      for (const [tweetId, entry] of discoveredById.entries()) {
+        if (sentIds.has(tweetId)) continue;
+        if (entry.username && targetUser && entry.username.toLowerCase() !== targetUser && !entry.is_repost) {
+          continue;
+        }
+        sentIds.add(tweetId);
+        pending.push(toProtocolCandidate(entry));
+      }
+      for (let i = 0; i < pending.length; i += 50) {
+        const chunk = pending.slice(i, i + 50);
+        const chunkMore = hasMore || i + 50 < pending.length;
+        await sendRuntimeMessage({
+          type: "account_batch_discovery_chunk",
+          request_id: `chunk-${batchId}-${Date.now()}-${i}`,
+          batch_id: batchId,
+          candidates: chunk,
+          has_more: chunkMore,
+        });
+      }
+      return pending.length;
+    };
+
+    activeDiscovery = {
+      onNewEntries: (entries) => {
+        const stop = evaluateDiscoveryStop({
+          entries,
+          since: command.since || null,
+          limit: command.limit ?? null,
+          collectedCount: sentIds.size,
+        });
+        if (stop && !stoppedReason) {
+          stoppedReason = stop;
+        }
+      },
+    };
+
+    try {
+      await flushPending(true);
+      let idleScrolls = 0;
+      while (!stoppedReason && idleScrolls < 3) {
+        const beforeCount = discoveredById.size;
+        window.scrollTo?.(0, document.documentElement?.scrollHeight || document.body?.scrollHeight || 0);
+        const jitterMs = 1200 + Math.floor(Math.random() * 1300);
+        await new Promise((resolve) => setTimeout(resolve, jitterMs));
+        const newlySent = await flushPending(true);
+        const stop = evaluateDiscoveryStop({
+          entries: [...discoveredById.values()],
+          since: command.since || null,
+          limit: command.limit ?? null,
+          collectedCount: sentIds.size,
+        });
+        if (stop) {
+          stoppedReason = stop;
+          break;
+        }
+        if (discoveredById.size === beforeCount && newlySent === 0) {
+          idleScrolls += 1;
+        } else {
+          idleScrolls = 0;
+        }
+      }
+      await flushPending(false);
+      await sendRuntimeMessage({
+        type: "account_batch_discovery_complete",
+        request_id: `complete-${batchId}-${Date.now()}`,
+        batch_id: batchId,
+        total_discovered: sentIds.size,
+        stopped_reason: stoppedReason || "completed",
+      });
+    } catch (error) {
+      await sendRuntimeMessage({
+        type: "account_batch_discovery_failed",
+        request_id: `failed-${batchId}-${Date.now()}`,
+        batch_id: batchId,
+        error_code: "EXTENSION_DISCOVERY_FAILED",
+        error_message: String(error?.message || error || "extension discovery failed").slice(0, 500),
+      }).catch(() => {});
+    } finally {
+      activeDiscovery = null;
+    }
+  }
+
+  if (typeof chrome !== "undefined" && chrome.runtime?.onMessage?.addListener) {
+    chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+      if (message?.type !== "start_account_batch_discovery") return false;
+      const currentProfile = extractAccountProfile(window.location);
+      const targetUser = String(message.username || "").trim().replace(/^@/, "").toLowerCase();
+      if (!currentProfile || currentProfile.username.toLowerCase() !== targetUser) {
+        sendResponse({ ok: false, error_code: "EXTENSION_NO_TAB" });
+        return false;
+      }
+      sendResponse({ ok: true });
+      void runInterceptedDiscovery(message);
+      return false;
+    });
+  }
 
   function buttonForArticle(article) {
     return article?.querySelector?.("button[data-xarchive-archive]") || null;

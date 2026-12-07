@@ -1,11 +1,39 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-06, `v0.3.0-pre8` verification on `dev` @ `be385842`, `READY_FOR_CROSS_PLATFORM`)
+## Resume summary — authoritative cursor (2026-12-07, `extension-batch-discovery` Phase 2–3 + Vercel/Shadcn UI refactor & `v0.3.0-pre9` on `dev`, `READY_FOR_WINDOWS`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `v0.3.0-pre9` on `dev` forwards Sidecar discovery `Log`/`Stderr` diagnostics, implements `docs/architecture/extension-batch-discovery.md` Phase 2–3 GraphQL interceptor + streaming Desktop ingestion with Sidecar fallback, refactors Global Shell / `BatchesPage` / `SettingsPage` UI, and bundles `gallery-dl 2026.12.07` + safe dependency updates from `848b997` / `69d4f26`).
+- Branch: **`dev`**.
+- Target tag: **`v0.3.0-pre9`** (GitHub Release title: **`XArchive v0.3.0-pre9`**).
+- Linux Cross-platform Owner verification (all PASS):
+  - `cargo fmt --all -- --check`
+  - `cargo clippy --workspace --all-targets -- -D warnings`
+  - `cargo test --workspace --no-fail-fast`
+  - `npm --prefix extension test` (`69/69`)
+  - `npm --prefix desktop test` (`289/292`, `3` Windows-only skipped)
+  - `npm --prefix desktop run check` (`vite build`)
+  - `.venv/bin/pytest sidecar/tests` (`114/114`)
+  - `node scripts/check-architecture.mjs` (`293 files`, `0 findings`)
+  - `node scripts/docs-audit.mjs` (`0` dead links, `0` unlinked docs)
+- Compliance note: `desktop/third-party/gallery-dl/metadata.json` (`2026.12.07`) passes `gallery-licence` checks; embedded wheel sub-dependency notice hashes remain from `2026.09.20` and should be re-audited against the `2026.12.07` Windows `.exe` before `v0.3.0` GA.
+- Windows Platform Owner verification items on `v0.3.0-pre9`:
+  1. Wait for `windows-release.yml` on `v0.3.0-pre9` to publish all 5 assets (and `pre-release.yml` `XArchive v0.3.0-pre9` check), download `XArchive-v0.3.0-pre9-windows-x64-full.7z` & `XArchive-v0.3.0-pre9-extension.7z`, and verify SHA-256 checksums.
+  2. **`extension-batch-discovery` Phase 2–3 live Edge E2E**:
+     - Load `v0.3.0-pre9\full\extension` in Edge, keep `@slime2078` (or `@798145343h`) profile tab open, click `批量归档` -> `创建并开始发现`:
+       - Verify `page-interceptor.js` intercepts `UserTweets`/`UserMedia` GraphQL payloads, `content.js` streams `account_batch_discovery_chunk` + `account_batch_discovery_complete`, Desktop logs `extension_discovery_chunk` / `extension_discovery_complete` and dispatches `aria2`/Telegram;
+       - Also verify `EXTENSION_NO_TAB` fallback to `gallery-dl 2026.12.07` Sidecar when no matching X tab is open, and confirm `sidecar_discovery:` / `sidecar_discovery_stderr:` logs appear in `运行日志`.
+  3. **Vercel / Shadcn UI refactor (Light & Dark, 200% DPI)**:
+     - Global shell: `56px` sticky frosted `.topbar`, `border-t` above `服务状态`, aligned sidebar baselines, single accent / no nav green dot, high-contrast `未连接`.
+     - `BatchesPage`: `4px` amber indeterminate bar, `1px` non-shifting `.batch-row-selected`, solid `.batch-queue-selected-btn`, `opacity: 0.5` disabled buttons, terminal `0`-failure button hiding, neutral `无匹配` badge, `CardFooter`, `grid-cols-4 divide-x` KPI, Deployment Row layout.
+     - `SettingsPage`: `mt-7 mb-2` group headings, `border-t` subsections, single-line `Sidecar` status bar, empty-state `cookies.txt` path bar, clean icons & no pill background in subtitles.
+  4. Update `docs/status/platform-handoff.md`, `docs/validation/windows-queue.md`, and `docs/validation/windows-validation-history.md`, commit, and push `origin dev`.
+
+### Previous cursor (retained for context — 2026-12-06, `v0.3.0-pre8` verification on `dev` @ `be385842`, `READY_FOR_CROSS_PLATFORM`)
 
 - Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `v0.3.0-pre8` Option A `cookies.txt` JSON fix, redacted diagnostics, and `SettingsPage`/`LogsPage`/`BatchesPage`/`--focus-ring` UI polish verified **PASS** on Windows; ready to advance `docs/architecture/extension-batch-discovery.md` Phase 2–3; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.

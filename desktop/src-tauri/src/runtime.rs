@@ -413,7 +413,60 @@ impl RuntimeState {
             true,
             tool_compatibility.clone().unwrap_or_default(),
         ) {
-            Ok(server) => self.websocket_server = Some(server),
+            Ok(server) => {
+                let service = self.executor.service();
+                let database_path = self.executor.database_path().to_owned();
+                let download_root = self.download_root.clone();
+                let staging_root = self.cache_root.join("staging");
+                let cancellations = self.batch_cancellations.clone();
+                let paths = crate::portable::PortablePaths::from_root(self.portable_root.clone());
+                let worker_program =
+                    crate::portable::resolve_config_path(&paths.root, &self.config.sidecar.worker);
+                let sidecar_args = sidecar_runtime_args(&paths.root, &self.config);
+                let sidecar_env = self.config.network.sidecar_env();
+                let sidecar_env_remove = self.config.network.sidecar_env_remove();
+                let discovery_timeout = std::time::Duration::from_secs(
+                    self.config.network.discovery_timeout_seconds.max(1),
+                );
+                server
+                    .session
+                    .install_batch_completion_handler(std::sync::Arc::new(
+                        move |batch_id, fallback_to_sidecar| {
+                            let Ok(files) = xarchive_storage::FileStore::with_staging_root(
+                                download_root.clone(),
+                                staging_root.clone(),
+                            ) else {
+                                return;
+                            };
+                            if fallback_to_sidecar {
+                                if worker_program.is_file() {
+                                    let _ = crate::batch::spawn_account_batch(
+                                        service.clone(),
+                                        database_path.clone(),
+                                        files,
+                                        batch_id.to_owned(),
+                                        worker_program.display().to_string(),
+                                        sidecar_args.clone(),
+                                        sidecar_env.clone(),
+                                        sidecar_env_remove.clone(),
+                                        discovery_timeout,
+                                        crate::executor::CancellationToken::new(),
+                                        cancellations.clone(),
+                                    );
+                                }
+                            } else {
+                                let _ = crate::batch::spawn_batch_dispatch(
+                                    service.clone(),
+                                    database_path.clone(),
+                                    files,
+                                    batch_id.to_owned(),
+                                    cancellations.clone(),
+                                );
+                            }
+                        },
+                    ));
+                self.websocket_server = Some(server);
+            }
             Err(error) => self.websocket_error = Some(error),
         }
         #[cfg(unix)]

@@ -40,6 +40,7 @@ async function writeFixtureExtension(directory, { includeContentCore = true, inc
   await writeFile(join(directory, "src", "websocket-settings.js"), "export {};\n");
   await writeFile(join(directory, "src", "websocket-bridge.js"), "export {};\n");
   await writeFile(join(directory, "src", "content.js"), "export {};\n");
+  await writeFile(join(directory, "src", "page-interceptor.js"), "(function () {})();\n");
   if (includeContentCore) {
     await writeFile(join(directory, "src", "content-core.js"), "export {};\n");
   }
@@ -75,6 +76,7 @@ test("plans a loadable Extension package from the repository Extension", async (
     "src/browser-pairing.js",
     "src/content-core.js",
     "src/content.js",
+    "src/page-interceptor.js",
     "src/websocket-bridge.js",
     "src/websocket-settings.js",
   ]);
@@ -99,6 +101,7 @@ test("excludes dev-only files and rejects missing required files", async () => {
       "src/browser-pairing.js",
       "src/content-core.js",
       "src/content.js",
+      "src/page-interceptor.js",
       "src/websocket-bridge.js",
       "src/websocket-settings.js",
     ]);
@@ -107,7 +110,7 @@ test("excludes dev-only files and rejects missing required files", async () => {
       extensionId: canonicalExtensionId,
       releaseTag,
     });
-    assert.equal(metadata.file_count, 13);
+    assert.equal(metadata.file_count, 14);
   });
 
   await withFixture(async (directory) => {
@@ -152,7 +155,7 @@ test("verifies an extracted package against the planned inventory", async () => 
       output,
     ]);
     const planned = JSON.parse(await readFile(output, "utf8"));
-    assert.equal(planned.file_count, 13);
+    assert.equal(planned.file_count, 14);
     const staged = join(directory, "staged");
     await runExtensionPackageCommand([
       "stage", "--extension-dir", fixtureExtension, "--extension-id", canonicalExtensionId,
@@ -166,7 +169,7 @@ test("verifies an extracted package against the planned inventory", async () => 
       "--metadata",
       output,
     ]);
-    assert.match(verified.message, /13 files match/);
+    assert.match(verified.message, /14 files match/);
 
     const mismatchedVersion = { ...planned, extension_version: "99.0.0" };
     await writeFile(output, JSON.stringify(mismatchedVersion));
@@ -211,7 +214,7 @@ test("stages only the validated Extension inventory and refuses an existing dest
     const options = ["--extension-dir", source, "--extension-id", canonicalExtensionId,
       "--tag", releaseTag, "--output", output];
     const result = await runExtensionPackageCommand(["stage", ...options]);
-    assert.equal(result.metadata.file_count, 13);
+    assert.equal(result.metadata.file_count, 14);
     for (const file of result.metadata.files) {
       assert.deepEqual(await readFile(join(output, file)), await readFile(join(source, file)));
     }
@@ -258,7 +261,7 @@ test("Extension staging CLI materializes the release inventory", async () => {
       "--tag", releaseTag, "--output", output,
     ], { encoding: "utf8", timeout: 30000 });
     assert.equal(result.status, 0, result.stderr || result.stdout);
-    assert.match(result.stdout, /Extension staged: 13 files/);
+    assert.match(result.stdout, /Extension staged: 14 files/);
     assert.deepEqual(await collectExtensionPackageFiles(output), await collectExtensionPackageFiles(source));
     await assert.rejects(readFile(join(output, "tests", "content.test.js")), { code: "ENOENT" });
   });
@@ -305,7 +308,7 @@ test("nested development and secret directories are excluded from staging and re
     await runExtensionPackageCommand(["plan", ...options, "--output", metadata]);
     await runExtensionPackageCommand(["stage", ...options, "--output", staged]);
     const files = await collectExtensionPackageFiles(staged);
-    assert.equal(files.length, 13);
+    assert.equal(files.length, 14);
     for (const name of ["tests", "node_modules", "secrets", "cache"]) {
       await assert.rejects(readFile(join(staged, "src", name, "fixture.txt")), { code: "ENOENT" });
     }
@@ -324,7 +327,7 @@ test("rejects metadata that does not match its release tag or schema", () => {
     asset: `XArchive-${releaseTag}-extension.7z`,
     extension_id: canonicalExtensionId,
     extension_version: "0.1.0",
-    file_count: 13,
+    file_count: 14,
     files: [
       "manifest.json",
       "options.css",
@@ -337,6 +340,7 @@ test("rejects metadata that does not match its release tag or schema", () => {
       "src/browser-pairing.js",
       "src/content-core.js",
       "src/content.js",
+      "src/page-interceptor.js",
       "src/websocket-bridge.js",
       "src/websocket-settings.js",
     ],

@@ -119,7 +119,21 @@ pub(crate) fn execute_v2_discovery(
                     SidecarV2EventType::Cancelled => {
                         return Err("account discovery cancelled".to_owned());
                     }
-                    SidecarV2EventType::Log | SidecarV2EventType::Ready => {}
+                    SidecarV2EventType::Log => {
+                        if let Some(message) = event.message.as_deref() {
+                            let level = match event.level.as_deref() {
+                                Some("error") => crate::config::LogLevel::Error,
+                                Some("warning" | "warn") => crate::config::LogLevel::Warning,
+                                Some("info") => crate::config::LogLevel::Info,
+                                _ => crate::config::LogLevel::Debug,
+                            };
+                            crate::runtime_cookies::diagnostic_log(
+                                level,
+                                &format!("sidecar_discovery: {message}"),
+                            );
+                        }
+                    }
+                    SidecarV2EventType::Ready => {}
                     SidecarV2EventType::ExtractionStarted | SidecarV2EventType::Extracted => {
                         return Err(format!(
                             "unexpected sidecar extraction event during discovery: {:?}",
@@ -140,7 +154,16 @@ pub(crate) fn execute_v2_discovery(
             SupervisorEvent::ProtocolError { message, .. } => {
                 return Err(format!("sidecar protocol error: {message}"));
             }
-            SupervisorEvent::V2(_) | SupervisorEvent::Stderr(_) => {}
+            SupervisorEvent::Stderr(line) => {
+                let trimmed = line.trim();
+                if !trimmed.is_empty() {
+                    crate::runtime_cookies::diagnostic_log(
+                        crate::config::LogLevel::Debug,
+                        &format!("sidecar_discovery_stderr: {trimmed}"),
+                    );
+                }
+            }
+            SupervisorEvent::V2(_) => {}
         }
     }
 }

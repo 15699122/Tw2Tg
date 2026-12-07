@@ -9,7 +9,10 @@ export function Alert({ message }) { return <div className="widget-error" role="
 // Re-exported so pages keep one import site; the classifier itself belongs with
 // the other pure UI state helpers.
 export { statusMessageClass } from "../lib/ui-state.js";
-export function MetricCard({ label, value, detail, icon, accent = "default" }) { return <Card className={`metric-card metric-${accent}`}><div className="metric-top"><span>{label}</span><span className="metric-icon"><Icon name={icon} size={15} /></span></div><strong>{value}</strong><small>{detail}</small></Card>; }
+export function MetricCard({ label, value, detail, icon, accent = "default" }) {
+  const isZero = value === 0 || value === "0";
+  return <Card className={`metric-card metric-${accent}${isZero ? " metric-zero" : ""}`}><div className="metric-top"><span>{label}</span><span className="metric-icon"><Icon name={icon} size={15} /></span></div><strong>{value}</strong><small>{detail}</small></Card>;
+}
 export function StatusRow({ icon, label, detail, ready, showIcon = true }) { return <div className={`status-row ${ready ? "status-row-ready" : ""} ${showIcon ? "" : "status-row-no-icon"}`}>{showIcon && <span className="status-icon" aria-hidden="true"><Icon name={icon} size={18} /></span>}<div className="status-copy"><strong>{label}</strong><span>{detail}</span></div></div>; }
 export function JobRow({ job, onOpen, index = -1 }) {
   const errorText = job.last_error_code ? `${job.last_error_code}${job.last_error_message ? `：${job.last_error_message}` : ""}` : "";

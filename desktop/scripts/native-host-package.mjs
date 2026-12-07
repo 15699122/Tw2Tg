@@ -128,6 +128,7 @@ export function createInstallationManifest({ releaseTag, extensionId, nativeHost
       "extension/src/websocket-bridge.js",
       "extension/src/content-core.js",
       "extension/src/content.js",
+      "extension/src/page-interceptor.js",
       "native-host/xarchive-native-host.exe",
       `native-host/${NATIVE_HOST_MANIFEST_FILE}`,
     ],

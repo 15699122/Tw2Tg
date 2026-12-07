@@ -1,0 +1,145 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import "../src/content-core.js";
+
+const { parseGraphqlTimelineEntries, evaluateDiscoveryStop } = globalThis.XArchiveContent;
+
+test("parseGraphqlTimelineEntries extracts pinned, timeline, and repost candidates", () => {
+  const payload = {
+    data: {
+      user: {
+        result: {
+          timeline_v2: {
+            timeline: {
+              instructions: [
+                {
+                  type: "TimelinePinEntry",
+                  entry: {
+                    content: {
+                      itemContent: {
+                        tweet_results: {
+                          result: {
+                            rest_id: "1001",
+                            core: {
+                              user_results: {
+                                result: {
+                                  rest_id: "42",
+                                  legacy: { screen_name: "slime2078" },
+                                },
+                              },
+                            },
+                            legacy: {
+                              created_at: "Mon Dec 01 10:00:00 +0000 2025",
+                              extended_entities: { media: [{ type: "photo" }] },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+                {
+                  type: "TimelineAddEntries",
+                  entries: [
+                    {
+                      content: {
+                        itemContent: {
+                          tweet_results: {
+                            result: {
+                              __typename: "TweetWithVisibilityResults",
+                              tweet: {
+                                rest_id: "2002",
+                                core: {
+                                  user_results: {
+                                    result: {
+                                      rest_id: "42",
+                                      legacy: { screen_name: "slime2078" },
+                                    },
+                                  },
+                                },
+                                legacy: {
+                                  created_at: "Sun Dec 07 05:00:00 +0000 2026",
+                                  extended_entities: { media: [{ type: "photo" }, { type: "video" }] },
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                    {
+                      content: {
+                        itemContent: {
+                          tweet_results: {
+                            result: {
+                              rest_id: "2003",
+                              core: {
+                                user_results: {
+                                  result: {
+                                    rest_id: "42",
+                                    legacy: { screen_name: "slime2078" },
+                                  },
+                                },
+                              },
+                              legacy: {
+                                created_at: "Sat Dec 06 12:00:00 +0000 2026",
+                                retweeted_status_result: {
+                                  result: {
+                                    rest_id: "999",
+                                    legacy: { entities: { media: [{ type: "photo" }] } },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      },
+    },
+  };
+
+  const entries = parseGraphqlTimelineEntries(payload);
+  assert.equal(entries.length, 3);
+  assert.deepEqual(entries[0], {
+    tweet_id: "1001",
+    url: "https://x.com/slime2078/status/1001",
+    created_at: "2025-12-01T10:00:00.000Z",
+    tweet_type: "post",
+    is_repost: false,
+    has_media: true,
+    media_count: 1,
+    user_id: "42",
+    username: "slime2078",
+    pinned: true,
+  });
+  assert.equal(entries[1].media_count, 2);
+  assert.equal(entries[1].pinned, false);
+  assert.equal(entries[2].is_repost, true);
+  assert.equal(entries[2].tweet_type, "retweet");
+});
+
+test("evaluateDiscoveryStop ignores pinned tweets for since_reached and stops on non-pinned or limit", () => {
+  const pinnedOld = { tweet_id: "1", created_at: "2024-01-01T00:00:00.000Z", pinned: true };
+  const recent = { tweet_id: "2", created_at: "2026-12-06T00:00:00.000Z", pinned: false };
+  const older = { tweet_id: "3", created_at: "2026-12-04T23:59:59.000Z", pinned: false };
+
+  assert.equal(
+    evaluateDiscoveryStop({ entries: [pinnedOld, recent], since: "2026-12-05", limit: 10, collectedCount: 2 }),
+    null,
+  );
+  assert.equal(
+    evaluateDiscoveryStop({ entries: [pinnedOld, recent, older], since: "2026-12-05", limit: 10, collectedCount: 3 }),
+    "since_reached",
+  );
+  assert.equal(
+    evaluateDiscoveryStop({ entries: [recent], since: "2026-12-05", limit: 2, collectedCount: 2 }),
+    "limit_reached",
+  );
+});

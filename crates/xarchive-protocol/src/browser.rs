@@ -30,6 +30,27 @@ pub enum BrowserRequest {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         cookies_txt: Option<String>,
     },
+    AccountBatchDiscoveryChunk {
+        protocol_version: u32,
+        request_id: String,
+        batch_id: String,
+        candidates: Vec<BrowserDiscoveredCandidate>,
+        has_more: bool,
+    },
+    AccountBatchDiscoveryComplete {
+        protocol_version: u32,
+        request_id: String,
+        batch_id: String,
+        total_discovered: u64,
+        stopped_reason: String,
+    },
+    AccountBatchDiscoveryFailed {
+        protocol_version: u32,
+        request_id: String,
+        batch_id: String,
+        error_code: String,
+        error_message: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,6 +83,25 @@ pub enum BrowserResponse {
     CookiesAccepted {
         protocol_version: u32,
         request_id: String,
+    },
+    StartAccountBatchDiscovery {
+        protocol_version: u32,
+        request_id: String,
+        batch_id: String,
+        username: String,
+        profile_url: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        since: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        until: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        limit: Option<u64>,
+    },
+    AccountBatchDiscoveryAck {
+        protocol_version: u32,
+        request_id: String,
+        batch_id: String,
+        accepted_count: u64,
     },
     Error {
         protocol_version: u32,
@@ -101,6 +141,27 @@ pub struct BrowserArchiveStatus {
     pub job_id: Option<String>,
     pub state: String,
     pub progress: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BrowserDiscoveredCandidate {
+    pub tweet_id: String,
+    pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
+    #[serde(default = "default_tweet_type")]
+    pub tweet_type: String,
+    #[serde(default)]
+    pub is_repost: bool,
+    #[serde(default)]
+    pub has_media: bool,
+    #[serde(default)]
+    pub media_count: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub username: Option<String>,
 }
 
 fn default_tweet_type() -> String {
@@ -200,6 +261,72 @@ impl BrowserRequest {
                 if cookies_txt
                     .as_ref()
                     .is_some_and(|raw| raw.len() > 1_048_576)
+                {
+                    return Err(ProtocolError::InvalidRequestId);
+                }
+                (protocol_version, request_id)
+            }
+            Self::AccountBatchDiscoveryChunk {
+                protocol_version,
+                request_id,
+                batch_id,
+                candidates,
+                has_more: _,
+            } => {
+                if batch_id.is_empty() || batch_id.len() > 128 || candidates.len() > 50 {
+                    return Err(ProtocolError::InvalidRequestId);
+                }
+                for candidate in candidates {
+                    if candidate.tweet_id.is_empty()
+                        || !candidate.tweet_id.chars().all(|c| c.is_ascii_digit())
+                    {
+                        return Err(ProtocolError::InvalidTweetId);
+                    }
+                    if extract_tweet_id(&candidate.url) != Some(candidate.tweet_id.as_str()) {
+                        return Err(ProtocolError::InvalidTweetUrl);
+                    }
+                    if !matches!(
+                        candidate.tweet_type.as_str(),
+                        "post" | "reply" | "quote" | "retweet"
+                    ) {
+                        return Err(ProtocolError::InvalidTweetType);
+                    }
+                }
+                (protocol_version, request_id)
+            }
+            Self::AccountBatchDiscoveryComplete {
+                protocol_version,
+                request_id,
+                batch_id,
+                total_discovered: _,
+                stopped_reason,
+            } => {
+                if batch_id.is_empty()
+                    || batch_id.len() > 128
+                    || !matches!(
+                        stopped_reason.as_str(),
+                        "completed" | "since_reached" | "limit_reached" | "user_stopped"
+                    )
+                {
+                    return Err(ProtocolError::InvalidRequestId);
+                }
+                (protocol_version, request_id)
+            }
+            Self::AccountBatchDiscoveryFailed {
+                protocol_version,
+                request_id,
+                batch_id,
+                error_code,
+                error_message,
+            } => {
+                if batch_id.is_empty()
+                    || batch_id.len() > 128
+                    || error_code.is_empty()
+                    || error_code.len() > 64
+                    || !error_code
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '_')
+                    || error_message.len() > 512
                 {
                     return Err(ProtocolError::InvalidRequestId);
                 }

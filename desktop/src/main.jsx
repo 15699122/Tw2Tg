@@ -493,7 +493,7 @@ function Sidebar({ page, setPage, refreshDownloadPage, openSettingsSection, stat
     </aside>
   );
 }
-function NavItem({ icon, label, active, onClick }) { return <button type="button" className={`nav-item ${active ? "nav-item-active" : ""}`} onClick={onClick} aria-current={active ? "page" : undefined}><Icon name={icon} size={17} /><span>{label}</span>{active && <i className="nav-indicator" />}</button>; }
+function NavItem({ icon, label, active, onClick }) { return <button type="button" className={`nav-item ${active ? "nav-item-active" : ""}`} onClick={onClick} aria-current={active ? "page" : undefined}><Icon name={icon} size={16} /><span>{label}</span></button>; }
 
 
 setStartupState("react_mount_started");

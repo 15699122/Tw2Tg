@@ -35,7 +35,8 @@ pub const WEBSOCKET_PORT_ENV: &str = "XARCHIVE_WEBSOCKET_PORT";
 pub const WEBSOCKET_TOKEN_ENV: &str = "XARCHIVE_WEBSOCKET_TOKEN";
 
 pub use browser::{
-    BrowserArchiveStatus, BrowserRequest, BrowserResponse, BrowserTweet, extract_tweet_id,
+    BrowserArchiveStatus, BrowserDiscoveredCandidate, BrowserRequest, BrowserResponse,
+    BrowserTweet, extract_tweet_id,
 };
 pub use browser_pairing::{
     BrowserPairingAuthentication, BrowserPairingAuthenticationResponse, BrowserPairingRequest,

@@ -20,3 +20,7 @@ export function CardDescription({ className, ...props }) {
 export function CardContent({ className, ...props }) {
   return <div className={cn("ui-card-content", className)} {...props} />;
 }
+
+export function CardFooter({ className, ...props }) {
+  return <div className={cn("ui-card-footer", className)} {...props} />;
+}

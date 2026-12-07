@@ -102,29 +102,54 @@ export default function SettingsPage({
           <SettingsSection id="bootstrap-settings" title="Core Bootstrap" description="查看本地运行组件的可用状态。" icon="folder" expanded={expandedSections.bootstrap ?? false} onToggle={() => toggleSettingsSection("bootstrap")}>
           <div className="settings-section-content bootstrap-content"><ComponentBootstrapStatus bootstrap={bootstrap} /><p className="settings-help">仅启用经过固定 catalog 校验的本地组件版本。</p></div>
         </SettingsSection>
-        <SettingsSection id="sidecar-settings" title="Sidecar 配置" description={<>查看归档处理服务和 <code className="mono-inline">gallery-dl</code> 路径。</>} icon="activity" expanded={expandedSections.sidecar ?? false} onToggle={() => toggleSettingsSection("sidecar")}>
+        <SettingsSection id="sidecar-settings" title="Sidecar 配置" description={<>查看归档处理服务和 <span className="mono-text">gallery-dl</span> 路径。</>} icon="activity" expanded={expandedSections.sidecar ?? false} onToggle={() => toggleSettingsSection("sidecar")}>
           <div className="settings-section-content">
-          <p className="settings-help">Sidecar 使用 JSONL（每行一个 JSON 对象）格式的 v2 命令与事件；协议事件写入标准输出，诊断日志写入标准错误。<code>gallery-dl</code> 默认提取元数据并直接下载媒体文件，媒体传输可选用 <code>aria2</code>（在侧边栏「下载配置」中管理）。</p>
-          {errors.sidecar && <Alert message={errors.sidecar} />}
-          <StatusRow icon={sidecarReady ? "check" : "activity"} showIcon={false} label={sidecarReady ? "Sidecar 正在运行" : "Sidecar 未启动"} detail={sidecarReady ? "已完成 hello → ready 握手" : "当前未检测到可用的运行进程"} ready={sidecarReady} />
-          <div className="button-row"><Button disabled={busy || sidecarReady} onClick={() => runSidecar("start_sidecar")}><Icon name="play" size={14} />启动 Sidecar</Button><Button variant="outline" disabled={busy || !sidecarReady} onClick={() => runSidecar("stop_sidecar")}><Icon name="stop" size={14} />停止</Button></div>
-          {galleryDlPath && <CopyablePath label="gallery-dl 可执行文件" value={galleryDlPath} copied={copied === "sidecar"} onCopy={() => copyPath("sidecar", galleryDlPath)} />}
-          <div className="settings-field">
-            <label htmlFor="cookies-file-path">cookies.txt 文件路径（可选兜底）</label>
-            <p className="settings-help">浏览器扩展发起批量归档时会自动透传当前会话 Cookie；仅在未使用扩展或扩展未登录时，才需要手动指定 Netscape 格式的 <code>cookies.txt</code>。</p>
-            <div className="button-row">
-              <Button id="cookies-file-path" size="sm" variant="outline" disabled={cookiesFileBusy} onClick={chooseCookiesFile}>
-                <Icon name="folder" size={14} />{cookiesFileBusy ? "保存中…" : "选择 cookies.txt"}
-              </Button>
-              {cookiesFilePath && (
-                <Button size="sm" variant="outline" disabled={cookiesFileBusy} onClick={clearCookiesFile}>
-                  清除
-                </Button>
-              )}
+            <div className="sidecar-status-bar">
+              <div className="sidecar-status-indicator">
+                <i className={`dot ${sidecarReady ? "dot-online" : "dot-muted"}`} />
+                <strong>{sidecarReady ? "运行中" : "未启动"}</strong>
+                <span>{sidecarReady ? "已完成 hello → ready 握手" : "当前未检测到可用的运行进程"}</span>
+              </div>
+              <div className="sidecar-status-actions">
+                <Button size="sm" disabled={busy || sidecarReady} onClick={() => runSidecar("start_sidecar")}><Icon name="play" size={14} />启动 Sidecar</Button>
+                <Button size="sm" variant="outline" disabled={busy || !sidecarReady} onClick={() => runSidecar("stop_sidecar")}><Icon name="stop" size={14} />停止</Button>
+              </div>
             </div>
-            {cookiesFilePath && <CopyablePath label="当前 cookies.txt" value={cookiesFilePath} copied={copied === "cookies-file"} onCopy={() => copyPath("cookies-file", cookiesFilePath)} />}
-            {cookiesFileMessage && <span className={statusMessageClass(cookiesFileMessage)} role="status">{cookiesFileMessage}</span>}
-          </div>
+            {errors.sidecar && <Alert message={errors.sidecar} />}
+            <p className="settings-help settings-help-compact">使用 JSONL 协议与桌面端通信，默认调用 <code>gallery-dl</code> 提取并下载（可选在「下载配置」启用 <code>aria2</code>）。</p>
+            {galleryDlPath && (
+              <div className="settings-subsection">
+                <CopyablePath label="gallery-dl 可执行文件" value={galleryDlPath} copied={copied === "sidecar"} onCopy={() => copyPath("sidecar", galleryDlPath)} />
+              </div>
+            )}
+            <div className="settings-subsection">
+              <div className="settings-field">
+                <label htmlFor="cookies-file-path">cookies.txt 文件路径（可选兜底）</label>
+                <p className="settings-help">浏览器扩展发起批量归档时会自动透传当前会话 Cookie；仅在未使用扩展或扩展未登录时，才需要手动指定 Netscape 格式的 <code>cookies.txt</code>。</p>
+                {cookiesFilePath ? (
+                  <>
+                    <CopyablePath label="当前 cookies.txt" value={cookiesFilePath} copied={copied === "cookies-file"} onCopy={() => copyPath("cookies-file", cookiesFilePath)} />
+                    <div className="button-row">
+                      <Button id="cookies-file-path" size="sm" variant="outline" disabled={cookiesFileBusy} onClick={chooseCookiesFile}>
+                        <Icon name="folder" size={14} />{cookiesFileBusy ? "保存中…" : "更换 cookies.txt"}
+                      </Button>
+                      <Button size="sm" variant="outline" disabled={cookiesFileBusy} onClick={clearCookiesFile}>
+                        清除
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="path-display path-display-inline">
+                    <Icon name="file" size={15} />
+                    <code className="path-empty-text">未指定（默认透传扩展 Cookie）</code>
+                    <Button id="cookies-file-path" size="sm" variant="outline" disabled={cookiesFileBusy} onClick={chooseCookiesFile}>
+                      <Icon name="folder" size={14} />{cookiesFileBusy ? "保存中…" : "选择 cookies.txt"}
+                    </Button>
+                  </div>
+                )}
+                {cookiesFileMessage && <span className={statusMessageClass(cookiesFileMessage)} role="status">{cookiesFileMessage}</span>}
+              </div>
+            </div>
           </div>
         </SettingsSection>
         <SettingsSection id="extension-settings" title="浏览器 Extension" description="查看浏览器扩展文件与连接状态，管理连接配置。" icon="extension" expanded={expandedSections.extension ?? false} onToggle={() => toggleSettingsSection("extension")}>

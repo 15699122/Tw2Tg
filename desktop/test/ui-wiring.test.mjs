@@ -317,7 +317,7 @@ test("sidebar service status rows drop the default button border", () => {
   const rowRule = styleSource.match(/\.connection-line-button \{[^}]*\}/)?.[0] ?? "";
   assert.match(rowRule, /border: 0/);
   assert.match(rowRule, /background: transparent/);
-  assert.match(rowRule, /width: calc\(100% - 16px\)/);
+  assert.match(rowRule, /width: 100%/);
   assert.match(styleSource, /\.nav-item:hover, \.nav-item-active \{[^}]*background: var\(--surface-hover\)/);
   // Removing the border must not remove the keyboard focus indicator.
   assert.match(styleSource, /button:focus-visible[^{]*\{ outline: 2px solid var\(--focus-ring\)/);
@@ -329,7 +329,7 @@ test("sidebar version label keeps balanced vertical spacing", () => {
   const styleSource = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
   const versionRule = styleSource.match(/\.version-label \{[^}]*\}/)?.[0] ?? "";
   assert.doesNotMatch(versionRule, /margin: -\d/);
-  assert.match(versionRule, /margin: 0 8px/);
+  assert.match(versionRule, /margin: 0 10px/);
   const separatorRule = styleSource.match(/\.sidebar-footer-separator \{[^}]*\}/)?.[0] ?? "";
   assert.match(separatorRule, /margin-block: 8px 12px/);
 });
@@ -435,19 +435,19 @@ test("sidebar service status block keeps its rows tight", () => {
   const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
   const caption = css.match(/\.sidebar-caption \{[^}]*\}/)?.[0] ?? "";
   const row = css.match(/\.connection-line-button \{[^}]*\}/)?.[0] ?? "";
-  assert.match(caption, /margin: 0 8px 6px/);
+  assert.match(caption, /margin: 0 10px 6px/);
   assert.match(row, /min-height: 28px/);
-  assert.match(row, /margin: 0 8px/);
-  assert.match(row, /padding: 4px 8px/);
+  assert.match(row, /margin: 0/);
+  assert.match(row, /padding: 4px 10px/);
   // Tightening must not collapse the row affordances or the focus ring.
-  assert.match(row, /width: calc\(100% - 16px\)/);
+  assert.match(row, /width: 100%/);
   assert.match(row, /border: 0/);
   assert.match(row, /background: transparent/);
   assert.match(css, /\.nav-item:hover, \.nav-item-active \{[^}]*background: var\(--surface-hover\)/);
   assert.match(css, /button:focus-visible[^{]*\{ outline: 2px solid var\(--focus-ring\)/);
-  // The main navigation row keeps its own taller touch target.
+  // The main navigation row keeps its compact text-sm target.
   const navItem = css.match(/\.nav-item \{[^}]*\}/)?.[0] ?? "";
-  assert.match(navItem, /min-height: 40px/);
+  assert.match(navItem, /min-height: 36px/);
 });
 
 test("runtime panel keeps a constant gap above the settings link", () => {
@@ -469,7 +469,7 @@ test("core bootstrap panel uses shared card spacing and border", () => {
   assert.doesNotMatch(css, /#bootstrap-settings\s*\{/);
   assert.match(css, /\.settings-section:not\(\.settings-panel\):first-child/);
   assert.match(css, /\.ui-card \{[^}]*border: 1px solid var\(--border\)/);
-  assert.match(css, /\.settings-panel-content \{[^}]*padding: 0 20px 20px/);
+  assert.match(css, /\.settings-panel-content \{[^}]*padding: 16px 20px 20px/);
   assert.match(css, /\.settings-section \{[^}]*border-top: 1px solid var\(--border\)/);
   assert.match(css, /\.settings-section \{[^}]*padding: 24px 0/);
 });
@@ -607,7 +607,7 @@ test("settings panels use concise purpose descriptions and preserve detailed hel
   ];
   assert.equal(descriptions.length, 9);
   assert.ok(descriptions.every((description) => description && !/JSONL|stdout|stderr|catalog|Package|不代表|SHA-256|staging|Windows x64/.test(description)));
-  assert.match(settingsSource, /JSONL（每行一个 JSON 对象）格式的 v2 命令与事件/);
+  assert.match(settingsSource, /使用 JSONL 协议与桌面端通信/);
   assert.match(settingsSource, /固定 catalog 校验/);
   assert.match(mainSource, /已有文件未移动/);
   assert.match(settingsSource, /Full Package 会预置 Extension/);
@@ -625,7 +625,7 @@ test("settings panel styles avoid legacy first-panel spacing and Telegram color 
 test("settings status rows can omit redundant icons without changing the default", () => {
   const shared = readFileSync(new URL("../src/pages/shared.jsx", import.meta.url), "utf8");
   assert.match(shared, /showIcon = true/);
-  assert.match(settingsSource, /<StatusRow[^>]*showIcon=\{false\}[^>]*Sidecar/);
+  assert.match(settingsSource, /className="sidecar-status-bar"/);
   assert.match(settingsSource, /<StatusRow[^>]*showIcon=\{false\}[^>]*Extension/);
 });
 
@@ -709,7 +709,7 @@ test("the dashboard navigation icon is distinct from the sidecar waveform", () =
   // The nav entry uses the dashboard glyph; the sidecar status keeps the waveform.
   assert.match(mainSource, /<NavItem icon="dashboard" label="工作台"/);
   assert.doesNotMatch(mainSource, /<NavItem icon="activity"/);
-  assert.match(settingsSource, /sidecarReady \? "check" : "activity"/);
+  assert.match(settingsSource, /sidecarReady \? "运行中" : "未启动"/);
 });
 
 test("the icon generator extraction survives a CRLF checkout", () => {
@@ -783,10 +783,10 @@ test("disabled and destructive buttons are visually distinct", () => {
   const disabled = styleSource.match(/\.ui-button:disabled[^{]*\{[^}]*\}/)?.[0] ?? "";
   assert.match(disabled, /background: var\(--surface-muted\)/);
   assert.match(disabled, /border-color: var\(--border-strong\)/);
+  assert.match(disabled, /opacity: 0\.5/);
   for (const variant of ["default", "secondary", "outline", "ghost", "destructive"]) {
     assert.match(disabled, new RegExp(`\\.ui-button-${variant}:disabled`), variant);
   }
-  assert.doesNotMatch(styleSource, /\.ui-button:disabled[^{]*\{[^}]*opacity: \.5/);
   assert.match(styleSource, /\.ui-button-destructive \{[^}]*color: var\(--danger\)/);
   // The token existed in the Button map but had no styling at all.
   const telegram = readFileSync(new URL("../src/components/telegram-settings.jsx", import.meta.url), "utf8");
@@ -806,7 +806,7 @@ test("toggles use the brand accent and a softened unchecked track", () => {
 test("collapsible settings panels are cards", () => {
   const panel = styleSource.match(/\.settings-panel \{[^}]*\}/)?.[0] ?? "";
   assert.match(panel, /border: 1px solid var\(--border\)/);
-  assert.match(panel, /border-radius: 10px/);
+  assert.match(panel, /border-radius: 8px/);
   assert.match(panel, /background: var\(--surface\)/);
 });
 
@@ -957,7 +957,7 @@ test("a page with a single panel renders it as a static card", () => {
   // 存储位置 is the only panel on its page, so it must not offer a collapse.
   assert.match(storageSource, /<SettingsSection id="archive-storage-settings"[^>]*icon="folder">/);
   assert.doesNotMatch(storageSource, /archive-storage-settings"[^>]*onToggle=/);
-  assert.match(styleSource, /\.settings-panel-static \.settings-panel-header \{ padding: 20px 20px 0; \}/);
+  assert.match(styleSource, /\.settings-panel-static \.settings-panel-header \{ padding: 18px 20px 0; \}/);
 });
 
 test("empty states share one centered component", () => {
@@ -968,7 +968,7 @@ test("empty states share one centered component", () => {
   // The batch list used a bare left-aligned line inside CardContent.
   assert.doesNotMatch(batches, /还没有账号归档批次。/);
   assert.match(batches, /<EmptyState icon="archive" title="还没有账号归档批次"/);
-  assert.match(batches, /import \{ Alert, EmptyState, MetricCard, PageHeader \} from "\.\/shared\.jsx"/);
+  assert.match(batches, /import \{ Alert, EmptyState, PageHeader, formatTime \} from "\.\/shared\.jsx"/);
 });
 
 test("download config groups both halves under symmetric headings", () => {
@@ -1015,7 +1015,9 @@ test("dark-mode contrast, sidebar mono parity, and updater Markdown stay wired s
   const settingsSource = readFileSync(new URL("../src/pages/settings-page.jsx", import.meta.url), "utf8");
   const connectionSource = readFileSync(new URL("../src/components/connection-status.jsx", import.meta.url), "utf8");
   const releaseNotesSource = readFileSync(new URL("../src/lib/release-notes.jsx", import.meta.url), "utf8");
-  assert.match(styleSource, /\.nav-indicator \{[^}]*background: var\(--accent\)/);
+  assert.match(styleSource, /\.topbar \{[^}]*position: sticky; top: 0/);
+  assert.match(styleSource, /\.sidebar-footer \{[^}]*border-top: 1px solid var\(--border\)/);
+  assert.doesNotMatch(styleSource, /\.nav-indicator/);
   assert.match(styleSource, /--success: #4eb894;/);
   assert.match(styleSource, /--foreground-muted: #b4bcc7;/);
   assert.match(connectionSource, /className="connection-name-mono"/);
@@ -1041,17 +1043,17 @@ test("batches page styles error alerts, crisp disabled outline buttons, neutral 
   assert.match(batchesSource, /export function formatBatchError\(code, message\)/);
   assert.match(batchesSource, /formatBatchError\(batch\.last_error_code, batch\.last_error_message\)/);
   assert.match(batchesSource, /batch\.state === "FAILED" \|\| \(batch\.counts\?\.failed \?\? 0\) > 0/);
-  assert.match(batchesSource, /detail="批次失败或含失败候选"/);
+  assert.match(batchesSource, /<small>批次失败或含失败候选<\/small>/);
   assert.match(batchesSource, /batch\.discovery_state === "FAILED"/);
   assert.match(batchesSource, /未发现可用候选/);
-  assert.match(batchesSource, /<div className="settings-field">\s*<label htmlFor="batch-browser">Cookie<\/label>/);
+  assert.match(batchesSource, /<div className="settings-field batch-field-browser">\s*<label htmlFor="batch-browser">Cookie<\/label>/);
   assert.match(styleSource, /\.batch-list \{[^}]*minmax\(0, 1fr\)/);
   assert.match(styleSource, /\.batch-row, \.batch-row > \.ui-card-content \{[^}]*min-width: 0; max-width: 100%/);
   assert.match(styleSource, /\.batch-error \{[^}]*var\(--danger-surface\)[^}]*var\(--font-mono\)/);
   assert.match(styleSource, /\.batch-row \.batch-error \{[^}]*white-space: pre-wrap; overflow-wrap: anywhere/);
   assert.match(styleSource, /\.batch-queue-panel \{ margin-top: 16px; \}/);
   assert.match(styleSource, /\.batch-progress-caption-failed \{ color: var\(--foreground-muted\); \}/);
-  assert.match(styleSource, /\.ui-button-outline:disabled \{ border-color: var\(--border-strong\); background: var\(--surface-subtle\); \}/);
+  assert.match(styleSource, /\.ui-button-outline:disabled \{ border-color: var\(--border-strong\); background: transparent; \}/);
   assert.match(styleSource, /\.batch-counts strong \{[^}]*font-variant-numeric: tabular-nums/);
   assert.doesNotMatch(styleSource, /\.ui-button-outline:disabled \{[^}]*opacity:/);
   assert.doesNotMatch(styleSource, /\.batch-row-selected \{[^}]*var\(--accent\)/);
@@ -1059,8 +1061,8 @@ test("batches page styles error alerts, crisp disabled outline buttons, neutral 
 
   const settingsSource = readFileSync(new URL("../src/pages/settings-page.jsx", import.meta.url), "utf8");
   assert.match(settingsSource, /cookies\.txt 文件路径（可选兜底）/);
-  assert.match(settingsSource, /<code className="mono-inline">gallery-dl<\/code>/);
-  assert.match(styleSource, /\.settings-group-heading \{ margin: 22px 0 0;/);
+  assert.match(settingsSource, /<span className="mono-text">gallery-dl<\/span>/);
+  assert.match(styleSource, /\.settings-group-heading \{ margin: 28px 0 8px;/);
   assert.match(styleSource, /input::placeholder, textarea::placeholder \{/);
   assert.match(styleSource, /\.logs-search-field \{[^}]*flex: 1 1 280px/);
   assert.match(styleSource, /\.log-viewport \{[^}]*scrollbar-width: thin/);
