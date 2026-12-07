@@ -260,3 +260,29 @@ test("page-interceptor replays cursor pagination directly and falls back on HTTP
   assert.equal(reply?.data?.status, 429);
   assert.equal(reply?.data?.fallbackToScroll, true);
 });
+
+test("extractDomTimelineCandidates extracts media-grid tiles on /media without article elements", () => {
+  const { extractDomTimelineCandidates } = globalThis.XArchiveContent;
+  const mediaLink = {
+    href: "https://x.com/slime2078/status/2129721800481525977/photo/1",
+    getAttribute: (name) => (name === "href" ? "/slime2078/status/2129721800481525977/photo/1" : null),
+    querySelector: (sel) => (sel.includes("img") ? { tagName: "IMG" } : null),
+  };
+  const foreignLink = {
+    href: "https://x.com/otheruser/status/9999999999999999999/photo/1",
+    getAttribute: (name) => (name === "href" ? "/otheruser/status/9999999999999999999/photo/1" : null),
+    querySelector: (sel) => (sel.includes("img") ? { tagName: "IMG" } : null),
+  };
+  const fakeRoot = {
+    querySelectorAll(selector) {
+      if (selector.includes("article")) return [];
+      if (selector.includes("/status/")) return [mediaLink, foreignLink];
+      return [];
+    },
+  };
+  const candidates = extractDomTimelineCandidates(fakeRoot, "slime2078");
+  assert.equal(candidates.length, 1);
+  assert.equal(candidates[0].tweet_id, "2129721800481525977");
+  assert.equal(candidates[0].username, "slime2078");
+  assert.equal(candidates[0].has_media, true);
+});

@@ -695,8 +695,9 @@
             pushItem(content.itemContent, false);
           } else if (Array.isArray(content.items)) {
             for (const item of content.items) {
-              if (item?.item?.itemContent) {
-                pushItem(item.item.itemContent, false);
+              const itemContent = item?.item?.itemContent || item?.itemContent;
+              if (itemContent) {
+                pushItem(itemContent, false);
               }
             }
           }
@@ -705,8 +706,9 @@
       }
       if (instruction.type === "TimelineAddToModule" && Array.isArray(instruction.moduleItems)) {
         for (const item of instruction.moduleItems) {
-          if (item?.item?.itemContent) {
-            pushItem(item.item.itemContent, false);
+          const itemContent = item?.item?.itemContent || item?.itemContent;
+          if (itemContent) {
+            pushItem(itemContent, false);
           }
         }
       }
@@ -803,6 +805,46 @@
         media_count: hasMedia ? Math.min(mediaNodes.length, 64) : 0,
         user_id: null,
         username,
+        pinned: false,
+      });
+    }
+    // X's /media?filter=photo|video grid renders status links with thumbnails
+    // instead of <article data-testid="tweet"> elements.
+    const mediaLinks = queryAll(root, TWEET_LINK_SELECTOR);
+    for (const link of mediaLinks) {
+      const target = parseTweetTarget(linkHref(link));
+      if (!target?.tweetId || seen.has(target.tweetId)) continue;
+      let handle = null;
+      try {
+        const parsed = new URL(linkHref(link), pageBaseUrl());
+        const segments = parsed.pathname.split("/").filter(Boolean);
+        if (segments.length >= 3 && TWEET_STATUS_SEGMENTS.has(segments[1])) {
+          const candidateHandle = segments[0].replace(/^@/, "").trim();
+          if (candidateHandle && candidateHandle.toLowerCase() !== "i") {
+            handle = candidateHandle;
+          }
+        }
+      } catch {
+        // Ignore malformed URL.
+      }
+      if (handle && normalizedTarget && handle.toLowerCase() !== normalizedTarget) {
+        continue;
+      }
+      const hasVisualMedia = Boolean(
+        link.querySelector?.('img, video, [data-testid="tweetPhoto"], [data-testid="videoPlayer"]'),
+      );
+      if (!hasVisualMedia) continue;
+      seen.add(target.tweetId);
+      candidates.push({
+        tweet_id: target.tweetId,
+        url: `https://${target.host}/${handle || normalizedTarget || "i"}/status/${target.tweetId}`,
+        created_at: null,
+        tweet_type: "post",
+        is_repost: false,
+        has_media: true,
+        media_count: 1,
+        user_id: null,
+        username: handle || normalizedTarget,
         pinned: false,
       });
     }

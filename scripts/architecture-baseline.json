@@ -1353,8 +1353,8 @@
     },
     "extension/src/content-core.js": {
       "category": "frontend-source",
-      "lines": 837,
-      "sha256": "5c098bd109159de9d8ebbf75325019590814f46a36297a9405a73bbb28c9d6ff"
+      "lines": 879,
+      "sha256": "f070d2d20fbc003710df63c4aa2150171739bafd0cc4983716461731985ebb01"
     },
     "extension/src/content.js": {
       "category": "frontend-source",
@@ -1364,7 +1364,7 @@
     "extension/src/page-interceptor.js": {
       "category": "frontend-source",
       "lines": 408,
-      "sha256": "1030876574676812527dbc724a74a4dc3e83b20391aa7a5084455578f380e4b2"
+      "sha256": "5ff7e340fdcf738a72e1670a3d5678920bd16b467a83fb488d84d21bcad1f98d"
     },
     "extension/src/websocket-bridge.js": {
       "category": "frontend-source",
@@ -1398,8 +1398,8 @@
     },
     "extension/tests/discovery_interceptor.test.js": {
       "category": "frontend-source",
-      "lines": 262,
-      "sha256": "07bba62b1f8ef818f003acfd93733a5302fd2bba56365fedd6d6eade45c7f8ec"
+      "lines": 288,
+      "sha256": "4e53340d640a49e36543d4e9ae6a3a6187326c6c4daaeab6d9c7291407013bc7"
     },
     "scripts/check-architecture.mjs": {
       "category": "frontend-source",
