@@ -18,6 +18,8 @@ Verified pre-built GitHub Pre-release `v0.3.0-pre9` assets (`dev` @ `95b785f2`, 
   - **Vercel / Shadcn UI refactor**: **PASS (`SettingsPage`, Global Shell, KPI `divide-x`, Deployment Row, non-shifting `1px` `.batch-row-selected`) / FAIL (`.batch-form` 6-column `920px` min-width overflow past card right edge at `1280px` viewport, `CROSS_PLATFORM_CHANGE_REQUIRED`)** (`batches-pre9-light-200dpi.png`, `batches-pre9-dark-200dpi.png`, `batches-pre9-failed-light-200dpi.png`, `settings-pre9-light-200dpi.png`, `settings-pre9-dark-200dpi.png`).
 - **Blocked / Not-run items**:
   - Live interactive Edge `v0.3.0-pre9` Extension (`full/extension`) `extension-batch-discovery` Phase 2–3 & `EXTENSION_NO_TAB` fallback with `gallery-dl 2026.12.07`, `4px` amber bar / `无匹配` badge / terminal `0`-failure button hiding, `T2.2`, tweet `保存` -> Telegram, updater handoff (`BLOCKED`), `100% DPI` (`NOT_RUN`), Authenticode signing (`NOT_RUN / BLOCKED`, `Cert:\CurrentUser\My -CodeSigningCert` count = `0`).
+- **Additional UI design & layout review (`CROSS_PLATFORM_CHANGE_REQUIRED`, 2026-12-07, `屏幕截图 2026-12-07 161425.png` & `屏幕截图 2026-12-07 161901.png`)**:
+  - Logged `BatchesPage` (`.batch-form` 2-row grid `<1400px` + `min-w-0`, `focus-visible:` neutral `--ring` on primary CTA, Extension prefill banner dismiss/copy/color, muted `0` KPIs) and `ConfigPage`/`.topbar` (replace full-width `保存下载器参数` with `CardFooter`, full-width shorter sticky `.topbar`, `配置交换` `CardFooter` + uniform `disabled:opacity-45`, condensed JSON import rules, `4px` icon alignment + quick actions) in `docs/validation/windows-queue.md`.
 
 ## Windows `v0.3.0-pre8` Verification at `be385842` (`READY_FOR_CROSS_PLATFORM`) — 2026-12-06
 
