@@ -400,10 +400,18 @@
       for (const node of nodes) {
         if (node.tagName === "BUTTON" || !node.__xarchiveTweet) continue;
         const btn = buttonForArticle(node);
+        const isRepost = Boolean(node.querySelector?.('[data-testid="socialContext"]'));
+        const hasVideo = Boolean(node.querySelector?.('video, [data-testid="videoPlayer"], [data-testid="playButton"]'));
+        const hasPhoto = Boolean(
+          node.querySelector?.('[data-testid="tweetPhoto"], img[src*="pbs.twimg.com/media/"], img[src*="pbs.twimg.com/ext_tw_video_thumb/"]'),
+        );
+        const mediaKind = hasVideo ? "video" : hasPhoto ? "photo" : "text";
         items.push({
           element: node,
           tweet: node.__xarchiveTweet,
           state: btn?.dataset?.xarchiveState || "idle",
+          isRepost,
+          mediaKind,
         });
       }
       return items;
@@ -419,9 +427,11 @@
         profile_url: profile.profile_url,
       });
     },
-    onPushSelected: async (tweets) => {
+    onPushSelected: async (tweets, onProgress) => {
       let ok = 0;
       let fail = 0;
+      const succeededIds = [];
+      const total = (tweets || []).length;
       for (const tweet of tweets || []) {
         const container = document.querySelector?.(`[data-xarchive-archive="${tweet.tweet_id}"]:not(button)`);
         const button = buttonForArticle(container);
@@ -437,13 +447,15 @@
             if (container) poller.track(tweet.tweet_id, container, nextState);
           }
           ok += 1;
+          succeededIds.push(tweet.tweet_id);
         } catch {
           if (button) setArchiveButtonState(button, "disconnected");
           fail += 1;
         }
+        onProgress?.({ done: ok + fail, total, ok, fail });
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
-      return { ok, fail };
+      return { ok, fail, succeededIds };
     },
   });
 })();

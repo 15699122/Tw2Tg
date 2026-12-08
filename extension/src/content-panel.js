@@ -33,22 +33,46 @@
       return true;
     }
 
-    function selectAllVisible(tweets, options = {}) {
+    function matchesFilter(item, options = {}) {
+      const tweet = item?.tweet || item;
+      if (!tweet?.tweet_id) return false;
+      if (excluded.has(tweet.tweet_id)) return false;
       const excludeReposts = options.excludeReposts !== false;
       const skipComplete = options.skipComplete !== false;
+      const isRepost = Boolean(item?.isRepost ?? tweet?.isRepost ?? tweet?.is_repost);
+      if (excludeReposts && isRepost) return false;
+      if (skipComplete && item?.state === "complete") return false;
+      const mediaKind = options.mediaKind || "all";
+      if (mediaKind !== "all") {
+        const itemKind = item?.mediaKind || tweet?.mediaKind || "text";
+        if (itemKind !== mediaKind) return false;
+      }
+      const sinceDate = typeof options.sinceDate === "string" ? options.sinceDate.trim() : "";
+      if (sinceDate && typeof tweet.created_at === "string" && tweet.created_at.length >= 10) {
+        if (tweet.created_at.slice(0, 10) < sinceDate) return false;
+      }
+      return true;
+    }
+
+    function selectAllVisible(tweets, options = {}) {
+      const limit = Number(options.limit) || 0;
       let added = 0;
       for (const item of tweets || []) {
+        if (limit > 0 && selected.size >= limit) break;
         const tweet = item?.tweet || item;
-        if (!tweet?.tweet_id) continue;
-        if (excluded.has(tweet.tweet_id)) continue;
-        if (excludeReposts && tweet.isRepost) continue;
-        if (skipComplete && item?.state === "complete") continue;
+        if (!matchesFilter(item, options)) continue;
         if (!selected.has(tweet.tweet_id)) {
           selected.set(tweet.tweet_id, tweet);
           added += 1;
         }
       }
       return added;
+    }
+
+    function deselectIds(ids) {
+      for (const id of ids || []) {
+        selected.delete(String(id));
+      }
     }
 
     function clearSelection() {
@@ -63,7 +87,9 @@
       select,
       toggleSelect,
       toggleExclude,
+      matchesFilter,
       selectAllVisible,
+      deselectIds,
       clearSelection,
       clearExcluded,
       getSelectedTweets: () => [...selected.values()],
@@ -113,17 +139,87 @@
     if (document.getElementById("xarchive-floating-root")) return null;
 
     const getItems = options.getVisibleItems || (() => []);
-    const onPushSelected = options.onPushSelected || (async () => ({ ok: 0, fail: 0 }));
+    const onPushSelected = options.onPushSelected || (async () => ({ ok: 0, fail: 0, succeededIds: [] }));
     const onAccountBatch = options.onAccountBatch || (async () => {});
     const getProfile = options.getProfile || (() => null);
     const isDark = options.isDark || (() => false);
+    const scrollStep = options.scrollStep || (() => {
+      if (typeof window !== "undefined") {
+        window.scrollBy?.(0, Math.round((window.innerHeight || 800) * 0.85));
+      }
+    });
 
     const store = createSelectionStore();
     let mode = "off"; // "off" | "select" | "exclude"
     let panelOpen = false;
     let excludeReposts = true;
+    let mediaKind = "all"; // "all" | "photo" | "video"
+    let sincePreset = "all"; // "all" | "7" | "30"
+    let limitPreset = 0; // 0 | 20 | 50 | 100
+    let autoScrolling = false;
+    let autoScrollTimer = null;
+    let autoScrollIdleTicks = 0;
+    let autoScrollLastCount = 0;
     let pushing = false;
     let statusMessage = "";
+
+    function currentFilterOptions() {
+      const days = sincePreset === "7" ? 7 : sincePreset === "30" ? 30 : 0;
+      return {
+        excludeReposts,
+        skipComplete: true,
+        mediaKind,
+        sinceDate: days > 0 ? formatSinceDateOffset(days) : "",
+        limit: limitPreset,
+      };
+    }
+
+    function stopAutoScroll(reason = "") {
+      if (autoScrollTimer) {
+        clearInterval(autoScrollTimer);
+        autoScrollTimer = null;
+      }
+      autoScrolling = false;
+      autoScrollIdleTicks = 0;
+      if (reason) statusMessage = reason;
+    }
+
+    function startAutoScroll() {
+      if (autoScrolling) return;
+      autoScrolling = true;
+      autoScrollIdleTicks = 0;
+      autoScrollLastCount = getItems().length;
+      const initialAdded = store.selectAllVisible(getItems(), currentFilterOptions());
+      syncItemHighlights();
+      statusMessage = `自动滚动收集中… 已选 ${store.counts().selected} 条（本次 +${initialAdded}）`;
+      autoScrollTimer = setInterval(() => {
+        if (!autoScrolling) return;
+        scrollStep();
+        const items = getItems();
+        const filterOpts = currentFilterOptions();
+        store.selectAllVisible(items, filterOpts);
+        syncItemHighlights();
+        const { selected } = store.counts();
+        if (limitPreset > 0 && selected >= limitPreset) {
+          stopAutoScroll(`已达到上限 ${limitPreset} 条，停止自动滚动`);
+          render();
+          return;
+        }
+        if (items.length <= autoScrollLastCount) {
+          autoScrollIdleTicks += 1;
+        } else {
+          autoScrollIdleTicks = 0;
+          autoScrollLastCount = items.length;
+        }
+        if (autoScrollIdleTicks >= 4) {
+          stopAutoScroll(`已无更多新内容，共选中 ${selected} 条`);
+          render();
+          return;
+        }
+        statusMessage = `滚动收集中… 可见 ${items.length} · 已选 ${selected}`;
+        render();
+      }, 1100);
+    }
 
     const host = document.createElement("div");
     host.id = "xarchive-floating-root";
@@ -169,7 +265,7 @@
       const { selected, excluded } = store.counts();
       const visible = getItems();
       const profile = getProfile();
-      const renderKey = `${dark}|${panelOpen}|${mode}|${excludeReposts}|${pushing}|${statusMessage}|${visible.length}|${selected}|${excluded}|${profile?.username || ""}`;
+      const renderKey = `${dark}|${panelOpen}|${mode}|${excludeReposts}|${mediaKind}|${sincePreset}|${limitPreset}|${autoScrolling}|${pushing}|${statusMessage}|${visible.length}|${selected}|${excluded}|${profile?.username || ""}`;
       if (!force && renderKey === lastRenderKey) return;
       lastRenderKey = renderKey;
 
@@ -239,15 +335,98 @@
       });
       modeRow.append(selectModeBtn, excludeModeBtn);
 
+      const filterBox = document.createElement("div");
+      filterBox.style.cssText = `padding:8px;border-radius:8px;background:${t.surface};border:1px solid ${t.border};margin-bottom:8px;display:flex;flex-direction:column;gap:6px`;
+
+      const pillBtnStyle = (active) =>
+        `height:24px;padding:0 8px;border-radius:6px;font:500 11px/1 inherit;cursor:pointer;border:1px solid ${
+          active ? t.accent : t.border
+        };background:${active ? t.accentBg : "transparent"};color:${active ? t.accent : t.muted}`;
+
+      const makeSegmentedRow = (labelText, items, currentValue, onSelect) => {
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:6px";
+        const lbl = document.createElement("span");
+        lbl.style.cssText = `font-size:11px;color:${t.muted};flex:none`;
+        lbl.textContent = labelText;
+        const group = document.createElement("div");
+        group.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end";
+        for (const item of items) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = item.label;
+          b.style.cssText = pillBtnStyle(currentValue === item.value);
+          b.addEventListener("click", () => {
+            onSelect(item.value);
+            render();
+          });
+          group.append(b);
+        }
+        row.append(lbl, group);
+        return row;
+      };
+
+      filterBox.append(
+        makeSegmentedRow(
+          "媒体",
+          [
+            { label: "全部", value: "all" },
+            { label: "图片", value: "photo" },
+            { label: "视频", value: "video" },
+          ],
+          mediaKind,
+          (v) => {
+            mediaKind = v;
+          },
+        ),
+        makeSegmentedRow(
+          "时间",
+          [
+            { label: "不限", value: "all" },
+            { label: "近7天", value: "7" },
+            { label: "近30天", value: "30" },
+          ],
+          sincePreset,
+          (v) => {
+            sincePreset = v;
+          },
+        ),
+        makeSegmentedRow(
+          "上限",
+          [
+            { label: "不限", value: 0 },
+            { label: "20", value: 20 },
+            { label: "50", value: 50 },
+            { label: "100", value: 100 },
+          ],
+          limitPreset,
+          (v) => {
+            limitPreset = v;
+          },
+        ),
+      );
+
+      const filterLabel = document.createElement("label");
+      filterLabel.style.cssText = `display:flex;align-items:center;gap:6px;font-size:11px;color:${t.muted};cursor:pointer;margin-top:2px`;
+      const repostCheckbox = document.createElement("input");
+      repostCheckbox.type = "checkbox";
+      repostCheckbox.checked = excludeReposts;
+      repostCheckbox.addEventListener("change", () => {
+        excludeReposts = repostCheckbox.checked;
+        render();
+      });
+      filterLabel.append(repostCheckbox, document.createTextNode("全选/滚动时跳过转帖与已归档"));
+      filterBox.append(filterLabel);
+
       const quickRow = document.createElement("div");
       quickRow.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px";
       const selectAllBtn = document.createElement("button");
       selectAllBtn.type = "button";
-      selectAllBtn.textContent = "全选当前可见";
+      selectAllBtn.textContent = "全选筛选结果";
       selectAllBtn.style.cssText = btnStyle(false);
       selectAllBtn.addEventListener("click", () => {
-        const added = store.selectAllVisible(getItems(), { excludeReposts, skipComplete: true });
-        statusMessage = `已新增选中 ${added} 条可见项`;
+        const added = store.selectAllVisible(getItems(), currentFilterOptions());
+        statusMessage = `按条件新增选中 ${added} 条可见项`;
         syncItemHighlights();
         render();
       });
@@ -257,6 +436,7 @@
       clearBtn.textContent = "清空选择/排除";
       clearBtn.style.cssText = btnStyle(false);
       clearBtn.addEventListener("click", () => {
+        stopAutoScroll();
         store.clearSelection();
         store.clearExcluded();
         statusMessage = "已清空选择与排除标记";
@@ -265,19 +445,24 @@
       });
       quickRow.append(selectAllBtn, clearBtn);
 
-      const filterLabel = document.createElement("label");
-      filterLabel.style.cssText = `display:flex;align-items:center;gap:6px;font-size:12px;color:${t.muted};margin-bottom:8px;cursor:pointer`;
-      const repostCheckbox = document.createElement("input");
-      repostCheckbox.type = "checkbox";
-      repostCheckbox.checked = excludeReposts;
-      repostCheckbox.addEventListener("change", () => {
-        excludeReposts = repostCheckbox.checked;
+      const scrollBtn = document.createElement("button");
+      scrollBtn.type = "button";
+      scrollBtn.textContent = autoScrolling ? "停止自动滚动收集" : "自动滚动并按条件收集";
+      scrollBtn.style.cssText = `${btnStyle(autoScrolling)};width:100%;margin-bottom:8px`;
+      scrollBtn.addEventListener("click", () => {
+        if (autoScrolling) {
+          stopAutoScroll(`已手动停止滚动，当前已选 ${store.counts().selected} 条`);
+        } else {
+          startAutoScroll();
+        }
+        render();
       });
-      filterLabel.append(repostCheckbox, document.createTextNode("全选时跳过转帖"));
 
+      const filterOpts = currentFilterOptions();
+      const matchingCount = visible.filter((item) => store.matchesFilter(item, filterOpts)).length;
       const stats = document.createElement("div");
       stats.style.cssText = `font-size:11px;color:${t.muted};padding:6px 8px;border-radius:7px;background:${t.surface};margin-bottom:8px`;
-      stats.textContent = `当前可见 ${visible.length} · 已选 ${selected} · 已排除 ${excluded}`;
+      stats.textContent = `可见 ${visible.length} · 匹配 ${matchingCount} · 已选 ${selected} · 已排除 ${excluded}`;
 
       const pushBtn = document.createElement("button");
       pushBtn.type = "button";
@@ -287,14 +472,24 @@
       pushBtn.addEventListener("click", async () => {
         const tweets = store.getSelectedTweets();
         if (tweets.length === 0 || pushing) return;
+        stopAutoScroll();
         pushing = true;
-        statusMessage = `正在推送 ${tweets.length} 条到 Desktop…`;
+        statusMessage = `正在推送 0/${tweets.length} 到 Desktop…`;
         render();
         try {
-          const result = await onPushSelected(tweets);
-          store.clearSelection();
+          const result = await onPushSelected(tweets, (prog) => {
+            statusMessage = `正在推送 ${prog.done}/${prog.total}（成功 ${prog.ok}，失败 ${prog.fail}）…`;
+            render();
+          });
+          if (Array.isArray(result?.succeededIds)) {
+            store.deselectIds(result.succeededIds);
+          } else if ((result?.fail ?? 0) === 0) {
+            store.clearSelection();
+          }
           syncItemHighlights();
-          statusMessage = `推送完成：成功 ${result?.ok ?? 0}，失败 ${result?.fail ?? 0}`;
+          statusMessage = result?.fail > 0
+            ? `推送完成：成功 ${result?.ok ?? 0}，失败 ${result?.fail ?? 0}（失败项已保留选中可重试）`
+            : `推送完成：成功 ${result?.ok ?? 0}，失败 0`;
         } catch (err) {
           statusMessage = `推送失败：${err?.message || "请确认 Desktop 已连接"}`;
         } finally {
@@ -303,7 +498,7 @@
         }
       });
 
-      panel.append(header, modeRow, quickRow, filterLabel, stats, pushBtn);
+      panel.append(header, modeRow, filterBox, quickRow, scrollBtn, stats, pushBtn);
 
       if (profile) {
         const batchBtn = document.createElement("button");
@@ -366,6 +561,7 @@
         render();
       },
       destroy: () => {
+        stopAutoScroll();
         document.removeEventListener("click", onDocumentClick, true);
         host.remove();
       },
