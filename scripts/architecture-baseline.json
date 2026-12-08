@@ -1353,13 +1353,13 @@
     },
     "extension/src/content-core.js": {
       "category": "frontend-source",
-      "lines": 1063,
-      "sha256": "72a83e25d0e752a1af9a2e84781b32774be05b917a5f84a45e7e24b28196d910"
+      "lines": 1069,
+      "sha256": "0d26d1290ba06e2b46f8e94ac4a10305852a0a99a9aea801a41592220d22a8c8"
     },
     "extension/src/content-panel.js": {
       "category": "frontend-source",
-      "lines": 377,
-      "sha256": "6d8974e3a299ded3c5f93a893826cc16f0ae2ea58ea9c8843c3529c25210ffa6"
+      "lines": 382,
+      "sha256": "7656f67293e65d1e88602aacbd2a1202a5a4897482de721fbf7e15c371e771b8"
     },
     "extension/src/content.js": {
       "category": "frontend-source",

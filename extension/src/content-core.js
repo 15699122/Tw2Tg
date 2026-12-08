@@ -162,9 +162,10 @@
   }
 
   function articlesForMutation(root, mutation) {
+    if (mutation?.target?.closest?.("#xarchive-floating-root")) return [];
     const articles = new Set();
     for (const node of mutation?.addedNodes || []) {
-      if (node?.matches?.(`button[${BUTTON_ATTRIBUTE}]`)) continue;
+      if (node?.matches?.(`button[${BUTTON_ATTRIBUTE}]`) || node?.closest?.("#xarchive-floating-root")) continue;
       if (node?.matches?.(ARTICLE_SELECTOR)) articles.add(node);
       for (const article of findTweetArticles(node)) articles.add(article);
       const parent = node?.closest?.(ARTICLE_SELECTOR);
@@ -248,6 +249,7 @@
   }
 
   function mediaTilesForMutation(root, mutation) {
+    if (mutation?.target?.closest?.("#xarchive-floating-root")) return [];
     const byContainer = new Set();
     const tiles = [];
     const addTile = (info) => {
@@ -256,7 +258,7 @@
       tiles.push(info);
     };
     for (const node of mutation?.addedNodes || []) {
-      if (node?.matches?.(`button[${BUTTON_ATTRIBUTE}]`)) continue;
+      if (node?.matches?.(`button[${BUTTON_ATTRIBUTE}]`) || node?.closest?.("#xarchive-floating-root")) continue;
       if (node?.matches?.(TWEET_LINK_SELECTOR)) addTile(extractMediaTileInfo(node));
       for (const link of queryAll(node, TWEET_LINK_SELECTOR)) addTile(extractMediaTileInfo(link));
       const parentLink = node?.closest?.(TWEET_LINK_SELECTOR);
@@ -675,10 +677,14 @@
       }
       const affectedArticles = [...articles];
       const doc = root.ownerDocument || document;
-      installArchiveButtonsForArticles(affectedArticles, options.onArchive, doc);
-      installArchiveButtonsForMediaTiles(tiles, options.onArchive, doc);
-      syncAccountBatch();
-      options.onArticles?.([...affectedArticles, ...tiles.map((tile) => tile.container)]);
+      if (affectedArticles.length > 0 || tiles.length > 0) {
+        installArchiveButtonsForArticles(affectedArticles, options.onArchive, doc);
+        installArchiveButtonsForMediaTiles(tiles, options.onArchive, doc);
+        options.onArticles?.([...affectedArticles, ...tiles.map((tile) => tile.container)]);
+      }
+      if ((mutations || []).some((mutation) => !mutation?.target?.closest?.("#xarchive-floating-root"))) {
+        syncAccountBatch();
+      }
     });
     observer.observe(root.body || root, { childList: true, subtree: true });
     global.addEventListener?.("popstate", syncAccountBatch);

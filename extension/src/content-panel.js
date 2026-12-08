@@ -139,7 +139,7 @@
     panel.style.cssText = "display:none;position:fixed;right:14px;bottom:72px;width:308px;border-radius:12px;padding:14px;backdrop-filter:blur(12px);box-sizing:border-box";
 
     host.append(dockBtn, panel);
-    document.body.append(host);
+    (document.documentElement || document.body).append(host);
 
     function syncItemHighlights() {
       for (const item of getItems()) {
@@ -162,12 +162,16 @@
       }
     }
 
-    function render() {
+    let lastRenderKey = "";
+    function render(force = false) {
       const dark = Boolean(isDark(host));
       const t = themeTokens(dark);
       const { selected, excluded } = store.counts();
       const visible = getItems();
       const profile = getProfile();
+      const renderKey = `${dark}|${panelOpen}|${mode}|${excludeReposts}|${pushing}|${statusMessage}|${visible.length}|${selected}|${excluded}|${profile?.username || ""}`;
+      if (!force && renderKey === lastRenderKey) return;
+      lastRenderKey = renderKey;
 
       dockBtn.style.background = t.bg;
       dockBtn.style.color = t.text;
@@ -194,6 +198,7 @@
           active ? (danger ? t.dangerBg : t.accentBg) : t.surface
         };color:${active ? (danger ? t.danger : t.accent) : t.text}`;
 
+      if (!panelOpen) return;
       panel.innerHTML = "";
 
       const header = document.createElement("div");
