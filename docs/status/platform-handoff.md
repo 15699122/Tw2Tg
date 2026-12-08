@@ -1,11 +1,17 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-08, `v0.3.0-pre10` CI verification on `dev`, `READY_FOR_CI_AND_GA_PREP`)
+## Resume summary — authoritative cursor (2026-12-08, `v0.3.0` GA release on `main`, `RELEASED`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Windows Platform Owner (**`RELEASED`** — `v0.3.0-pre10` passed Linux `pre-release.yml` Run `48004008357`, Windows `windows-release.yml` Run `48004721242` including `Independent Windows WDIO`, and cloud artifact spot-check (`gallery-dl 2026.12.07` SHA-256 `51D940617A67EAB75C4B4401D786A9E423652F80759D33F38926C9F168E7079A`); `dev` fast-forwarded to `main` for `v0.3.0` tag & `windows-release.yml` formal publication).
+- Branch: **`main`** (synced from `dev`).
+- Release notes & restricted scope: [`docs/release/notes/v0.3.0.md`](../release/notes/v0.3.0.md).
+
+### Previous cursor (2026-12-08, `v0.3.0-pre10` CI verification on `dev`, `READY_FOR_CI_AND_GA_PREP`)
 
 - Owner: Windows Platform Owner (**`READY_FOR_CI_AND_GA_PREP`** — local fixes for `v0.3.0-pre9` findings pushed to `origin/dev` and verified on Windows via `windows-computer-use` E2E; triggering `pre-release.yml` for `v0.3.0-pre10` to verify Linux + Windows CI + 5 release assets before `v0.3.0` GA).
 - Branch: **`dev`**.
