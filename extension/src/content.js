@@ -354,6 +354,8 @@
 
   document.addEventListener?.("visibilitychange", () => poller.onVisibilityChange());
 
+  let floatingPanel = null;
+
   globalThis.XArchiveContent.startContentScript({
     onArchive: (tweet, button) => {
       setArchiveButtonState(button, "submitting");
@@ -391,7 +393,7 @@
     },
   });
 
-  const floatingPanel = globalThis.XArchiveContentPanel?.mountFloatingPanel?.({
+  floatingPanel = globalThis.XArchiveContentPanel?.mountFloatingPanel?.({
     getVisibleItems: () => {
       const nodes = [...(document.querySelectorAll?.("[data-xarchive-archive]") || [])];
       const items = [];

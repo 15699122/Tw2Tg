@@ -1356,10 +1356,15 @@
       "lines": 1063,
       "sha256": "72a83e25d0e752a1af9a2e84781b32774be05b917a5f84a45e7e24b28196d910"
     },
+    "extension/src/content-panel.js": {
+      "category": "frontend-source",
+      "lines": 377,
+      "sha256": "6d8974e3a299ded3c5f93a893826cc16f0ae2ea58ea9c8843c3529c25210ffa6"
+    },
     "extension/src/content.js": {
       "category": "frontend-source",
-      "lines": 447,
-      "sha256": "661abf272f6e5a15986ff6cfd2c721e86351da709fe25e590ea017d2f2e7697e"
+      "lines": 449,
+      "sha256": "d1e38bf1bc783b4f86ba99e220f279dde5788d458f53631f597e2fc0377b3002"
     },
     "extension/src/page-interceptor.js": {
       "category": "frontend-source",
@@ -1400,6 +1405,11 @@
       "category": "frontend-source",
       "lines": 358,
       "sha256": "085d826f6265e76af7cbc5f8d9513e21ea631d2a54729f1b6d51ffe9a684642d"
+    },
+    "extension/tests/panel_selection.test.js": {
+      "category": "frontend-source",
+      "lines": 39,
+      "sha256": "8c36af729ccfe8faa6329a4d79aa4ed6f3c1529b0c656e2fa556a83f7191ad0e"
     },
     "scripts/check-architecture.mjs": {
       "category": "frontend-source",
