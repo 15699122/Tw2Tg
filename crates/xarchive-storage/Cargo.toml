@@ -10,7 +10,7 @@ xarchive-protocol = { path = "../xarchive-protocol" }
 xarchive-telegram = { path = "../xarchive-telegram" }
 xarchive-workflow = { path = "../xarchive-workflow" }
 rusqlite = { version = "0.32", features = ["bundled"] }
-sha2 = "0.10"
+sha2 = "0.11"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
