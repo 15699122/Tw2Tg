@@ -75,6 +75,7 @@ test("plans a loadable Extension package from the repository Extension", async (
     "src/background.js",
     "src/browser-pairing.js",
     "src/content-core.js",
+    "src/content-panel.js",
     "src/content.js",
     "src/page-interceptor.js",
     "src/websocket-bridge.js",

@@ -20,7 +20,7 @@
     },
     {
       "matches": ["https://x.com/*", "https://twitter.com/*"],
-      "js": ["src/content-core.js", "src/content.js"],
+      "js": ["src/content-core.js", "src/content-panel.js", "src/content.js"],
       "run_at": "document_idle"
     }
   ],

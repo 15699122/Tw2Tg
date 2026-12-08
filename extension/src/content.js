@@ -385,6 +385,63 @@
           setAccountBatchButtonState(button, "disconnected");
         });
     },
-    onArticles: (articles) => queryStatuses(articles, { showChecking: true }),
+    onArticles: (articles) => {
+      queryStatuses(articles, { showChecking: true });
+      floatingPanel?.refresh?.();
+    },
+  });
+
+  const floatingPanel = globalThis.XArchiveContentPanel?.mountFloatingPanel?.({
+    getVisibleItems: () => {
+      const nodes = [...(document.querySelectorAll?.("[data-xarchive-archive]") || [])];
+      const items = [];
+      for (const node of nodes) {
+        if (node.tagName === "BUTTON" || !node.__xarchiveTweet) continue;
+        const btn = buttonForArticle(node);
+        items.push({
+          element: node,
+          tweet: node.__xarchiveTweet,
+          state: btn?.dataset?.xarchiveState || "idle",
+        });
+      }
+      return items;
+    },
+    getProfile: () => extractAccountProfile(window.location),
+    isDark: (el) => globalThis.XArchiveContent.isDarkPageBackground?.(el) || false,
+    onAccountBatch: async (profile) => {
+      const requestId = `batch-${profile.username}-${Date.now()}`;
+      await sendRuntimeMessage({
+        type: "account_batch_request",
+        request_id: requestId,
+        username: profile.username,
+        profile_url: profile.profile_url,
+      });
+    },
+    onPushSelected: async (tweets) => {
+      let ok = 0;
+      let fail = 0;
+      for (const tweet of tweets || []) {
+        const container = document.querySelector?.(`[data-xarchive-archive="${tweet.tweet_id}"]:not(button)`);
+        const button = buttonForArticle(container);
+        if (button) setArchiveButtonState(button, "submitting");
+        try {
+          const response = await sendRuntimeMessage({
+            type: "archive_request",
+            request_id: `archive-${tweet.tweet_id}-${Date.now()}`,
+            tweet,
+          });
+          if (button) {
+            const nextState = applyArchiveStatus(button, response);
+            if (container) poller.track(tweet.tweet_id, container, nextState);
+          }
+          ok += 1;
+        } catch {
+          if (button) setArchiveButtonState(button, "disconnected");
+          fail += 1;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      return { ok, fail };
+    },
   });
 })();

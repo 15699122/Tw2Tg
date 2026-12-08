@@ -318,12 +318,14 @@
   function applyArchiveButtonAppearance(button, state, hovered) {
     if (!button?.style) return;
     const isMediaOverlay = Boolean(button.hasAttribute?.(MEDIA_BUTTON_ATTRIBUTE));
-    const dark = isMediaOverlay || isDarkPageBackground(button);
+    const dark = isDarkPageBackground(button);
     const dot = button.querySelector?.("[data-xarchive-dot]");
     if (state === "complete") {
-      button.style.borderColor = dark ? "rgba(78,184,148,0.55)" : "#2e6f59";
+      button.style.borderColor = dark ? "rgba(78,184,148,0.55)" : (isMediaOverlay ? "rgba(46,111,89,0.45)" : "#2e6f59");
       button.style.color = dark ? "#4eb894" : "#2e6f59";
-      button.style.background = isMediaOverlay ? "rgba(18,42,34,0.88)" : (dark ? "#1d3a31" : "rgba(46,111,89,0.10)");
+      button.style.background = isMediaOverlay
+        ? (dark ? "rgba(18,42,34,0.88)" : "rgba(240,250,246,0.92)")
+        : (dark ? "#1d3a31" : "rgba(46,111,89,0.10)");
       if (dot?.style) {
         dot.style.display = "inline-block";
         dot.style.background = dark ? "#4eb894" : "#2e6f59";
@@ -333,7 +335,9 @@
     if (["checking", "submitting", "queued", "running"].includes(state)) {
       button.style.borderColor = dark ? "rgba(241,189,98,0.45)" : "rgba(154,91,0,0.40)";
       button.style.color = dark ? "#f1bd62" : "#9a5b00";
-      button.style.background = isMediaOverlay ? "rgba(52,41,20,0.88)" : (dark ? "#40351f" : "rgba(154,91,0,0.12)");
+      button.style.background = isMediaOverlay
+        ? (dark ? "rgba(52,41,20,0.88)" : "rgba(255,248,235,0.94)")
+        : (dark ? "#40351f" : "rgba(154,91,0,0.12)");
       if (dot?.style) {
         dot.style.display = "inline-block";
         dot.style.background = dark ? "#f1bd62" : "#9a5b00";
@@ -343,7 +347,9 @@
     if (state === "failed" || state === "disconnected" || state === "auth_required") {
       button.style.borderColor = dark ? "rgba(255,133,128,0.45)" : "rgba(180,35,24,0.35)";
       button.style.color = dark ? "#ff8580" : "#b42318";
-      button.style.background = isMediaOverlay ? "rgba(58,25,24,0.88)" : (dark ? "#462725" : (hovered ? "rgba(180,35,24,0.10)" : "rgba(180,35,24,0.05)"));
+      button.style.background = isMediaOverlay
+        ? (dark ? "rgba(58,25,24,0.88)" : "rgba(254,242,242,0.94)")
+        : (dark ? "#462725" : (hovered ? "rgba(180,35,24,0.10)" : "rgba(180,35,24,0.05)"));
       if (dot?.style) {
         dot.style.display = "inline-block";
         dot.style.background = dark ? "#ff8580" : "#b42318";
@@ -351,9 +357,16 @@
       return;
     }
     if (isMediaOverlay) {
-      button.style.borderColor = hovered ? "rgba(255,255,255,0.45)" : "rgba(255,255,255,0.24)";
-      button.style.color = "#ffffff";
-      button.style.background = hovered ? "rgba(15,20,25,0.92)" : "rgba(15,20,25,0.76)";
+      button.style.borderColor = dark
+        ? (hovered ? "rgba(255,255,255,0.45)" : "rgba(255,255,255,0.24)")
+        : (hovered ? "rgba(15,20,25,0.30)" : "rgba(15,20,25,0.16)");
+      button.style.color = dark ? "#ffffff" : "#0f1419";
+      button.style.background = dark
+        ? (hovered ? "rgba(15,20,25,0.92)" : "rgba(15,20,25,0.78)")
+        : (hovered ? "rgba(255,255,255,0.98)" : "rgba(255,255,255,0.90)");
+      button.style.boxShadow = dark
+        ? "0 2px 8px rgba(0,0,0,0.28)"
+        : "0 2px 8px rgba(15,20,25,0.14)";
       if (dot?.style) dot.style.display = "none";
       return;
     }
@@ -428,6 +441,7 @@
     const toolbar = article.querySelector?.('[role="group"]') || article;
     toolbar.append(button);
     article.setAttribute(BUTTON_ATTRIBUTE, tweet.tweet_id);
+    article.__xarchiveTweet = tweet;
     return button;
   }
 
@@ -472,6 +486,7 @@
     container.append(button);
     container.setAttribute(BUTTON_ATTRIBUTE, tweet.tweet_id);
     container.setAttribute(MEDIA_TILE_ATTRIBUTE, tweet.tweet_id);
+    container.__xarchiveTweet = tweet;
     return button;
   }
 
@@ -1040,6 +1055,7 @@
     setAccountBatchButtonState,
     installAccountBatchButton,
     startContentScript,
+    isDarkPageBackground,
     parseGraphqlTimelineEntries,
     evaluateDiscoveryStop,
     extractDomTimelineCandidates,
