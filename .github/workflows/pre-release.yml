@@ -63,7 +63,7 @@ jobs:
 
       - name: Install Sidecar test dependencies
         run: |
-          python -m pip install --upgrade pip pytest
+          python -m pip install --upgrade pip pytest jsonschema
           python -m pip install -e sidecar
 
       - name: Rust formatting
