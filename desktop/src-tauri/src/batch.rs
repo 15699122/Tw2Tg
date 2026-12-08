@@ -1078,8 +1078,9 @@ for line in sys.stdin:
             until: Some("2026-12-07".to_owned()),
             ..BatchFilters::default()
         };
-        let selected = select_dispatch_candidates(&database, &files, "batch-date-only", &filters, 10)
-            .expect("select");
+        let selected =
+            select_dispatch_candidates(&database, &files, "batch-date-only", &filters, 10)
+                .expect("select");
         assert_eq!(selected_ids(&selected), ["402", "401"]);
         let _ = fs::remove_dir_all(root);
     }

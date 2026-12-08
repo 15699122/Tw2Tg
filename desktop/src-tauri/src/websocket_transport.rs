@@ -567,7 +567,9 @@ fn handle_websocket_connection(
                                 ..
                             } if matches!(
                                 error_code.as_str(),
-                                "EXTENSION_DISCOVERY_UNAVAILABLE" | "EXTENSION_NO_TAB" | "EXTENSION_NO_DATA"
+                                "EXTENSION_DISCOVERY_UNAVAILABLE"
+                                    | "EXTENSION_NO_TAB"
+                                    | "EXTENSION_NO_DATA"
                             ) =>
                             {
                                 Some((batch_id.clone(), true))
