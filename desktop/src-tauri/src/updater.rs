@@ -187,7 +187,7 @@ pub(crate) fn verify_update_payload(
     }
     let normalized_expected = parse_sha256_digest(Some(expected_sha256_hex))
         .ok_or_else(|| "missing or invalid SHA-256 digest for update verification".to_owned())?;
-    let actual_hex = format!("{:x}", Sha256::digest(bytes));
+    let actual_hex = xarchive_core::encode_hex_lower(&Sha256::digest(bytes));
     if actual_hex != normalized_expected {
         return Err(format!(
             "update SHA-256 mismatch: expected {normalized_expected}, got {actual_hex}"
@@ -343,7 +343,7 @@ mod tests {
     #[test]
     fn verify_update_payload_fails_closed_on_tamper_or_size_mismatch() {
         let payload = b"portable-update-bytes";
-        let expected_hex = format!("{:x}", Sha256::digest(payload));
+        let expected_hex = xarchive_core::encode_hex_lower(&Sha256::digest(payload));
         assert_eq!(
             verify_update_payload(payload, payload.len() as u64, &expected_hex).unwrap(),
             expected_hex

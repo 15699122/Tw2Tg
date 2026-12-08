@@ -218,7 +218,7 @@ fn sha256_directory_marker(directory: &Path) -> Result<String, String> {
         hasher.update(fs::read(path).map_err(|error| error.to_string())?);
         hasher.update([0]);
     }
-    Ok(format!("{0:x}", hasher.finalize()))
+    Ok(xarchive_core::encode_hex_lower(&hasher.finalize()))
 }
 
 fn collect_files(

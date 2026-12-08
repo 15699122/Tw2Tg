@@ -468,7 +468,7 @@ impl FileStore {
             }
             hasher.update(&buffer[..read]);
         }
-        Ok(format!("{:x}", hasher.finalize()))
+        Ok(xarchive_core::encode_hex_lower(&hasher.finalize()))
     }
 
     pub fn commit_staging(

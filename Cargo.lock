@@ -3924,17 +3924,6 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.10.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283"
-dependencies = [
- "cfg-if",
- "cpufeatures 0.2.17",
- "digest 0.10.7",
-]
-
-[[package]]
-name = "sha2"
 version = "0.11.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5b0e5c7d67bc53f435386b2130fdc900488c5703770f6d8a4633060e34288a27"
@@ -4361,7 +4350,7 @@ dependencies = [
  "quote",
  "semver",
  "serde_json",
- "sha2 0.11.2",
+ "sha2",
  "syn 2.0.119",
  "tauri-utils",
  "thiserror 2.0.20",
@@ -5819,7 +5808,7 @@ dependencies = [
  "objc2-web-kit 0.3.2",
  "percent-encoding",
  "raw-window-handle",
- "sha2 0.11.2",
+ "sha2",
  "soup3",
  "tao-macros",
  "thiserror 2.0.20",
@@ -5894,7 +5883,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
- "sha2 0.11.2",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -5965,7 +5954,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2",
  "xarchive-core",
  "xarchive-protocol",
  "xarchive-telegram",
@@ -5981,7 +5970,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2",
  "tokio",
  "tokio-util",
 ]
@@ -6001,7 +5990,7 @@ dependencies = [
  "atomicwrites",
  "firehazard",
  "rustix 1.1.6",
- "sha2 0.11.2",
+ "sha2",
  "widestring",
  "xarchive-win-job-iocp",
 ]

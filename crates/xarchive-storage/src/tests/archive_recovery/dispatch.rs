@@ -308,7 +308,7 @@ fn prepared_replay_is_atomic_under_sql_fault_and_terminal_convergence_is_idempot
             media_type: "photo".into(),
             mime_type: Some("image/jpeg".into()),
             size_bytes: 3,
-            sha256: format!("{:x}", sha2::Sha256::digest(b"img")),
+            sha256: xarchive_core::encode_hex_lower(&sha2::Sha256::digest(b"img")),
         };
         std::fs::write(attempt_staging.join("media/01.jpg"), b"img").expect("media payload");
         let manifest = ArchiveRecoveryManifest {

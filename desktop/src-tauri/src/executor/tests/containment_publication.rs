@@ -984,7 +984,7 @@ sys.stdin.read()
     let candidate_json = serde_json::to_string(&candidate).unwrap();
     let candidate_digest = {
         use sha2::Digest;
-        format!("{:x}", sha2::Sha256::digest(candidate_json.as_bytes()))
+        xarchive_core::encode_hex_lower(&sha2::Sha256::digest(candidate_json.as_bytes()))
     };
     database.execute_batch(&format!(
         "INSERT INTO archive_recovery_v2_candidate (job_id, attempt_count, tweet_row_id, metadata_json, metadata_sha256, created_at, updated_at) SELECT '{job_id}', {attempt}, {tweet}, merged_metadata_json, '{candidate_digest}', 'fixture', 'fixture' FROM tweets WHERE id = {tweet}"

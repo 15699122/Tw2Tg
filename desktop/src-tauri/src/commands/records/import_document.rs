@@ -138,5 +138,5 @@ pub(super) fn record_import_revision(raw: &str, root: &Path) -> Result<String, S
     }
     #[cfg(windows)]
     crate::windows_record_import::update_root_identity(root, &mut digest)?;
-    Ok(format!("{:x}", digest.finalize()))
+    Ok(xarchive_core::encode_hex_lower(&digest.finalize()))
 }

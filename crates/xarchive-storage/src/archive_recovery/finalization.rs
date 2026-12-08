@@ -94,7 +94,7 @@ impl Database {
         for fact in &manifest.media {
             transaction.execute(
                 "INSERT INTO media (tweet_id, media_index, x_media_id, media_type, relative_path, mime_type, size_bytes, sha256, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9) ON CONFLICT(tweet_id, media_index) DO UPDATE SET x_media_id = excluded.x_media_id, media_type = excluded.media_type, relative_path = excluded.relative_path, mime_type = excluded.mime_type, size_bytes = excluded.size_bytes, sha256 = excluded.sha256, updated_at = excluded.updated_at",
-                rusqlite::params![tweet_row_id, fact.media_index, fact.media_id, fact.media_type, fact.relative_path, fact.mime_type, fact.size_bytes, fact.sha256, now],
+                rusqlite::params![tweet_row_id, fact.media_index, fact.media_id, fact.media_type, fact.relative_path, fact.mime_type, i64::try_from(fact.size_bytes).map_err(|_| StorageError::InvalidMetadata("media size exceeds i64".into()))?, fact.sha256, now],
             )?;
         }
         while next_job_state != xarchive_core::JobState::Downloaded {

@@ -108,7 +108,10 @@ impl ConfigurationExchange {
             // file: a revision minted for one must never accept the other.
             None => hash.update([0u8]),
         }
-        format!("sha256:{:x}", hash.finalize())
+        format!(
+            "sha256:{}",
+            xarchive_core::encode_hex_lower(&hash.finalize())
+        )
     }
 
     pub fn preview(

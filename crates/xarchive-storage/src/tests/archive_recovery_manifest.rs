@@ -310,14 +310,11 @@ fn v2_journal_verification_requires_intact_attempt_bound_candidate() {
                  metadata_sha256 = ?2 WHERE job_id = 'job-1'",
             rusqlite::params![
                 serde_json::to_string(&candidate).expect("candidate JSON"),
-                format!(
-                    "{:x}",
-                    sha2::Sha256::digest(
-                        serde_json::to_string(&candidate)
-                            .expect("candidate JSON")
-                            .as_bytes()
-                    )
-                )
+                xarchive_core::encode_hex_lower(&sha2::Sha256::digest(
+                    serde_json::to_string(&candidate)
+                        .expect("candidate JSON")
+                        .as_bytes(),
+                ))
             ],
         )
         .expect("restore intact candidate");

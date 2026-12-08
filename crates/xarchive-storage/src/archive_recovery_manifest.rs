@@ -193,10 +193,9 @@ impl ArchiveRecoveryManifestV2 {
     }
 
     pub fn digest(&self) -> Result<String, StorageError> {
-        Ok(format!(
-            "{:x}",
-            sha2::Sha256::digest(serde_json::to_vec(self)?)
-        ))
+        Ok(xarchive_core::encode_hex_lower(&sha2::Sha256::digest(
+            serde_json::to_vec(self)?,
+        )))
     }
 }
 
@@ -324,9 +323,8 @@ impl ArchiveRecoveryManifest {
     }
 
     pub fn digest(&self) -> Result<String, StorageError> {
-        Ok(format!(
-            "{:x}",
-            sha2::Sha256::digest(serde_json::to_vec(self)?)
-        ))
+        Ok(xarchive_core::encode_hex_lower(&sha2::Sha256::digest(
+            serde_json::to_vec(self)?,
+        )))
     }
 }

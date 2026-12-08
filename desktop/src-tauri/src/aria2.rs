@@ -236,8 +236,7 @@ pub(crate) fn validate_aria2_path(path: String) -> Aria2Installation {
 }
 
 pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    format!("{digest:x}")
+    xarchive_core::encode_hex_lower(&Sha256::digest(bytes))
 }
 
 #[tauri::command]

@@ -176,6 +176,16 @@ impl std::fmt::Display for TweetIdError {
 
 impl std::error::Error for TweetIdError {}
 
+/// Encode raw bytes as a lowercase hexadecimal string without depending on `LowerHex` on digest arrays.
+pub fn encode_hex_lower(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

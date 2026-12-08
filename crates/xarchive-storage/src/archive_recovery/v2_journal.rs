@@ -15,7 +15,7 @@ impl Database {
     ) -> Result<ArchiveRecoveryManifestV2Record, StorageError> {
         manifest.validate()?;
         let candidate_json = crate::recovery_candidate::encode(metadata)?;
-        let candidate_digest = format!("{:x}", sha2::Sha256::digest(candidate_json.as_bytes()));
+        let candidate_digest = xarchive_core::encode_hex_lower(&sha2::Sha256::digest(candidate_json.as_bytes()));
         if metadata.tweet_id != manifest.tweet_id
             || metadata.media.len() != manifest.media.len()
             || manifest.media.iter().any(|fact| {
@@ -150,7 +150,7 @@ impl Database {
         };
         if stored_attempt != i64::from(attempt_count)
             || stored_tweet != tweet_row_id
-            || format!("{:x}", sha2::Sha256::digest(json.as_bytes())) != digest
+            || xarchive_core::encode_hex_lower(&sha2::Sha256::digest(json.as_bytes())) != digest
         {
             return Err(StorageError::InvalidMetadata(
                 "v2 metadata candidate integrity or attempt mismatch".into(),

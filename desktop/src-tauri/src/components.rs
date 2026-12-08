@@ -426,7 +426,7 @@ fn tree_digest(root: &Path) -> Result<(String, u64), ComponentError> {
         hasher.update((bytes.len() as u64).to_le_bytes());
         hasher.update(&bytes);
     }
-    Ok((format!("{:x}", hasher.finalize()), total))
+    Ok((xarchive_core::encode_hex_lower(&hasher.finalize()), total))
 }
 
 fn collect_files(

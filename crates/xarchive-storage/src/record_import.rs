@@ -128,7 +128,17 @@ fn archive_disposition(
             row.get::<_, String>(2)?,
             row.get::<_, Option<String>>(3)?,
             row.get::<_, Option<String>>(4)?,
-            row.get::<_, Option<u64>>(5)?,
+            row.get::<_, Option<i64>>(5)?
+                .map(|value| {
+                    u64::try_from(value).map_err(|error| {
+                        rusqlite::Error::FromSqlConversionFailure(
+                            5,
+                            rusqlite::types::Type::Integer,
+                            Box::new(error),
+                        )
+                    })
+                })
+                .transpose()?,
             row.get::<_, Option<String>>(6)?,
         ))
     })?;
@@ -299,7 +309,7 @@ impl Database {
             for media in &record.metadata.media {
                 transaction.execute(
                     "INSERT INTO media (tweet_id, media_index, x_media_id, media_type, relative_path, mime_type, size_bytes, sha256, created_at, updated_at) VALUES ((SELECT id FROM tweets WHERE tweet_id = ?1), ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9) ON CONFLICT(tweet_id, media_index) DO UPDATE SET x_media_id = excluded.x_media_id, relative_path = excluded.relative_path, mime_type = excluded.mime_type, size_bytes = excluded.size_bytes, sha256 = excluded.sha256",
-                    params![record.metadata.tweet_id, media.index, media.media_id, media.media_type, media.file, media.mime_type, media.size_bytes, media.sha256, now],
+                    params![record.metadata.tweet_id, media.index, media.media_id, media.media_type, media.file, media.mime_type, i64::try_from(media.size_bytes).map_err(|_| StorageError::InvalidMetadata("media size exceeds i64".into()))?, media.sha256, now],
                 )?;
             }
             if previous.is_some() {

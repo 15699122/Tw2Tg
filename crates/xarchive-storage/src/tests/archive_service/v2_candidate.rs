@@ -70,7 +70,7 @@ fn v2_candidate_contract_preserves_legacy_business_payload_and_rejects_extension
     extended["cookies"] = serde_json::json!("secret");
     let extended = extended.to_string();
     use sha2::Digest;
-    let digest = format!("{:x}", sha2::Sha256::digest(extended.as_bytes()));
+    let digest = xarchive_core::encode_hex_lower(&sha2::Sha256::digest(extended.as_bytes()));
     database.connection.execute(
             "UPDATE archive_recovery_v2_candidate SET metadata_json = ?1, metadata_sha256 = ?2 WHERE job_id = 'job-1'",
             rusqlite::params![extended, digest],
@@ -164,7 +164,7 @@ fn v2_prepared_candidate_failures_preserve_journal_and_staging() {
             // A matching digest must not bypass shape or manifest binding.
             database.connection.execute(
                     "UPDATE archive_recovery_v2_candidate SET metadata_json = ?1, metadata_sha256 = ?2 WHERE job_id = 'job-1'",
-                    rusqlite::params![replacement, format!("{:x}", sha2::Sha256::digest(replacement.as_bytes()))],
+                    rusqlite::params![replacement, xarchive_core::encode_hex_lower(&sha2::Sha256::digest(replacement.as_bytes()))],
                 ).unwrap();
         }
         let stored: Option<String> = database

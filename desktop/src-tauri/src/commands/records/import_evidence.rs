@@ -11,7 +11,7 @@
 //!   invalid or changed evidence.
 
 use std::fs::File;
-use std::io::copy;
+use std::io::Read;
 use std::path::Path;
 
 use sha2::{Digest, Sha256};
@@ -29,8 +29,15 @@ pub(super) fn record_import_media_probe(path: &Path) -> Result<(bool, u64, Strin
                 return Ok((false, 0, "media path is not a regular file".into()));
             }
             let mut hasher = Sha256::new();
-            copy(&mut file, &mut hasher).map_err(|error| error.to_string())?;
-            let digest = format!("{:x}", hasher.finalize());
+            let mut buffer = [0_u8; 8192];
+            loop {
+                let read = file.read(&mut buffer).map_err(|error| error.to_string())?;
+                if read == 0 {
+                    break;
+                }
+                hasher.update(&buffer[..read]);
+            }
+            let digest = xarchive_core::encode_hex_lower(&hasher.finalize());
             Ok((true, metadata.len(), digest))
         }
         Err(_) => Ok((false, 0, "media file not found".into())),

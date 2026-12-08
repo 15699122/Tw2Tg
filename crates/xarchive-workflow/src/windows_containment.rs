@@ -72,7 +72,12 @@ impl WindowsWriterIdentity {
             hash.update((value.len() as u64).to_le_bytes());
             hash.update(value);
         }
-        widestring::U16CString::from_str(format!("Global\\XArchive-writer-{:x}", hash.finalize()))
+        let digest: String = hash
+            .finalize()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        widestring::U16CString::from_str(format!("Global\\XArchive-writer-{digest}"))
             .expect("generated name has no NUL")
     }
     fn record_bytes(&self) -> Vec<u8> {

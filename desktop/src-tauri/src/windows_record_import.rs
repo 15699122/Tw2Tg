@@ -97,7 +97,7 @@ mod tests {
     fn revision(root: &Path) -> String {
         let mut digest = Sha256::new();
         update_root_identity(root, &mut digest).unwrap();
-        format!("{:x}", digest.finalize())
+        xarchive_core::encode_hex_lower(&digest.finalize())
     }
     #[test]
     fn revision_uses_the_entire_windows_file_identity() {

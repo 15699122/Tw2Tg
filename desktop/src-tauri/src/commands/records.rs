@@ -895,7 +895,7 @@ mod record_import_acceptance_tests {
                 "tweet_type": "original", "author": {"user_id": "1", "username": "alice"},
                 "text": "one", "archived_at": "2026-10-18T00:00:00Z",
                 "media": [{"index": 1, "media_type": "photo", "file": "a.bin",
-                    "size_bytes": 8, "sha256": format!("{:x}", Sha256::digest(b"original"))}]
+                    "size_bytes": 8, "sha256": xarchive_core::encode_hex_lower(&Sha256::digest(b"original"))}]
             }
         }))
         .unwrap();
@@ -964,7 +964,7 @@ mod record_import_acceptance_tests {
                 "tweet_type": "original", "author": {"user_id": "1", "username": "alice"},
                 "text": "one", "archived_at": "2026-10-18T00:00:00Z",
                 "media": [{"index": 1, "media_type": "photo", "file": "media.bin",
-                    "size_bytes": 8, "sha256": format!("{:x}", Sha256::digest(b"original"))}]
+                    "size_bytes": 8, "sha256": xarchive_core::encode_hex_lower(&Sha256::digest(b"original"))}]
             }
         }))
         .unwrap();
