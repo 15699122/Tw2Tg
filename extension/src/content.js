@@ -80,54 +80,11 @@
     );
   }
 
-  async function ensurePostsTabIfOnMedia(targetUser) {
-    if (typeof window === "undefined" || typeof document === "undefined" || !targetUser) return;
-    const segments = String(window.location?.pathname || "").split("/").filter(Boolean);
-    if (segments.length < 2 || segments[1].toLowerCase() !== "media") return;
-
-    // Temporary v0.3.0-pre9 behavior: when currently on the /media ("照片") tab,
-    // switch to the Posts ("贴子") tab first so UserTweets GraphQL carries
-    // timestamps for accurate `since`/`until` filtering.
-    discoveredById.clear();
-    const expectedPath = `/${targetUser.toLowerCase()}`;
-    const links = [...(document.querySelectorAll?.('a[role="tab"], nav a[href]') || [])];
-    const postsTab = links.find((link) => {
-      try {
-        const pathname = new URL(link.href || link.getAttribute?.("href") || "", window.location.origin).pathname;
-        return pathname.replace(/\/+$/, "").toLowerCase() === expectedPath;
-      } catch {
-        return false;
-      }
-    });
-    if (typeof postsTab?.click === "function") {
-      postsTab.click();
-    } else if (typeof window.location?.assign === "function") {
-      window.location.assign(expectedPath);
-      return;
-    }
-
-    const deadline = Date.now() + 4500;
-    let routeChangedAt = 0;
-    while (Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 150));
-      const curSegments = String(window.location?.pathname || "").split("/").filter(Boolean);
-      const leftMedia = curSegments.length < 2 || curSegments[1].toLowerCase() !== "media";
-      if (leftMedia && !routeChangedAt) {
-        routeChangedAt = Date.now();
-      }
-      if (leftMedia && (discoveredById.size > 0 || (routeChangedAt && Date.now() - routeChangedAt >= 1800))) {
-        break;
-      }
-    }
-  }
-
   async function runInterceptedDiscovery(command) {
     const batchId = String(command.batch_id || "");
     const targetUser = String(command.username || "").trim().replace(/^@/, "").toLowerCase();
     const sentIds = new Set();
     let stoppedReason = null;
-
-    await ensurePostsTabIfOnMedia(targetUser);
 
     const flushPending = async (hasMore) => {
       const pending = [];
@@ -404,7 +361,7 @@
       sendRuntimeMessage({ type: "archive_request", request_id: requestId, tweet })
         .then((response) => {
           const nextState = applyArchiveStatus(button, response);
-          const article = button?.closest?.("article") || document.querySelector?.(`article[data-xarchive-archive="${tweet.tweet_id}"]`);
+          const article = button?.closest?.("article") || button?.closest?.(`[data-xarchive-archive="${tweet.tweet_id}"]`) || document.querySelector?.(`[data-xarchive-archive="${tweet.tweet_id}"]`);
           if (article) poller.track(tweet.tweet_id, article, nextState);
         })
         .catch(() => {

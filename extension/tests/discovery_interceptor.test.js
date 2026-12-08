@@ -285,4 +285,74 @@ test("extractDomTimelineCandidates extracts media-grid tiles on /media without a
   assert.equal(candidates[0].tweet_id, "2129721800481525977");
   assert.equal(candidates[0].username, "slime2078");
   assert.equal(candidates[0].has_media, true);
+  assert.ok(typeof candidates[0].created_at === "string" && candidates[0].created_at.endsWith("Z"));
+});
+
+test("installArchiveButtons injects overlay download button on /media tiles and prevents lightbox navigation", () => {
+  const { installArchiveButtons } = globalThis.XArchiveContent;
+  const appended = [];
+  const attrs = new Map();
+  let archivedTweet = null;
+  let prevented = false;
+  let stopped = false;
+
+  const container = {
+    style: { position: "static" },
+    setAttribute: (k, v) => attrs.set(k, v),
+    hasAttribute: (k) => attrs.has(k),
+    querySelector: () => null,
+    append: (el) => appended.push(el),
+  };
+  const mediaLink = {
+    href: "https://x.com/slime2078/status/2129721800481525977/photo/1",
+    parentElement: container,
+    getAttribute: (name) => (name === "href" ? "/slime2078/status/2129721800481525977/photo/1" : null),
+    querySelector: (sel) => (sel.includes("img") ? { tagName: "IMG" } : null),
+    closest: () => null,
+  };
+  const fakeDoc = {
+    createElement: () => {
+      const listeners = {};
+      const btnAttrs = new Map();
+      const children = [];
+      return {
+        style: {},
+        dataset: {},
+        setAttribute: (k, v) => btnAttrs.set(k, v),
+        getAttribute: (k) => btnAttrs.get(k) ?? null,
+        hasAttribute: (k) => btnAttrs.has(k),
+        append: (...nodes) => children.push(...nodes),
+        querySelector: () => null,
+        addEventListener: (ev, fn) => { listeners[ev] = fn; },
+        clickWith: (ev) => listeners.click?.(ev),
+      };
+    },
+  };
+  const fakeRoot = {
+    ownerDocument: fakeDoc,
+    querySelectorAll(selector) {
+      if (selector.includes("article")) return [];
+      if (selector.includes("/status/")) return [mediaLink];
+      return [];
+    },
+  };
+
+  const count = installArchiveButtons(fakeRoot, (tweet) => {
+    archivedTweet = tweet;
+  });
+  assert.equal(count, 1);
+  assert.equal(appended.length, 1);
+  assert.equal(container.style.position, "relative");
+  assert.equal(attrs.get("data-xarchive-archive"), "2129721800481525977");
+  assert.equal(appended[0].getAttribute("data-xarchive-media-button"), "true");
+
+  appended[0].clickWith({
+    preventDefault: () => { prevented = true; },
+    stopPropagation: () => { stopped = true; },
+  });
+  assert.equal(prevented, true);
+  assert.equal(stopped, true);
+  assert.equal(archivedTweet?.tweet_id, "2129721800481525977");
+  assert.equal(archivedTweet?.username, "slime2078");
+  assert.ok(archivedTweet?.created_at?.endsWith("Z"));
 });

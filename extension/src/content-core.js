@@ -173,10 +173,110 @@
     return [...articles].filter((article) => extractTweet(article));
   }
 
+  const MEDIA_TILE_ATTRIBUTE = "data-xarchive-media-tile";
+  const MEDIA_BUTTON_ATTRIBUTE = "data-xarchive-media-button";
+  const TWITTER_EPOCH_MS = 1288834974657n;
+
+  function tweetIdToIsoTimestamp(tweetId) {
+    if (typeof tweetId !== "string" || !/^\d{7,32}$/.test(tweetId)) return null;
+    try {
+      const id = BigInt(tweetId);
+      if (id <= 4194304n) return null;
+      const millis = Number((id >> 22n) + TWITTER_EPOCH_MS);
+      if (!Number.isFinite(millis) || millis <= 0) return null;
+      return new Date(millis).toISOString();
+    } catch {
+      return null;
+    }
+  }
+
+  function extractMediaTileHandle(href) {
+    if (!href) return null;
+    try {
+      const parsed = new URL(href, pageBaseUrl());
+      const segments = parsed.pathname.split("/").filter(Boolean);
+      if (segments.length >= 3 && TWEET_STATUS_SEGMENTS.has(segments[1])) {
+        const candidateHandle = segments[0].replace(/^@/, "").trim();
+        if (candidateHandle && candidateHandle.toLowerCase() !== "i") {
+          return candidateHandle;
+        }
+      }
+    } catch {
+      // Ignore malformed URL.
+    }
+    return null;
+  }
+
+  function extractMediaTileInfo(link) {
+    if (!link || link.closest?.(ARTICLE_SELECTOR)) return null;
+    const rawHref = linkHref(link);
+    const target = parseTweetTarget(rawHref);
+    if (!target?.tweetId) return null;
+    const hasVisualMedia = Boolean(
+      link.querySelector?.('img, video, [data-testid="tweetPhoto"], [data-testid="videoPlayer"]'),
+    );
+    if (!hasVisualMedia) return null;
+    const handle = extractMediaTileHandle(rawHref);
+    const container = link.closest?.('li[role="listitem"], li') || link.parentElement || link;
+    return {
+      container,
+      tweet: {
+        tweet_id: target.tweetId,
+        url: `https://${target.host}/${handle || "i"}/status/${target.tweetId}`,
+        username: handle,
+        display_name: null,
+        text: null,
+        created_at: tweetIdToIsoTimestamp(target.tweetId),
+        tweet_type: "post",
+        reply_to: null,
+        quoted_tweet: null,
+      },
+    };
+  }
+
+  function findMediaTileTargets(root) {
+    root = root || document;
+    const byContainer = new Set();
+    const tiles = [];
+    for (const link of queryAll(root, TWEET_LINK_SELECTOR)) {
+      const info = extractMediaTileInfo(link);
+      if (!info || byContainer.has(info.container)) continue;
+      byContainer.add(info.container);
+      tiles.push(info);
+    }
+    return tiles;
+  }
+
+  function mediaTilesForMutation(root, mutation) {
+    const byContainer = new Set();
+    const tiles = [];
+    const addTile = (info) => {
+      if (!info || byContainer.has(info.container)) return;
+      byContainer.add(info.container);
+      tiles.push(info);
+    };
+    for (const node of mutation?.addedNodes || []) {
+      if (node?.matches?.(`button[${BUTTON_ATTRIBUTE}]`)) continue;
+      if (node?.matches?.(TWEET_LINK_SELECTOR)) addTile(extractMediaTileInfo(node));
+      for (const link of queryAll(node, TWEET_LINK_SELECTOR)) addTile(extractMediaTileInfo(link));
+      const parentLink = node?.closest?.(TWEET_LINK_SELECTOR);
+      if (parentLink) addTile(extractMediaTileInfo(parentLink));
+    }
+    return tiles;
+  }
+
   function installArchiveButtonsForArticles(articles, onArchive, documentRef) {
     let count = 0;
     for (const article of articles) {
       if (createArchiveButton(article, onArchive, documentRef)) count += 1;
+    }
+    return count;
+  }
+
+  function installArchiveButtonsForMediaTiles(tiles, onArchive, documentRef) {
+    let count = 0;
+    for (const tile of tiles) {
+      if (createMediaTileArchiveButton(tile, onArchive, documentRef)) count += 1;
     }
     return count;
   }
@@ -217,12 +317,13 @@
 
   function applyArchiveButtonAppearance(button, state, hovered) {
     if (!button?.style) return;
-    const dark = isDarkPageBackground(button);
+    const isMediaOverlay = Boolean(button.hasAttribute?.(MEDIA_BUTTON_ATTRIBUTE));
+    const dark = isMediaOverlay || isDarkPageBackground(button);
     const dot = button.querySelector?.("[data-xarchive-dot]");
     if (state === "complete") {
       button.style.borderColor = dark ? "rgba(78,184,148,0.55)" : "#2e6f59";
       button.style.color = dark ? "#4eb894" : "#2e6f59";
-      button.style.background = dark ? "#1d3a31" : "rgba(46,111,89,0.10)";
+      button.style.background = isMediaOverlay ? "rgba(18,42,34,0.88)" : (dark ? "#1d3a31" : "rgba(46,111,89,0.10)");
       if (dot?.style) {
         dot.style.display = "inline-block";
         dot.style.background = dark ? "#4eb894" : "#2e6f59";
@@ -232,7 +333,7 @@
     if (["checking", "submitting", "queued", "running"].includes(state)) {
       button.style.borderColor = dark ? "rgba(241,189,98,0.45)" : "rgba(154,91,0,0.40)";
       button.style.color = dark ? "#f1bd62" : "#9a5b00";
-      button.style.background = dark ? "#40351f" : "rgba(154,91,0,0.12)";
+      button.style.background = isMediaOverlay ? "rgba(52,41,20,0.88)" : (dark ? "#40351f" : "rgba(154,91,0,0.12)");
       if (dot?.style) {
         dot.style.display = "inline-block";
         dot.style.background = dark ? "#f1bd62" : "#9a5b00";
@@ -242,11 +343,18 @@
     if (state === "failed" || state === "disconnected" || state === "auth_required") {
       button.style.borderColor = dark ? "rgba(255,133,128,0.45)" : "rgba(180,35,24,0.35)";
       button.style.color = dark ? "#ff8580" : "#b42318";
-      button.style.background = dark ? "#462725" : (hovered ? "rgba(180,35,24,0.10)" : "rgba(180,35,24,0.05)");
+      button.style.background = isMediaOverlay ? "rgba(58,25,24,0.88)" : (dark ? "#462725" : (hovered ? "rgba(180,35,24,0.10)" : "rgba(180,35,24,0.05)"));
       if (dot?.style) {
         dot.style.display = "inline-block";
         dot.style.background = dark ? "#ff8580" : "#b42318";
       }
+      return;
+    }
+    if (isMediaOverlay) {
+      button.style.borderColor = hovered ? "rgba(255,255,255,0.45)" : "rgba(255,255,255,0.24)";
+      button.style.color = "#ffffff";
+      button.style.background = hovered ? "rgba(15,20,25,0.92)" : "rgba(15,20,25,0.76)";
+      if (dot?.style) dot.style.display = "none";
       return;
     }
     button.style.borderColor = dark
@@ -323,10 +431,57 @@
     return button;
   }
 
+  function createMediaTileArchiveButton(tile, onArchive, documentRef) {
+    documentRef = documentRef || document;
+    const container = tile?.container;
+    const tweet = tile?.tweet;
+    if (!container || !tweet?.tweet_id) return null;
+    if (container.hasAttribute?.(MEDIA_TILE_ATTRIBUTE) || container.querySelector?.(`button[${BUTTON_ATTRIBUTE}]`)) {
+      return null;
+    }
+    if (container.style) {
+      const computedPos = container.ownerDocument?.defaultView?.getComputedStyle?.(container)?.position;
+      if (!computedPos || computedPos === "static") {
+        container.style.position = "relative";
+      }
+    }
+    const button = documentRef.createElement("button");
+    button.type = "button";
+    button.setAttribute(BUTTON_ATTRIBUTE, tweet.tweet_id);
+    button.setAttribute(MEDIA_BUTTON_ATTRIBUTE, "true");
+    button.style.cssText = "position:absolute;right:8px;bottom:8px;z-index:3;margin:0;display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border:1px solid rgba(255,255,255,0.24);border-radius:9999px;background:rgba(15,20,25,0.76);backdrop-filter:blur(6px);color:#ffffff;cursor:pointer;font:600 12px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;box-shadow:0 2px 8px rgba(0,0,0,0.28);transition:background-color .15s ease,border-color .15s ease";
+    const icon = documentRef.createElement("span");
+    icon.setAttribute("aria-hidden", "true");
+    icon.style.cssText = "display:inline-flex;align-items:center";
+    icon.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+    const dot = documentRef.createElement("span");
+    dot.setAttribute("data-xarchive-dot", "true");
+    dot.setAttribute("aria-hidden", "true");
+    dot.style.cssText = "display:none;width:6px;height:6px;border-radius:50%;flex:none";
+    const label = documentRef.createElement("span");
+    label.setAttribute("data-xarchive-label", "true");
+    button.append?.(icon, dot, label);
+    setArchiveButtonState(button, "idle");
+    button.addEventListener("mouseenter", () => applyArchiveButtonAppearance(button, button.dataset.xarchiveState || "idle", true));
+    button.addEventListener("mouseleave", () => applyArchiveButtonAppearance(button, button.dataset.xarchiveState || "idle", false));
+    button.addEventListener("click", (event) => {
+      event?.preventDefault?.();
+      event?.stopPropagation?.();
+      onArchive?.(tweet, button);
+    });
+    container.append(button);
+    container.setAttribute(BUTTON_ATTRIBUTE, tweet.tweet_id);
+    container.setAttribute(MEDIA_TILE_ATTRIBUTE, tweet.tweet_id);
+    return button;
+  }
+
   function installArchiveButtons(root, onArchive) {
     root = root || document;
     onArchive = onArchive || function () {};
-    return installArchiveButtonsForArticles(findTweetArticles(root), onArchive, root.ownerDocument || document);
+    const doc = root.ownerDocument || document;
+    const articleCount = installArchiveButtonsForArticles(findTweetArticles(root), onArchive, doc);
+    const tileCount = installArchiveButtonsForMediaTiles(findMediaTileTargets(root), onArchive, doc);
+    return articleCount + tileCount;
   }
 
   const ACCOUNT_BATCH_BUTTON_ATTRIBUTE = "data-xarchive-account-batch";
@@ -492,18 +647,28 @@
     const Observer = options.observerClass || MutationObserver;
     const observer = new Observer((mutations) => {
       const articles = new Set();
+      const tilesByContainer = new Set();
+      const tiles = [];
       for (const mutation of mutations || []) {
         for (const article of articlesForMutation(root, mutation)) articles.add(article);
+        for (const tile of mediaTilesForMutation(root, mutation)) {
+          if (!tilesByContainer.has(tile.container)) {
+            tilesByContainer.add(tile.container);
+            tiles.push(tile);
+          }
+        }
       }
       const affectedArticles = [...articles];
-      installArchiveButtonsForArticles(affectedArticles, options.onArchive, root.ownerDocument || document);
+      const doc = root.ownerDocument || document;
+      installArchiveButtonsForArticles(affectedArticles, options.onArchive, doc);
+      installArchiveButtonsForMediaTiles(tiles, options.onArchive, doc);
       syncAccountBatch();
-      options.onArticles?.(affectedArticles);
+      options.onArticles?.([...affectedArticles, ...tiles.map((tile) => tile.container)]);
     });
     observer.observe(root.body || root, { childList: true, subtree: true });
     global.addEventListener?.("popstate", syncAccountBatch);
     root.addEventListener?.("visibilitychange", syncAccountBatch);
-    options.onArticles?.(findTweetArticles(root));
+    options.onArticles?.([...findTweetArticles(root), ...findMediaTileTargets(root).map((tile) => tile.container)]);
     return () => {
       observer.disconnect();
       global.removeEventListener?.("popstate", syncAccountBatch);
@@ -782,7 +947,7 @@
       }
       const timeNode = article.querySelector?.("time[datetime]") || article.querySelector?.("time");
       const rawDate = timeNode?.getAttribute?.("datetime") || null;
-      const createdAt = rawDate ? parseTwitterTimestampIso(rawDate) : null;
+      const createdAt = rawDate ? parseTwitterTimestampIso(rawDate) : tweetIdToIsoTimestamp(tweet.tweet_id);
       const mediaNodes = queryAll(
         article,
         '[data-testid="tweetPhoto"], [data-testid="videoPlayer"], video, img[src*="pbs.twimg.com/media/"]',
@@ -838,7 +1003,7 @@
       candidates.push({
         tweet_id: target.tweetId,
         url: `https://${target.host}/${handle || normalizedTarget || "i"}/status/${target.tweetId}`,
-        created_at: null,
+        created_at: tweetIdToIsoTimestamp(target.tweetId),
         tweet_type: "post",
         is_repost: false,
         has_media: true,
@@ -866,8 +1031,11 @@
     applyArchiveStatus,
     extractTweet,
     findTweetArticles,
+    findMediaTileTargets,
     createArchiveButton,
+    createMediaTileArchiveButton,
     installArchiveButtons,
+    tweetIdToIsoTimestamp,
     extractAccountProfile,
     setAccountBatchButtonState,
     installAccountBatchButton,
