@@ -892,4 +892,57 @@ impl Database {
         rows.collect::<Result<Vec<_>, _>>()
             .map_err(StorageError::from)
     }
+
+    /// Permanently delete terminal job records (`COMPLETE`, `FAILED`, `CANCELLED`,
+    /// `INTERRUPTED`, `AUTH_REQUIRED`) while preserving any in-flight/active jobs.
+    pub fn clear_terminal_jobs(&mut self) -> Result<u64, StorageError> {
+        let tx = self.connection.transaction()?;
+        tx.execute(
+            "DELETE FROM events WHERE job_id IN (
+                SELECT job_id FROM jobs
+                WHERE state IN ('COMPLETE', 'FAILED', 'CANCELLED', 'INTERRUPTED', 'AUTH_REQUIRED')
+            )",
+            [],
+        )?;
+        let deleted = tx.execute(
+            "DELETE FROM jobs
+             WHERE state IN ('COMPLETE', 'FAILED', 'CANCELLED', 'INTERRUPTED', 'AUTH_REQUIRED')",
+            [],
+        )?;
+        tx.commit()?;
+        Ok(deleted as u64)
+    }
+}
+
+#[cfg(test)]
+mod clear_tests {
+    use super::*;
+
+    #[test]
+    fn clear_terminal_jobs_deletes_finished_jobs_and_keeps_active_jobs() {
+        let mut db = Database::open_in_memory().expect("open in-memory db");
+        let tweet1 = db
+            .insert_tweet("9001", "https://x.com/u/status/9001", "post", "done", "2026-12-01T00:00:00Z")
+            .unwrap();
+        let tweet2 = db
+            .insert_tweet("9002", "https://x.com/u/status/9002", "post", "active", "2026-12-02T00:00:00Z")
+            .unwrap();
+        db.create_archive_job("job-done-1", tweet1, "2026-12-01T00:00:00Z")
+            .unwrap();
+        db.fail_job(
+            "job-done-1",
+            xarchive_core::JobState::Failed,
+            "ERR",
+            "failed",
+            "2026-12-01T00:01:00Z",
+        )
+        .unwrap();
+        db.create_archive_job("job-active-1", tweet2, "2026-12-02T00:00:00Z")
+            .unwrap();
+
+        let deleted = db.clear_terminal_jobs().unwrap();
+        assert_eq!(deleted, 1);
+        assert!(db.job_summary("job-done-1").unwrap().is_none());
+        assert!(db.job_summary("job-active-1").unwrap().is_some());
+    }
 }

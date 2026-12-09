@@ -121,3 +121,21 @@ pub(crate) fn get_job_metrics(
             .map_err(|error| error.to_string()),
     }
 }
+
+#[tauri::command]
+pub(crate) fn clear_terminal_jobs(
+    state: State<'_, Mutex<RuntimeState>>,
+) -> Result<u64, String> {
+    let mut state = state
+        .lock()
+        .map_err(|_| "runtime state lock poisoned".to_owned())?;
+    match state.database.as_mut() {
+        Some(database) => database
+            .clear_terminal_jobs()
+            .map_err(|error| error.to_string()),
+        None => Database::open(state.executor.database_path())
+            .map_err(|error| error.to_string())?
+            .clear_terminal_jobs()
+            .map_err(|error| error.to_string()),
+    }
+}
