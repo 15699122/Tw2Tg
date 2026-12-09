@@ -39,7 +39,7 @@ initialThemePreference = applyThemePreference(document.documentElement, initialT
 initialThemeMessage = initialTheme.message;
 setStartupState("theme_preference_loaded");
 
-const initialStatus = { app_name: "XArchive", app_version: "0.3.0", sidecar: "not_configured", database: "loading", platform: "unknown", archive_root: "loading", gallery_dl_path: null, logs_root: "loading", database_error: null, sidecar_error: null, download_setup_required: false, logging_level: "info", max_log_files: 5 };
+const initialStatus = { app_name: "XArchive", app_version: "0.3.1", sidecar: "not_configured", database: "loading", platform: "unknown", archive_root: "loading", gallery_dl_path: null, logs_root: "loading", database_error: null, sidecar_error: null, download_setup_required: false, logging_level: "info", max_log_files: 5 };
 const initialAria2 = { found: false, version: null, path: null, source: null, error: null };
 const initialExtension = { files_ready: false, directory: "loading", browser_connection: "unknown", native_host: "unknown", message: "正在检测 Extension 文件。" };
 

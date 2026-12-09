@@ -1284,7 +1284,7 @@
     "desktop/src/main.jsx": {
       "category": "frontend-source",
       "lines": 521,
-      "sha256": "b5145384435ccdbd100577791e8d69b89d6c5266b0ec9765ce9d8cb7aedce79a"
+      "sha256": "ba66073db64ad1c64d91b6e0a839a20aa8e2e0719e0e8a0433b09ba32d38a593"
     },
     "desktop/src/pages/batches-page.jsx": {
       "category": "frontend-source",
