@@ -583,6 +583,33 @@
         syncItemHighlights();
         render();
       },
+      toggleOpen: () => {
+        panelOpen = !panelOpen;
+        render(true);
+      },
+      setPrefs: (prefs = {}) => {
+        if (prefs.mediaKind) mediaKind = prefs.mediaKind;
+        if (prefs.sincePreset) sincePreset = prefs.sincePreset;
+        if (Number.isFinite(Number(prefs.limitPreset))) limitPreset = Number(prefs.limitPreset);
+        if (typeof prefs.excludeReposts === "boolean") excludeReposts = prefs.excludeReposts;
+        render(true);
+      },
+      triggerSelectAll: () => {
+        panelOpen = true;
+        const added = store.selectAllVisible(getItems(), currentFilterOptions());
+        statusMessage = `按条件新增选中 ${added} 条可见项`;
+        syncItemHighlights();
+        render(true);
+      },
+      toggleAutoScroll: () => {
+        panelOpen = true;
+        if (autoScrolling) {
+          stopAutoScroll(`已手动停止滚动，当前已选 ${store.counts().selected} 条`);
+        } else {
+          startAutoScroll();
+        }
+        render(true);
+      },
       destroy: () => {
         stopAutoScroll();
         document.removeEventListener("click", onDocumentClick, true);

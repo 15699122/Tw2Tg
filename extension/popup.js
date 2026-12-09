@@ -2,8 +2,64 @@ import { pairingErrorMessage } from "./src/browser-pairing.js";
 
 const $ = (selector) => document.querySelector(selector);
 const send = (message) => new Promise((resolve) => chrome.runtime.sendMessage(message, resolve));
+const PREFS_KEY = "xarchive_panel_prefs";
+const DEFAULT_PREFS = { mediaKind: "all", sincePreset: "all", limitPreset: 0, excludeReposts: true };
+const RESERVED_ROUTES = new Set(["home", "explore", "notifications", "messages", "i", "search", "settings", "compose", "login", "signup", "tos", "privacy"]);
 const labels = { disabled: "已关闭", unconfigured: "未配置", discovering: "正在查找", connecting: "连接中", connected: "已连接", disconnected: "已断开", auth_failed: "认证失败", auth_timeout: "认证超时", protocol_error: "协议错误", unavailable: "不可用", error: "连接错误" };
+
+let activeTab = null;
+let activeProfile = null;
+let currentPrefs = { ...DEFAULT_PREFS };
+
+function extractProfileFromUrl(url) {
+  try {
+    const parsed = new URL(url || "");
+    if (!["x.com", "twitter.com"].includes(parsed.hostname.toLowerCase())) return null;
+    const seg = parsed.pathname.split("/").filter(Boolean)[0];
+    if (!seg || RESERVED_ROUTES.has(seg.toLowerCase()) || !/^[A-Za-z0-9_]{1,20}$/.test(seg)) return null;
+    return { username: seg, profile_url: `https://${parsed.hostname}/${seg}` };
+  } catch {
+    return null;
+  }
+}
+
+function formatSinceDate(preset) {
+  const days = preset === "7" ? 7 : preset === "30" ? 30 : 0;
+  if (!days) return undefined;
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
+function renderPrefs() {
+  document.querySelectorAll("#pref-media-group .pill-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.media === currentPrefs.mediaKind);
+  });
+  document.querySelectorAll("#pref-since-group .pill-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.since === currentPrefs.sincePreset);
+  });
+  document.querySelectorAll("#pref-limit-group .pill-btn").forEach((btn) => {
+    btn.classList.toggle("active", Number(btn.dataset.limit) === Number(currentPrefs.limitPreset));
+  });
+  const chk = $("#pref-exclude-reposts");
+  if (chk) chk.checked = Boolean(currentPrefs.excludeReposts);
+}
+
+async function saveAndSyncPrefs(next) {
+  currentPrefs = { ...currentPrefs, ...next };
+  renderPrefs();
+  try {
+    await chrome.storage.local.set({ [PREFS_KEY]: currentPrefs });
+  } catch {
+    // ignore storage failures
+  }
+  if (activeTab?.id && /^https:\/\/(x|twitter)\.com\//.test(activeTab.url || "")) {
+    chrome.tabs.sendMessage(activeTab.id, { type: "update_panel_prefs", prefs: currentPrefs }).catch?.(() => {});
+  }
+}
+
 function render(status, page) {
+  activeTab = page || null;
   const websocket = status?.websocket || {};
   const connected = status?.channel === "websocket" && websocket.state === "connected";
   const state = connected ? "已连接" : labels[websocket.state] || "未连接";
@@ -12,9 +68,23 @@ function render(status, page) {
   $("#channel").textContent = status?.channel === "websocket" ? "WebSocket" : status?.channel === "native" ? "Native Messaging" : "未知";
   $("#websocket-state").textContent = `${labels[websocket.state] || "未配置"}${websocket.port ? ` · 端口 ${websocket.port}` : ""}`;
   const supported = /^https:\/\/(x|twitter)\.com\//.test(page?.url || "");
-  $("#page-state").textContent = supported ? "X / Twitter 页面" : "非归档页面";
+  activeProfile = supported ? extractProfileFromUrl(page?.url) : null;
+  $("#page-state").textContent = activeProfile ? `@${activeProfile.username}` : supported ? "X / Twitter 页面" : "非归档页面";
+  $("#profile-badge").textContent = activeProfile ? `@${activeProfile.username}` : supported ? "X 时间线" : "未在 X 页面";
   $("#page-action").textContent = supported ? "可用" : "不可用";
   $("#desktop-action").textContent = connected ? "可用" : status?.channel === "native" ? "Native Messaging" : "等待连接";
+
+  $("#toggle-floating-panel").disabled = !supported;
+  $("#trigger-select-all").disabled = !supported;
+  $("#trigger-auto-scroll").disabled = !supported;
+  const batchBtn = $("#send-account-batch");
+  if (activeProfile) {
+    batchBtn.hidden = false;
+    batchBtn.textContent = `发送 @${activeProfile.username} 账号批量抓取到 Desktop`;
+  } else {
+    batchBtn.hidden = true;
+  }
+
   if (status?.websocket?.enabled === false) {
     $("#message").textContent = "Desktop 自动连接已关闭。";
   } else if (websocket.error) {
@@ -24,14 +94,93 @@ function render(status, page) {
   } else {
     $("#message").textContent = "等待 Desktop 自动连接；请确认 Desktop 和 Native Host 可用。";
   }
-  document.querySelectorAll(".dot").forEach((dot) => dot.className = `dot ${connected ? "ok" : "warn"}`);
+  document.querySelectorAll(".dot").forEach((dot) => { dot.className = `dot ${connected ? "ok" : "warn"}`; });
 }
-async function refresh(observeOnly = false) { const [status, tab] = await Promise.all([send({ type: "get_extension_status", observe_only: observeOnly }), chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => tab || {})]); render(status, tab); }
+
+async function sendToActiveTab(message, successText) {
+  if (!activeTab?.id) return;
+  try {
+    await chrome.tabs.sendMessage(activeTab.id, message);
+    $("#action-feedback").textContent = successText;
+  } catch {
+    $("#action-feedback").textContent = "请刷新当前 X 页面后再试。";
+  }
+}
+
+async function refresh(observeOnly = false) {
+  const [status, tab, stored] = await Promise.all([
+    send({ type: "get_extension_status", observe_only: observeOnly }),
+    chrome.tabs.query({ active: true, currentWindow: true }).then(([t]) => t || {}),
+    chrome.storage.local.get(PREFS_KEY).catch(() => ({})),
+  ]);
+  if (stored?.[PREFS_KEY]) {
+    currentPrefs = { ...DEFAULT_PREFS, ...stored[PREFS_KEY] };
+  }
+  renderPrefs();
+  render(status, tab);
+}
+
+document.querySelectorAll(".tab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const target = btn.dataset.tab;
+    document.querySelectorAll(".tab-btn").forEach((b) => {
+      const isSelected = b.dataset.tab === target;
+      b.classList.toggle("active", isSelected);
+      b.setAttribute("aria-selected", String(isSelected));
+    });
+    document.querySelectorAll(".tab-pane").forEach((pane) => {
+      pane.classList.toggle("active", pane.dataset.pane === target);
+    });
+  });
+});
+
 $("#open-options").addEventListener("click", () => chrome.runtime.openOptionsPage());
-// Single source of truth: the installed Extension version comes from the
-// manifest, so the popup can never disagree with what Edge/Chrome loaded.
 $("#extension-version").textContent = `v${chrome.runtime.getManifest().version}`;
-$("#reconnect").addEventListener("click", async () => { $("#reconnect").disabled = true; await send({ type: "reconnect_transport" }); await refresh(); $("#reconnect").disabled = false; });
+$("#reconnect").addEventListener("click", async () => {
+  $("#reconnect").disabled = true;
+  await send({ type: "reconnect_transport" });
+  await refresh();
+  $("#reconnect").disabled = false;
+});
+$("#toggle-floating-panel").addEventListener("click", () => sendToActiveTab({ type: "toggle_floating_panel" }, "已切换页内悬浮批量助手。"));
+$("#trigger-select-all").addEventListener("click", () => sendToActiveTab({ type: "select_all_filtered" }, "已按当前筛选条件全选可见项。"));
+$("#trigger-auto-scroll").addEventListener("click", () => sendToActiveTab({ type: "toggle_auto_scroll" }, "已切换自动滚动收集。"));
+$("#send-account-batch").addEventListener("click", async () => {
+  if (!activeProfile) return;
+  const btn = $("#send-account-batch");
+  btn.disabled = true;
+  $("#action-feedback").textContent = `正在发送 @${activeProfile.username} 到 Desktop…`;
+  try {
+    await send({
+      type: "account_batch_request",
+      request_id: `popup-batch-${activeProfile.username}-${Date.now()}`,
+      username: activeProfile.username,
+      profile_url: activeProfile.profile_url,
+      since: formatSinceDate(currentPrefs.sincePreset),
+      limit: Number(currentPrefs.limitPreset) > 0 ? Number(currentPrefs.limitPreset) : undefined,
+      include_reposts: !currentPrefs.excludeReposts,
+    });
+    $("#action-feedback").textContent = `已发送 @${activeProfile.username} 及默认筛选条件到 Desktop。`;
+  } catch {
+    $("#action-feedback").textContent = "发送失败，请确认 Desktop 已连接。";
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.querySelectorAll("#pref-media-group .pill-btn").forEach((btn) => {
+  btn.addEventListener("click", () => saveAndSyncPrefs({ mediaKind: btn.dataset.media }));
+});
+document.querySelectorAll("#pref-since-group .pill-btn").forEach((btn) => {
+  btn.addEventListener("click", () => saveAndSyncPrefs({ sincePreset: btn.dataset.since }));
+});
+document.querySelectorAll("#pref-limit-group .pill-btn").forEach((btn) => {
+  btn.addEventListener("click", () => saveAndSyncPrefs({ limitPreset: Number(btn.dataset.limit) || 0 }));
+});
+$("#pref-exclude-reposts").addEventListener("change", (event) => {
+  saveAndSyncPrefs({ excludeReposts: Boolean(event.target.checked) });
+});
+
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (sender.id === chrome.runtime.id && message?.type === "extension_status_changed") refresh(true).catch(() => {});
 });

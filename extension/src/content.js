@@ -286,6 +286,26 @@
 
   if (typeof chrome !== "undefined" && chrome.runtime?.onMessage?.addListener) {
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+      if (message?.type === "toggle_floating_panel") {
+        floatingPanel?.toggleOpen?.();
+        sendResponse?.({ ok: true });
+        return false;
+      }
+      if (message?.type === "select_all_filtered") {
+        floatingPanel?.triggerSelectAll?.();
+        sendResponse?.({ ok: true });
+        return false;
+      }
+      if (message?.type === "toggle_auto_scroll") {
+        floatingPanel?.toggleAutoScroll?.();
+        sendResponse?.({ ok: true });
+        return false;
+      }
+      if (message?.type === "update_panel_prefs" && message.prefs) {
+        floatingPanel?.setPrefs?.(message.prefs);
+        sendResponse?.({ ok: true });
+        return false;
+      }
       if (message?.type !== "start_account_batch_discovery") return false;
       const currentProfile = extractAccountProfile(window.location);
       const targetUser = String(message.username || "").trim().replace(/^@/, "").toLowerCase();
@@ -504,4 +524,12 @@
       return { ok, fail, succeededIds };
     },
   });
+
+  if (typeof chrome !== "undefined" && chrome.storage?.local?.get && floatingPanel?.setPrefs) {
+    chrome.storage.local.get("xarchive_panel_prefs", (stored) => {
+      if (stored?.xarchive_panel_prefs) {
+        floatingPanel.setPrefs(stored.xarchive_panel_prefs);
+      }
+    });
+  }
 })();

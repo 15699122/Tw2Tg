@@ -11,31 +11,92 @@
     <header class="panel-header">
       <div>
         <p class="eyebrow">XARCHIVE / EXTENSION <span id="extension-version"></span></p>
-        <h1>归档控制台</h1>
+        <h1>批量归档控制台</h1>
       </div>
-      <button class="icon-button" id="open-options" type="button" aria-label="打开设置" title="打开设置">⚙</button>
+      <div class="header-actions">
+        <span class="status-pill" id="status-pill">检测中</span>
+        <button class="icon-button" id="open-options" type="button" aria-label="打开设置" title="打开设置">⚙</button>
+      </div>
     </header>
 
-    <section class="status-card" aria-labelledby="status-title">
-      <div class="section-heading">
-        <h2 id="status-title">Desktop 连接</h2>
-        <span class="status-pill" id="status-pill">检测中</span>
+    <nav class="tab-bar" role="tablist" aria-label="功能分区">
+      <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="crawl">抓取</button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="filter">筛选</button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="connection">连接</button>
+    </nav>
+
+    <section class="tab-pane active" data-pane="crawl" aria-label="抓取控制">
+      <div class="card">
+        <div class="section-heading">
+          <h2>当前页面</h2>
+          <span class="context-badge" id="profile-badge">检测中</span>
+        </div>
+        <button class="primary-button" id="toggle-floating-panel" type="button">打开 / 切换页内批量助手</button>
+        <div class="action-grid">
+          <button class="secondary-button" id="trigger-select-all" type="button">全选筛选结果</button>
+          <button class="secondary-button" id="trigger-auto-scroll" type="button">自动滚动收集</button>
+        </div>
+        <button class="secondary-button full-width" id="send-account-batch" type="button" hidden>发送账号批量抓取到 Desktop</button>
+        <p class="message" id="action-feedback" role="status">在 X / Twitter 页面可直接打开悬浮批量助手进行多选、筛选与推送。</p>
       </div>
-      <dl class="status-list">
-        <div><dt>通信通道</dt><dd id="channel">—</dd></div>
-        <div><dt>WebSocket</dt><dd id="websocket-state">—</dd></div>
-        <div><dt>当前页面</dt><dd id="page-state">—</dd></div>
-      </dl>
-      <p class="message" id="message" role="status">正在读取扩展状态…</p>
-      <button class="primary-button" id="reconnect" type="button">重新连接</button>
     </section>
 
-    <section class="quick-status" aria-label="功能状态">
-      <div><span class="dot"></span><span>页面归档按钮</span><strong id="page-action">检测中</strong></div>
-      <div><span class="dot"></span><span>Desktop 归档服务</span><strong id="desktop-action">检测中</strong></div>
+    <section class="tab-pane" data-pane="filter" aria-label="默认筛选偏好">
+      <div class="card filter-card">
+        <div class="filter-row">
+          <span class="filter-label">默认媒体</span>
+          <div class="pill-group" id="pref-media-group">
+            <button type="button" class="pill-btn" data-media="all">全部</button>
+            <button type="button" class="pill-btn" data-media="photo">图片</button>
+            <button type="button" class="pill-btn" data-media="video">视频</button>
+          </div>
+        </div>
+        <div class="filter-row">
+          <span class="filter-label">默认时间</span>
+          <div class="pill-group" id="pref-since-group">
+            <button type="button" class="pill-btn" data-since="all">不限</button>
+            <button type="button" class="pill-btn" data-since="7">近7天</button>
+            <button type="button" class="pill-btn" data-since="30">近30天</button>
+          </div>
+        </div>
+        <div class="filter-row">
+          <span class="filter-label">数量上限</span>
+          <div class="pill-group" id="pref-limit-group">
+            <button type="button" class="pill-btn" data-limit="0">不限</button>
+            <button type="button" class="pill-btn" data-limit="20">20</button>
+            <button type="button" class="pill-btn" data-limit="50">50</button>
+            <button type="button" class="pill-btn" data-limit="100">100</button>
+          </div>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="pref-exclude-reposts" checked>
+          <span>全选与滚动收集时跳过转帖与已归档</span>
+        </label>
+        <p class="hint-inline">修改后自动保存并同步到当前 X 页面的悬浮批量助手。</p>
+      </div>
     </section>
 
-    <p class="hint">在 X 或 Twitter 页面点击“保存”即可归档当前帖子。设置中可配置 Desktop 配对。</p>
+    <section class="tab-pane" data-pane="connection" aria-label="Desktop 连接状态">
+      <div class="card status-card" aria-labelledby="status-title">
+        <div class="section-heading">
+          <h2 id="status-title">Desktop 连接</h2>
+        </div>
+        <dl class="status-list">
+          <div><dt>通信通道</dt><dd id="channel">—</dd></div>
+          <div><dt>WebSocket</dt><dd id="websocket-state">—</dd></div>
+          <div><dt>当前页面</dt><dd id="page-state">—</dd></div>
+        </dl>
+        <p class="message" id="message" role="status">正在读取扩展状态…</p>
+        <button class="primary-button" id="reconnect" type="button">重新连接</button>
+      </div>
+
+      <div class="quick-status" aria-label="功能状态">
+        <div><span class="dot"></span><span>页面归档按钮</span><strong id="page-action">检测中</strong></div>
+        <div><span class="dot"></span><span>Desktop 归档服务</span><strong id="desktop-action">检测中</strong></div>
+      </div>
+    </section>
+
+    <p class="hint">在 X 帖子或 /media 缩略图点击“保存”可单条归档；使用悬浮助手可批量筛选推送。</p>
   </main>
   <script type="module" src="popup.js"></script>
 </body>

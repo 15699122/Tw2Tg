@@ -1338,8 +1338,8 @@
     },
     "extension/popup.js": {
       "category": "frontend-source",
-      "lines": 38,
-      "sha256": "2fa3e5badb71a5075865d0345bd7aec821a62d73cf864bfb91ad80c6c295d930"
+      "lines": 187,
+      "sha256": "2db39d8144008aff742f94da35a528ee10150b596d8a55b5dbf7ef5966279489"
     },
     "extension/src/background.js": {
       "category": "frontend-source",
@@ -1358,13 +1358,13 @@
     },
     "extension/src/content-panel.js": {
       "category": "frontend-source",
-      "lines": 601,
-      "sha256": "f4256a11ce23a024e8263fd1b13a0c670e1c5a57e1589438597c62e3d61c1698"
+      "lines": 628,
+      "sha256": "e5374201c14c66bde9149ad1a4fb4043ba4157b6d3430eef2c87e0d4d8ca69c4"
     },
     "extension/src/content.js": {
       "category": "frontend-source",
-      "lines": 507,
-      "sha256": "0161d453436dcb34a1500db19e159f1f6e6ce47c318128252dd1e9ff7fc5febb"
+      "lines": 535,
+      "sha256": "abd90f68f3908bc0d439daf9f0f979b47cf48056c3e1a4e44ea7001aa8c335e6"
     },
     "extension/src/page-interceptor.js": {
       "category": "frontend-source",
