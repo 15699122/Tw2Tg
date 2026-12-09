@@ -828,6 +828,27 @@
         ? mediaSource.entities.media
         : [];
     const mediaCount = mediaList.length;
+    const mediaUrls = [];
+    for (let idx = 0; idx < mediaList.length && mediaUrls.length < 16; idx += 1) {
+      const m = mediaList[idx];
+      if (!m || typeof m !== "object") continue;
+      const mType = m.type === "video" || m.type === "animated_gif" ? m.type : "photo";
+      let chosenUrl = null;
+      if (mType === "photo" && typeof m.media_url_https === "string") {
+        const raw = m.media_url_https.trim();
+        if (raw.startsWith("https://pbs.twimg.com/")) {
+          chosenUrl = raw.includes("name=") ? raw : `${raw}${raw.includes("?") ? "&" : "?"}name=orig`;
+        }
+      } else if ((mType === "video" || mType === "animated_gif") && Array.isArray(m.video_info?.variants)) {
+        const mp4s = m.video_info.variants
+          .filter((v) => v?.content_type === "video/mp4" && typeof v?.url === "string" && v.url.startsWith("https://video.twimg.com/"))
+          .sort((a, b) => (Number(b.bitrate) || 0) - (Number(a.bitrate) || 0));
+        if (mp4s.length > 0) chosenUrl = mp4s[0].url;
+      }
+      if (chosenUrl) {
+        mediaUrls.push({ url: chosenUrl, media_type: mType, index: idx });
+      }
+    }
 
     let tweetType = "post";
     if (isRepost) {
@@ -850,6 +871,7 @@
       user_id: userId,
       username,
       pinned: Boolean(isPinned),
+      ...(mediaUrls.length > 0 ? { media_urls: mediaUrls } : {}),
     };
   }
 

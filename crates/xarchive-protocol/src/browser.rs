@@ -23,6 +23,12 @@ pub enum BrowserRequest {
         profile_url: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         cookies_txt: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        since: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        limit: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        include_reposts: Option<bool>,
     },
     CookiesSnapshot {
         protocol_version: u32,
@@ -145,6 +151,24 @@ pub struct BrowserArchiveStatus {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct BrowserDiscoveredMedia {
+    pub url: String,
+    #[serde(default = "default_media_type")]
+    pub media_type: String,
+    #[serde(default)]
+    pub index: u32,
+}
+
+fn default_media_type() -> String {
+    "photo".to_owned()
+}
+
+fn is_allowed_media_url(url: &str) -> bool {
+    url.starts_with("https://pbs.twimg.com/") || url.starts_with("https://video.twimg.com/")
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BrowserDiscoveredCandidate {
     pub tweet_id: String,
     pub url: String,
@@ -162,6 +186,8 @@ pub struct BrowserDiscoveredCandidate {
     pub user_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub media_urls: Vec<BrowserDiscoveredMedia>,
 }
 
 fn default_tweet_type() -> String {
@@ -234,6 +260,9 @@ impl BrowserRequest {
                 username,
                 profile_url,
                 cookies_txt,
+                since: _,
+                limit: _,
+                include_reposts: _,
             } => {
                 let normalized = username.trim().trim_start_matches('@');
                 if !is_valid_x_handle(normalized) {
@@ -290,6 +319,19 @@ impl BrowserRequest {
                         "post" | "reply" | "quote" | "retweet"
                     ) {
                         return Err(ProtocolError::InvalidTweetType);
+                    }
+                    if candidate.media_urls.len() > 16 {
+                        return Err(ProtocolError::InvalidRequestId);
+                    }
+                    for media in &candidate.media_urls {
+                        if !is_allowed_media_url(&media.url)
+                            || !matches!(
+                                media.media_type.as_str(),
+                                "photo" | "video" | "animated_gif"
+                            )
+                        {
+                            return Err(ProtocolError::InvalidTweetUrl);
+                        }
                     }
                 }
                 (protocol_version, request_id)

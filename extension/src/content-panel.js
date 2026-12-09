@@ -142,6 +142,8 @@
     const onPushSelected = options.onPushSelected || (async () => ({ ok: 0, fail: 0, succeededIds: [] }));
     const onAccountBatch = options.onAccountBatch || (async () => {});
     const getProfile = options.getProfile || (() => null);
+    const getActiveDiscovery = options.getActiveDiscovery || (() => null);
+    const onStopDiscovery = options.onStopDiscovery || (() => {});
     const isDark = options.isDark || (() => false);
     const scrollStep = options.scrollStep || (() => {
       if (typeof window !== "undefined") {
@@ -265,7 +267,8 @@
       const { selected, excluded } = store.counts();
       const visible = getItems();
       const profile = getProfile();
-      const renderKey = `${dark}|${panelOpen}|${mode}|${excludeReposts}|${mediaKind}|${sincePreset}|${limitPreset}|${autoScrolling}|${pushing}|${statusMessage}|${visible.length}|${selected}|${excluded}|${profile?.username || ""}`;
+      const discovery = getActiveDiscovery();
+      const renderKey = `${dark}|${panelOpen}|${mode}|${excludeReposts}|${mediaKind}|${sincePreset}|${limitPreset}|${autoScrolling}|${pushing}|${statusMessage}|${visible.length}|${selected}|${excluded}|${profile?.username || ""}|${discovery?.batchId || ""}|${discovery?.sentCount || 0}|${Boolean(discovery?.stoppedByUser)}`;
       if (!force && renderKey === lastRenderKey) return;
       lastRenderKey = renderKey;
 
@@ -273,13 +276,15 @@
       dockBtn.style.color = t.text;
       dockBtn.style.border = `1px solid ${t.border}`;
       dockBtn.style.boxShadow = t.shadow;
-      dockBtn.textContent = selected > 0
-        ? `XArchive · 已选 ${selected}`
-        : mode === "select"
-          ? "XArchive · 多选中"
-          : mode === "exclude"
-            ? "XArchive · 排除中"
-            : "XArchive 助手";
+      dockBtn.textContent = discovery
+        ? `XArchive · 发现中 (${discovery.sentCount})`
+        : selected > 0
+          ? `XArchive · 已选 ${selected}`
+          : mode === "select"
+            ? "XArchive · 多选中"
+            : mode === "exclude"
+              ? "XArchive · 排除中"
+              : "XArchive 助手";
 
       panel.style.display = panelOpen ? "block" : "none";
       panel.style.background = t.bg;
@@ -498,7 +503,25 @@
         }
       });
 
-      panel.append(header, modeRow, filterBox, quickRow, scrollBtn, stats, pushBtn);
+      panel.append(header);
+
+      if (discovery) {
+        const stopDiscBtn = document.createElement("button");
+        stopDiscBtn.type = "button";
+        stopDiscBtn.disabled = discovery.stoppedByUser;
+        stopDiscBtn.textContent = discovery.stoppedByUser
+          ? "正在停止后台发现…"
+          : `停止后台发现 (@${discovery.username} · 已发现 ${discovery.sentCount})`;
+        stopDiscBtn.style.cssText = `${btnStyle(true, true)};width:100%;margin-bottom:8px`;
+        stopDiscBtn.addEventListener("click", () => {
+          onStopDiscovery();
+          statusMessage = "已请求停止本次后台发现 (user_stopped)";
+          render();
+        });
+        panel.append(stopDiscBtn);
+      }
+
+      panel.append(modeRow, filterBox, quickRow, scrollBtn, stats, pushBtn);
 
       if (profile) {
         const batchBtn = document.createElement("button");
@@ -510,8 +533,8 @@
           statusMessage = "正在发送账号批量意图…";
           render();
           try {
-            await onAccountBatch(profile);
-            statusMessage = `已发送 @${profile.username} 到 Desktop 账号归档`;
+            await onAccountBatch(profile, currentFilterOptions());
+            statusMessage = `已发送 @${profile.username} 及当前筛选条件到 Desktop`;
           } catch {
             statusMessage = "发送失败：Desktop 未连接";
           }

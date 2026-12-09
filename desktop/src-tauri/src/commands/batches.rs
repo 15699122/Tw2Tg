@@ -52,6 +52,12 @@ pub(crate) struct PendingAccountBatchIntent {
     pub username: String,
     pub profile_url: String,
     pub requested_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub include_reposts: Option<bool>,
 }
 
 fn take_pending_account_batch_from_db(

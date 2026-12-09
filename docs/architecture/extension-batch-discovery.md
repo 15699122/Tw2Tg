@@ -103,7 +103,7 @@ flowchart LR
 1. **Phase 1（短期止血，已完成）**：修复 `v0.3.0-pre7` 已定位的 Option B `RUNTIME_COOKIES` 实机失效、Option A `save_cookies_file_path` JSON 序列化 Bug、以及 `SettingsPage` / `LogsPage` / `BatchesPage` UI 细节。
 2. **Phase 2（协议与 Desktop 流式入库，已完成）**：在 `xarchive-protocol` 与 `desktop` 实现 `AccountBatchDiscoveryChunk` / `Complete` / `Failed` 接入，打通与现有 `persist_discovered_candidates` / `select_dispatch_candidates` 的衔接。
 3. **Phase 3（Extension 拦截器与悬浮批量助手，已完成）**：在 `extension` 实现 `UserTweets` / `UserMedia` 响应拦截、方案 A 游标直连翻页 + 软限流、DOM 自动滚动兜底、`since` 提前终止、`/media` 直接抓取、页内悬浮批量助手（阶段 A/B），以及 Desktop 侧账号级 `last_archived_at`（「从上次归档至今」与快捷时间预设）查询。
-4. **Phase 4（后续增量能力计划）**：
-   - **媒体直链透传（`media_urls`）**：在 `xarchive-protocol` 与 `desktop` 接入 `BrowserDiscoveredMedia` / `media_urls` 与域名白名单校验，支持 `aria2` 直接下载而免二次调用 Sidecar `gallery-dl extract`。
-   - **发现阶段一键暂停/手动停止（`user_stopped`）**：在扩展端为 `start_account_batch_discovery` 后台发现流程补齐页面内暂停/中止控制与 `user_stopped` 双向状态同步。
-   - **面板筛选条件联动账号批量归档**：将扩展悬浮面板中选定的时间范围、上限、媒体类型一并透传至 Desktop 预填表单。
+4. **Phase 4（后续增量能力）**：
+   - **媒体直链透传（`media_urls`，协议与扩展提取已完成）**：已在 `xarchive-protocol` 新增 `BrowserDiscoveredMedia` / `media_urls` 及 `pbs.twimg.com` / `video.twimg.com` 域名白名单校验，扩展端已从 GraphQL `extended_entities.media` 提取原图与最高码率 MP4 直链并随候选上报（后续可在 Desktop 下载派发器中按需接入免 `gallery-dl extract` 直下通道）。
+   - **发现阶段一键暂停/手动停止（`user_stopped`，已完成）**：扩展端已为 `start_account_batch_discovery` 后台发现流程补齐悬浮面板「停止后台发现」按钮与 `user_stopped` 状态上报。
+   - **面板筛选条件联动账号批量归档（已完成）**：已将扩展悬浮面板中选定的 `since` / `limit` / `include_reposts` 透传至 Desktop `PendingAccountBatchIntent` 并自动预填至 `BatchesPage`。

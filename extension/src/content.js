@@ -17,7 +17,7 @@
   let activeDiscovery = null;
 
   function toProtocolCandidate(entry) {
-    return {
+    const candidate = {
       tweet_id: entry.tweet_id,
       url: entry.url,
       created_at: entry.created_at || undefined,
@@ -28,6 +28,10 @@
       user_id: entry.user_id || undefined,
       username: entry.username || undefined,
     };
+    if (Array.isArray(entry.media_urls) && entry.media_urls.length > 0) {
+      candidate.media_urls = entry.media_urls;
+    }
+    return candidate;
   }
 
   const pendingNextPageWaiters = new Map();
@@ -111,6 +115,10 @@
     };
 
     activeDiscovery = {
+      batchId,
+      username: targetUser,
+      stoppedByUser: false,
+      getSentCount: () => sentIds.size,
       onNewEntries: (entries) => {
         const stop = evaluateDiscoveryStop({
           entries,
@@ -123,6 +131,7 @@
         }
       },
     };
+    floatingPanel?.refresh?.();
 
     const collectDomFallbackIfNeeded = () => {
       if (typeof extractDomTimelineCandidates !== "function") return 0;
@@ -158,11 +167,22 @@
       let directFinishedCleanly = false;
       const MAX_DIRECT_CURSOR_PAGES = 100;
       for (let page = 0; !stoppedReason && page < MAX_DIRECT_CURSOR_PAGES; page += 1) {
+        if (activeDiscovery?.stoppedByUser) {
+          stoppedReason = "user_stopped";
+          directFinishedCleanly = true;
+          break;
+        }
         const result = await requestDirectNextPage();
         if (!result?.ok) {
           break;
         }
         await flushPending(true);
+        floatingPanel?.refresh?.();
+        if (activeDiscovery?.stoppedByUser) {
+          stoppedReason = "user_stopped";
+          directFinishedCleanly = true;
+          break;
+        }
         const stop = evaluateDiscoveryStop({
           entries: [...discoveredById.values()],
           since: command.since || null,
@@ -184,6 +204,10 @@
       // complete the timeline cleanly.
       let idleScrolls = 0;
       while (!stoppedReason && !directFinishedCleanly && idleScrolls < 5) {
+        if (activeDiscovery?.stoppedByUser) {
+          stoppedReason = "user_stopped";
+          break;
+        }
         const beforeCount = discoveredById.size;
         const articles = document.querySelectorAll?.('article[data-testid="tweet"], article');
         const lastArticle = articles && articles.length > 0 ? articles[articles.length - 1] : null;
@@ -256,6 +280,7 @@
       }).catch(() => {});
     } finally {
       activeDiscovery = null;
+      floatingPanel?.refresh?.();
     }
   }
 
@@ -417,15 +442,36 @@
       return items;
     },
     getProfile: () => extractAccountProfile(window.location),
+    getActiveDiscovery: () =>
+      activeDiscovery
+        ? {
+            batchId: activeDiscovery.batchId,
+            username: activeDiscovery.username,
+            sentCount: activeDiscovery.getSentCount?.() || 0,
+            stoppedByUser: Boolean(activeDiscovery.stoppedByUser),
+          }
+        : null,
+    onStopDiscovery: () => {
+      if (activeDiscovery) {
+        activeDiscovery.stoppedByUser = true;
+        floatingPanel?.refresh?.();
+      }
+    },
     isDark: (el) => globalThis.XArchiveContent.isDarkPageBackground?.(el) || false,
-    onAccountBatch: async (profile) => {
+    onAccountBatch: async (profile, filterOpts = {}) => {
       const requestId = `batch-${profile.username}-${Date.now()}`;
-      await sendRuntimeMessage({
+      const payload = {
         type: "account_batch_request",
         request_id: requestId,
         username: profile.username,
         profile_url: profile.profile_url,
-      });
+      };
+      if (filterOpts?.sinceDate) payload.since = filterOpts.sinceDate;
+      if (Number(filterOpts?.limit) > 0) payload.limit = Number(filterOpts.limit);
+      if (typeof filterOpts?.excludeReposts === "boolean") {
+        payload.include_reposts = !filterOpts.excludeReposts;
+      }
+      await sendRuntimeMessage(payload);
     },
     onPushSelected: async (tweets, onProgress) => {
       let ok = 0;

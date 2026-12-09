@@ -175,6 +175,13 @@ export default function BatchesPage({
     setPrefillDismissed(false);
     setUsername(pendingPrefill.username);
     setProfileUrl(pendingPrefill.profile_url || `https://x.com/${pendingPrefill.username}`);
+    if (typeof pendingPrefill.since === "string") setSince(pendingPrefill.since);
+    if (Number.isFinite(pendingPrefill.limit) && pendingPrefill.limit > 0) {
+      setLimit(String(pendingPrefill.limit));
+    }
+    if (typeof pendingPrefill.include_reposts === "boolean") {
+      setIncludeReposts(pendingPrefill.include_reposts);
+    }
   }, [pendingPrefill]);
 
   useEffect(() => {

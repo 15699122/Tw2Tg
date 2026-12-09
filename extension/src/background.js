@@ -68,6 +68,7 @@ export function createAccountBatchRequest(
   profileUrl,
   requestId = createRequestId("batch"),
   cookiesTxt = null,
+  filters = {},
 ) {
   const payload = {
     protocol_version: 1,
@@ -78,6 +79,15 @@ export function createAccountBatchRequest(
   };
   if (typeof cookiesTxt === "string" && cookiesTxt.trim()) {
     payload.cookies_txt = cookiesTxt;
+  }
+  if (typeof filters?.since === "string" && filters.since.trim()) {
+    payload.since = filters.since.trim();
+  }
+  if (Number.isFinite(filters?.limit) && filters.limit > 0) {
+    payload.limit = Math.trunc(filters.limit);
+  }
+  if (typeof filters?.include_reposts === "boolean") {
+    payload.include_reposts = filters.include_reposts;
   }
   return payload;
 }
@@ -472,7 +482,17 @@ export function installBackground(api = globalThis.chrome, bridge = new Transpor
               ? message.cookies_txt
               : await readLiveXCookiesTxt(api);
           return bridge.send(
-            createAccountBatchRequest(message.username, message.profile_url, message.request_id, cookiesTxt),
+            createAccountBatchRequest(
+              message.username,
+              message.profile_url,
+              message.request_id,
+              cookiesTxt,
+              {
+                since: message.since,
+                limit: message.limit,
+                include_reposts: message.include_reposts,
+              },
+            ),
           );
         })
         .then(sendResponse)

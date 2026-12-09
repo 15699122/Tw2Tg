@@ -138,7 +138,18 @@ impl BrowserTransportAdapter {
                 username,
                 profile_url,
                 cookies_txt,
-            } => self.handle_account_batch_request(request_id, username, profile_url, cookies_txt),
+                since,
+                limit,
+                include_reposts,
+            } => self.handle_account_batch_request(
+                request_id,
+                username,
+                profile_url,
+                cookies_txt,
+                since,
+                limit,
+                include_reposts,
+            ),
             BrowserRequest::CookiesSnapshot {
                 protocol_version: _,
                 request_id,
@@ -386,12 +397,16 @@ impl BrowserTransportAdapter {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn handle_account_batch_request(
         &self,
         request_id: String,
         username: String,
         profile_url: String,
         cookies_txt: Option<String>,
+        since: Option<String>,
+        limit: Option<u32>,
+        include_reposts: Option<bool>,
     ) -> BrowserResponse {
         let normalized_username = username.trim().trim_start_matches('@').to_owned();
         let has_cookies_txt = cookies_txt
@@ -411,6 +426,9 @@ impl BrowserTransportAdapter {
                 "username": normalized_username,
                 "profile_url": profile_url,
                 "requested_at": now,
+                "since": since,
+                "limit": limit,
+                "include_reposts": include_reposts,
             });
             if let Ok(encoded) = serde_json::to_string(&payload)
                 && let Err(error) =
