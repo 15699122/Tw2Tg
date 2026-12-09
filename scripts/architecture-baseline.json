@@ -318,8 +318,8 @@
     },
     "crates/xarchive-storage/src/database/tweets.rs": {
       "category": "rust-library",
-      "lines": 319,
-      "sha256": "9ec5409441dc58138699d9241e6d40577198bc73f62dab5a7d1994da39090ee2"
+      "lines": 389,
+      "sha256": "3e9b1d238da7a617280a6d88b1a85e21d10b3c0798018d59e27ad7220917c544"
     },
     "crates/xarchive-storage/src/database/users.rs": {
       "category": "rust-library",
@@ -753,8 +753,8 @@
     },
     "desktop/src-tauri/src/commands/batches.rs": {
       "category": "rust-desktop",
-      "lines": 483,
-      "sha256": "7946be5fe496f38264112df97a4c5c55ed1db7b4784368be0db4bc54fa5dba60"
+      "lines": 496,
+      "sha256": "a2f76c09f6598562f255e7261cb28b9f6797f9709957b9c3822fb00665e815cc"
     },
     "desktop/src-tauri/src/commands/executor.rs": {
       "category": "rust-desktop",
@@ -963,8 +963,8 @@
     },
     "desktop/src-tauri/src/lib.rs": {
       "category": "rust-desktop",
-      "lines": 380,
-      "sha256": "9cc20b15978d3ef62125a1e8c0279bf7b89761e4f9f1929e4a45177107ecee60"
+      "lines": 381,
+      "sha256": "04192141e76ff3d920cf276605aeef83823fcdd9859c9b14827eb84ba5da0785"
     },
     "desktop/src-tauri/src/logging.rs": {
       "category": "rust-desktop",
@@ -1288,8 +1288,8 @@
     },
     "desktop/src/pages/batches-page.jsx": {
       "category": "frontend-source",
-      "lines": 558,
-      "sha256": "9429186a39d29f3f8963b9833ecc74ab94db61bee5a6e48c2656afea39f29d04"
+      "lines": 613,
+      "sha256": "089ef04829beae2dc23fbd59adc53e2479da911ea895334bbc9a6a5afe14c1d2"
     },
     "desktop/src/pages/dashboard-page.jsx": {
       "category": "frontend-source",

@@ -134,6 +134,41 @@ export default function BatchesPage({
   const [showLogPanel, setShowLogPanel] = useState(false);
 
   const [prefillDismissed, setPrefillDismissed] = useState(false);
+  const [lastArchivedAt, setLastArchivedAt] = useState(null);
+
+  useEffect(() => {
+    const normalized = username.trim().replace(/^@/, "");
+    if (!normalized) {
+      setLastArchivedAt(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      invoke("get_account_last_archived_at", { username: normalized })
+        .then((value) => {
+          if (!cancelled) setLastArchivedAt(typeof value === "string" && value ? value : null);
+        })
+        .catch(() => {
+          if (!cancelled) setLastArchivedAt(null);
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [username]);
+
+  const applySinceDaysAgo = (days) => {
+    if (!days) {
+      setSince("");
+      setUntil("");
+      return;
+    }
+    const target = new Date();
+    target.setUTCDate(target.getUTCDate() - days);
+    setSince(target.toISOString().slice(0, 10));
+    setUntil("");
+  };
 
   useEffect(() => {
     if (!pendingPrefill?.username) return;
@@ -315,6 +350,26 @@ export default function BatchesPage({
                 <label htmlFor="batch-limit">数量上限</label>
                 <input id="batch-limit" className="tabular-input" type="number" min="1" max="100000" value={limit} onChange={(event) => setLimit(event.target.value)} placeholder="不限" />
               </div>
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", marginTop: "10px" }}>
+              <span style={{ fontSize: "12px", color: "var(--muted-foreground)" }}>快捷增量范围：</span>
+              {lastArchivedAt && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSince(lastArchivedAt.slice(0, 10));
+                    setUntil("");
+                  }}
+                >
+                  从上次归档至今 ({lastArchivedAt.slice(0, 10)})
+                </Button>
+              )}
+              <Button type="button" variant="outline" size="sm" onClick={() => applySinceDaysAgo(1)}>近 1 天</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => applySinceDaysAgo(7)}>近 7 天</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => applySinceDaysAgo(30)}>近 30 天</Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => applySinceDaysAgo(0)}>不限时间</Button>
             </div>
           </CardContent>
           <CardFooter className="batch-form-footer">

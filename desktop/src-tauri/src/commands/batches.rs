@@ -197,6 +197,19 @@ pub(crate) fn create_account_batch(
 }
 
 #[tauri::command]
+pub(crate) fn get_account_last_archived_at(
+    state: State<'_, Mutex<RuntimeState>>,
+    username: String,
+) -> Result<Option<String>, String> {
+    let state = state
+        .lock()
+        .map_err(|_| "runtime state lock poisoned".to_owned())?;
+    open_batch_database(&state)?
+        .account_last_archived_at(&username)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 pub(crate) fn list_account_batches(
     state: State<'_, Mutex<RuntimeState>>,
     limit: Option<u32>,

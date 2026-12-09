@@ -131,6 +131,7 @@ pub fn run() {
             commands::app::get_runtime_health,
             commands::extension::get_extension_status,
             commands::batches::create_account_batch,
+            commands::batches::get_account_last_archived_at,
             commands::batches::take_pending_account_batch,
             commands::batches::list_account_batches,
             commands::batches::get_account_batch,

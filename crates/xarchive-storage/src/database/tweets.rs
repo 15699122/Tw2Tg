@@ -316,4 +316,74 @@ impl Database {
             |row| row.get(0),
         )?)
     }
+
+    /// Return the latest archived tweet timestamp (ISO-8601) for a username across
+    /// completed archive records and completed batch candidates, for incremental sync.
+    pub fn account_last_archived_at(&self, username: &str) -> Result<Option<String>, StorageError> {
+        let normalized = username.trim().trim_start_matches('@');
+        if normalized.is_empty() {
+            return Ok(None);
+        }
+        Ok(self
+            .connection
+            .query_row(
+                "SELECT MAX(ts) FROM (
+                    SELECT COALESCE(NULLIF(t.created_at, ''), t.archived_at) AS ts
+                    FROM tweets t
+                    JOIN user_names un ON un.user_id = t.user_id
+                    WHERE LOWER(un.username) = LOWER(?1)
+                      AND t.archived_at IS NOT NULL
+                    UNION ALL
+                    SELECT bc.created_at AS ts
+                    FROM batch_candidates bc
+                    WHERE LOWER(bc.username) = LOWER(?1)
+                      AND bc.state = 'DONE'
+                      AND bc.created_at IS NOT NULL
+                      AND bc.created_at != ''
+                )",
+                params![normalized],
+                |row| row.get::<_, Option<String>>(0),
+            )
+            .optional()?
+            .flatten())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn account_last_archived_at_returns_latest_archived_timestamp_case_insensitively() {
+        let db = Database::open_in_memory().expect("open in-memory db");
+        assert_eq!(db.account_last_archived_at("slime2078").unwrap(), None);
+        assert_eq!(db.account_last_archived_at("  @ ").unwrap(), None);
+
+        let user_id = db
+            .upsert_user("u-1", Some("Slime2078"), Some("slime"), "2026-12-01T00:00:00Z")
+            .unwrap();
+        let row1 = db
+            .insert_tweet_for_user(
+                "1001",
+                "https://x.com/Slime2078/status/1001",
+                "post",
+                "first",
+                Some(user_id),
+                "2026-12-05T10:00:00Z",
+            )
+            .unwrap();
+        // Unarchived tweet should not count
+        assert_eq!(db.account_last_archived_at("@slime2078").unwrap(), None);
+
+        db.connection
+            .execute(
+                "UPDATE tweets SET archive_directory = ?1, archived_at = ?2 WHERE id = ?3",
+                params!["users/slime/1001", "2026-12-06T00:00:00Z", row1],
+            )
+            .unwrap();
+        assert_eq!(
+            db.account_last_archived_at("@slime2078").unwrap().as_deref(),
+            Some("2026-12-05T10:00:00Z")
+        );
+    }
 }
