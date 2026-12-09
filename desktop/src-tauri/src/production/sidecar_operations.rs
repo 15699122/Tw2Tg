@@ -30,6 +30,18 @@ pub(super) fn extract_v2(
     request: &SidecarDownloadRequest,
     cancellation: &CancellationToken,
 ) -> Result<ExtractionResult, String> {
+    if let Some(tweet_id) = xarchive_protocol::extract_tweet_id(&request.url)
+        && let Some(direct) = crate::runtime_cookies::take_direct_extraction(tweet_id)
+    {
+        crate::runtime_cookies::diagnostic_log(
+            crate::config::LogLevel::Info,
+            &format!(
+                "direct_media_bypass: tweet_id={tweet_id}, media_count={} (bypassed gallery-dl extract)",
+                direct.media.len()
+            ),
+        );
+        return Ok(direct);
+    }
     let cookies_guard = crate::runtime_cookies::resolve_cookies_file(None);
     let cookies_file = cookies_guard.as_ref().and_then(|guard| guard.path_string());
     let command = SidecarV2Command::extract(

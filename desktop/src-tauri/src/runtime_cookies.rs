@@ -7,11 +7,15 @@
 //!   (`0600` on Unix; `%TEMP%` on Windows) and deleted immediately when `EphemeralCookiesFile`
 //!   is dropped.
 
+use std::collections::HashMap;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
+use xarchive_protocol::{
+    BrowserDiscoveredCandidate, ExtractionMediaItem, ExtractionMediaType, ExtractionResult,
+};
 use xarchive_storage::Database;
 
 use crate::config::LogLevel;
@@ -21,6 +25,83 @@ pub(crate) const COOKIES_FILE_PATH_SETTING: &str = "download.cookies_file_path";
 
 static RUNTIME_COOKIES: OnceLock<Mutex<Option<String>>> = OnceLock::new();
 static DIAGNOSTIC_LOG: OnceLock<Mutex<Option<LogFile>>> = OnceLock::new();
+static DIRECT_MEDIA_CACHE: OnceLock<Mutex<HashMap<String, BrowserDiscoveredCandidate>>> =
+    OnceLock::new();
+
+fn direct_media_store() -> &'static Mutex<HashMap<String, BrowserDiscoveredCandidate>> {
+    DIRECT_MEDIA_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub(crate) fn cache_discovered_media_candidates(candidates: &[BrowserDiscoveredCandidate]) {
+    let Ok(mut store) = direct_media_store().lock() else {
+        return;
+    };
+    if store.len() > 2000 {
+        store.clear();
+    }
+    for candidate in candidates {
+        if !candidate.media_urls.is_empty() {
+            store.insert(candidate.tweet_id.clone(), candidate.clone());
+        }
+    }
+}
+
+fn infer_media_ext_and_mime(url: &str, media_type: &str) -> (&'static str, &'static str) {
+    if media_type == "video" || media_type == "animated_gif" {
+        return ("mp4", "video/mp4");
+    }
+    let lower = url.to_ascii_lowercase();
+    if lower.contains("format=png") || lower.contains(".png") {
+        ("png", "image/png")
+    } else if lower.contains("format=webp") || lower.contains(".webp") {
+        ("webp", "image/webp")
+    } else {
+        ("jpg", "image/jpeg")
+    }
+}
+
+pub(crate) fn take_direct_extraction(tweet_id: &str) -> Option<ExtractionResult> {
+    let candidate = direct_media_store().lock().ok()?.remove(tweet_id)?;
+    if candidate.media_urls.is_empty() {
+        return None;
+    }
+    let mut media = Vec::with_capacity(candidate.media_urls.len());
+    for item in &candidate.media_urls {
+        if !item.url.starts_with("https://pbs.twimg.com/")
+            && !item.url.starts_with("https://video.twimg.com/")
+        {
+            return None;
+        }
+        let (ext, mime) = infer_media_ext_and_mime(&item.url, &item.media_type);
+        let media_type = match item.media_type.as_str() {
+            "video" | "animated_gif" => ExtractionMediaType::Video,
+            "photo" => ExtractionMediaType::Photo,
+            _ => ExtractionMediaType::Unknown,
+        };
+        media.push(ExtractionMediaItem {
+            index: item.index,
+            media_id: None,
+            media_type,
+            url: item.url.clone(),
+            filename: format!("{}_{}.{}", candidate.tweet_id, item.index, ext),
+            mime_type: Some(mime.to_owned()),
+        });
+    }
+    Some(ExtractionResult {
+        tweet_id: candidate.tweet_id,
+        url: candidate.url,
+        tweet_type: candidate.tweet_type,
+        text: None,
+        username: candidate.username,
+        display_name: None,
+        created_at: candidate.created_at,
+        user_id: candidate.user_id,
+        reply_to: None,
+        quoted_tweet: None,
+        media,
+        request_headers: Vec::new(),
+    })
+}
 
 fn runtime_cookies_store() -> &'static Mutex<Option<String>> {
     RUNTIME_COOKIES.get_or_init(|| Mutex::new(None))

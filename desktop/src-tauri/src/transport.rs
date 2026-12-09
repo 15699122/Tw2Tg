@@ -508,6 +508,7 @@ impl BrowserTransportAdapter {
                 };
             }
         };
+        crate::runtime_cookies::cache_discovered_media_candidates(&candidates);
         let user_id = candidates.iter().find_map(|c| c.user_id.clone());
         let username = candidates.iter().find_map(|c| c.username.clone());
         if user_id.is_some() || username.is_some() {
