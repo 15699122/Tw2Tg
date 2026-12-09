@@ -1358,8 +1358,8 @@
     },
     "extension/src/content-panel.js": {
       "category": "frontend-source",
-      "lines": 628,
-      "sha256": "e5374201c14c66bde9149ad1a4fb4043ba4157b6d3430eef2c87e0d4d8ca69c4"
+      "lines": 668,
+      "sha256": "5fb09ec528a9deafe5c4ddb811396a0c17e61e38ab9b8f340c56b3e014f779be"
     },
     "extension/src/content.js": {
       "category": "frontend-source",

@@ -109,28 +109,40 @@
   function themeTokens(dark) {
     return dark
       ? {
-          bg: "rgba(22, 24, 28, 0.94)",
-          surface: "rgba(32, 35, 40, 0.92)",
+          bg: "rgba(24, 24, 27, 0.96)",
+          surface: "#27272a",
+          track: "#27272a",
+          segmentActive: "#09090b",
+          footerBg: "rgba(39, 39, 42, 0.45)",
+          btnBg: "#18181b",
           border: "rgba(255, 255, 255, 0.14)",
           text: "#f3f4f6",
-          muted: "#9ca3af",
+          muted: "#a1a1aa",
+          primary: "#fafafa",
+          primaryText: "#09090b",
           accent: "#4eb894",
           accentBg: "rgba(78, 184, 148, 0.16)",
           danger: "#ff8580",
           dangerBg: "rgba(255, 133, 128, 0.14)",
-          shadow: "0 12px 32px rgba(0, 0, 0, 0.45)",
+          shadow: "0 12px 32px rgba(0, 0, 0, 0.5)",
         }
       : {
-          bg: "rgba(255, 255, 255, 0.96)",
+          bg: "rgba(255, 255, 255, 0.98)",
           surface: "#f4f4f5",
-          border: "rgba(15, 20, 25, 0.14)",
+          track: "#f4f4f5",
+          segmentActive: "#ffffff",
+          footerBg: "#fafafa",
+          btnBg: "#ffffff",
+          border: "#e4e4e7",
           text: "#0f1419",
-          muted: "#536471",
+          muted: "#71717a",
+          primary: "#09090b",
+          primaryText: "#ffffff",
           accent: "#2e6f59",
           accentBg: "rgba(46, 111, 89, 0.12)",
           danger: "#b42318",
           dangerBg: "rgba(180, 35, 24, 0.08)",
-          shadow: "0 12px 32px rgba(15, 20, 25, 0.14)",
+          shadow: "0 12px 32px rgba(9, 9, 11, 0.12)",
         };
   }
 
@@ -234,7 +246,7 @@
 
     const panel = document.createElement("section");
     panel.setAttribute("aria-label", "XArchive 批量助手");
-    panel.style.cssText = "display:none;position:fixed;right:14px;bottom:72px;width:308px;border-radius:12px;padding:14px;backdrop-filter:blur(12px);box-sizing:border-box";
+    panel.style.cssText = "display:none;position:fixed;right:14px;bottom:72px;width:316px;border-radius:8px;padding:0;overflow:hidden;backdrop-filter:blur(12px);box-sizing:border-box";
 
     host.append(dockBtn, panel);
     (document.documentElement || document.body).append(host);
@@ -292,37 +304,66 @@
       panel.style.border = `1px solid ${t.border}`;
       panel.style.boxShadow = t.shadow;
 
-      const btnStyle = (active, danger = false) =>
-        `height:30px;padding:0 10px;border-radius:7px;font:500 12px/1 inherit;cursor:pointer;border:1px solid ${
-          active ? (danger ? t.danger : t.accent) : t.border
+      const outlineBtnStyle = (active = false, danger = false) =>
+        `display:inline-flex;align-items:center;justify-content:center;gap:5px;text-align:center;height:32px;padding:0 10px;border-radius:6px;font:500 12px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;cursor:pointer;border:1px solid ${
+          active ? (danger ? t.danger : t.primary) : t.border
         };background:${
-          active ? (danger ? t.dangerBg : t.accentBg) : t.surface
-        };color:${active ? (danger ? t.danger : t.accent) : t.text}`;
+          active ? (danger ? t.dangerBg : t.surface) : t.btnBg
+        };color:${active ? (danger ? t.danger : t.text) : t.text};box-sizing:border-box`;
+
+      const ghostBtnStyle = () =>
+        `display:inline-flex;align-items:center;justify-content:center;gap:5px;text-align:center;height:32px;padding:0 10px;border-radius:6px;font:500 12px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;cursor:pointer;border:1px solid transparent;background:transparent;color:${t.muted};box-sizing:border-box`;
 
       if (!panelOpen) return;
       panel.innerHTML = "";
 
       const header = document.createElement("div");
-      header.style.cssText = "display:flex;align-items:center;justify-content:space-between;margin-bottom:10px";
+      header.style.cssText = `display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border-bottom:1px solid ${t.border}`;
       const title = document.createElement("div");
-      title.innerHTML = `<div style="font-size:13px;font-weight:700">XArchive 批量助手</div><div style="font-size:11px;color:${t.muted};margin-top:2px">${profile ? `@${profile.username} · 当前页直接抓取` : "当前页面流"}</div>`;
+      title.innerHTML = `<div style="font-size:13px;font-weight:600;line-height:1.25;color:${t.text}">XArchive 批量助手</div><div style="font-size:11px;color:${t.muted};margin-top:2px;line-height:1.2">${profile ? `@${profile.username} · 当前页直接抓取` : "当前页面流"}</div>`;
       const closeBtn = document.createElement("button");
       closeBtn.type = "button";
       closeBtn.textContent = "×";
       closeBtn.setAttribute("aria-label", "关闭面板");
-      closeBtn.style.cssText = `width:26px;height:26px;border-radius:6px;border:1px solid ${t.border};background:transparent;color:${t.muted};cursor:pointer;font-size:16px;line-height:1`;
+      closeBtn.style.cssText = `display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:6px;border:none;background:transparent;color:${t.muted};cursor:pointer;font-size:16px;line-height:1`;
       closeBtn.addEventListener("click", () => {
         panelOpen = false;
         render();
       });
       header.append(title, closeBtn);
 
+      const body = document.createElement("div");
+      body.style.cssText = "padding:12px 14px;display:flex;flex-direction:column;gap:8px";
+
+      if (discovery) {
+        const stopDiscBtn = document.createElement("button");
+        stopDiscBtn.type = "button";
+        stopDiscBtn.disabled = discovery.stoppedByUser;
+        stopDiscBtn.textContent = discovery.stoppedByUser
+          ? "正在停止后台发现…"
+          : `停止后台发现 (@${discovery.username} · 已发现 ${discovery.sentCount})`;
+        stopDiscBtn.style.cssText = `${outlineBtnStyle(true, true)};width:100%`;
+        stopDiscBtn.addEventListener("click", () => {
+          onStopDiscovery();
+          statusMessage = "已请求停止本次后台发现 (user_stopped)";
+          render();
+        });
+        body.append(stopDiscBtn);
+      }
+
       const modeRow = document.createElement("div");
-      modeRow.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px";
+      modeRow.style.cssText = `display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:2px;border-radius:6px;background:${t.track}`;
+      const segModeStyle = (active, danger = false) =>
+        `display:inline-flex;align-items:center;justify-content:center;text-align:center;height:28px;padding:0 8px;border-radius:5px;border:none;font:500 12px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;cursor:pointer;background:${
+          active ? (danger ? t.dangerBg : t.segmentActive) : "transparent"
+        };color:${active ? (danger ? t.danger : t.text) : t.muted};box-shadow:${
+          active && !danger ? "0 1px 2px rgba(0,0,0,0.08)" : "none"
+        }`;
+
       const selectModeBtn = document.createElement("button");
       selectModeBtn.type = "button";
       selectModeBtn.textContent = mode === "select" ? "退出手动选择" : "手动选择作品";
-      selectModeBtn.style.cssText = btnStyle(mode === "select");
+      selectModeBtn.style.cssText = segModeStyle(mode === "select");
       selectModeBtn.addEventListener("click", () => {
         mode = mode === "select" ? "off" : "select";
         statusMessage = mode === "select" ? "点击页面推文或图片即可多选" : "";
@@ -332,7 +373,7 @@
       const excludeModeBtn = document.createElement("button");
       excludeModeBtn.type = "button";
       excludeModeBtn.textContent = mode === "exclude" ? "退出手动排除" : "手动排除作品";
-      excludeModeBtn.style.cssText = btnStyle(mode === "exclude", true);
+      excludeModeBtn.style.cssText = segModeStyle(mode === "exclude", true);
       excludeModeBtn.addEventListener("click", () => {
         mode = mode === "exclude" ? "off" : "exclude";
         statusMessage = mode === "exclude" ? "点击页面推文或图片即可标记排除" : "";
@@ -341,26 +382,26 @@
       modeRow.append(selectModeBtn, excludeModeBtn);
 
       const filterBox = document.createElement("div");
-      filterBox.style.cssText = `padding:8px;border-radius:8px;background:${t.surface};border:1px solid ${t.border};margin-bottom:8px;display:flex;flex-direction:column;gap:6px`;
-
-      const pillBtnStyle = (active) =>
-        `height:24px;padding:0 8px;border-radius:6px;font:500 11px/1 inherit;cursor:pointer;border:1px solid ${
-          active ? t.accent : t.border
-        };background:${active ? t.accentBg : "transparent"};color:${active ? t.accent : t.muted}`;
+      filterBox.style.cssText = `padding:8px 10px;border-radius:8px;border:1px solid ${t.border};display:flex;flex-direction:column;gap:6px`;
 
       const makeSegmentedRow = (labelText, items, currentValue, onSelect) => {
         const row = document.createElement("div");
-        row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:6px";
+        row.style.cssText = "display:flex;align-items:center;gap:8px";
         const lbl = document.createElement("span");
-        lbl.style.cssText = `font-size:11px;color:${t.muted};flex:none`;
+        lbl.style.cssText = `width:32px;flex:none;font-size:12px;color:${t.muted}`;
         lbl.textContent = labelText;
         const group = document.createElement("div");
-        group.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end";
+        group.style.cssText = `flex:1;display:grid;grid-template-columns:repeat(${items.length},1fr);gap:2px;padding:2px;border-radius:6px;background:${t.track}`;
         for (const item of items) {
           const b = document.createElement("button");
           b.type = "button";
           b.textContent = item.label;
-          b.style.cssText = pillBtnStyle(currentValue === item.value);
+          const isActive = currentValue === item.value;
+          b.style.cssText = `display:inline-flex;align-items:center;justify-content:center;text-align:center;height:24px;padding:0 4px;border-radius:4px;border:none;font:500 11px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;cursor:pointer;background:${
+            isActive ? t.segmentActive : "transparent"
+          };color:${isActive ? t.text : t.muted};box-shadow:${
+            isActive ? "0 1px 2px rgba(0,0,0,0.08)" : "none"
+          }`;
           b.addEventListener("click", () => {
             onSelect(item.value);
             render();
@@ -411,24 +452,32 @@
         ),
       );
 
-      const filterLabel = document.createElement("label");
-      filterLabel.style.cssText = `display:flex;align-items:center;gap:6px;font-size:11px;color:${t.muted};cursor:pointer;margin-top:2px`;
-      const repostCheckbox = document.createElement("input");
-      repostCheckbox.type = "checkbox";
-      repostCheckbox.checked = excludeReposts;
-      repostCheckbox.addEventListener("change", () => {
-        excludeReposts = repostCheckbox.checked;
+      const filterToggleBtn = document.createElement("button");
+      filterToggleBtn.type = "button";
+      filterToggleBtn.setAttribute("role", "checkbox");
+      filterToggleBtn.setAttribute("aria-checked", String(excludeReposts));
+      filterToggleBtn.style.cssText = `display:flex;align-items:center;gap:7px;padding:3px 0 0;border:none;background:transparent;font:400 11px/1.3 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:${t.muted};cursor:pointer;text-align:left`;
+      const checkBox = document.createElement("span");
+      checkBox.setAttribute("aria-hidden", "true");
+      checkBox.style.cssText = `display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;flex:none;border:1px solid ${
+        excludeReposts ? t.primary : t.border
+      };background:${excludeReposts ? t.primary : "transparent"};color:${t.primaryText}`;
+      checkBox.innerHTML = excludeReposts
+        ? '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+        : "";
+      filterToggleBtn.append(checkBox, document.createTextNode("全选/滚动时跳过转帖与已归档"));
+      filterToggleBtn.addEventListener("click", () => {
+        excludeReposts = !excludeReposts;
         render();
       });
-      filterLabel.append(repostCheckbox, document.createTextNode("全选/滚动时跳过转帖与已归档"));
-      filterBox.append(filterLabel);
+      filterBox.append(filterToggleBtn);
 
       const quickRow = document.createElement("div");
-      quickRow.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px";
+      quickRow.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:6px";
       const selectAllBtn = document.createElement("button");
       selectAllBtn.type = "button";
       selectAllBtn.textContent = "全选筛选结果";
-      selectAllBtn.style.cssText = btnStyle(false);
+      selectAllBtn.style.cssText = outlineBtnStyle(false);
       selectAllBtn.addEventListener("click", () => {
         const added = store.selectAllVisible(getItems(), currentFilterOptions());
         statusMessage = `按条件新增选中 ${added} 条可见项`;
@@ -439,7 +488,7 @@
       const clearBtn = document.createElement("button");
       clearBtn.type = "button";
       clearBtn.textContent = "清空选择/排除";
-      clearBtn.style.cssText = btnStyle(false);
+      clearBtn.style.cssText = ghostBtnStyle();
       clearBtn.addEventListener("click", () => {
         stopAutoScroll();
         store.clearSelection();
@@ -453,7 +502,7 @@
       const scrollBtn = document.createElement("button");
       scrollBtn.type = "button";
       scrollBtn.textContent = autoScrolling ? "停止自动滚动收集" : "自动滚动并按条件收集";
-      scrollBtn.style.cssText = `${btnStyle(autoScrolling)};width:100%;margin-bottom:8px`;
+      scrollBtn.style.cssText = `${outlineBtnStyle(autoScrolling)};width:100%`;
       scrollBtn.addEventListener("click", () => {
         if (autoScrolling) {
           stopAutoScroll(`已手动停止滚动，当前已选 ${store.counts().selected} 条`);
@@ -463,17 +512,24 @@
         render();
       });
 
+      body.append(modeRow, filterBox, quickRow, scrollBtn);
+
+      const footer = document.createElement("div");
+      footer.style.cssText = `padding:10px 14px 12px;border-top:1px solid ${t.border};background:${t.footerBg};display:flex;flex-direction:column;gap:8px`;
+
       const filterOpts = currentFilterOptions();
       const matchingCount = visible.filter((item) => store.matchesFilter(item, filterOpts)).length;
       const stats = document.createElement("div");
-      stats.style.cssText = `font-size:11px;color:${t.muted};padding:6px 8px;border-radius:7px;background:${t.surface};margin-bottom:8px`;
-      stats.textContent = `可见 ${visible.length} · 匹配 ${matchingCount} · 已选 ${selected} · 已排除 ${excluded}`;
+      stats.style.cssText = `display:flex;align-items:center;justify-content:space-between;font-size:11px;color:${t.muted};font-variant-numeric:tabular-nums`;
+      const numSpan = (val, highlight = false) =>
+        `<span style="font-weight:${val > 0 && highlight ? "600" : "500"};color:${val > 0 && highlight ? t.text : t.muted}">${val}</span>`;
+      stats.innerHTML = `<span>可见 ${numSpan(visible.length)} · 匹配 ${numSpan(matchingCount, true)}</span><span>已选 ${numSpan(selected, true)} · 已排除 ${numSpan(excluded)}</span>`;
 
       const pushBtn = document.createElement("button");
       pushBtn.type = "button";
       pushBtn.disabled = pushing || selected === 0;
       pushBtn.textContent = pushing ? "正在推送到 Desktop…" : `推送已选到 Desktop 下载 (${selected})`;
-      pushBtn.style.cssText = `width:100%;height:34px;border-radius:8px;border:none;background:${t.accent};color:#ffffff;font:600 12px/1 inherit;cursor:${selected === 0 || pushing ? "not-allowed" : "pointer"};opacity:${selected === 0 || pushing ? "0.48" : "1"};margin-bottom:8px`;
+      pushBtn.style.cssText = `display:inline-flex;align-items:center;justify-content:center;text-align:center;width:100%;height:34px;border-radius:6px;border:none;background:${t.primary};color:${t.primaryText};font:600 12px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;cursor:${selected === 0 || pushing ? "not-allowed" : "pointer"};opacity:${selected === 0 || pushing ? "0.45" : "1"}`;
       pushBtn.addEventListener("click", async () => {
         const tweets = store.getSelectedTweets();
         if (tweets.length === 0 || pushing) return;
@@ -503,31 +559,13 @@
         }
       });
 
-      panel.append(header);
-
-      if (discovery) {
-        const stopDiscBtn = document.createElement("button");
-        stopDiscBtn.type = "button";
-        stopDiscBtn.disabled = discovery.stoppedByUser;
-        stopDiscBtn.textContent = discovery.stoppedByUser
-          ? "正在停止后台发现…"
-          : `停止后台发现 (@${discovery.username} · 已发现 ${discovery.sentCount})`;
-        stopDiscBtn.style.cssText = `${btnStyle(true, true)};width:100%;margin-bottom:8px`;
-        stopDiscBtn.addEventListener("click", () => {
-          onStopDiscovery();
-          statusMessage = "已请求停止本次后台发现 (user_stopped)";
-          render();
-        });
-        panel.append(stopDiscBtn);
-      }
-
-      panel.append(modeRow, filterBox, quickRow, scrollBtn, stats, pushBtn);
+      footer.append(stats, pushBtn);
 
       if (profile) {
         const batchBtn = document.createElement("button");
         batchBtn.type = "button";
         batchBtn.textContent = `发送 @${profile.username} 账号批量抓取到 Desktop`;
-        batchBtn.style.cssText = `width:100%;height:32px;border-radius:8px;border:1px solid ${t.border};background:${t.surface};color:${t.text};font:500 12px/1 inherit;cursor:pointer;margin-bottom:6px`;
+        batchBtn.style.cssText = `${outlineBtnStyle(false)};width:100%`;
         batchBtn.addEventListener("click", async () => {
           batchBtn.disabled = true;
           statusMessage = "正在发送账号批量意图…";
@@ -540,15 +578,17 @@
           }
           render();
         });
-        panel.append(batchBtn);
+        footer.append(batchBtn);
       }
 
       if (statusMessage) {
         const msg = document.createElement("div");
-        msg.style.cssText = `font-size:11px;color:${t.muted};margin-top:4px;line-height:1.4`;
+        msg.style.cssText = `font-size:11px;color:${t.muted};line-height:1.4`;
         msg.textContent = statusMessage;
-        panel.append(msg);
+        footer.append(msg);
       }
+
+      panel.append(header, body, footer);
     }
 
     dockBtn.addEventListener("click", () => {
