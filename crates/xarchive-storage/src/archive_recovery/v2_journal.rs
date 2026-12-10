@@ -15,7 +15,8 @@ impl Database {
     ) -> Result<ArchiveRecoveryManifestV2Record, StorageError> {
         manifest.validate()?;
         let candidate_json = crate::recovery_candidate::encode(metadata)?;
-        let candidate_digest = xarchive_core::encode_hex_lower(&sha2::Sha256::digest(candidate_json.as_bytes()));
+        let candidate_digest =
+            xarchive_core::encode_hex_lower(&sha2::Sha256::digest(candidate_json.as_bytes()));
         if metadata.tweet_id != manifest.tweet_id
             || metadata.media.len() != manifest.media.len()
             || manifest.media.iter().any(|fact| {

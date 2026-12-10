@@ -78,8 +78,12 @@ impl BatchFilters {
         if (!candidate.has_media || candidate.media_count == 0) && !self.include_without_media {
             return Some(SKIP_NO_MEDIA);
         }
-        if let Some(expected_kind) = self.media_kind.as_deref().filter(|k| *k == "photo" || *k == "video")
-            && let Some(actual_kind) = crate::runtime_cookies::cached_candidate_media_kind(&candidate.tweet_id)
+        if let Some(expected_kind) = self
+            .media_kind
+            .as_deref()
+            .filter(|k| *k == "photo" || *k == "video")
+            && let Some(actual_kind) =
+                crate::runtime_cookies::cached_candidate_media_kind(&candidate.tweet_id)
             && actual_kind != expected_kind
         {
             return Some(SKIP_NO_MEDIA);

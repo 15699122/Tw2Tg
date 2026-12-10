@@ -62,7 +62,9 @@ pub(crate) fn cache_discovered_media_candidates(candidates: &[BrowserDiscoveredC
             }
             store.order.push_back(candidate.tweet_id.clone());
         }
-        store.map.insert(candidate.tweet_id.clone(), candidate.clone());
+        store
+            .map
+            .insert(candidate.tweet_id.clone(), candidate.clone());
     }
 }
 

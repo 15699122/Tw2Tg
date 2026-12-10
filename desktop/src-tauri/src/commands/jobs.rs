@@ -123,9 +123,7 @@ pub(crate) fn get_job_metrics(
 }
 
 #[tauri::command]
-pub(crate) fn clear_terminal_jobs(
-    state: State<'_, Mutex<RuntimeState>>,
-) -> Result<u64, String> {
+pub(crate) fn clear_terminal_jobs(state: State<'_, Mutex<RuntimeState>>) -> Result<u64, String> {
     let mut state = state
         .lock()
         .map_err(|_| "runtime state lock poisoned".to_owned())?;

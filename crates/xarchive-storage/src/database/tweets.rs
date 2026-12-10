@@ -360,7 +360,12 @@ mod tests {
         assert_eq!(db.account_last_archived_at("  @ ").unwrap(), None);
 
         let user_id = db
-            .upsert_user("u-1", Some("Slime2078"), Some("slime"), "2026-12-01T00:00:00Z")
+            .upsert_user(
+                "u-1",
+                Some("Slime2078"),
+                Some("slime"),
+                "2026-12-01T00:00:00Z",
+            )
             .unwrap();
         let row1 = db
             .insert_tweet_for_user(
@@ -382,7 +387,9 @@ mod tests {
             )
             .unwrap();
         assert_eq!(
-            db.account_last_archived_at("@slime2078").unwrap().as_deref(),
+            db.account_last_archived_at("@slime2078")
+                .unwrap()
+                .as_deref(),
             Some("2026-12-05T10:00:00Z")
         );
     }

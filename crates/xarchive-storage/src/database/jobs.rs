@@ -949,10 +949,22 @@ mod clear_tests {
     fn clear_terminal_jobs_deletes_finished_jobs_and_keeps_active_jobs() {
         let mut db = Database::open_in_memory().expect("open in-memory db");
         let tweet1 = db
-            .insert_tweet("9001", "https://x.com/u/status/9001", "post", "done", "2026-12-01T00:00:00Z")
+            .insert_tweet(
+                "9001",
+                "https://x.com/u/status/9001",
+                "post",
+                "done",
+                "2026-12-01T00:00:00Z",
+            )
             .unwrap();
         let tweet2 = db
-            .insert_tweet("9002", "https://x.com/u/status/9002", "post", "active", "2026-12-02T00:00:00Z")
+            .insert_tweet(
+                "9002",
+                "https://x.com/u/status/9002",
+                "post",
+                "active",
+                "2026-12-02T00:00:00Z",
+            )
             .unwrap();
         db.create_archive_job("job-done-1", tweet1, "2026-12-01T00:00:00Z")
             .unwrap();
@@ -977,7 +989,13 @@ mod clear_tests {
     fn mark_orphan_job_interrupted_transitions_active_job_and_ignores_terminal_job() {
         let mut db = Database::open_in_memory().expect("open in-memory db");
         let tweet1 = db
-            .insert_tweet("9003", "https://x.com/u/status/9003", "post", "orphan", "2026-12-03T00:00:00Z")
+            .insert_tweet(
+                "9003",
+                "https://x.com/u/status/9003",
+                "post",
+                "orphan",
+                "2026-12-03T00:00:00Z",
+            )
             .unwrap();
         db.create_archive_job("job-orphan-1", tweet1, "2026-12-03T00:00:00Z")
             .unwrap();
@@ -994,7 +1012,10 @@ mod clear_tests {
         assert!(changed);
         let summary = db.job_summary("job-orphan-1").unwrap().unwrap();
         assert_eq!(summary.state, xarchive_core::JobState::Interrupted);
-        assert_eq!(summary.last_error_code.as_deref(), Some("ORPHAN_INTERRUPTED"));
+        assert_eq!(
+            summary.last_error_code.as_deref(),
+            Some("ORPHAN_INTERRUPTED")
+        );
 
         let changed_again = db
             .mark_orphan_job_interrupted("job-orphan-1", "2026-12-03T00:02:00Z")

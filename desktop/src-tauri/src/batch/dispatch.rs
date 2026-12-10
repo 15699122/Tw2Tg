@@ -303,10 +303,9 @@ pub(crate) fn spawn_batch_dispatch(
                         if pass.submitted > 0 || counts_total != last_seen_total {
                             last_activity = std::time::Instant::now();
                             last_seen_total = counts_total;
-                        } else if batch_info
-                            .as_ref()
-                            .is_some_and(|b| b.discovery_state == "RUNNING" && b.counts.submitted == 0)
-                            && last_activity.elapsed() >= Duration::from_secs(90)
+                        } else if batch_info.as_ref().is_some_and(|b| {
+                            b.discovery_state == "RUNNING" && b.counts.submitted == 0
+                        }) && last_activity.elapsed() >= Duration::from_secs(90)
                         {
                             let _ = database.set_account_batch_discovery_state(&batch_id, "FAILED");
                             let _ = database.set_account_batch_error(
