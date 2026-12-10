@@ -20,14 +20,14 @@
 | `architecture/` | 稳定的组件边界、运行流、数据模型、ADR 和文件职责 |
 | `development/status.md` | 当前实现状态、限制和外部依赖 |
 | `development/roadmap.md` | 未来开发方向、依赖和完成标准 |
-| `development/v0.3.0-plan.md` | `v0.3.0` 开发计划：`InternalRenameV2` 落地、自动化 X 账号批量归档（扩展入口 + 类 PixivBatchDownloader 工作台）、便携版自动更新、自动配对优化与 5 资产发布规范（计划文档，非实现或验证证据） |
+| `development/archive/v0.3.0-plan.md` | `v0.3.0` 开发计划（历史归档）：`InternalRenameV2`、账号批量归档、便携版更新、自动配对与 5 资产发布规范 |
 | `development/desktop-download-output-plan.md` | 下载输出设置、任务快照、命名/恢复、工具参数、主题与配置交换的当前详细 Plan |
 | `development/testing.md` | 测试层级、命令、fixture 和验证门槛 |
-| `development/archive/` | 两份只读历史开发记录；旧路径由短兼容入口保留，历史状态不代表当前实现 |
+| `development/archive/` | 只读历史开发记录与已交付/过时批次计划归档（含 `v0.3.0-plan.md`、`branch-integration-release-plan.md`、`v0.2.x` 修复计划、`2026-10` Windows 批次计划等）；历史状态不代表当前实现 |
 | `development/release-documentation-refactor-plan.md` | 发布文档归并批次的执行记录；该文件含状态口径差异，当前归档/关闭状态 `NEEDS_REVIEW` |
 | `development/risk-register.md` | 当前仍有效的风险和缓解措施 |
 | `development/security-remediation-plan.md` | 依赖与供应链安全告警的评估基线、分批整改计划和验收门槛（计划文档，非验证证据） |
-| `development/branch-integration-release-plan.md` | 分支收敛清单、`dev`/`main` 同步顺序与 `v0.2.0` 发布门槛（历史批次计划，非当前通用发布政策） |
+| `development/archive/branch-integration-release-plan.md` | 分支收敛清单、`dev`/`main` 同步顺序与 `v0.2.0` 发布门槛（历史归档，非当前通用发布政策） |
 | `development/release-documentation-refactor-plan.md` | 发布文档重构计划：统一为 `docs/release/` 的目标结构、迁移清理规则与验证方案（计划文档，非验证证据） |
 | `development/documentation-governance-plan.md` | 文档治理与 Agent 工具接入升级计划：权威职责表、0-7 号执行批次、去重与归档规则、外部来源与许可证治理、Agent 指令分层（计划文档，非验证证据） |
 | `development/agent-tooling.md` | Agent 接入记录：指令发现路径、skills 位置与发现状态、会话恢复顺序与长期记忆导航索引、已验证与仅为假设的事实、个人配置边界；不写入模型名或 CLI 子命令 |
@@ -38,8 +38,8 @@
 | `release/release-history.md` | 各版本存在性与发布状态的索引；区分发布、资产、WDIO 与产品验收，未核实项显式标注 |
 | `release/notes/` | 逐版本发布说明；每份必须区分已验证事实、未验证范围和授权情况 |
 | `release/migration/` | 已退役 `pre.N` 编号的迁移记录与机器可读冻结台账（历史证据，只读） |
-| `development/desktop-ui-known-folder-fix-plan.md` | v0.2.0 修复批次计划：Dashboard 卡片等高、侧栏服务状态外观、版本行间距、Windows Downloads known folder 解析（计划文档，非验证证据） |
-| `development/desktop-ui-density-icon-fix-plan.md` | 界面紧凑化与高清图标修复批次计划：服务状态间距、运行环境按钮位置、Core Bootstrap 分隔线、网络代理移至底部、工作台独立图标、HiDPI 图标资源（计划文档，非验证证据） |
+| `development/archive/desktop-ui-known-folder-fix-plan.md` | v0.2.0 修复批次计划（历史归档）：Dashboard 卡片等高、侧栏服务状态外观、Downloads known folder 解析 |
+| `development/archive/desktop-ui-density-icon-fix-plan.md` | v0.2.1 界面紧凑化与高清图标修复批次计划（历史归档） |
 | `development/desktop-settings-panels-plan.md` | 设置折叠面板与 Telegram 表单视觉统一批次计划、平台所有权和 Windows 验收范围（计划及实现记录，非 Windows 验证证据） |
 | `development/desktop-ui-consistency-polish-plan.md` | 桌面端 UI 一致性与视觉打磨计划：工作台、账号归档、任务记录、记录导入、下载配置与设置页的卡片化、表单与按钮层级、错误/状态语义、双层滚动条、等宽字体与本地化排版（跨平台计划文档，非验证证据） |
 | `development/telegram-local-bot-api-plan.md` | Telegram Local Bot API 计划：恢复被暂停的 Telegram 发送范围、外部 Local Bot API Server、流式上传、发送 Outbox／恢复、`file_id` 缓存、Unigram 接收端验收（计划文档，非验证证据） |
@@ -48,6 +48,7 @@
 | `review/` | 周期性工程审查报告：发现、证据、严重性/置信度与验证状态；不作为实现事实来源 |
 | `review/engineering-audit-2026-09-26.md` | 2026-09-26 只读工程审查报告；整改计划见 `development/roadmap.md` R7，风险见 RISK-014 至 RISK-022 |
 | `review/hybrid-architecture-audit-2026-11-27.md` | 2026-11-27 混合架构现状审计、跨语言/双平台风险清单、Phase 1–4 路线图与待拍板决策（计划与审计基线，非实现或验证证据） |
+| `review/project-status-roadmap-review-2026-12-10.md` | 2026-12-10 项目现状盘点与路线图评审：核心能力矩阵、主链路缺口、P0–P2 完善计划与新功能提案（评审与规划基线，非验证证据） |
 | `development/cross-platform-validation.md` | Linux ↔ Windows 开发与验证流程 |
 | `validation/windows.md` | Windows 验证执行规范和报告模板 |
 | `validation/windows-queue.md` | 当前 Windows Validation Queue，唯一当前队列事实源 |

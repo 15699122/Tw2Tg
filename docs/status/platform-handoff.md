@@ -336,7 +336,7 @@
 - Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
 - Input revision: **`d72098c8`** -> `v0.3.0-pre2` release notes/history prep.
-- Plan / Policy: [`docs/development/v0.3.0-plan.md`](../development/v0.3.0-plan.md), [`docs/release/release-policy.md`](../release/release-policy.md).
+- Plan / Policy: [`docs/development/v0.3.0-plan.md`](../development/archive/v0.3.0-plan.md), [`docs/release/release-policy.md`](../release/release-policy.md).
 - Release notes: [`docs/release/notes/v0.3.0-pre2.md`](../release/notes/v0.3.0-pre2.md); index: [`docs/release/release-history.md`](../release/release-history.md).
 - Summary:
   - Reconciled Windows `WINDOWS_BATCH_CLOSED` verification at `6435ae2c` / `d72098c8` (`7/7` automated gates + `200% DPI` Light/Dark WebView2 screenshots PASS).
@@ -366,7 +366,7 @@
 - Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
 - Input revision: **`6f9fedc8`** (`80e37acb` -> `ef30373d` -> `6f9fedc8`).
-- Plan / Policy: [`docs/development/v0.3.0-plan.md`](../development/v0.3.0-plan.md), [`docs/release/release-policy.md`](../release/release-policy.md).
+- Plan / Policy: [`docs/development/v0.3.0-plan.md`](../development/archive/v0.3.0-plan.md), [`docs/release/release-policy.md`](../release/release-policy.md).
 - Cross-platform review of `6f9fedc8` (`CROSS_PLATFORM_REVIEW_REQUIRED`):
   1. **Accepted `take_pending_account_batch` fix (`desktop/src-tauri/src/commands/batches.rs`)**:
      - Verified `database.delete_setting("ui.pending_account_batch")?` removes consumed intents cleanly without triggering `InvalidMetadata` JSON validation errors; formatted `take_pending_account_batch_deletes_consumed_intent` with `cargo fmt`.
@@ -422,7 +422,7 @@
 - Owner: Cross-platform Owner → Windows Platform Owner (**`READY_FOR_WINDOWS`**; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
 - Input revision: **`98529fb1`** (`f4080fcb` -> `98529fb1`) + Extension account-batch injection hardening.
-- Plan / Policy: [`docs/development/v0.3.0-plan.md`](../development/v0.3.0-plan.md), [`docs/release/release-policy.md`](../release/release-policy.md).
+- Plan / Policy: [`docs/development/v0.3.0-plan.md`](../development/archive/v0.3.0-plan.md), [`docs/release/release-policy.md`](../release/release-policy.md).
 - Completed Cross-platform changes:
   1. **Review & refinement of `f4080fcb` (`98529fb1`)**:
      - Accepted `apply_window_theme` (`desktop/src-tauri/src/commands/settings.rs`), verified `tao 0.37.3` Linux GTK behavior, extracted `tauri_theme_for_preference` unit tests, released `Mutex<RuntimeState>` prior to `apply_window_theme`, added `ui-wiring.test.mjs` dark-mode/Markdown checks, and resealed `scripts/architecture-baseline.json`.
@@ -501,7 +501,7 @@
 - Owner: Windows Platform Owner → Cross-platform Owner (**`READY_FOR_CROSS_PLATFORM`**; `CROSS_PLATFORM_REVIEW_REQUIRED` for shared `desktop/src-tauri/src/executor.rs`, `desktop/src-tauri/src/executor/recovery.rs`, `desktop/src-tauri/src/executor/runtime/startup.rs`, `desktop/src-tauri/src/batch.rs`, `desktop/src-tauri/src/executor/tests/startup_cas_crash.rs`, `.github/workflows/windows-release.yml`, and `scripts/architecture-baseline.json`; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`**.
 - Input revision: **`ac9690b56e5f70d963598823a233243a0d4ce791`** (`ac9690b5`).
-- Plan: [`docs/development/v0.3.0-plan.md`](../development/v0.3.0-plan.md).
+- Plan: [`docs/development/v0.3.0-plan.md`](../development/archive/v0.3.0-plan.md).
 - Completed Windows Phase 4 changes & verification:
   1. **Windows `InternalRenameV2` production landing (`CROSS_PLATFORM_REVIEW_REQUIRED`)**:
      - Wired `v2_enrollment = containment_record_root(&self.config.staging_root).is_ok()` and `recover_startup` `enable_v2` in `desktop/src-tauri/src/executor/runtime/startup.rs`, and enabled `#[cfg(any(target_os = "linux", windows))]` on `recover_v2_on_runner` in `desktop/src-tauri/src/executor.rs` & `desktop/src-tauri/src/executor/recovery.rs` (using `ProductionCoordinator::open_from_workspace` + `with_windows_recovery_staging` on Windows).
@@ -526,7 +526,7 @@
 
 - Owner: Cross-platform Owner → Windows Platform Owner (`READY_FOR_WINDOWS`; `CROSS_PLATFORM_CHANGE_REQUIRED` for `BrowserRequest::AccountBatchRequest` / `BrowserResponse::AccountBatchAccepted` & `InternalRenameV2` production wiring; `WINDOWS_BLOCKING`: none).
 - Branch: **`dev`** (built on top of `bbdf9f6e`).
-- Plan: [`docs/development/v0.3.0-plan.md`](../development/v0.3.0-plan.md).
+- Plan: [`docs/development/v0.3.0-plan.md`](../development/archive/v0.3.0-plan.md).
 - Completed non-Windows batches (all verified on Linux):
   1. **Release assets & baseline cleanup**:
      - `.github/workflows/windows-release.yml` (`Publish without overwriting existing assets`), `docs/release/release-policy.md`, `docs/release/release-checklist.md`: GitHub Release distributes 5 product assets only (stopping `SHA256SUMS` & `release-manifest.json` Release upload while retaining CI internal verification).
@@ -8043,7 +8043,7 @@ index 19 and date-entry automation were BLOCKED; full DPI/narrow/five-state/erro
 focus matrix, real downloads/browser/Telegram, worker provenance and archive
 completion remain pending. No whole-GUI, release or archive-completion PASS is
 claimed. Preserve prior FAILs and runtime-metrics `IMPLEMENTATION_NOT_READY`.
-See [batch plan](../development/windows-40858835-validation-plan.md),
+See [batch plan](../development/archive/windows-40858835-validation-plan.md),
 [exact results and manual queue](../validation/windows-40858835-results.md),
 and [current queue](../validation/windows-queue.md).
 

@@ -1,5 +1,7 @@
 # Windows F3 native import batch — 2026-10-18
 
+> **归档状态：`ARCHIVED`** — 历史批次/版本计划文档，仅保留作过程记录，不作为当前实现或未来规划事实源；当前状态与路线图见 [`../status.md`](../status.md) 与 [`../roadmap.md`](../roadmap.md)。
+
 Owner: Windows Platform Owner. State: `CROSS_PLATFORM_REVIEW_REQUIRED` after
 Git return. Input: remote `dev` at `9e8fc3055d052b5281546eff6a813a6da37c79d4`.
 Branch: `codex/windows-f3-native-import-20261018`.
@@ -47,7 +49,7 @@ failure and should be repeated separately.
 4. Validate incrementally: native NTFS, affected import modules, native GUI,
    exact Full executable, driver cleanup, component inventory and hashes. Detailed
    observations, failed attempts and unexecuted acceptance stay in the
-   [results](../validation/windows-f3-20261018-results.md).
+   [results](../../validation/windows-f3-20261018-results.md).
 5. Return through Git: implementation commits, then evidence/docs commit on the
    named branch; push and compare remote branch SHA. Next Owner: Cross-platform
    Owner for review/integration; Windows retains the queue's remaining acceptance.

@@ -1,5 +1,7 @@
 # Desktop Logs, Release Log Policy and Application Icon Fix Plan
 
+> **归档状态：`ARCHIVED`** — 历史批次/版本计划文档，仅保留作过程记录，不作为当前实现或未来规划事实源；当前状态与路线图见 [`../status.md`](../status.md) 与 [`../roadmap.md`](../roadmap.md)。
+
 Owner: Linux Cross-platform Owner (shared logging contract, shared configuration, shared frontend styling, shared icon assets), Windows Platform Owner (Windows GUI acceptance and Windows artifact inspection).
 Status: `BATCH_A_DELIVERED` — the Linux-side implementation landed on `dev` at `279d726`. This is an implementation record, not validation evidence: no Windows item in `docs/validation/windows-queue.md` has been executed for this batch, and the screenshots remain defect evidence for the shipped build only.
 

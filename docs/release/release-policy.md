@@ -3,7 +3,7 @@
 Owner: Cross-platform Owner, with the Windows Platform Owner for native acceptance and packaging.
 Status: `ACTIVE` — general policy for every release of this repository.
 
-This document defines when a revision may become a release candidate and what may be published. It does not record a specific batch; batch scope lives in [`../development/branch-integration-release-plan.md`](../development/branch-integration-release-plan.md) and per-version facts live in [`release-history.md`](release-history.md).
+This document defines when a revision may become a release candidate and what may be published. It does not record a specific batch; batch scope lives in [`../development/branch-integration-release-plan.md`](../development/archive/branch-integration-release-plan.md) and per-version facts live in [`release-history.md`](release-history.md).
 
 ## 1. Authority and reading order
 

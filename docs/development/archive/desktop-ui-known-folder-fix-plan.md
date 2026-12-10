@@ -1,5 +1,7 @@
 # Desktop UI Polish and Known Folder Remediation Plan
 
+> **归档状态：`ARCHIVED`** — 历史批次/版本计划文档，仅保留作过程记录，不作为当前实现或未来规划事实源；当前状态与路线图见 [`../status.md`](../status.md) 与 [`../roadmap.md`](../roadmap.md)。
+
 Owner: Linux Cross-platform Owner (shared CSS, shared call sites, cross-platform checks), Windows Platform Owner (Windows known-folder behavior and Windows GUI acceptance).
 Status: `IMPLEMENTED_ON_LINUX` — plan recorded 2026-09-30 against `dev` `bd40402d8d3a455911216e199233d66156d67657`; Linux implementation and Targeted/Module checks are complete, and Windows validation is queued as `WQ-UI-020-01`..`WQ-UI-020-04`. This document is a plan and is not validation evidence.
 

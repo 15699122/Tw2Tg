@@ -1,5 +1,7 @@
 # Windows F3 / C1 follow-up plan — 2026-10-18
 
+> **归档状态：`ARCHIVED`** — 历史批次/版本计划文档，仅保留作过程记录，不作为当前实现或未来规划事实源；当前状态与路线图见 [`../status.md`](../status.md) 与 [`../roadmap.md`](../roadmap.md)。
+
 Input handoff: `2f0f140558f1be57293886216298484c1902e9b7` on
 `codex/windows-f3-native-import-20261018`. Execution branch:
 `codex/windows-f3-c1-followup-20261018`. Windows Platform Owner.
@@ -29,7 +31,7 @@ Input handoff: `2f0f140558f1be57293886216298484c1902e9b7` on
    NOT_RUN. The shared boundary decision below is required before safe production
    implementation; this is not a Windows capability/tool failure.
 
-Detailed [results and evidence](../validation/windows-followup-20261018-results.md)
+Detailed [results and evidence](../../validation/windows-followup-20261018-results.md)
 own counts, artifacts and intermediate failures. Full regression not run: Windows
 tooling implementation and Windows-only tests/fixtures are the changed scope.
 

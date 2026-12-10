@@ -134,7 +134,7 @@ required product changes. Corrected fixtures/native actions then passed all chec
 Implementation PLANNED; verification NOT_RUN; defer reason
 `CROSS_PLATFORM_CHANGE_REQUIRED`. Windows capabilities are available; the missing
 piece is an approved shared production containment/provisioning/recovery binding
-and safe Windows SDK dependency boundary. See the [current plan](../development/windows-f3-c1-followup-20261018-plan.md)
+and safe Windows SDK dependency boundary. See the [current plan](../development/archive/windows-f3-c1-followup-20261018-plan.md)
 for exact call sites, existing generic ports, proposed native requirements and
 Linux/Windows actions. The workspace unsafe prohibition and frozen no-replace /
 writer ownership guarantees were not relaxed. Windows v2 stays gated.

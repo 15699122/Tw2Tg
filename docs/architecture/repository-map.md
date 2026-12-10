@@ -230,17 +230,19 @@ Sidecar v1 的 `download-command.schema.json`、`download-event.schema.json` 和
 | `docs/development/desktop-download-output-plan.md` | Desktop 输出设置、execution-spec v1/v2/v3 兼容、批次快照、媒体命名/恢复、用户元数据、下载器参数、主题和配置交换的详细实施 Plan | 当前产品事实以 `status.md` 为准；此文件记录用户确认的目标契约、批次依赖与验收；版本兼容、batch settings persistence、归档恢复测试位置见 Desktop executor/config、Storage、计划中的 workflow crate 与 `batch.rs` 模块条目 |
 | `docs/development/testing.md` | 测试策略、命令和增量验证范围选择/升级规则 |
 | `docs/development/testing-strategy.md`、`docs/development/non-windows-completion.md` | 旧路径短兼容入口；历史正文位于 `docs/development/archive/`，不作为当前测试策略或实现状态来源 |
-| `docs/development/archive/` | 两份只读历史开发记录；保留原批次正文与证据，链接按归档路径调整；现行状态以对应 status、Plan、validation policy 和 queue 为准 |
+| `docs/development/archive/` | 只读历史开发记录与已交付/过时批次计划归档（含 `v0.3.0-plan.md`、`branch-integration-release-plan.md`、`desktop-ui-known-folder-fix-plan.md`、`desktop-ui-density-icon-fix-plan.md`、`desktop-logs-release-icon-fix-plan.md`、`windows-*-plan.md` 等）；现行状态以对应 status、Plan、validation policy 和 queue 为准 |
 | `docs/development/risk-register.md` | 当前仍有效的风险、状态、责任模块和验证入口 |
 | `docs/development/security-remediation-plan.md` | 2026-09-30 GitHub Security 告警评估基线、A–D 整改批次与验收门槛；只记录计划与当前状态，不作为验证证据或实现事实来源 |
-| `docs/development/branch-integration-release-plan.md` | 2026-09-30 分支收敛清单与处置、`dev`/`main` 同步顺序、`v0.2.0` 发布门槛；计划文档，不作为验证证据或发布许可 |
+| `docs/development/archive/branch-integration-release-plan.md` | 2026-09-30 分支收敛清单与处置、`dev`/`main` 同步顺序、`v0.2.0` 发布门槛（历史归档，不作为验证证据或发布许可） |
 | `docs/development/telegram-local-bot-api-plan.md` | Telegram 发送范围、共享 Bot API/outbox 合同、Desktop 接线批次与 Windows/Unigram 验收计划；计划文档，不作为实现或验证证据 |
 | `docs/user-guide/telegram.md` | Telegram 当前未接入状态及凭据轮换/待发队列续接目标用户行为；目标说明不表示生产发送能力已实现 |
-| `docs/development/desktop-ui-known-folder-fix-plan.md` | v0.2.0 修复批次计划：Dashboard 卡片等高、侧栏服务状态外观、版本行间距、Windows Downloads known folder 解析；计划文档，不作为验证证据 |
-| `docs/development/desktop-ui-density-icon-fix-plan.md` | 界面紧凑化与高清图标修复批次计划：服务状态间距、运行环境按钮位置、Core Bootstrap 分隔线、网络代理移至底部、工作台独立图标、HiDPI 图标资源；计划文档，不作为验证证据 |
+| `docs/development/archive/desktop-ui-known-folder-fix-plan.md` | v0.2.0 修复批次计划（历史归档）：Dashboard 卡片等高、侧栏服务状态外观、Downloads known folder 解析 |
+| `docs/development/archive/desktop-ui-density-icon-fix-plan.md` | v0.2.1 界面紧凑化与高清图标修复批次计划（历史归档） |
 | `docs/development/browser-automatic-pairing-plan.md` | Browser Extension 同机 Desktop 自动配对计划：bootstrap/ticket、WebSocket、Windows Native Messaging/Named Pipe、分阶段 Owner 与验收矩阵；不作为实现或验证证据 |
 | `docs/review/` | 周期性工程审查报告目录：按日期命名，含发现、证据、严重性/置信度与验证状态 |
 | `docs/review/engineering-audit-2026-09-26.md` | 2026-09-26 只读工程审查报告；对应 roadmap R7、RISK-014 至 RISK-022 与 `WQ-ENG-01` 至 `WQ-ENG-08`；不作为实现事实来源 |
+| `docs/review/hybrid-architecture-audit-2026-11-27.md` | 2026-11-27 混合架构现状审计、跨语言/双平台风险清单与 Phase 1–4 路线图 |
+| `docs/review/project-status-roadmap-review-2026-12-10.md` | 2026-12-10 项目现状盘点与路线图评审：核心能力矩阵、主链路缺口、P0–P2 完善计划与新功能提案 |
 | `docs/development/cross-platform-validation.md` | 跨平台开发/验证流程，含 Linux/Windows 增量验证范围和 Windows 重验判定规则 |
 | `docs/development/agent-tooling.md` | Agent 接入记录：指令发现路径、skills 位置与发现状态、已验证与仅为假设的事实、个人配置边界；同时定义会话恢复顺序、长期记忆的导航索引、持久化触发条件、session handoff 与正式平台 handoff 的区别及陈旧信息处置；不作为项目规则来源 |
 | `docs/development/documentation-governance-plan.md` | 文档治理与 Agent 工具接入升级计划：权威职责表、0-7 号批次、外部来源与许可证治理、Agent 指令分层；计划文档，不作为验证证据或发布许可 |

@@ -2446,7 +2446,7 @@ Next Owner: Windows Platform Owner, focused revalidation of `WQ-LOGS-020-02` plu
 
 ## Current batch queue — 界面紧凑化与高清图标（2026-10-01，Linux 交付）
 
-Plan: [`../development/desktop-ui-density-icon-fix-plan.md`](../development/desktop-ui-density-icon-fix-plan.md). All five presentation items and the shared icon asset regeneration are `IMPLEMENTED` on Linux and Linux-verified only.
+Plan: [`../development/desktop-ui-density-icon-fix-plan.md`](../development/archive/desktop-ui-density-icon-fix-plan.md). All five presentation items and the shared icon asset regeneration are `IMPLEMENTED` on Linux and Linux-verified only.
 
 | ID | 实现状态 | 验证结果 | 内容 |
 |---|---|---|---|
@@ -2525,7 +2525,7 @@ Installer/signing/updater/Linux GA stay outside proposed scope. Historical migra
 
 ### 2026-09-30 v0.2.0 UI polish and Downloads known-folder batch
 
-Source: `dev`, input revision `bd40402d8d3a455911216e199233d66156d67657`, **cross-platform handoff revision `ceca90dec6913b9359a48f6329cdd1ae5783f926`** (pushed to `origin/dev`); plan and ownership routing in [`../development/desktop-ui-known-folder-fix-plan.md`](../development/desktop-ui-known-folder-fix-plan.md); Linux implementation facts in [`../development/status.md`](../development/status.md). Linux ran only Targeted/Module scope: `cargo fmt --check`, strict Clippy for `xarchive-desktop` (all targets), `cargo test -p xarchive-desktop` 122/122, `npm run check`, `npm test` 157/157. **None of these items is PASS.** The Linux CSS assertions are static and are not visual acceptance, and the known-folder call cannot be exercised off Windows.
+Source: `dev`, input revision `bd40402d8d3a455911216e199233d66156d67657`, **cross-platform handoff revision `ceca90dec6913b9359a48f6329cdd1ae5783f926`** (pushed to `origin/dev`); plan and ownership routing in [`../development/desktop-ui-known-folder-fix-plan.md`](../development/archive/desktop-ui-known-folder-fix-plan.md); Linux implementation facts in [`../development/status.md`](../development/status.md). Linux ran only Targeted/Module scope: `cargo fmt --check`, strict Clippy for `xarchive-desktop` (all targets), `cargo test -p xarchive-desktop` 122/122, `npm run check`, `npm test` 157/157. **None of these items is PASS.** The Linux CSS assertions are static and are not visual acceptance, and the known-folder call cannot be exercised off Windows.
 
 | ID | Validation item | Related change | Why Windows is required | Exact behavior | Prerequisite | Expected result | Priority | Blocks Linux development | Status |
 |---|---|---|---|---|---|---|---|---|---|
@@ -5134,7 +5134,7 @@ Plan: [`../development/desktop-system-proxy-plan.md`](../development/desktop-sys
 
 ## B 组：运行日志样式、发布日志策略与应用图标（2026-10-01 批次）
 
-对应 Plan：[`../development/desktop-logs-release-icon-fix-plan.md`](../development/desktop-logs-release-icon-fix-plan.md)
+对应 Plan：[`../development/desktop-logs-release-icon-fix-plan.md`](../development/archive/desktop-logs-release-icon-fix-plan.md)
 
 | ID | 类别 | 项目 | 前置条件 | 预期结果 | 优先级 | 已执行 |
 |---|---|---|---|---|---|---|

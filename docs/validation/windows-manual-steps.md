@@ -520,7 +520,7 @@ For every row record the required evidence fields from [`validation-policy.md`](
 
 ## A. 当前批次：日志样式 / 渠道日志策略 / 应用图标
 
-Handoff revision `279d726`（实现提交）。计划见 [`../development/desktop-logs-release-icon-fix-plan.md`](../development/desktop-logs-release-icon-fix-plan.md)。**必须验证 `279d726` 本身，不是其后的文档提交。**
+Handoff revision `279d726`（实现提交）。计划见 [`../development/desktop-logs-release-icon-fix-plan.md`](../development/archive/desktop-logs-release-icon-fix-plan.md)。**必须验证 `279d726` 本身，不是其后的文档提交。**
 
 | ID | 优先级 | 目标 | 预期结果 |
 |---|---|---|---|

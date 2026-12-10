@@ -1,5 +1,7 @@
 # Branch Integration and v0.2.0 Release Plan
 
+> **归档状态：`ARCHIVED`** — 历史批次/版本计划文档，仅保留作过程记录，不作为当前实现或未来规划事实源；当前状态与路线图见 [`../status.md`](../status.md) 与 [`../roadmap.md`](../roadmap.md)。
+
 Owner: Linux Cross-platform Owner (integration), Windows Platform Owner (Windows acceptance and publishing artifacts).
 Status: `IN_PROGRESS` — plan approved 2026-09-30; the `v0.2.0` tag must not be created until every release gate in section 5 is satisfied.
 
@@ -8,7 +10,7 @@ Status: `IN_PROGRESS` — plan approved 2026-09-30; the `v0.2.0` tag must not be
 > that date and are not rewritten. Since then `dev` has advanced to `aea19806` (343
 > commits ahead of `origin/main`, 2026-11-11) and the `v0.2.0` tag exists at `7910033c`.
 > The current batch, branch and owner live in
-> [`../status/platform-handoff.md`](../status/platform-handoff.md); corrections to the
+> [`../status/platform-handoff.md`](../../status/platform-handoff.md); corrections to the
 > stale statements in section 8 are marked inline there.
 
 ## 1. Objective
@@ -160,9 +162,9 @@ This is the current freeze candidate. It is **not** releasable: Windows acceptan
 > its ancestor. The `v0.2.0` tag was subsequently created at `7910033c`, so the
 > sentences below about a missing tag are a record of 2026-09-30, not current fact.
 > Read the current line from
-> [`../status/platform-handoff.md`](../status/platform-handoff.md). Whether to advance
+> [`../status/platform-handoff.md`](../../status/platform-handoff.md). Whether to advance
 > `main` to `dev` is still an open decision and is listed as such in
-> [`../validation/windows-manual-steps.md`](../validation/windows-manual-steps.md) §4.
+> [`../validation/windows-manual-steps.md`](../../validation/windows-manual-steps.md) §4.
 
 ### Phase 5 — Publish `v0.2.0`: not started, and still blocked
 
@@ -170,7 +172,7 @@ This is the current freeze candidate. It is **not** releasable: Windows acceptan
 
 > **2026-11-11 correction — this heading's status is stale.** This phase did proceed
 > after 2026-09-30: the `v0.2.0` tag exists at `7910033c` and the release is recorded in
-> [`../release/release-history.md`](../release/release-history.md) with GUI acceptance
+> [`../release/release-history.md`](../../release/release-history.md) with GUI acceptance
 > still `WINDOWS_BLOCKED`. The gate text above is retained as the 2026-09-30 record; do
 > not cite it as the current release state.
 

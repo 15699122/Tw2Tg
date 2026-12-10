@@ -58,7 +58,7 @@ A Windows Settings screenshot used to confirm these defects contains a full Exte
 ## Previous batch: v0.2.0 UI polish and Downloads known-folder fix (2026-09-30)
 
 - Task: fix the four reported `v0.2.0` Windows defects — Dashboard card bottom misalignment, default black borders on the sidebar service-status rows, the version/platform line spacing, and `使用系统下载目录` ignoring a redirected Windows Downloads folder.
-- Branch: `dev`. Input revision: `bd40402d8d3a455911216e199233d66156d67657`. **Cross-platform handoff revision: `ceca90dec6913b9359a48f6329cdd1ae5783f926`** (pushed to `origin/dev`; `main` is unchanged and still at `bd40402`). Plan: [`../development/desktop-ui-known-folder-fix-plan.md`](../development/desktop-ui-known-folder-fix-plan.md).
+- Branch: `dev`. Input revision: `bd40402d8d3a455911216e199233d66156d67657`. **Cross-platform handoff revision: `ceca90dec6913b9359a48f6329cdd1ae5783f926`** (pushed to `origin/dev`; `main` is unchanged and still at `bd40402`). Plan: [`../development/desktop-ui-known-folder-fix-plan.md`](../development/archive/desktop-ui-known-folder-fix-plan.md).
 - Current owner: **Cross-platform -> Windows**. Uncommitted state at handoff: none; the working tree is clean and identical to `origin/dev`.
 - Current state: `READY_FOR_WINDOWS`. Linux implementation is complete; Windows implementation review and validation are outstanding.
 
@@ -124,7 +124,7 @@ Windows Platform Owner. Fetch `dev`, confirm the working tree is clean, check ou
 
 ## Previous batch: branch convergence and v0.2.0 release gating (2026-09-30)
 
-- Plan: [`../development/branch-integration-release-plan.md`](../development/branch-integration-release-plan.md). **`dev` and `main` are both at `60110a6f000887d134bf5fc46a7b2d6da91635a8`; `dev` is an ancestor-free fast-forward of `main`, so the two serve identical content.** This is the Windows start revision. Handoff is through Git only; no direct filesystem synchronization was used. Current owner: Windows Platform Owner. State: `READY_FOR_WINDOWS`.
+- Plan: [`../development/branch-integration-release-plan.md`](../development/archive/branch-integration-release-plan.md). **`dev` and `main` are both at `60110a6f000887d134bf5fc46a7b2d6da91635a8`; `dev` is an ancestor-free fast-forward of `main`, so the two serve identical content.** This is the Windows start revision. Handoff is through Git only; no direct filesystem synchronization was used. Current owner: Windows Platform Owner. State: `READY_FOR_WINDOWS`.
 - What was integrated, per the Phase 2 disposition: `dev` was fast-forwarded from `1786c6a2` to `main`; PR #11 (squash `401a760`) added the integration/release plan; PR #12 (merge `60110a6`) ported the two non-duplicate assertions from the dev backport. Branches recorded as already included were **not** re-merged: `feat/extraction-aria2-pipeline`, `feature/u7-desktop-production-integration`, `release/v0.2.0`, `security/tweet-url-host-validation` (#5) and `security/dependency-advisories-2026-09-30` (squash-landed via #9/#7). `release/v0.1.1` and `release/v0.2.0-pre.1` are kept as historical release records and were not merged.
 - Change from this batch: `extension/tests/content.test.js` only, test-only, +8 lines. Two assertions were added that the backport PR #10 exercised but `main` did not pin: credentials on an allowlisted host (`https://user:pw@x.com/alice/status/123` -> `null`) and a status link with trailing path segments (`https://x.com/alice/status/123/extra` -> accepted). PR #10 was closed as superseded; a URL-corpus comparison after normalizing numeric IDs showed 6 shapes unique to it, all of which already return the correct value under the `main` implementation, so no behavior was lost. **No runtime code, dependency, lock file or workflow changed.**
 - PR #5 shows as `MERGED` (`61ff1ae`) only because advancing `dev` made its head an ancestor of the base branch; GitHub closed it automatically. `edab0d698e6e80275459bcefb59f28e93b212472` was already contained in `main` before this batch, `61ff1ae` is a pre-existing historical commit, and the tree at `60110a6` is unchanged by it. No regression was introduced.
@@ -862,7 +862,7 @@ Status: `ARCHIVED` — 以下为历史 handoff 快照；其中的 CURRENT、Owne
 ## 历史批次：日志样式 / 渠道日志策略 / 应用图标（2026-10-01 批次）
 
 - Task: fix four defects reported against the released `v0.2.0` Windows build — the runtime log panel sitting too close to the page description, the blue checked state of the `自动跟随` checkbox, a default log level tied to the Rust build profile instead of the release channel, and an `xarchive-desktop.exe` icon that renders as a plain green block.
-- Branch: `dev`. Source commit: `ba395ce` (the Batch A system-proxy handoff tip). **Cross-platform handoff revision: `279d726`** (implementation commit). Plan: [`../development/desktop-logs-release-icon-fix-plan.md`](../development/desktop-logs-release-icon-fix-plan.md). The screenshots are defect evidence for the shipped build only; they are not acceptance for the fix.
+- Branch: `dev`. Source commit: `ba395ce` (the Batch A system-proxy handoff tip). **Cross-platform handoff revision: `279d726`** (implementation commit). Plan: [`../development/desktop-logs-release-icon-fix-plan.md`](../development/archive/desktop-logs-release-icon-fix-plan.md). The screenshots are defect evidence for the shipped build only; they are not acceptance for the fix.
 - Current owner: **Cross-platform -> Windows**. Uncommitted state: this documentation record only; the working tree was clean at the implementation commit.
 - Current state: `READY_FOR_WINDOWS`. Windows must validate the exact revision `279d726`, not the documentation commit that follows it.
 - **Pairing token: rotated by the Owner on 2026-10-01.** Screenshots taken before that date that contain the full token are void and must not be cited as evidence. The rotation was confirmed by the Owner; Linux neither performed nor independently verified it, so this records the decision rather than an acceptance result.
@@ -922,7 +922,7 @@ This batch does not publish a release, does not modify an existing GitHub Releas
 ## 历史批次：日志显示过滤器绑定后端有效等级（2026-10-01 批次）
 
 - Task: reconcile the Windows validation of `6be3269` and clear the single `CROSS_PLATFORM_CHANGE_REQUIRED` it raised. Windows confirmed the backend half of the log/channel work and found the Logs page filtering away the diagnostics that channel exists to produce.
-- Branch: `dev`. Windows input/source: `6be3269` (includes implementation `279d726`). Windows validation revision: `a56ff59` on `codex/windows-validation-6be3269`, fast-forwarded into `dev` before this batch. Plan: [`../development/desktop-logs-release-icon-fix-plan.md`](../development/desktop-logs-release-icon-fix-plan.md) §9–10.
+- Branch: `dev`. Windows input/source: `6be3269` (includes implementation `279d726`). Windows validation revision: `a56ff59` on `codex/windows-validation-6be3269`, fast-forwarded into `dev` before this batch. Plan: [`../development/desktop-logs-release-icon-fix-plan.md`](../development/archive/desktop-logs-release-icon-fix-plan.md) §9–10.
 - Current owner: **Cross-platform -> Windows**. Current state: `READY_FOR_WINDOWS`. This batch changes only frontend source and adds no shared contract, so Windows must revalidate this new revision rather than `6be3269`.
 - Uncommitted state: none at the handoff revision.
 
@@ -972,7 +972,7 @@ Status: `ARCHIVED` — 以下为历史 handoff 快照；其中的 CURRENT、Owne
 
 ## 历史批次：界面紧凑化、设置页顺序与高清图标（2026-10-01 批次）
 
-- Task: fix six presentation defects reported by the user against the running Windows build — sidebar `服务状态` spacing, the `运行环境` action gap, the separator above `Core Bootstrap`, the position of `网络代理`, the `工作台` icon colliding with the sidecar icon, and a blurry application icon. Plan: [`../development/desktop-ui-density-icon-fix-plan.md`](../development/desktop-ui-density-icon-fix-plan.md).
+- Task: fix six presentation defects reported by the user against the running Windows build — sidebar `服务状态` spacing, the `运行环境` action gap, the separator above `Core Bootstrap`, the position of `网络代理`, the `工作台` icon colliding with the sidecar icon, and a blurry application icon. Plan: [`../development/desktop-ui-density-icon-fix-plan.md`](../development/archive/desktop-ui-density-icon-fix-plan.md).
 - Branch: `dev`. Source revision: `c2b754b825e618eade7533e8f1f0ae9455cf1fc3` (the previous batch's handoff). This batch is presentation-only and adds no shared contract.
 - Current owner: **Cross-platform -> Windows**. Current state: `READY_FOR_WINDOWS`.
 - Uncommitted state: none at the handoff revision.

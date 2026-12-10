@@ -9,7 +9,7 @@ flowchart LR
     P --> R[Tauri/Rust Desktop]
     R --> DB[(SQLite)]
     R <--> S[Python gallery-dl Sidecar]
-    R -. optional .-> A[aria2 RPC]
+    R --> A[aria2 RPC]
     R --> T[Telegram Bot API]
 ```
 

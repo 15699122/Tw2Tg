@@ -1,5 +1,7 @@
 # XArchive 总体开发路线图
 
+> **当前活跃入口（2026-12-10）：** `v0.3.1` 稳定化收口与 `v0.4.0` 演进路线图见 [第 9 节](#9-v031-稳定化收口与-v040-演进路线图2026-12-10-评审基线) 及 [`../review/project-status-roadmap-review-2026-12-10.md`](../review/project-status-roadmap-review-2026-12-10.md)；`v0.3.0` 与更早批次计划已归档至 [`archive/v0.3.0-plan.md`](archive/v0.3.0-plan.md)。
+>
 > 基准日期：2026-09-20。本文只记录未来方向、依赖和完成标准；当前实现事实以 [`status.md`](status.md) 为准，Windows 验证事实以 [`../validation/windows-queue.md`](../validation/windows-queue.md) 为准。
 
 ## Active Plan: Desktop Download Output and Settings
@@ -940,9 +942,29 @@ v0.2.0 的**所有压缩包统一为 7z**。改动覆盖整条契约而非仅改
 | **Phase 3：双生态工具链门禁、权限收敛与文档卫生** | 补齐 Python `ruff`/`mypy` 静态门禁，收敛 Tauri 默认 Capability，修正 `README.md`/架构文档 `aria2-only` 漂移与模块拆分 | `T3.1` Python `ruff`/`mypy` 与锁文件（P1）；`T3.2` 收敛 Tauri 默认 Capability 与 `clipboard-win` 核查（P1）；`T3.3` 修正文档漂移与退役 E2E 清理（P1）；`T3.4` `config/exchange.rs` 与测试外置（P2） | Phase 2 |
 | **Phase 4：Windows 11 端到端实机终验与发布收口** | 在干净 Git revision 上完成 Windows 便携版全链路实机验收并回写证据 | `T4.1` Edge 轮询、多图/视频、Credential Manager + Telegram 发送、离线包 parity 与校验（P0） | Phase 1–3 合入 `origin/dev` |
 
-## 8. `v0.3.0` 里程碑计划（2026-12-01 冻结）
+## 8. `v0.3.0` 里程碑计划（2026-12-01 冻结，已交付并归档）
 
-> 详细实施计划见 [`v0.3.0-plan.md`](v0.3.0-plan.md)。
+> 详细实施计划已归档至 [`archive/v0.3.0-plan.md`](archive/v0.3.0-plan.md)。
 
 - **核心交付**：`InternalRenameV2` 恢复契约正式落地；自动化 X 账号媒体批量归档增强（扩展账号页批量抓取按钮 + 参考 PixivBatchDownloader 的桌面端批量归档工作台）；便携版自动检测并校验下载更新；浏览器扩展自动配对稳定性优化；`v0.2.1` 遗留 CI WDIO / WinHTTP / `T2.2` / `ruff`+`mypy` 门禁收口。
 - **发布资产调整**：GitHub Release 仅分发 5 个核心产品资产（`.exe`、`.7z`、`-repository-dependencies.7z`、`-full.7z`、`-extension.7z`），停止分发 `SHA256SUMS` 与 `release-manifest.json`（保留 CI 内部校验与 workflow artifact 留存）。
+
+---
+
+## 9. `v0.3.1` 稳定化收口与 `v0.4.0` 演进路线图（2026-12-10 评审基线）
+
+> 来源：[`../review/project-status-roadmap-review-2026-12-10.md`](../review/project-status-roadmap-review-2026-12-10.md)（基于 `dev` @ `b50f343` / `v0.3.1-pre1` 盘点整理，具体证据与代码health细节以该评审文档为准）。
+
+### 9.1 `v0.3.1` 稳定化收口（P0/P1）
+
+| 批次项 | 核心目标 | 归属 | `dev` @ `14f82ae` 状态 |
+|---|---|---|---|
+| **Batch 1**：`direct_media_bypass` 元数据与 403 刷新对齐 | 补齐 GraphQL `text`/`display_name`/`reply_to`/`quoted_tweet`/`media_id` 透传，缺失自动回退 `gallery-dl extract` | `CROSS_PLATFORM_CHANGE_REQUIRED` | 已实现，待 Windows 实机复验 |
+| **Batch 2**：扩展发现真流式派发与双向停止 | 首包 chunk 唤醒派发、有界直链缓存、90s 断流超时、Desktop 暂停/取消联动扩展与 `user_stopped -> PAUSED` | `CROSS_PLATFORM_CHANGE_REQUIRED` | 已实现，待 Windows 实机复验 |
+| **Batch 3**：滞留孤儿任务手动收敛与引用清理 | 为重启 `recovery refused` 任务增加「标记为中断」操作，并在 `clear_terminal_jobs` 置空 `batch_candidates.job_id` | `CROSS_PLATFORM_CHANGE_REQUIRED` | 已实现，待 Windows 实机复验 |
+| **Batch 4**：体验与发布门禁收口 | `media_kind` 批次过滤、清空显示分页修复、`EXTENSION_URL` 更新、`windows-release.yml` `--prerelease` 自动识别、交接/架构文档同步 | `CROSS_PLATFORM_CHANGE_REQUIRED` | 已实现（待补 `check-release-ready.mjs` 与 Popup Checkbox 对齐） |
+
+### 9.2 后续 `v0.4.0` 候选新功能与 P2 技术债
+
+- **新功能提案（按 ROI 排序）**：① 本地归档媒体库浏览与全文检索页（Local Archive Library & Search）；② 书签（Bookmarks）与喜欢列表流式批量归档；③ 已关注账号「一键增量巡检队列」；④ 归档完整性巡检与一键补齐（复用 `evaluate_archive_completeness`）。
+- **P2 技术债与跨平台收口**：`telegram_send.rs` / `content-core.js` / `batch.rs` 大文件模块化拆分；Linux Cross-platform 全量复验；Updater 跨版本实机校验、Telegram 真实发送回归及 `100% DPI` 视觉巡检。
