@@ -118,6 +118,7 @@ test("parseGraphqlTimelineEntries extracts pinned, timeline, and repost candidat
     user_id: "42",
     username: "slime2078",
     pinned: true,
+    media_kind: "photo",
   });
   assert.equal(entries[1].media_count, 2);
   assert.equal(entries[1].pinned, false);

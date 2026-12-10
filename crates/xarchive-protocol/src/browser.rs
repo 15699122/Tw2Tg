@@ -29,6 +29,8 @@ pub enum BrowserRequest {
         limit: Option<u32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         include_reposts: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        media_kind: Option<String>,
     },
     CookiesSnapshot {
         protocol_version: u32,
@@ -103,6 +105,12 @@ pub enum BrowserResponse {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         limit: Option<u64>,
     },
+    StopAccountBatchDiscovery {
+        protocol_version: u32,
+        request_id: String,
+        batch_id: String,
+        reason: String,
+    },
     AccountBatchDiscoveryAck {
         protocol_version: u32,
         request_id: String,
@@ -157,6 +165,8 @@ pub struct BrowserDiscoveredMedia {
     pub media_type: String,
     #[serde(default)]
     pub index: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media_id: Option<String>,
 }
 
 fn default_media_type() -> String {
@@ -186,6 +196,16 @@ pub struct BrowserDiscoveredCandidate {
     pub user_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reply_to: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quoted_tweet: Option<BrowserTweet>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media_kind: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub media_urls: Vec<BrowserDiscoveredMedia>,
 }
@@ -263,6 +283,7 @@ impl BrowserRequest {
                 since: _,
                 limit: _,
                 include_reposts: _,
+                media_kind: _,
             } => {
                 let normalized = username.trim().trim_start_matches('@');
                 if !is_valid_x_handle(normalized) {

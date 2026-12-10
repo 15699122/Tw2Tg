@@ -58,6 +58,8 @@ pub(crate) struct PendingAccountBatchIntent {
     pub limit: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub include_reposts: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media_kind: Option<String>,
 }
 
 fn take_pending_account_batch_from_db(
@@ -279,6 +281,16 @@ pub(crate) fn pause_account_batch(
     if let Some(token) = tokens.get(&batch_id) {
         token.cancel();
     }
+    if let Some(server) = state.websocket_server.as_ref() {
+        let _ = server.session.stop_account_batch_discovery(
+            xarchive_protocol::BrowserResponse::StopAccountBatchDiscovery {
+                protocol_version: xarchive_protocol::PROTOCOL_VERSION,
+                request_id: format!("ext-stop-{batch_id}"),
+                batch_id: batch_id.clone(),
+                reason: "paused".to_owned(),
+            },
+        );
+    }
     Ok(paused)
 }
 
@@ -356,6 +368,16 @@ pub(crate) fn cancel_account_batch(
         .map_err(|_| "batch cancellation registry poisoned".to_owned())?;
     if let Some(token) = tokens.get(&batch_id) {
         token.cancel();
+    }
+    if let Some(server) = state.websocket_server.as_ref() {
+        let _ = server.session.stop_account_batch_discovery(
+            xarchive_protocol::BrowserResponse::StopAccountBatchDiscovery {
+                protocol_version: xarchive_protocol::PROTOCOL_VERSION,
+                request_id: format!("ext-cancel-{batch_id}"),
+                batch_id: batch_id.clone(),
+                reason: "cancelled".to_owned(),
+            },
+        );
     }
     Ok(cancelled)
 }

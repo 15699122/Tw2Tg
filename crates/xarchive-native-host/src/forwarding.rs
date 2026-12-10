@@ -54,6 +54,11 @@ fn validate_response(
             request_id,
             ..
         }
+        | BrowserResponse::StopAccountBatchDiscovery {
+            protocol_version,
+            request_id,
+            ..
+        }
         | BrowserResponse::AccountBatchDiscoveryAck {
             protocol_version,
             request_id,

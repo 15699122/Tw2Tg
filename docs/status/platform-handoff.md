@@ -1,15 +1,20 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-08, `v0.3.0` GA release on `main`, `RELEASED`)
+## Resume summary — authoritative cursor (2026-12-10, `v0.3.1` stabilization batch on `dev`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Windows Platform Owner (**`RELEASED`** — `v0.3.0-pre10` passed Linux `pre-release.yml` Run `48004008357`, Windows `windows-release.yml` Run `48004721242` including `Independent Windows WDIO`, and cloud artifact spot-check (`gallery-dl 2026.12.07` SHA-256 `51D940617A67EAB75C4B4401D786A9E423652F80759D33F38926C9F168E7079A`); `dev` fast-forwarded to `main` for `v0.3.0` tag & `windows-release.yml` formal publication).
-- Branch: **`main`** (synced from `dev`).
-- Release notes & restricted scope: [`docs/release/notes/v0.3.0.md`](../release/notes/v0.3.0.md).
+- Owner: Cross-platform Owner / Windows Platform Owner (`dev` @ `v0.3.1` stabilization batch following `v0.3.1-pre1` CI Run `48254303198` `PASS`).
+- Branch: **`dev`** (ahead of `main` @ `b94c8dd`).
+- Completed in `v0.3.1-pre1` + stabilization batch:
+  - Direct `/media` overlay download buttons & GraphQL/DOM scraping with Light/Dark theme matching;
+  - In-page floating batch helper (Phase A/B + Vercel/Shadcn UI) and PPD-style 3-tab toolbar popup;
+  - `last_archived_at` incremental sync presets (`从上次归档至今`), `media_kind` batch filtering, two-mode Download Jobs clearing + orphan `INTERRUPTED` reset, `direct_media_bypass` full tweet metadata + 403 refresh alignment, true streaming batch dispatch + 90s timeout + two-way `user_stopped`/Desktop stop sync, and `windows-release.yml` automatic `--prerelease` + Chinese notes detection.
+- Previous cursor (`v0.3.0` GA release on `main`, `RELEASED`):
+  - `v0.3.0-pre10` passed Linux `pre-release.yml` Run `48004008357`, Windows `windows-release.yml` Run `48004721242` (`gallery-dl 2026.12.07`), and `v0.3.0` GA release.
 
 ### Previous cursor (2026-12-08, `v0.3.0-pre10` CI verification on `dev`, `READY_FOR_CI_AND_GA_PREP`)
 

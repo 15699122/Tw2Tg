@@ -465,6 +465,28 @@ impl RuntimeState {
                             }
                         },
                     ));
+                let chunk_service = self.executor.service();
+                let chunk_db_path = self.executor.database_path().to_owned();
+                let chunk_download_root = self.download_root.clone();
+                let chunk_staging_root = self.cache_root.join("staging");
+                let chunk_cancellations = self.batch_cancellations.clone();
+                server
+                    .session
+                    .install_batch_chunk_handler(std::sync::Arc::new(move |batch_id| {
+                        let Ok(files) = xarchive_storage::FileStore::with_staging_root(
+                            chunk_download_root.clone(),
+                            chunk_staging_root.clone(),
+                        ) else {
+                            return;
+                        };
+                        let _ = crate::batch::spawn_batch_dispatch(
+                            chunk_service.clone(),
+                            chunk_db_path.clone(),
+                            files,
+                            batch_id.to_owned(),
+                            chunk_cancellations.clone(),
+                        );
+                    }));
                 self.websocket_server = Some(server);
             }
             Err(error) => self.websocket_error = Some(error),

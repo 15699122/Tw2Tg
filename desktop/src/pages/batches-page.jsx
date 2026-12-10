@@ -123,6 +123,7 @@ export default function BatchesPage({
   const [since, setSince] = useState("");
   const [until, setUntil] = useState("");
   const [limit, setLimit] = useState("");
+  const [mediaKind, setMediaKind] = useState("all");
   const [includeReposts, setIncludeReposts] = useState(false);
   const [includeWithoutMedia, setIncludeWithoutMedia] = useState(false);
   const [browserCookie, setBrowserCookie] = useState(() => defaultBrowserCookie(platform));
@@ -181,6 +182,9 @@ export default function BatchesPage({
     }
     if (typeof pendingPrefill.include_reposts === "boolean") {
       setIncludeReposts(pendingPrefill.include_reposts);
+    }
+    if (pendingPrefill.media_kind === "photo" || pendingPrefill.media_kind === "video") {
+      setMediaKind(pendingPrefill.media_kind);
     }
   }, [pendingPrefill]);
 
@@ -259,6 +263,7 @@ export default function BatchesPage({
         since: since || null,
         until: until || null,
         limit: limit ? Number(limit) : null,
+        media_kind: mediaKind === "photo" || mediaKind === "video" ? mediaKind : null,
       },
     });
   };
@@ -381,6 +386,14 @@ export default function BatchesPage({
           </CardContent>
           <CardFooter className="batch-form-footer">
             <div className="batch-form-toggles">
+              <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", color: "var(--muted-foreground)" }}>
+                <span>媒体类型</span>
+                <select value={mediaKind} onChange={(event) => setMediaKind(event.target.value)} style={{ height: "28px", fontSize: "12px" }}>
+                  <option value="all">全部媒体</option>
+                  <option value="photo">仅图片</option>
+                  <option value="video">仅视频</option>
+                </select>
+              </label>
               <Toggle checked={includeReposts} onCheckedChange={setIncludeReposts}>包含转帖</Toggle>
               <Toggle checked={includeWithoutMedia} onCheckedChange={setIncludeWithoutMedia}>包含无媒体 Tweet</Toggle>
             </div>

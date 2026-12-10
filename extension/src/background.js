@@ -89,6 +89,9 @@ export function createAccountBatchRequest(
   if (typeof filters?.include_reposts === "boolean") {
     payload.include_reposts = filters.include_reposts;
   }
+  if (filters?.media_kind === "photo" || filters?.media_kind === "video") {
+    payload.media_kind = filters.media_kind;
+  }
   return payload;
 }
 
@@ -238,6 +241,7 @@ export class TransportBridge {
       onStatusChanged: () => this.notifyStatusChanged(),
       onCookiesRequest: (message) => this.handleCookiesRequest(message),
       onStartAccountBatchDiscovery: (message) => this.handleStartAccountBatchDiscovery(message),
+      onStopAccountBatchDiscovery: (message) => this.handleStopAccountBatchDiscovery(message),
     });
     this.channel = options.compatibilityMode === "native" ? "native" : "websocket";
   }
@@ -308,6 +312,22 @@ export class TransportBridge {
       }
     } catch (error) {
       await failFallback("EXTENSION_NO_TAB", String(error?.message || error || "tab unreachable"));
+    }
+  }
+
+  async handleStopAccountBatchDiscovery(message) {
+    try {
+      const tabs = await this.api.tabs.query({ url: ["https://x.com/*", "https://twitter.com/*"] });
+      for (const tab of tabs || []) {
+        if (!tab?.id) continue;
+        this.api.tabs.sendMessage(tab.id, {
+          type: "stop_account_batch_discovery",
+          batch_id: message.batch_id || "",
+          reason: message.reason || "cancelled",
+        }).catch?.(() => {});
+      }
+    } catch {
+      // Ignore tab broadcast failures.
     }
   }
 
@@ -491,6 +511,7 @@ export function installBackground(api = globalThis.chrome, bridge = new Transpor
                 since: message.since,
                 limit: message.limit,
                 include_reposts: message.include_reposts,
+                media_kind: message.media_kind,
               },
             ),
           );

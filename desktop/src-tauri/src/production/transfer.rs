@@ -384,6 +384,27 @@ pub(super) fn ensure_same_media_collection(
     before: &MediaTransferPlan,
     after: &MediaTransferPlan,
 ) -> Result<(), String> {
+    let all_have_ids = !before.items.is_empty()
+        && before.items.iter().all(|item| !item.media_id.trim().is_empty())
+        && after.items.iter().all(|item| !item.media_id.trim().is_empty());
+    if all_have_ids {
+        let mut before_ids = before
+            .items
+            .iter()
+            .map(|item| item.media_id.as_str())
+            .collect::<Vec<_>>();
+        let mut after_ids = after
+            .items
+            .iter()
+            .map(|item| item.media_id.as_str())
+            .collect::<Vec<_>>();
+        before_ids.sort_unstable();
+        after_ids.sort_unstable();
+        if before_ids != after_ids {
+            return Err(xarchive_download::EXTRACTION_RESULT_CHANGED.to_owned());
+        }
+        return Ok(());
+    }
     let before_ids = before
         .items
         .iter()

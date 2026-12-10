@@ -817,10 +817,39 @@
     const userLegacy = userResult?.legacy || {};
     const userCore = userResult?.core || {};
     const username = String(userLegacy.screen_name || userCore.screen_name || "").trim() || null;
+    const displayName = String(userLegacy.name || userCore.name || "").trim() || null;
     const userId = String(userResult?.rest_id || legacy.user_id_str || "").trim() || null;
 
     const repostResult = unwrapTweetResult(legacy.retweeted_status_result?.result);
     const isRepost = Boolean(repostResult);
+    const textSource = repostResult || tweet;
+    const textLegacy = textSource.legacy || legacy;
+    const rawText = textSource.note_tweet?.note_tweet_results?.result?.text ?? textLegacy.full_text ?? null;
+    const text = typeof rawText === "string" ? rawText : null;
+    const replyTo = String(legacy.in_reply_to_status_id_str || "").trim() || null;
+    let quotedTweet = null;
+    const quotedResult = unwrapTweetResult(tweet.quoted_status_result?.result);
+    if (quotedResult) {
+      const qLegacy = quotedResult.legacy || {};
+      const qId = String(quotedResult.rest_id || qLegacy.id_str || "").trim();
+      if (/^[0-9]{1,32}$/.test(qId)) {
+        const qUser = unwrapTweetResult(quotedResult.core?.user_results?.result);
+        const qUserLegacy = qUser?.legacy || {};
+        const qUserCore = qUser?.core || {};
+        const qUsername = String(qUserLegacy.screen_name || qUserCore.screen_name || "").trim() || null;
+        const qDisplayName = String(qUserLegacy.name || qUserCore.name || "").trim() || null;
+        const qText = quotedResult.note_tweet?.note_tweet_results?.result?.text ?? qLegacy.full_text ?? null;
+        quotedTweet = {
+          tweet_id: qId,
+          url: `https://x.com/${qUsername || "i"}/status/${qId}`,
+          username: qUsername,
+          display_name: qDisplayName,
+          text: typeof qText === "string" ? qText : null,
+          created_at: parseTwitterTimestampIso(qLegacy.created_at),
+          tweet_type: "post",
+        };
+      }
+    }
     const mediaSource = repostResult?.legacy || legacy;
     const mediaList = Array.isArray(mediaSource.extended_entities?.media)
       ? mediaSource.extended_entities.media
@@ -846,7 +875,13 @@
         if (mp4s.length > 0) chosenUrl = mp4s[0].url;
       }
       if (chosenUrl) {
-        mediaUrls.push({ url: chosenUrl, media_type: mType, index: idx });
+        const mediaId = String(m.id_str || "").trim() || null;
+        mediaUrls.push({
+          url: chosenUrl,
+          media_type: mType,
+          index: idx,
+          ...(mediaId ? { media_id: mediaId } : {}),
+        });
       }
     }
 
@@ -871,6 +906,11 @@
       user_id: userId,
       username,
       pinned: Boolean(isPinned),
+      ...(mediaCount > 0 ? { media_kind: mediaUrls.some((m) => m.media_type === "video" || m.media_type === "animated_gif") ? "video" : "photo" } : {}),
+      ...(displayName ? { display_name: displayName } : {}),
+      ...(text !== null ? { text } : {}),
+      ...(replyTo ? { reply_to: replyTo } : {}),
+      ...(quotedTweet ? { quoted_tweet: quotedTweet } : {}),
       ...(mediaUrls.length > 0 ? { media_urls: mediaUrls } : {}),
     };
   }

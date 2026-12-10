@@ -7,14 +7,15 @@
 //!   (`0600` on Unix; `%TEMP%` on Windows) and deleted immediately when `EphemeralCookiesFile`
 //!   is dropped.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use xarchive_protocol::{
-    BrowserDiscoveredCandidate, ExtractionMediaItem, ExtractionMediaType, ExtractionResult,
+    BrowserDiscoveredCandidate, ExtractionMediaItem, ExtractionMediaType, ExtractionQuotedTweet,
+    ExtractionResult,
 };
 use xarchive_storage::Database;
 
@@ -25,25 +26,60 @@ pub(crate) const COOKIES_FILE_PATH_SETTING: &str = "download.cookies_file_path";
 
 static RUNTIME_COOKIES: OnceLock<Mutex<Option<String>>> = OnceLock::new();
 static DIAGNOSTIC_LOG: OnceLock<Mutex<Option<LogFile>>> = OnceLock::new();
-static DIRECT_MEDIA_CACHE: OnceLock<Mutex<HashMap<String, BrowserDiscoveredCandidate>>> =
-    OnceLock::new();
+const DIRECT_MEDIA_CACHE_CAP: usize = 2000;
 
-fn direct_media_store() -> &'static Mutex<HashMap<String, BrowserDiscoveredCandidate>> {
-    DIRECT_MEDIA_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+struct DirectMediaCache {
+    map: HashMap<String, BrowserDiscoveredCandidate>,
+    order: VecDeque<String>,
+}
+
+static DIRECT_MEDIA_CACHE: OnceLock<Mutex<DirectMediaCache>> = OnceLock::new();
+
+fn direct_media_store() -> &'static Mutex<DirectMediaCache> {
+    DIRECT_MEDIA_CACHE.get_or_init(|| {
+        Mutex::new(DirectMediaCache {
+            map: HashMap::new(),
+            order: VecDeque::new(),
+        })
+    })
 }
 
 pub(crate) fn cache_discovered_media_candidates(candidates: &[BrowserDiscoveredCandidate]) {
     let Ok(mut store) = direct_media_store().lock() else {
         return;
     };
-    if store.len() > 2000 {
-        store.clear();
-    }
     for candidate in candidates {
-        if !candidate.media_urls.is_empty() {
-            store.insert(candidate.tweet_id.clone(), candidate.clone());
+        if candidate.media_urls.is_empty() && candidate.media_kind.is_none() {
+            continue;
         }
+        if !store.map.contains_key(&candidate.tweet_id) {
+            while store.map.len() >= DIRECT_MEDIA_CACHE_CAP {
+                if let Some(oldest) = store.order.pop_front() {
+                    store.map.remove(&oldest);
+                } else {
+                    break;
+                }
+            }
+            store.order.push_back(candidate.tweet_id.clone());
+        }
+        store.map.insert(candidate.tweet_id.clone(), candidate.clone());
     }
+}
+
+pub(crate) fn cached_candidate_media_kind(tweet_id: &str) -> Option<String> {
+    let store = direct_media_store().lock().ok()?;
+    let candidate = store.map.get(tweet_id)?;
+    if let Some(kind) = candidate.media_kind.as_deref() {
+        return Some(kind.to_owned());
+    }
+    if candidate.media_urls.is_empty() {
+        return None;
+    }
+    let has_video = candidate
+        .media_urls
+        .iter()
+        .any(|m| m.media_type == "video" || m.media_type == "animated_gif");
+    Some(if has_video { "video" } else { "photo" }.to_owned())
 }
 
 fn infer_media_ext_and_mime(url: &str, media_type: &str) -> (&'static str, &'static str) {
@@ -61,12 +97,18 @@ fn infer_media_ext_and_mime(url: &str, media_type: &str) -> (&'static str, &'sta
 }
 
 pub(crate) fn take_direct_extraction(tweet_id: &str) -> Option<ExtractionResult> {
-    let candidate = direct_media_store().lock().ok()?.remove(tweet_id)?;
-    if candidate.media_urls.is_empty() {
+    let candidate = {
+        let mut store = direct_media_store().lock().ok()?;
+        store.map.remove(tweet_id)?
+    };
+    // Require complete tweet text and per-item media_id so bypass never drops
+    // tweet metadata or breaks 403 refresh collection identity matching.
+    if candidate.media_urls.is_empty() || candidate.text.is_none() {
         return None;
     }
     let mut media = Vec::with_capacity(candidate.media_urls.len());
     for item in &candidate.media_urls {
+        let media_id = item.media_id.as_ref().filter(|id| !id.trim().is_empty())?;
         if !item.url.starts_with("https://pbs.twimg.com/")
             && !item.url.starts_with("https://video.twimg.com/")
         {
@@ -80,24 +122,34 @@ pub(crate) fn take_direct_extraction(tweet_id: &str) -> Option<ExtractionResult>
         };
         media.push(ExtractionMediaItem {
             index: item.index,
-            media_id: None,
+            media_id: Some(media_id.clone()),
             media_type,
             url: item.url.clone(),
             filename: format!("{}_{}.{}", candidate.tweet_id, item.index, ext),
             mime_type: Some(mime.to_owned()),
         });
     }
+    let quoted_tweet = candidate.quoted_tweet.map(|quoted| ExtractionQuotedTweet {
+        tweet_id: quoted.tweet_id,
+        url: quoted.url,
+        username: quoted.username,
+        display_name: quoted.display_name,
+        user_id: None,
+        text: quoted.text,
+        created_at: quoted.created_at,
+        tweet_type: Some(quoted.tweet_type),
+    });
     Some(ExtractionResult {
         tweet_id: candidate.tweet_id,
         url: candidate.url,
         tweet_type: candidate.tweet_type,
-        text: None,
+        text: candidate.text,
         username: candidate.username,
-        display_name: None,
+        display_name: candidate.display_name,
         created_at: candidate.created_at,
         user_id: candidate.user_id,
-        reply_to: None,
-        quoted_tweet: None,
+        reply_to: candidate.reply_to,
+        quoted_tweet,
         media,
         request_headers: Vec::new(),
     })

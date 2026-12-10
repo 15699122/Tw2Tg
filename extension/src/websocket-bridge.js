@@ -226,6 +226,10 @@ export class WebSocketBridge {
       this.onStartAccountBatchDiscovery?.(message);
       return;
     }
+    if (message.message_type === "stop_account_batch_discovery") {
+      this.onStopAccountBatchDiscovery?.(message);
+      return;
+    }
     if (!["archive_status", "archive_status_batch", "account_batch_accepted", "cookies_accepted", "account_batch_discovery_ack", "error"].includes(message.message_type)) return;
     const waiter = this.pending.get(message.request_id);
     if (!waiter) return;

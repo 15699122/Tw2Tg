@@ -27,6 +27,19 @@ export default function DownloadJobsPage({
   const [clearFeedback, setClearFeedback] = useState("");
   const [clearError, setClearError] = useState("");
 
+  const TERMINAL_STATES = new Set(["COMPLETE", "FAILED", "CANCELLED", "INTERRUPTED", "AUTH_REQUIRED"]);
+
+  const handleMarkOrphanInterrupted = async (jobId) => {
+    setClearError("");
+    try {
+      await invoke("mark_orphan_job_interrupted", { jobId });
+      await refreshDownloadPage();
+      setClearFeedback(`已将滞留任务 ${jobId} 标记为中断，可继续清理。`);
+    } catch (error) {
+      setClearError(`标记中断失败：${String(error)}`);
+    }
+  };
+
   const visibleJobs = clearedDisplayAt
     ? jobs.filter((job) => String(job.created_at || "") > clearedDisplayAt)
     : jobs;
@@ -125,7 +138,7 @@ export default function DownloadJobsPage({
     )}
     <section id="download-task-history" className="jobs-panel downloads-history" aria-label="所有下载任务" aria-labelledby="download-task-history-title">
       <header className="section-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
-        <div><h2 id="download-task-history-title">任务记录</h2><p>按添加时间倒序 · 显示 {visibleJobs.length} / 共 {totalJobs} 条</p></div>
+        <div><h2 id="download-task-history-title">任务记录</h2><p>{clearedDisplayAt ? `按添加时间倒序 · 显示 ${visibleJobs.length} 条（已隐藏较早历史）` : `按添加时间倒序 · 显示 ${visibleJobs.length} / 共 ${totalJobs} 条`}</p></div>
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           <Button variant="outline" size="sm" onClick={handleClearDisplayOnly} disabled={jobsLoading || visibleJobs.length === 0}>
             清空显示
@@ -139,7 +152,17 @@ export default function DownloadJobsPage({
         const detail = jobDetails[job.job_id];
         const average = detail?.downloaded_bytes != null && detail?.download_duration_ms > 0 ? `${(detail.downloaded_bytes * 1000 / detail.download_duration_ms / 1024 / 1024).toFixed(2)} MiB/s` : "不适用";
         return <li key={job.job_id} id={`job-detail-${job.job_id}`} className="download-job-entry">
-          <div className="download-job-summary"><div><strong>Tweet {job.tweet_id}</strong><small>{job.job_id} · {job.tweet_type}</small></div><Badge variant={job.state === "COMPLETE" ? "success" : job.state === "FAILED" ? "destructive" : job.state === "DOWNLOADING" ? "warning" : "secondary"}>{statusLabels[job.state] || job.state}</Badge></div>
+          <div className="download-job-summary">
+            <div><strong>Tweet {job.tweet_id}</strong><small>{job.job_id} · {job.tweet_type}</small></div>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              {!TERMINAL_STATES.has(job.state) && (
+                <Button type="button" variant="outline" size="sm" onClick={() => handleMarkOrphanInterrupted(job.job_id)}>
+                  标记为中断
+                </Button>
+              )}
+              <Badge variant={job.state === "COMPLETE" ? "success" : job.state === "FAILED" ? "destructive" : job.state === "DOWNLOADING" ? "warning" : "secondary"}>{statusLabels[job.state] || job.state}</Badge>
+            </div>
+          </div>
           <dl className="download-job-facts"><div><dt>添加时间</dt><dd>{formatTime(job.created_at)}</dd></div><div><dt>下载完成</dt><dd>{detail?.download_finished_at ? formatTime(detail.download_finished_at) : "未记录"}</dd></div><div><dt>任务用时</dt><dd>{detail?.task_finished_at && detail?.download_started_at ? `${Math.max(0, (new Date(detail.task_finished_at) - new Date(detail.download_started_at)) / 1000).toFixed(1)} 秒` : "未记录"}</dd></div><div><dt>平均下载速度</dt><dd>{average}</dd></div></dl>
           {focusedJobId === job.job_id && <p className="settings-message" role="status">已从最近任务定位 · 下载方式：{detail?.backend || "历史数据未记录"} · 已下载：{detail?.downloaded_bytes == null ? "未记录" : `${detail.downloaded_bytes} B`} · 下载阶段用时：{detail?.download_duration_ms == null ? "未记录" : `${(detail.download_duration_ms / 1000).toFixed(1)} 秒`}{job.last_error_code ? ` · ${job.last_error_code}` : ""}</p>}
           {focusedJobId === job.job_id && <Button variant="ghost" size="sm" onClick={clearFocusedJob}>收起详情</Button>}

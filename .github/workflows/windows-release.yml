@@ -636,7 +636,11 @@ jobs:
             $names = @(($existing | ConvertFrom-Json).assets.name)
             foreach ($file in $files) { if ($file.Name -in $names) { throw "Release asset already exists: $($file.Name)" } }
           } else {
-            gh release create $env:RELEASE_TAG --verify-tag --target $env:RELEASE_SOURCE --title "XArchive $env:RELEASE_TAG" --notes 'Windows asset integrity verified; independent WDIO is not GUI acceptance.' --repo $env:GITHUB_REPOSITORY
+            $notesFile = "docs/release/notes/$env:RELEASE_TAG.md"
+            $releaseArgs = @('release', 'create', $env:RELEASE_TAG, '--verify-tag', '--target', $env:RELEASE_SOURCE, '--title', "XArchive $env:RELEASE_TAG", '--repo', $env:GITHUB_REPOSITORY)
+            if ($env:RELEASE_TAG -match '-pre\d+') { $releaseArgs += '--prerelease' }
+            if (Test-Path -LiteralPath $notesFile) { $releaseArgs += @('--notes-file', $notesFile) } else { $releaseArgs += @('--notes', 'Windows asset integrity verified; independent WDIO is not GUI acceptance.') }
+            & gh @releaseArgs
             if ($LASTEXITCODE -ne 0) { throw 'Release creation failed' }
           }
           gh release upload $env:RELEASE_TAG @($files.FullName) --repo $env:GITHUB_REPOSITORY

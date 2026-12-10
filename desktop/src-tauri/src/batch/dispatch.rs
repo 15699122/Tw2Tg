@@ -168,7 +168,8 @@ pub(crate) fn dispatch_batch_pass(
     let counts = database
         .batch_candidate_counts(batch_id)
         .map_err(|error| storage_error("failed to count batch candidates", error))?;
-    let completed = counts.pending == 0 && counts.submitted == 0;
+    let completed =
+        counts.pending == 0 && counts.submitted == 0 && batch.discovery_state == "COMPLETED";
     if completed {
         database
             .set_account_batch_state(batch_id, "COMPLETED")
@@ -284,6 +285,8 @@ pub(crate) fn spawn_batch_dispatch(
             let Ok(database) = Database::open(&database_path) else {
                 return;
             };
+            let mut last_activity = std::time::Instant::now();
+            let mut last_seen_total: Option<u64> = None;
             loop {
                 match dispatch_batch_pass(
                     &database,
@@ -294,7 +297,28 @@ pub(crate) fn spawn_batch_dispatch(
                     16,
                 ) {
                     Ok(pass) if pass.completed => break,
-                    Ok(_) => thread::sleep(Duration::from_millis(250)),
+                    Ok(pass) => {
+                        let batch_info = database.account_batch(&batch_id).ok().flatten();
+                        let counts_total = batch_info.as_ref().map(|b| b.counts.total);
+                        if pass.submitted > 0 || counts_total != last_seen_total {
+                            last_activity = std::time::Instant::now();
+                            last_seen_total = counts_total;
+                        } else if batch_info
+                            .as_ref()
+                            .is_some_and(|b| b.discovery_state == "RUNNING" && b.counts.submitted == 0)
+                            && last_activity.elapsed() >= Duration::from_secs(90)
+                        {
+                            let _ = database.set_account_batch_discovery_state(&batch_id, "FAILED");
+                            let _ = database.set_account_batch_error(
+                                &batch_id,
+                                Some("EXTENSION_DISCOVERY_TIMEOUT"),
+                                Some("extension batch discovery timed out with no new chunks"),
+                            );
+                            let _ = database.set_account_batch_state(&batch_id, "FAILED");
+                            break;
+                        }
+                        thread::sleep(Duration::from_millis(250));
+                    }
                     Err(error) => {
                         let _ = database.set_account_batch_error(
                             &batch_id,

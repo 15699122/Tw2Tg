@@ -13,7 +13,7 @@ import { ComponentBootstrapStatus } from "../components/connection-status.jsx";
 import { RecordImportPanels } from "./preview-accept-page.jsx";
 import { ReleaseNotesMarkdown } from "../lib/release-notes.jsx";
 
-const EXTENSION_URL = "https://github.com/Un1Gfn/Tw2Tg/tree/main/extension";
+const EXTENSION_URL = "https://github.com/15699122/Tw2Tg/tree/main/extension";
 
 export default function SettingsPage({
   status, errors, sidecarReady, busy, runSidecar, extension, extensionBusy, refreshExtension, bootstrap,

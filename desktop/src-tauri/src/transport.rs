@@ -141,6 +141,7 @@ impl BrowserTransportAdapter {
                 since,
                 limit,
                 include_reposts,
+                media_kind,
             } => self.handle_account_batch_request(
                 request_id,
                 username,
@@ -149,6 +150,7 @@ impl BrowserTransportAdapter {
                 since,
                 limit,
                 include_reposts,
+                media_kind,
             ),
             BrowserRequest::CookiesSnapshot {
                 protocol_version: _,
@@ -407,6 +409,7 @@ impl BrowserTransportAdapter {
         since: Option<String>,
         limit: Option<u32>,
         include_reposts: Option<bool>,
+        media_kind: Option<String>,
     ) -> BrowserResponse {
         let normalized_username = username.trim().trim_start_matches('@').to_owned();
         let has_cookies_txt = cookies_txt
@@ -429,6 +432,7 @@ impl BrowserTransportAdapter {
                 "since": since,
                 "limit": limit,
                 "include_reposts": include_reposts,
+                "media_kind": media_kind,
             });
             if let Ok(encoded) = serde_json::to_string(&payload)
                 && let Err(error) =
@@ -549,7 +553,7 @@ impl BrowserTransportAdapter {
                 retryable: false,
             };
         };
-        let database = match xarchive_storage::Database::open(database_path) {
+        let mut database = match xarchive_storage::Database::open(database_path) {
             Ok(database) => database,
             Err(error) => {
                 return BrowserResponse::Error {
@@ -562,7 +566,14 @@ impl BrowserTransportAdapter {
             }
         };
         let _ = database.set_account_batch_error(&batch_id, None, None);
-        if let Err(error) = database.set_account_batch_discovery_state(&batch_id, "COMPLETED") {
+        let next_discovery_state = if stopped_reason == "user_stopped" {
+            "PAUSED"
+        } else {
+            "COMPLETED"
+        };
+        if let Err(error) =
+            database.set_account_batch_discovery_state(&batch_id, next_discovery_state)
+        {
             return BrowserResponse::Error {
                 protocol_version: PROTOCOL_VERSION,
                 request_id: Some(request_id),
@@ -570,6 +581,9 @@ impl BrowserTransportAdapter {
                 error_message: format!("failed to complete discovery: {error}"),
                 retryable: true,
             };
+        }
+        if stopped_reason == "user_stopped" {
+            let _ = database.pause_account_batch(&batch_id);
         }
         crate::runtime_cookies::diagnostic_log(
             crate::config::LogLevel::Info,

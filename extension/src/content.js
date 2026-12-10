@@ -28,6 +28,11 @@
       user_id: entry.user_id || undefined,
       username: entry.username || undefined,
     };
+    if (entry.display_name) candidate.display_name = entry.display_name;
+    if (typeof entry.text === "string") candidate.text = entry.text;
+    if (entry.reply_to) candidate.reply_to = entry.reply_to;
+    if (entry.quoted_tweet) candidate.quoted_tweet = entry.quoted_tweet;
+    if (entry.media_kind) candidate.media_kind = entry.media_kind;
     if (Array.isArray(entry.media_urls) && entry.media_urls.length > 0) {
       candidate.media_urls = entry.media_urls;
     }
@@ -306,6 +311,14 @@
         sendResponse?.({ ok: true });
         return false;
       }
+      if (message?.type === "stop_account_batch_discovery") {
+        if (activeDiscovery && (!message.batch_id || activeDiscovery.batchId === message.batch_id)) {
+          activeDiscovery.stoppedByUser = true;
+          floatingPanel?.refresh?.();
+        }
+        sendResponse?.({ ok: true });
+        return false;
+      }
       if (message?.type !== "start_account_batch_discovery") return false;
       const currentProfile = extractAccountProfile(window.location);
       const targetUser = String(message.username || "").trim().replace(/^@/, "").toLowerCase();
@@ -490,6 +503,9 @@
       if (Number(filterOpts?.limit) > 0) payload.limit = Number(filterOpts.limit);
       if (typeof filterOpts?.excludeReposts === "boolean") {
         payload.include_reposts = !filterOpts.excludeReposts;
+      }
+      if (filterOpts?.mediaKind === "photo" || filterOpts?.mediaKind === "video") {
+        payload.media_kind = filterOpts.mediaKind;
       }
       await sendRuntimeMessage(payload);
     },

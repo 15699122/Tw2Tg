@@ -154,9 +154,11 @@ pub(crate) struct WebSocketSessionState {
     diagnostics: WebSocketDiagnostics,
     pending_cookie_requests: std::sync::Mutex<Vec<String>>,
     pending_discovery_starts: std::sync::Mutex<Vec<BrowserResponse>>,
+    pending_discovery_stops: std::sync::Mutex<Vec<BrowserResponse>>,
     cookie_waiters:
         std::sync::Mutex<std::collections::HashMap<String, std::sync::mpsc::Sender<()>>>,
     batch_completion_handler: std::sync::Mutex<Option<BatchCompletionHandler>>,
+    batch_chunk_handler: std::sync::Mutex<Option<Arc<dyn Fn(&str) + Send + Sync>>>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -271,6 +273,12 @@ impl WebSocketSessionState {
         }
     }
 
+    pub(crate) fn install_batch_chunk_handler(&self, handler: Arc<dyn Fn(&str) + Send + Sync>) {
+        if let Ok(mut slot) = self.batch_chunk_handler.lock() {
+            *slot = Some(handler);
+        }
+    }
+
     pub(crate) fn start_account_batch_discovery(&self, command: BrowserResponse) -> bool {
         if self.active.load(Ordering::Relaxed) == 0 {
             return false;
@@ -282,11 +290,37 @@ impl WebSocketSessionState {
         false
     }
 
+    pub(crate) fn stop_account_batch_discovery(&self, command: BrowserResponse) -> bool {
+        if self.active.load(Ordering::Relaxed) == 0 {
+            return false;
+        }
+        if let Ok(mut pending) = self.pending_discovery_stops.lock() {
+            pending.push(command);
+            return true;
+        }
+        false
+    }
+
     fn take_pending_discovery_starts(&self) -> Vec<BrowserResponse> {
         self.pending_discovery_starts
             .lock()
             .map(|mut pending| std::mem::take(&mut *pending))
             .unwrap_or_default()
+    }
+
+    fn take_pending_discovery_stops(&self) -> Vec<BrowserResponse> {
+        self.pending_discovery_stops
+            .lock()
+            .map(|mut pending| std::mem::take(&mut *pending))
+            .unwrap_or_default()
+    }
+
+    fn notify_batch_discovery_chunk(&self, batch_id: &str) {
+        if let Ok(guard) = self.batch_chunk_handler.lock()
+            && let Some(handler) = guard.as_ref()
+        {
+            handler(batch_id);
+        }
     }
 
     fn notify_batch_discovery_result(&self, batch_id: &str, fallback_to_sidecar: bool) {
@@ -535,6 +569,16 @@ fn handle_websocket_connection(
                 break;
             }
         }
+        for outbound in session.take_pending_discovery_stops() {
+            if socket
+                .send(Message::Text(
+                    serde_json::to_string(&outbound).unwrap_or_default().into(),
+                ))
+                .is_err()
+            {
+                break;
+            }
+        }
         let message = match socket.read() {
             Ok(message) => message,
             Err(tungstenite::Error::Io(error))
@@ -554,6 +598,12 @@ fn handle_websocket_connection(
                         let snapshot_request_id = match &request {
                             BrowserRequest::CookiesSnapshot { request_id, .. } => {
                                 Some(request_id.clone())
+                            }
+                            _ => None,
+                        };
+                        let discovery_chunk_batch_id = match &request {
+                            BrowserRequest::AccountBatchDiscoveryChunk { batch_id, .. } => {
+                                Some(batch_id.clone())
                             }
                             _ => None,
                         };
@@ -595,6 +645,11 @@ fn handle_websocket_connection(
                         };
                         if let Some(id) = snapshot_request_id {
                             session.notify_cookies_snapshot(&id);
+                        }
+                        if let Some(batch_id) = discovery_chunk_batch_id
+                            && !matches!(response, BrowserResponse::Error { .. })
+                        {
+                            session.notify_batch_discovery_chunk(&batch_id);
                         }
                         if let Some((batch_id, fallback)) = discovery_outcome
                             && !matches!(response, BrowserResponse::Error { .. })
