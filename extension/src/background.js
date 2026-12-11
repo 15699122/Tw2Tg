@@ -288,7 +288,15 @@ export class TransportBridge {
       const matchingTab = (tabs || []).find((tab) => {
         try {
           const parsed = new URL(tab.url || "");
-          const firstSegment = parsed.pathname.split("/").filter(Boolean)[0] || "";
+          const segments = parsed.pathname.split("/").filter(Boolean);
+          if (username === "bookmarks") {
+            return (
+              segments.length >= 2 &&
+              segments[0].toLowerCase() === "i" &&
+              segments[1].toLowerCase() === "bookmarks"
+            );
+          }
+          const firstSegment = segments[0] || "";
           return firstSegment.toLowerCase() === username;
         } catch {
           return false;
@@ -458,7 +466,7 @@ export function authorizedSender(api, sender, message) {
   if (message.type === "account_batch_request") return typeof message.username === "string"
     && /^[A-Za-z0-9_]{1,15}$/.test(message.username.trim().replace(/^@/, ""))
     && typeof message.profile_url === "string"
-    && /^https:\/\/(x\.com|twitter\.com)\/[A-Za-z0-9_]{1,15}\/?$/.test(message.profile_url.trim());
+    && /^https:\/\/(x\.com|twitter\.com)\/(i\/bookmarks|[A-Za-z0-9_]{1,15})\/?$/i.test(message.profile_url.trim());
   return true;
 }
 

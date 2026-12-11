@@ -1,0 +1,354 @@
+use rusqlite::{params_from_iter, types::Value};
+use serde::{Deserialize, Serialize};
+
+use crate::{Database, StorageError};
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ArchivedLibraryFilter {
+    pub query: Option<String>,
+    pub username: Option<String>,
+    pub media_kind: Option<String>,
+    pub limit: u32,
+    pub offset: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ArchivedLibraryCard {
+    pub tweet_id: String,
+    pub username: Option<String>,
+    pub display_name: Option<String>,
+    pub text: Option<String>,
+    pub created_at: Option<String>,
+    pub archived_at: String,
+    pub archive_directory: String,
+    pub media_count: u64,
+    pub media_kinds: Vec<String>,
+    pub preview_relative_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ArchivedLibraryPage {
+    pub items: Vec<ArchivedLibraryCard>,
+    pub total: u64,
+    pub limit: u32,
+    pub offset: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct KnownBatchAccount {
+    pub username: String,
+    pub profile_url: String,
+    pub last_batch_at: String,
+    pub last_archived_at: Option<String>,
+}
+
+impl Database {
+    /// Query locally archived tweets with optional text/author/media-kind filters and pagination.
+    pub fn query_archived_library(
+        &self,
+        filter: &ArchivedLibraryFilter,
+    ) -> Result<ArchivedLibraryPage, StorageError> {
+        let limit = filter.limit.clamp(1, 100);
+        let offset = filter.offset;
+
+        let mut where_clauses = vec![
+            "t.archived_at IS NOT NULL".to_owned(),
+            "t.archive_directory IS NOT NULL".to_owned(),
+        ];
+        let mut bind_values: Vec<Value> = Vec::new();
+
+        if let Some(username) = filter
+            .username
+            .as_deref()
+            .map(|value| value.trim().trim_start_matches('@'))
+            .filter(|value| !value.is_empty())
+        {
+            let pattern = format!("%{}%", username.to_lowercase());
+            where_clauses.push(
+                "(LOWER(COALESCE(un.username, '')) LIKE ? OR LOWER(COALESCE(un.display_name, '')) LIKE ?)"
+                    .to_owned(),
+            );
+            bind_values.push(Value::Text(pattern.clone()));
+            bind_values.push(Value::Text(pattern));
+        }
+
+        if let Some(query) = filter
+            .query
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            let pattern = format!("%{}%", query.to_lowercase());
+            where_clauses.push(
+                "(LOWER(COALESCE(t.text, '')) LIKE ? OR LOWER(COALESCE(un.username, '')) LIKE ? OR LOWER(COALESCE(un.display_name, '')) LIKE ? OR t.tweet_id LIKE ?)"
+                    .to_owned(),
+            );
+            bind_values.push(Value::Text(pattern.clone()));
+            bind_values.push(Value::Text(pattern.clone()));
+            bind_values.push(Value::Text(pattern.clone()));
+            bind_values.push(Value::Text(pattern));
+        }
+
+        if let Some(media_kind) = filter
+            .media_kind
+            .as_deref()
+            .map(|value| value.trim().to_ascii_lowercase())
+            .filter(|value| !value.is_empty() && value != "all")
+        {
+            match media_kind.as_str() {
+                "image" | "photo" => {
+                    where_clauses.push(
+                        "EXISTS (SELECT 1 FROM media m WHERE m.tweet_id = t.id AND LOWER(m.media_type) IN ('photo', 'image'))"
+                            .to_owned(),
+                    );
+                }
+                "video" => {
+                    where_clauses.push(
+                        "EXISTS (SELECT 1 FROM media m WHERE m.tweet_id = t.id AND LOWER(m.media_type) IN ('video', 'animated_gif', 'gif'))"
+                            .to_owned(),
+                    );
+                }
+                _ => {}
+            }
+        }
+
+        let where_sql = where_clauses.join(" AND ");
+        let join_sql = "LEFT JOIN user_names un ON un.id = (SELECT id FROM user_names WHERE user_id = t.user_id ORDER BY id DESC LIMIT 1)";
+        let count_sql = format!("SELECT COUNT(*) FROM tweets t {join_sql} WHERE {where_sql}");
+        let total_i64: i64 =
+            self.connection
+                .query_row(&count_sql, params_from_iter(bind_values.iter()), |row| {
+                    row.get(0)
+                })?;
+        let total = u64::try_from(total_i64).unwrap_or(0);
+
+        let select_sql = format!(
+            "SELECT t.id, t.tweet_id, un.username, un.display_name, t.text, t.created_at, t.archived_at, t.archive_directory
+             FROM tweets t
+             {join_sql}
+             WHERE {where_sql}
+             ORDER BY t.archived_at DESC, t.id DESC
+             LIMIT ? OFFSET ?"
+        );
+        let mut page_values = bind_values;
+        page_values.push(Value::Integer(i64::from(limit)));
+        page_values.push(Value::Integer(i64::from(offset)));
+
+        let mut stmt = self.connection.prepare(&select_sql)?;
+        let rows = stmt
+            .query_map(params_from_iter(page_values.iter()), |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                    row.get::<_, Option<String>>(4)?,
+                    row.get::<_, Option<String>>(5)?,
+                    row.get::<_, String>(6)?,
+                    row.get::<_, String>(7)?,
+                ))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let mut items = Vec::with_capacity(rows.len());
+        let mut media_stmt = self.connection.prepare(
+            "SELECT media_type, relative_path FROM media WHERE tweet_id = ?1 ORDER BY media_index ASC",
+        )?;
+
+        for (
+            tweet_row_id,
+            tweet_id,
+            username,
+            display_name,
+            text,
+            created_at,
+            archived_at,
+            archive_directory,
+        ) in rows
+        {
+            let media_rows = media_stmt
+                .query_map([tweet_row_id], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            let media_count = media_rows.len() as u64;
+            let mut media_kinds: Vec<String> = Vec::new();
+            let mut preview_relative_path: Option<String> = None;
+            for (kind, rel_path) in &media_rows {
+                if !media_kinds.iter().any(|existing| existing == kind) {
+                    media_kinds.push(kind.clone());
+                }
+                if preview_relative_path.is_none()
+                    && (kind.eq_ignore_ascii_case("photo") || kind.eq_ignore_ascii_case("image"))
+                {
+                    preview_relative_path = Some(rel_path.clone());
+                }
+            }
+            if preview_relative_path.is_none() {
+                preview_relative_path = media_rows.first().map(|(_, path)| path.clone());
+            }
+            items.push(ArchivedLibraryCard {
+                tweet_id,
+                username,
+                display_name,
+                text,
+                created_at,
+                archived_at,
+                archive_directory,
+                media_count,
+                media_kinds,
+                preview_relative_path,
+            });
+        }
+
+        Ok(ArchivedLibraryPage {
+            items,
+            total,
+            limit,
+            offset,
+        })
+    }
+
+    /// List distinct historical batch accounts (excluding virtual `@bookmarks`) for incremental watchlist sync.
+    pub fn list_known_batch_accounts(
+        &self,
+        limit: u32,
+    ) -> Result<Vec<KnownBatchAccount>, StorageError> {
+        let bounded = limit.clamp(1, 200);
+        let mut stmt = self.connection.prepare(
+            "SELECT username, profile_url, MAX(created_at) AS last_batch_at
+             FROM archive_batches
+             WHERE LOWER(username) != 'bookmarks'
+             GROUP BY LOWER(username)
+             ORDER BY last_batch_at DESC
+             LIMIT ?1",
+        )?;
+        let rows = stmt
+            .query_map([i64::from(bounded)], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let mut accounts = Vec::with_capacity(rows.len());
+        for (username, profile_url, last_batch_at) in rows {
+            let last_archived_at = self.account_last_archived_at(&username)?;
+            accounts.push(KnownBatchAccount {
+                username,
+                profile_url,
+                last_batch_at,
+                last_archived_at,
+            });
+        }
+        Ok(accounts)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn queries_archived_library_with_filters_and_pagination() {
+        let db = Database::open_in_memory().expect("open in-memory db");
+        let alice = db
+            .upsert_user(
+                "100",
+                Some("alice"),
+                Some("Alice Art"),
+                "2026-12-10T09:00:00Z",
+            )
+            .expect("upsert alice");
+        let bob = db
+            .upsert_user(
+                "200",
+                Some("bob"),
+                Some("Bob Video"),
+                "2026-12-10T09:00:00Z",
+            )
+            .expect("upsert bob");
+
+        let t1 = db
+            .insert_tweet_for_user(
+                "1001",
+                "https://x.com/alice/status/1001",
+                "post",
+                "Sunset illustration",
+                Some(alice),
+                "2026-12-10T09:30:00Z",
+            )
+            .expect("insert t1");
+        db.connection
+            .execute(
+                "UPDATE tweets SET archive_directory = 'alice/1001', archived_at = '2026-12-10T10:00:00Z' WHERE id = ?1",
+                [t1],
+            )
+            .expect("mark t1 archived");
+        db.connection
+            .execute(
+                "INSERT INTO media (tweet_id, media_index, media_type, relative_path, mime_type, size_bytes, created_at, updated_at) VALUES (?1, 1, 'photo', '01.jpg', 'image/jpeg', 1024, '2026-12-10T10:00:00Z', '2026-12-10T10:00:00Z')",
+                [t1],
+            )
+            .expect("insert m1");
+
+        let t2 = db
+            .insert_tweet_for_user(
+                "1002",
+                "https://x.com/bob/status/1002",
+                "post",
+                "Launch clip",
+                Some(bob),
+                "2026-12-10T10:30:00Z",
+            )
+            .expect("insert t2");
+        db.connection
+            .execute(
+                "UPDATE tweets SET archive_directory = 'bob/1002', archived_at = '2026-12-10T11:00:00Z' WHERE id = ?1",
+                [t2],
+            )
+            .expect("mark t2 archived");
+        db.connection
+            .execute(
+                "INSERT INTO media (tweet_id, media_index, media_type, relative_path, mime_type, size_bytes, created_at, updated_at) VALUES (?1, 1, 'video', '01.mp4', 'video/mp4', 4096, '2026-12-10T11:00:00Z', '2026-12-10T11:00:00Z')",
+                [t2],
+            )
+            .expect("insert m2");
+
+        let all = db
+            .query_archived_library(&ArchivedLibraryFilter {
+                limit: 20,
+                ..Default::default()
+            })
+            .expect("query all");
+        assert_eq!(all.total, 2);
+        assert_eq!(all.items[0].tweet_id, "1002");
+        assert_eq!(all.items[1].tweet_id, "1001");
+        assert_eq!(
+            all.items[1].preview_relative_path.as_deref(),
+            Some("01.jpg")
+        );
+
+        let images_only = db
+            .query_archived_library(&ArchivedLibraryFilter {
+                media_kind: Some("image".to_owned()),
+                limit: 20,
+                ..Default::default()
+            })
+            .expect("query images");
+        assert_eq!(images_only.total, 1);
+        assert_eq!(images_only.items[0].tweet_id, "1001");
+
+        let keyword = db
+            .query_archived_library(&ArchivedLibraryFilter {
+                query: Some("launch".to_owned()),
+                limit: 20,
+                ..Default::default()
+            })
+            .expect("query keyword");
+        assert_eq!(keyword.total, 1);
+        assert_eq!(keyword.items[0].tweet_id, "1002");
+    }
+}

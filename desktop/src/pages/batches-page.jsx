@@ -136,6 +136,39 @@ export default function BatchesPage({
 
   const [prefillDismissed, setPrefillDismissed] = useState(false);
   const [lastArchivedAt, setLastArchivedAt] = useState(null);
+  const [knownAccounts, setKnownAccounts] = useState([]);
+  const [selectedAccounts, setSelectedAccounts] = useState([]);
+  const [watchlistQueue, setWatchlistQueue] = useState([]);
+  const [watchlistActive, setWatchlistActive] = useState(false);
+
+  useEffect(() => {
+    invoke("list_known_batch_accounts", { limit: 30 })
+      .then((list) => setKnownAccounts(Array.isArray(list) ? list : []))
+      .catch(() => setKnownAccounts([]));
+  }, [batches.length]);
+
+  useEffect(() => {
+    if (!watchlistActive || watchlistQueue.length === 0) return;
+    const hasRunning = batches.some((b) => b.state === "ACTIVE");
+    if (hasRunning || busy) return;
+    const [nextAccount, ...rest] = watchlistQueue;
+    setWatchlistQueue(rest);
+    if (rest.length === 0) setWatchlistActive(false);
+    const sinceDate = nextAccount.last_archived_at
+      ? String(nextAccount.last_archived_at).slice(0, 10)
+      : null;
+    onCreate({
+      username: nextAccount.username,
+      profile_url: nextAccount.profile_url,
+      browser: browserCookie || null,
+      include_reposts: includeReposts,
+      include_without_media: includeWithoutMedia,
+      media_kind: mediaKind === "all" ? null : mediaKind,
+      since: sinceDate,
+      until: null,
+      limit: null,
+    });
+  }, [watchlistActive, watchlistQueue, batches, busy]);
 
   useEffect(() => {
     const normalized = username.trim().replace(/^@/, "");
@@ -239,9 +272,15 @@ export default function BatchesPage({
   const handleUsernameChange = (nextValue) => {
     const previousNormalized = username.trim().replace(/^@/, "");
     const nextNormalized = nextValue.trim().replace(/^@/, "");
+    const defaultUrlFor = (handle) => {
+      if (!handle) return "";
+      return handle.toLowerCase() === "bookmarks"
+        ? "https://x.com/i/bookmarks"
+        : `https://x.com/${handle}`;
+    };
     setUsername(nextValue);
-    if (!profileUrl.trim() || profileUrl.trim() === `https://x.com/${previousNormalized}`) {
-      setProfileUrl(nextNormalized ? `https://x.com/${nextNormalized}` : "");
+    if (!profileUrl.trim() || profileUrl.trim() === defaultUrlFor(previousNormalized)) {
+      setProfileUrl(defaultUrlFor(nextNormalized));
     }
   };
 
@@ -294,6 +333,61 @@ export default function BatchesPage({
           }
         />
       )}
+      {knownAccounts.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <CardTitle className="text-sm">历史账号一键增量巡检</CardTitle>
+                <CardDescription className="text-xs">
+                  勾选历史归档账号，按各自上次归档时间串行排队发起增量抓取（避免并发触发 X 软限流）。
+                </CardDescription>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={selectedAccounts.length === 0 || watchlistActive}
+                onClick={() => {
+                  const chosen = knownAccounts.filter((acc) => selectedAccounts.includes(acc.username));
+                  if (chosen.length === 0) return;
+                  setWatchlistQueue(chosen);
+                  setWatchlistActive(true);
+                }}
+              >
+                {watchlistActive
+                  ? `巡检排队中（剩余 ${watchlistQueue.length}）`
+                  : `串行增量巡检已选 (${selectedAccounts.length})`}
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2 pt-0">
+            {knownAccounts.map((acc) => {
+              const checked = selectedAccounts.includes(acc.username);
+              return (
+                <button
+                  key={acc.username}
+                  type="button"
+                  onClick={() =>
+                    setSelectedAccounts((prev) =>
+                      prev.includes(acc.username)
+                        ? prev.filter((item) => item !== acc.username)
+                        : [...prev, acc.username],
+                    )
+                  }
+                  className={`rounded-md border px-2.5 py-1 text-xs transition ${
+                    checked ? "border-foreground bg-foreground text-background" : "border-border bg-background"
+                  }`}
+                >
+                  @{acc.username}
+                  {acc.last_archived_at ? ` · ${String(acc.last_archived_at).slice(0, 10)}` : ""}
+                </button>
+              );
+            })}
+          </CardContent>
+        </Card>
+      )}
+
       {pendingPrefill?.username && !prefillDismissed && (
         <div className="batch-import-notice" role="status">
           <div className="batch-import-notice-main">
@@ -452,7 +546,9 @@ export default function BatchesPage({
                   <div className="batch-row-deployment">
                     <div className="batch-row-identity">
                       <div className="batch-row-title-line">
-                        <strong>@{batch.username}</strong>
+                        <strong>
+                          {batch.username === "bookmarks" ? "书签 (@bookmarks)" : `@${batch.username}`}
+                        </strong>
                         {dateRange && <span className="batch-date-range">{dateRange}</span>}
                         <span className="batch-time-rel">{formatTime(batch.created_at)}</span>
                       </div>
@@ -567,7 +663,12 @@ export default function BatchesPage({
           <CardHeader>
             <div className="batch-queue-header">
               <div>
-                <CardTitle>任务队列明细 · @{selectedBatch.username}</CardTitle>
+                <CardTitle>
+                  任务队列明细 ·{" "}
+                  {selectedBatch.username === "bookmarks"
+                    ? "书签 (@bookmarks)"
+                    : `@${selectedBatch.username}`}
+                </CardTitle>
                 <CardDescription>按状态筛选当前批次已发现的候选 Tweet，支持追踪关联任务与失败原因。</CardDescription>
               </div>
               <Button size="sm" variant="outline" onClick={() => setShowLogPanel((current) => !current)}>

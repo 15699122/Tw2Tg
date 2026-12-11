@@ -2,7 +2,7 @@
   if (typeof window === "undefined" || window.__xarchivePageInterceptorInstalled) return;
   window.__xarchivePageInterceptorInstalled = true;
 
-  var TARGET_OPERATIONS = /\/graphql\/[^/]+\/(UserTweets|UserTweetsAndReplies|UserMedia[A-Za-z]*)(?:\?|$)/;
+  var TARGET_OPERATIONS = /\/graphql\/[^/]+\/(UserTweets|UserTweetsAndReplies|UserMedia[A-Za-z]*|Bookmarks|BookmarksSearchTimeline)(?:\?|$)/;
   var BUFFER_KEY = "__xarchiveGraphqlBuffer";
   var CONTEXT_KEY = "__xarchiveGraphqlContext";
   var MAX_BUFFERED = 40;
@@ -92,9 +92,14 @@
     try {
       var userResult = payload && payload.data && payload.data.user && payload.data.user.result;
       if (userResult && userResult.result) userResult = userResult.result;
+      var bookmarkTimeline =
+        (payload && payload.data && payload.data.bookmark_timeline_v2 && payload.data.bookmark_timeline_v2.timeline) ||
+        (payload && payload.data && payload.data.bookmark_timeline && payload.data.bookmark_timeline.timeline) ||
+        null;
       var instructions =
         (userResult && userResult.timeline_v2 && userResult.timeline_v2.timeline && userResult.timeline_v2.timeline.instructions) ||
         (userResult && userResult.timeline && userResult.timeline.timeline && userResult.timeline.timeline.instructions) ||
+        (bookmarkTimeline && bookmarkTimeline.instructions) ||
         [];
       if (!Array.isArray(instructions)) return null;
       for (var i = 0; i < instructions.length; i += 1) {

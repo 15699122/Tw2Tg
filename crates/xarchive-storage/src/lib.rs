@@ -6,6 +6,7 @@ mod archive_service;
 mod database {
     pub mod batches;
     pub mod jobs;
+    pub mod library;
     pub mod settings;
     pub mod tags;
     pub mod telegram;
@@ -45,6 +46,9 @@ pub use archive_service::{
 pub use database::batches::{
     AccountBatchSummary, BatchCandidateRecord, BatchCounts, BatchNamingMode, BatchOutputSettings,
     CreateAccountBatch, NewBatchCandidate,
+};
+pub use database::library::{
+    ArchivedLibraryCard, ArchivedLibraryFilter, ArchivedLibraryPage, KnownBatchAccount,
 };
 pub use error::StorageError;
 pub use file_store::FileStore;

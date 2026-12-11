@@ -138,8 +138,8 @@
     },
     "crates/xarchive-protocol/src/browser.rs": {
       "category": "rust-library",
-      "lines": 480,
-      "sha256": "293c7c518fe81be443ac97dde1718b3d2bc2f99b3513f04d0f89056de775fea5"
+      "lines": 492,
+      "sha256": "9e4b3d622b573b09bad7171712c8db763fd0f41283ba780bea7af6d77b9a8634"
     },
     "crates/xarchive-protocol/src/browser_pairing.rs": {
       "category": "rust-library",
@@ -158,8 +158,8 @@
     },
     "crates/xarchive-protocol/src/lib.rs": {
       "category": "rust-library",
-      "lines": 276,
-      "sha256": "76a749e6625bb1a863328a39ef7b327008a4168e262fe5a34a61c460546ce974"
+      "lines": 308,
+      "sha256": "6325b29a23ec24929634b95f6fdf2b47069acb79ea622f8a1833fb1dc4ba4ee4"
     },
     "crates/xarchive-protocol/src/media.rs": {
       "category": "rust-library",
@@ -244,7 +244,7 @@
     "crates/xarchive-storage/src/archive_recovery/v2_journal.rs": {
       "category": "rust-library",
       "lines": 321,
-      "sha256": "52e0c30b1c94802615ff4cc2d47cbff6261d7fdc516be165e5b9c83422053c04"
+      "sha256": "64a6be401ee5fde5cdaec10c6e3571eb7dbf0bf97efe7c2cd986032cf8a38fbb"
     },
     "crates/xarchive-storage/src/archive_recovery_manifest.rs": {
       "category": "rust-library",
@@ -294,7 +294,7 @@
     "crates/xarchive-storage/src/database/jobs.rs": {
       "category": "rust-library",
       "lines": 1025,
-      "sha256": "5dd43decc70a4f8e7710fdd255acfd10e54c1616014351d4c133fe704b352dbd"
+      "sha256": "fb4e91ad17cab82d7e7a7bd50b8e7f3473f05905385382d312a4064f7c47ac72"
     },
     "crates/xarchive-storage/src/database/settings.rs": {
       "category": "rust-library",
@@ -319,7 +319,7 @@
     "crates/xarchive-storage/src/database/tweets.rs": {
       "category": "rust-library",
       "lines": 396,
-      "sha256": "97b0eb47957746b3b30e83837acb204e4a307e2e4c9fdf9c03de15f14681b9ba"
+      "sha256": "679e4308ee67b50571d1f9740d96513dca18ffe3852415466fdf381ebd1564db"
     },
     "crates/xarchive-storage/src/database/users.rs": {
       "category": "rust-library",
@@ -348,8 +348,8 @@
     },
     "crates/xarchive-storage/src/lib.rs": {
       "category": "rust-library",
-      "lines": 96,
-      "sha256": "57cbbb4683ff7e02c58f9740f1ef3b9f2e500fdb00d211f87deb004dda2ea3b8"
+      "lines": 100,
+      "sha256": "df0ddc8d47f0b4bd89e6a879049cec989eed11f5872d4064f10d21218c9b440e"
     },
     "crates/xarchive-storage/src/metadata.rs": {
       "category": "rust-library",
@@ -703,18 +703,18 @@
     },
     "desktop/src-tauri/src/batch/discovery.rs": {
       "category": "rust-desktop",
-      "lines": 294,
-      "sha256": "dbdcfd3e6ec385b005b6bc822e578950b4f8336bcb3faf8a670891c49cfcfe78"
+      "lines": 301,
+      "sha256": "f40b1a159862899e84e2b4113531dae551c73c3f1108e59c89e00d98da3a75d5"
     },
     "desktop/src-tauri/src/batch/dispatch.rs": {
       "category": "rust-desktop",
       "lines": 469,
-      "sha256": "d60f7a7089595a05f2ba759165de57bd7d1cda4f0fa1d894de4a346600192541"
+      "sha256": "06d597755d1b5b0fdf57eddbac89cdd6258d9893a44c1d9ab10290a8e26a0c85"
     },
     "desktop/src-tauri/src/batch/selection.rs": {
       "category": "rust-desktop",
       "lines": 348,
-      "sha256": "e14db09132eb6d7bd9b7e3ed806dbe932d09678a8126be74eafe78ce033ff88e"
+      "sha256": "3b854bb3ce7b0ccbbad84a4b93d585696a2846520401aa3271f542ef9fb59189"
     },
     "desktop/src-tauri/src/batch/submission.rs": {
       "category": "rust-desktop",
@@ -738,8 +738,8 @@
     },
     "desktop/src-tauri/src/commands.rs": {
       "category": "rust-desktop",
-      "lines": 74,
-      "sha256": "c88a14fa8b08efcf6965b5286f0d9e0d8d018b9b583e692d986b198426271bc9"
+      "lines": 75,
+      "sha256": "4d533a898d0b07bebc410c4581c85fda598c2da97ec55307cd50c111e5ef4dd1"
     },
     "desktop/src-tauri/src/commands/app.rs": {
       "category": "rust-desktop",
@@ -769,7 +769,7 @@
     "desktop/src-tauri/src/commands/jobs.rs": {
       "category": "rust-desktop",
       "lines": 162,
-      "sha256": "9955ee1491c1c82825b28390c9b75ce1cd54ae4c848aaf2b702a146b8d7995f9"
+      "sha256": "4b8ea1fb5984a44c2be2e780394933d6783e40ba4e4000945abb419f3e922550"
     },
     "desktop/src-tauri/src/commands/logs.rs": {
       "category": "rust-desktop",
@@ -963,8 +963,8 @@
     },
     "desktop/src-tauri/src/lib.rs": {
       "category": "rust-desktop",
-      "lines": 383,
-      "sha256": "c8614e17c3af2ffb9bba906e716901816f0ac7e30fc03336443cafa8afb68678"
+      "lines": 387,
+      "sha256": "c8c2709c084d9a3447af3739bdfad9c84c603a8d7bfa336216a2b835363ffeb0"
     },
     "desktop/src-tauri/src/logging.rs": {
       "category": "rust-desktop",
@@ -1074,7 +1074,7 @@
     "desktop/src-tauri/src/runtime_cookies.rs": {
       "category": "rust-desktop",
       "lines": 451,
-      "sha256": "35b27952c66e92f315a3d4048967489432df3dd94f8f089c7f2642d09fabe2c0"
+      "sha256": "2d912e6a33d5ef9cbf82ed7bcb45bf82b404090b5cb0395a1f15a53975f90fbb"
     },
     "desktop/src-tauri/src/system_proxy_resolver.rs": {
       "category": "rust-desktop",
@@ -1123,8 +1123,8 @@
     },
     "desktop/src-tauri/src/transport.rs": {
       "category": "rust-desktop",
-      "lines": 1238,
-      "sha256": "eee897b5efdba451d5b2f721613a117d77f873833ed9d0dbaa019b44c8373fcd"
+      "lines": 1245,
+      "sha256": "de68f41e6de63cbf4888715e9bb99ed2534e6554a854c3fae5400c48429c281d"
     },
     "desktop/src-tauri/src/transport/unix.rs": {
       "category": "rust-desktop",
@@ -1283,13 +1283,13 @@
     },
     "desktop/src/main.jsx": {
       "category": "frontend-source",
-      "lines": 521,
-      "sha256": "ba66073db64ad1c64d91b6e0a839a20aa8e2e0719e0e8a0433b09ba32d38a593"
+      "lines": 525,
+      "sha256": "50e35f87f46ef4916e9bbe40134b47905984b04c2970dd12b93fc840d2b393da"
     },
     "desktop/src/pages/batches-page.jsx": {
       "category": "frontend-source",
-      "lines": 633,
-      "sha256": "3fd15b6ed786d150fac587d7805de42f2cdf59eab7c0f1373b8a26ca5675f5fc"
+      "lines": 734,
+      "sha256": "a4f0556315dccfef37765b123fdbc64cf87a64e0ece75ae9c8189040c9eb8557"
     },
     "desktop/src/pages/dashboard-page.jsx": {
       "category": "frontend-source",
@@ -1339,12 +1339,12 @@
     "extension/popup.js": {
       "category": "frontend-source",
       "lines": 188,
-      "sha256": "25d01deb2957130d1481cc56d57add586c511d58e40243397a6994f982b174f2"
+      "sha256": "f085a71dc143ea9baf5f8b3bc5a6b9cf515a74a476b6082807b743a03b3df8b1"
     },
     "extension/src/background.js": {
       "category": "frontend-source",
-      "lines": 567,
-      "sha256": "666633cf0dfecc9b93cb775175f2d1b366d8876d991f51e4f9a9dd7759b6eceb"
+      "lines": 575,
+      "sha256": "f33ffab7cd75a02f822bbe3b71ccb34be07cdc7a53a24c7ea41e397e5f2b60d5"
     },
     "extension/src/browser-pairing.js": {
       "category": "frontend-source",
@@ -1353,13 +1353,13 @@
     },
     "extension/src/content-core.js": {
       "category": "frontend-source",
-      "lines": 1131,
-      "sha256": "360d0dd42ba0d27f77ca66a042e298eb0e15d1f60b8837fcf117786d28a5b517"
+      "lines": 1143,
+      "sha256": "6193e4ffa7f19cd16b22db5de490ef192a79a7326d08db64afe318dd743a4ff2"
     },
     "extension/src/content-panel.js": {
       "category": "frontend-source",
-      "lines": 668,
-      "sha256": "5fb09ec528a9deafe5c4ddb811396a0c17e61e38ab9b8f340c56b3e014f779be"
+      "lines": 678,
+      "sha256": "f8328bad68cb40497c897cf9f829df1f9de345709b9297ead3c0603393e6cb14"
     },
     "extension/src/content.js": {
       "category": "frontend-source",
@@ -1368,8 +1368,8 @@
     },
     "extension/src/page-interceptor.js": {
       "category": "frontend-source",
-      "lines": 408,
-      "sha256": "5ff7e340fdcf738a72e1670a3d5678920bd16b467a83fb488d84d21bcad1f98d"
+      "lines": 413,
+      "sha256": "f63911c8a495ec296520161ab205a7fa44af69dcebbc0dc3478e39dcaf06b392"
     },
     "extension/src/websocket-bridge.js": {
       "category": "frontend-source",
@@ -1409,7 +1409,7 @@
     "extension/tests/panel_selection.test.js": {
       "category": "frontend-source",
       "lines": 65,
-      "sha256": "360a9f3e96df46e1d4dc318bdbbc61ae2d76b625140cf0205a3165d83f0eb0f2"
+      "sha256": "af190be5df49094f9cd51d521e5f338d64ce754bd48cf849e19033a03d51d917"
     },
     "scripts/check-architecture.mjs": {
       "category": "frontend-source",

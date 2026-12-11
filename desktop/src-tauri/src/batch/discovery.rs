@@ -181,6 +181,11 @@ pub(crate) fn run_account_discovery(
         request
     };
 
+    let is_virtual_bookmarks = database
+        .account_batch(&request.batch_id)
+        .ok()
+        .flatten()
+        .is_some_and(|batch| xarchive_protocol::is_virtual_bookmarks_handle(&batch.username));
     let mut inserted = 0_u64;
     let mut discovered_user_id = None;
     let mut discovered_username = None;
@@ -190,20 +195,22 @@ pub(crate) fn run_account_discovery(
             inserted += database
                 .insert_batch_candidates(&request.batch_id, std::slice::from_ref(&record))
                 .map_err(|error| storage_error("failed to persist discovered candidate", error))?;
-            if discovered_user_id.is_none() {
-                discovered_user_id = candidate.user_id.clone();
-            }
-            if discovered_username.is_none() {
-                discovered_username = candidate.username.clone();
-            }
-            if candidate.user_id.is_some() || candidate.username.is_some() {
-                database
-                    .resolve_account_batch_identity(
-                        &request.batch_id,
-                        candidate.user_id.as_deref(),
-                        candidate.username.as_deref(),
-                    )
-                    .map_err(|error| storage_error("failed to bind batch identity", error))?;
+            if !is_virtual_bookmarks {
+                if discovered_user_id.is_none() {
+                    discovered_user_id = candidate.user_id.clone();
+                }
+                if discovered_username.is_none() {
+                    discovered_username = candidate.username.clone();
+                }
+                if candidate.user_id.is_some() || candidate.username.is_some() {
+                    database
+                        .resolve_account_batch_identity(
+                            &request.batch_id,
+                            candidate.user_id.as_deref(),
+                            candidate.username.as_deref(),
+                        )
+                        .map_err(|error| storage_error("failed to bind batch identity", error))?;
+                }
             }
             Ok(())
         }) {

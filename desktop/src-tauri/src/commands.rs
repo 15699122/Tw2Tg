@@ -7,6 +7,7 @@ pub(crate) mod batches;
 pub(crate) mod executor;
 pub(crate) mod extension;
 pub(crate) mod jobs;
+pub(crate) mod library;
 pub(crate) mod logs;
 pub(crate) mod records;
 pub(crate) mod settings;

@@ -12,6 +12,7 @@ import ConnectionStatus, { ExtensionConnectionStatus } from "./components/connec
 import { ComponentBootstrapStatus } from "./components/connection-status.jsx";
 import DashboardPage from "./pages/dashboard-page.jsx";
 import BatchesPage from "./pages/batches-page.jsx";
+import LibraryPage from "./pages/library-page.jsx";
 import SettingsPage from "./pages/settings-page.jsx";
 import DownloadJobsPage from "./pages/download-jobs-page.jsx";
 import DownloadConfigPage from "./pages/download-config-page.jsx";
@@ -323,6 +324,8 @@ function App() {
               runSidecar={runSidecar}
               busy={busy}
             />
+          ) : page === "library" ? (
+            <LibraryPage />
           ) : page === "batches" ? (
             <BatchesPage
               batches={batches}
@@ -486,6 +489,7 @@ function Sidebar({ page, setPage, refreshDownloadPage, openSettingsSection, stat
       <Separator />
       <nav className="nav-list" aria-label="主导航">
         <NavItem icon="dashboard" label="工作台" active={page === "dashboard"} onClick={() => setPage("dashboard")} />
+        <NavItem icon="folder" label="归档库" active={page === "library"} onClick={() => setPage("library")} />
         <NavItem icon="archive" label="账号归档" active={page === "batches"} onClick={() => setPage("batches")} />
         <NavItem icon="download" label="任务记录" active={page === "downloads"} onClick={() => { setPage("downloads"); void refreshDownloadPage(); }} />
         <NavItem icon="settings" label="下载配置" active={page === "download-config"} onClick={() => setPage("download-config")} />

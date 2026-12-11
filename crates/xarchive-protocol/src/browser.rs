@@ -286,7 +286,7 @@ impl BrowserRequest {
                 media_kind: _,
             } => {
                 let normalized = username.trim().trim_start_matches('@');
-                if !is_valid_x_handle(normalized) {
+                if !is_valid_x_handle(normalized) && !is_virtual_bookmarks_handle(normalized) {
                     return Err(ProtocolError::InvalidTweetUrl);
                 }
                 let Some(extracted) = extract_account_username(profile_url) else {
@@ -459,7 +459,16 @@ fn is_valid_x_handle(handle: &str) -> bool {
             .any(|reserved| handle.eq_ignore_ascii_case(reserved))
 }
 
-/// Extract the account handle from one canonical X profile URL (`https://x.com/<handle>`).
+/// Virtual handle used to represent the authenticated user's X Bookmarks feed.
+pub const VIRTUAL_BOOKMARKS_HANDLE: &str = "bookmarks";
+
+/// Return true when `handle` is the virtual `@bookmarks` batch source.
+pub fn is_virtual_bookmarks_handle(handle: &str) -> bool {
+    handle.eq_ignore_ascii_case(VIRTUAL_BOOKMARKS_HANDLE)
+}
+
+/// Extract the account handle from one canonical X profile URL (`https://x.com/<handle>`)
+/// or the canonical X bookmarks URL (`https://x.com/i/bookmarks`).
 pub fn extract_account_username(url: &str) -> Option<&str> {
     let (scheme, remainder) = url.split_once("://")?;
     if scheme != "https" {
@@ -472,9 +481,12 @@ pub fn extract_account_username(url: &str) -> Option<&str> {
     if path.contains('?') || path.contains('#') {
         return None;
     }
-    let handle = path.trim_end_matches('/');
-    if handle.contains('/') || !is_valid_x_handle(handle) {
+    let trimmed = path.trim_end_matches('/');
+    if trimmed.eq_ignore_ascii_case("i/bookmarks") {
+        return Some(VIRTUAL_BOOKMARKS_HANDLE);
+    }
+    if trimmed.contains('/') || !is_valid_x_handle(trimmed) {
         return None;
     }
-    Some(handle)
+    Some(trimmed)
 }

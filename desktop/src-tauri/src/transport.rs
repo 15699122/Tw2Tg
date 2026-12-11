@@ -513,14 +513,21 @@ impl BrowserTransportAdapter {
             }
         };
         crate::runtime_cookies::cache_discovered_media_candidates(&candidates);
-        let user_id = candidates.iter().find_map(|c| c.user_id.clone());
-        let username = candidates.iter().find_map(|c| c.username.clone());
-        if user_id.is_some() || username.is_some() {
-            let _ = database.resolve_account_batch_identity(
-                &batch_id,
-                user_id.as_deref(),
-                username.as_deref(),
-            );
+        let is_virtual_bookmarks = database
+            .account_batch(&batch_id)
+            .ok()
+            .flatten()
+            .is_some_and(|batch| xarchive_protocol::is_virtual_bookmarks_handle(&batch.username));
+        if !is_virtual_bookmarks {
+            let user_id = candidates.iter().find_map(|c| c.user_id.clone());
+            let username = candidates.iter().find_map(|c| c.username.clone());
+            if user_id.is_some() || username.is_some() {
+                let _ = database.resolve_account_batch_identity(
+                    &batch_id,
+                    user_id.as_deref(),
+                    username.as_deref(),
+                );
+            }
         }
         crate::runtime_cookies::diagnostic_log(
             crate::config::LogLevel::Info,

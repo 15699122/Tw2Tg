@@ -533,6 +533,14 @@
       return null;
     }
     const segments = url.pathname.split("/").filter(Boolean);
+    const origin = url.hostname === "twitter.com" ? "https://twitter.com" : "https://x.com";
+    if (segments.length === 2 && segments[0].toLowerCase() === "i" && segments[1].toLowerCase() === "bookmarks") {
+      return {
+        username: "bookmarks",
+        profile_url: `${origin}/i/bookmarks`,
+        is_bookmarks: true,
+      };
+    }
     if (segments.length === 0 || segments.length > 2) return null;
     const handle = segments[0];
     if (!/^[A-Za-z0-9_]{1,15}$/.test(handle) || RESERVED_X_PROFILE_SEGMENTS.has(handle.toLowerCase())) {
@@ -541,7 +549,6 @@
     if (segments.length === 2 && !ACCOUNT_SUBROUTES.has(segments[1].toLowerCase())) {
       return null;
     }
-    const origin = url.hostname === "twitter.com" ? "https://twitter.com" : "https://x.com";
     return {
       username: handle,
       profile_url: `${origin}/${handle}`,
@@ -917,9 +924,14 @@
 
   function parseGraphqlTimelineEntries(payload) {
     const userResult = unwrapTweetResult(payload?.data?.user?.result);
+    const bookmarkTimeline =
+      payload?.data?.bookmark_timeline_v2?.timeline ||
+      payload?.data?.bookmark_timeline?.timeline ||
+      null;
     const instructions =
       userResult?.timeline_v2?.timeline?.instructions ||
       userResult?.timeline?.timeline?.instructions ||
+      bookmarkTimeline?.instructions ||
       [];
     if (!Array.isArray(instructions)) return [];
 

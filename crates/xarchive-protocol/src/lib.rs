@@ -36,7 +36,7 @@ pub const WEBSOCKET_TOKEN_ENV: &str = "XARCHIVE_WEBSOCKET_TOKEN";
 
 pub use browser::{
     BrowserArchiveStatus, BrowserDiscoveredCandidate, BrowserRequest, BrowserResponse,
-    BrowserTweet, extract_tweet_id,
+    BrowserTweet, VIRTUAL_BOOKMARKS_HANDLE, extract_tweet_id, is_virtual_bookmarks_handle,
 };
 pub use browser_pairing::{
     BrowserPairingAuthentication, BrowserPairingAuthenticationResponse, BrowserPairingRequest,
@@ -272,5 +272,37 @@ mod tests {
             invalid_request_id.validate(),
             Err(ProtocolError::InvalidRequestId)
         );
+    }
+
+    #[test]
+    fn accepts_virtual_bookmarks_account_batch_request() {
+        let request = BrowserRequest::AccountBatchRequest {
+            protocol_version: PROTOCOL_VERSION,
+            request_id: "req-bm-1".into(),
+            username: "@bookmarks".into(),
+            profile_url: "https://x.com/i/bookmarks".into(),
+            cookies_txt: None,
+            since: None,
+            limit: Some(50),
+            include_reposts: Some(false),
+            media_kind: Some("image".into()),
+        };
+        assert_eq!(request.validate(), Ok(()));
+        assert!(is_virtual_bookmarks_handle("bookmarks"));
+        assert!(is_virtual_bookmarks_handle("BOOKMARKS"));
+        assert!(!is_virtual_bookmarks_handle("alice"));
+
+        let mismatched = BrowserRequest::AccountBatchRequest {
+            protocol_version: PROTOCOL_VERSION,
+            request_id: "req-bm-2".into(),
+            username: "bookmarks".into(),
+            profile_url: "https://x.com/alice".into(),
+            cookies_txt: None,
+            since: None,
+            limit: None,
+            include_reposts: None,
+            media_kind: None,
+        };
+        assert_eq!(mismatched.validate(), Err(ProtocolError::InvalidTweetUrl));
     }
 }
