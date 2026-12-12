@@ -323,7 +323,9 @@
       const profileLabel = profile
         ? profile.is_bookmarks || profile.username === "bookmarks"
           ? "书签 (@bookmarks) · 当前页直接抓取"
-          : `@${profile.username} · 当前页直接抓取`
+          : profile.is_likes || profile.username === "likes"
+            ? "喜欢 (@likes) · 当前页直接抓取"
+            : `@${profile.username} · 当前页直接抓取`
         : "当前页面流";
       title.innerHTML = `<div style="font-size:13px;font-weight:600;line-height:1.25;color:${t.text}">XArchive 批量助手</div><div style="font-size:11px;color:${t.muted};margin-top:2px;line-height:1.2">${profileLabel}</div>`;
       const closeBtn = document.createElement("button");
@@ -570,19 +572,28 @@
         const batchBtn = document.createElement("button");
         batchBtn.type = "button";
         const isBookmarks = Boolean(profile.is_bookmarks || profile.username === "bookmarks");
+        const isLikes = Boolean(profile.is_likes || profile.username === "likes");
         batchBtn.textContent = isBookmarks
           ? "发送 书签 (@bookmarks) 批量抓取到 Desktop"
-          : `发送 @${profile.username} 账号批量抓取到 Desktop`;
+          : isLikes
+            ? "发送 喜欢 (@likes) 批量抓取到 Desktop"
+            : `发送 @${profile.username} 账号批量抓取到 Desktop`;
         batchBtn.style.cssText = `${outlineBtnStyle(false)};width:100%`;
         batchBtn.addEventListener("click", async () => {
           batchBtn.disabled = true;
-          statusMessage = isBookmarks ? "正在发送书签批量意图…" : "正在发送账号批量意图…";
+          statusMessage = isBookmarks
+            ? "正在发送书签批量意图…"
+            : isLikes
+              ? "正在发送喜欢列表批量意图…"
+              : "正在发送账号批量意图…";
           render();
           try {
             await onAccountBatch(profile, currentFilterOptions());
             statusMessage = isBookmarks
               ? "已发送书签批量抓取及当前筛选条件到 Desktop"
-              : `已发送 @${profile.username} 及当前筛选条件到 Desktop`;
+              : isLikes
+                ? "已发送喜欢列表批量抓取及当前筛选条件到 Desktop"
+                : `已发送 @${profile.username} 及当前筛选条件到 Desktop`;
           } catch {
             statusMessage = "发送失败：Desktop 未连接";
           }

@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import "../src/dom-extractor.js";
+import "../src/graphql-parser.js";
+import "../src/button-ui.js";
 import "../src/content-core.js";
 
 const { parseGraphqlTimelineEntries, evaluateDiscoveryStop } = globalThis.XArchiveContent;
@@ -356,4 +359,75 @@ test("installArchiveButtons injects overlay download button on /media tiles and 
   assert.equal(archivedTweet?.tweet_id, "2129721800481525977");
   assert.equal(archivedTweet?.username, "slime2078");
   assert.ok(archivedTweet?.created_at?.endsWith("Z"));
+});
+
+test("extractAccountProfile recognizes /i/bookmarks and /<user>/likes virtual batch sources", () => {
+  const { extractAccountProfile } = globalThis.XArchiveContent;
+  assert.deepEqual(extractAccountProfile("https://x.com/i/bookmarks"), {
+    username: "bookmarks",
+    profile_url: "https://x.com/i/bookmarks",
+    is_bookmarks: true,
+  });
+  assert.deepEqual(extractAccountProfile("https://x.com/alice/likes"), {
+    username: "likes",
+    profile_url: "https://x.com/alice/likes",
+    is_likes: true,
+  });
+  assert.deepEqual(extractAccountProfile("https://x.com/i/likes"), {
+    username: "likes",
+    profile_url: "https://x.com/i/likes",
+    is_likes: true,
+  });
+});
+
+test("parseGraphqlTimelineEntries extracts candidates from bookmark_timeline_v2", () => {
+  const payload = {
+    data: {
+      bookmark_timeline_v2: {
+        timeline: {
+          instructions: [
+            {
+              type: "TimelineAddEntries",
+              entries: [
+                {
+                  content: {
+                    itemContent: {
+                      tweet_results: {
+                        result: {
+                          rest_id: "3003",
+                          core: {
+                            user_results: {
+                              result: {
+                                rest_id: "99",
+                                legacy: { screen_name: "nasa", name: "NASA" },
+                              },
+                            },
+                          },
+                          legacy: {
+                            full_text: "Hello from bookmarks",
+                            created_at: "Fri Dec 11 08:00:00 +0000 2026",
+                            extended_entities: {
+                              media: [{ id_str: "m1", type: "photo", media_url_https: "https://pbs.twimg.com/media/abc.jpg" }],
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      },
+    },
+  };
+  const entries = parseGraphqlTimelineEntries(payload);
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].tweet_id, "3003");
+  assert.equal(entries[0].username, "nasa");
+  assert.equal(entries[0].display_name, "NASA");
+  assert.equal(entries[0].text, "Hello from bookmarks");
+  assert.equal(entries[0].media_kind, "photo");
+  assert.equal(entries[0].media_urls.length, 1);
 });

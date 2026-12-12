@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 use xarchive_storage::{
     ArchiveCompleteness, ArchiveCompletenessOptions, ArchivedLibraryCard, ArchivedLibraryFilter,
-    CompletenessIssue, FileStore, KnownBatchAccount, evaluate_archive_completeness,
+    ArchivedLibraryMediaItem, CompletenessIssue, FileStore, KnownBatchAccount,
+    evaluate_archive_completeness,
 };
 
 use crate::RuntimeState;
@@ -16,9 +17,27 @@ use super::open_batch_database;
 pub(crate) struct LibraryQueryRequest {
     pub query: Option<String>,
     pub username: Option<String>,
+    pub tag: Option<String>,
     pub media_kind: Option<String>,
+    pub since: Option<String>,
+    pub until: Option<String>,
     pub limit: Option<u32>,
     pub offset: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct LibraryMediaView {
+    #[serde(flatten)]
+    pub item: ArchivedLibraryMediaItem,
+    pub full_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct LibraryDetailView {
+    #[serde(flatten)]
+    pub card: ArchivedLibraryCard,
+    pub preview_path: Option<String>,
+    pub media: Vec<LibraryMediaView>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -55,6 +74,27 @@ fn resolve_archive_subdir(archive_root: &Path, relative_dir: &str) -> Result<Pat
     Ok(archive_root.join(rel))
 }
 
+fn resolve_existing_archive_subdir(
+    archive_root: &Path,
+    relative_dir: &str,
+) -> Result<PathBuf, String> {
+    let target = resolve_archive_subdir(archive_root, relative_dir)?;
+    if !target.exists() {
+        return Err(format!(
+            "archive folder does not exist: {}",
+            target.display()
+        ));
+    }
+    let canonical_root = std::fs::canonicalize(archive_root)
+        .map_err(|error| format!("failed to resolve archive root: {error}"))?;
+    let canonical_target = std::fs::canonicalize(&target)
+        .map_err(|error| format!("failed to resolve archive folder: {error}"))?;
+    if !canonical_target.starts_with(&canonical_root) {
+        return Err("archive directory escapes archive root via symlink or junction".to_owned());
+    }
+    Ok(canonical_target)
+}
+
 #[tauri::command]
 pub(crate) fn list_archived_library(
     request: Option<LibraryQueryRequest>,
@@ -74,7 +114,10 @@ pub(crate) fn list_archived_library(
         .query_archived_library(&ArchivedLibraryFilter {
             query: req.query,
             username: req.username,
+            tag: req.tag,
             media_kind: req.media_kind,
+            since: req.since,
+            until: req.until,
             limit: req.limit.unwrap_or(24),
             offset: req.offset.unwrap_or(0),
         })
@@ -102,6 +145,52 @@ pub(crate) fn list_archived_library(
 }
 
 #[tauri::command]
+pub(crate) fn get_archived_tweet_detail(
+    tweet_id: String,
+    state: State<'_, Mutex<RuntimeState>>,
+) -> Result<Option<LibraryDetailView>, String> {
+    let (archive_root, database) = {
+        let guard = state
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        let root = guard.download_root.clone();
+        let db = open_batch_database(&guard)?;
+        (root, db)
+    };
+    let Some(detail) = database
+        .get_archived_tweet_detail(tweet_id.trim())
+        .map_err(|error| error.to_string())?
+    else {
+        return Ok(None);
+    };
+    let dir = resolve_archive_subdir(&archive_root, &detail.card.archive_directory).ok();
+    let preview_path = detail
+        .card
+        .preview_relative_path
+        .as_deref()
+        .and_then(|rel| {
+            let full = resolve_archive_subdir(dir.as_ref()?, rel).ok()?;
+            full.is_file().then(|| full.to_string_lossy().into_owned())
+        });
+    let media = detail
+        .media
+        .into_iter()
+        .map(|item| {
+            let full_path = dir.as_ref().and_then(|base| {
+                let full = resolve_archive_subdir(base, &item.relative_path).ok()?;
+                full.is_file().then(|| full.to_string_lossy().into_owned())
+            });
+            LibraryMediaView { item, full_path }
+        })
+        .collect();
+    Ok(Some(LibraryDetailView {
+        card: detail.card,
+        preview_path,
+        media,
+    }))
+}
+
+#[tauri::command]
 pub(crate) fn open_archived_tweet_folder(
     archive_directory: String,
     state: State<'_, Mutex<RuntimeState>>,
@@ -112,13 +201,7 @@ pub(crate) fn open_archived_tweet_folder(
             .map_err(|_| "runtime state lock poisoned".to_owned())?;
         guard.download_root.clone()
     };
-    let target = resolve_archive_subdir(&archive_root, &archive_directory)?;
-    if !target.exists() {
-        return Err(format!(
-            "archive folder does not exist: {}",
-            target.display()
-        ));
-    }
+    let target = resolve_existing_archive_subdir(&archive_root, &archive_directory)?;
     #[cfg(target_os = "windows")]
     let mut command = {
         let mut cmd = std::process::Command::new("explorer");
@@ -155,6 +238,9 @@ pub(crate) struct IncompleteArchiveItem {
 pub(crate) struct ArchiveAuditReport {
     pub scanned: u64,
     pub complete: u64,
+    pub total: u64,
+    pub offset: u32,
+    pub has_more: bool,
     pub deep: bool,
     pub incomplete: Vec<IncompleteArchiveItem>,
 }
@@ -204,9 +290,12 @@ pub(crate) fn list_known_batch_accounts(
 pub(crate) fn audit_archive_completeness(
     deep: Option<bool>,
     limit: Option<u32>,
+    offset: Option<u32>,
     state: State<'_, Mutex<RuntimeState>>,
 ) -> Result<ArchiveAuditReport, String> {
     let deep_mode = deep.unwrap_or(false);
+    let page_limit = limit.unwrap_or(50).clamp(1, 100);
+    let page_offset = offset.unwrap_or(0);
     let (archive_root, database) = {
         let guard = state
             .lock()
@@ -215,11 +304,12 @@ pub(crate) fn audit_archive_completeness(
     };
     let page = database
         .query_archived_library(&ArchivedLibraryFilter {
-            limit: limit.unwrap_or(100).clamp(1, 100),
-            offset: 0,
+            limit: page_limit,
+            offset: page_offset,
             ..Default::default()
         })
         .map_err(|error| error.to_string())?;
+    let total = page.total;
 
     let files = FileStore::new(archive_root).map_err(|error| error.to_string())?;
     let options = if deep_mode {
@@ -268,9 +358,13 @@ pub(crate) fn audit_archive_completeness(
         }
     }
 
+    let has_more = u64::from(page_offset) + scanned < total;
     Ok(ArchiveAuditReport {
         scanned,
         complete,
+        total,
+        offset: page_offset,
+        has_more,
         deep: deep_mode,
         incomplete,
     })

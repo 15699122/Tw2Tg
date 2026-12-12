@@ -296,6 +296,9 @@ export class TransportBridge {
               segments[1].toLowerCase() === "bookmarks"
             );
           }
+          if (username === "likes") {
+            return segments.length >= 2 && segments[1].toLowerCase() === "likes";
+          }
           const firstSegment = segments[0] || "";
           return firstSegment.toLowerCase() === username;
         } catch {
@@ -466,7 +469,7 @@ export function authorizedSender(api, sender, message) {
   if (message.type === "account_batch_request") return typeof message.username === "string"
     && /^[A-Za-z0-9_]{1,15}$/.test(message.username.trim().replace(/^@/, ""))
     && typeof message.profile_url === "string"
-    && /^https:\/\/(x\.com|twitter\.com)\/(i\/bookmarks|[A-Za-z0-9_]{1,15})\/?$/i.test(message.profile_url.trim());
+    && /^https:\/\/(x\.com|twitter\.com)\/(i\/bookmarks|i\/likes|[A-Za-z0-9_]{1,15}(\/likes)?)\/?$/i.test(message.profile_url.trim());
   return true;
 }
 

@@ -1,60 +1,154 @@
 #!/usr/bin/env node
 /**
  * Release readiness gate:
- * 1. Verifies version alignment across Cargo.toml, package.json, desktop/package.json,
- *    desktop/src-tauri/tauri.conf.json, extension/package.json, and extension/manifest.json.
- * 2. Runs docs-audit.mjs and check-architecture.mjs.
+ * 1. Verifies version alignment across Cargo.toml, desktop/src-tauri/Cargo.toml,
+ *    desktop/src-tauri/tauri.conf.json, package.json, desktop/package.json,
+ *    and desktop/src/main.jsx.
+ * 2. Verifies docs/release/notes/v<version>.md exists and is non-empty.
+ * 3. Runs cargo check --locked, node scripts/docs-audit.mjs, and node scripts/check-architecture.mjs.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 
-const root = process.cwd();
-
-function readJson(rel) {
-  return JSON.parse(fs.readFileSync(path.join(root, rel), "utf8"));
+function readText(rootDir, rel) {
+  return fs.readFileSync(path.join(rootDir, rel), "utf8");
 }
 
-const cargoToml = fs.readFileSync(path.join(root, "Cargo.toml"), "utf8");
-const cargoVersionMatch = cargoToml.match(/^version\s*=\s*"([^"]+)"/m);
-if (!cargoVersionMatch) {
-  console.error("FAIL: could not read workspace version from Cargo.toml");
-  process.exit(1);
+function readJson(rootDir, rel) {
+  return JSON.parse(readText(rootDir, rel));
 }
-const expectedVersion = cargoVersionMatch[1];
 
-const versionSources = [
-  ["package.json", readJson("package.json").version],
-  ["desktop/package.json", readJson("desktop/package.json").version],
-  ["desktop/src-tauri/tauri.conf.json", readJson("desktop/src-tauri/tauri.conf.json").version],
-  ["extension/package.json", readJson("extension/package.json").version],
-  ["extension/manifest.json", readJson("extension/manifest.json").version],
-];
+export function extractWorkspaceVersion(cargoToml) {
+  const match = cargoToml.match(/^version\s*=\s*"([^"]+)"/m);
+  return match ? match[1] : null;
+}
 
-let failed = false;
-for (const [file, actual] of versionSources) {
-  if (actual !== expectedVersion) {
-    console.error(`FAIL: version mismatch in ${file}: expected ${expectedVersion}, got ${actual}`);
-    failed = true;
+export function extractDesktopCargoVersion(desktopCargoToml, workspaceVersion) {
+  if (/^version\.workspace\s*=\s*true\b/m.test(desktopCargoToml)) {
+    return workspaceVersion;
   }
+  const match = desktopCargoToml.match(/^version\s*=\s*"([^"]+)"/m);
+  return match ? match[1] : null;
 }
 
-if (!failed) {
-  console.log(`PASS: all product version sources aligned at ${expectedVersion}`);
+export function extractMainJsxVersion(mainJsx) {
+  const match = mainJsx.match(/app_version\s*:\s*"([^"]+)"/);
+  return match ? match[1] : null;
 }
 
-for (const script of ["scripts/docs-audit.mjs", "scripts/check-architecture.mjs"]) {
-  try {
-    execFileSync(process.execPath, [path.join(root, script)], {
-      cwd: root,
-      stdio: "inherit",
-    });
-  } catch {
-    failed = true;
+export function checkVersionConsistency(rootDir) {
+  const errors = [];
+  const cargoToml = readText(rootDir, "Cargo.toml");
+  const expectedVersion = extractWorkspaceVersion(cargoToml);
+  if (!expectedVersion) {
+    return {
+      ok: false,
+      version: null,
+      errors: ["Could not read workspace version from Cargo.toml"],
+    };
   }
+
+  const desktopCargoToml = readText(rootDir, "desktop/src-tauri/Cargo.toml");
+  const mainJsx = readText(rootDir, "desktop/src/main.jsx");
+
+  const sources = [
+    ["desktop/src-tauri/Cargo.toml", extractDesktopCargoVersion(desktopCargoToml, expectedVersion)],
+    ["desktop/src-tauri/tauri.conf.json", readJson(rootDir, "desktop/src-tauri/tauri.conf.json").version],
+    ["package.json", readJson(rootDir, "package.json").version],
+    ["desktop/package.json", readJson(rootDir, "desktop/package.json").version],
+    ["desktop/src/main.jsx", extractMainJsxVersion(mainJsx)],
+  ];
+
+  for (const [file, actual] of sources) {
+    if (actual !== expectedVersion) {
+      errors.push(`Version mismatch in ${file}: expected ${expectedVersion}, got ${actual ?? "<missing>"}`);
+    }
+  }
+
+  return {
+    ok: errors.length === 0,
+    version: expectedVersion,
+    errors,
+  };
 }
 
-if (failed) {
-  process.exit(1);
+export function checkReleaseNotesExist(rootDir, version) {
+  const relPath = path.posix.join("docs", "release", "notes", `v${version}.md`);
+  const fullPath = path.join(rootDir, relPath);
+  if (!fs.existsSync(fullPath)) {
+    return { ok: false, relPath, error: `Missing release notes: ${relPath}` };
+  }
+  const content = fs.readFileSync(fullPath, "utf8").trim();
+  if (!content) {
+    return { ok: false, relPath, error: `Release notes file is empty: ${relPath}` };
+  }
+  return { ok: true, relPath, error: null };
 }
-console.log("PASS: release readiness checks succeeded");
+
+function defaultRunCommand(cmd, args, cwd) {
+  execFileSync(cmd, args, { cwd, stdio: "inherit" });
+}
+
+export function runReleaseReadinessCheck({
+  rootDir = process.cwd(),
+  runCommand = defaultRunCommand,
+  skipCargoCheck = false,
+  log = console.log,
+  errorLog = console.error,
+} = {}) {
+  const errors = [];
+
+  const versionResult = checkVersionConsistency(rootDir);
+  if (!versionResult.ok) {
+    for (const err of versionResult.errors) {
+      errorLog(`FAIL: ${err}`);
+      errors.push(err);
+    }
+  } else {
+    log(`PASS: all product version sources aligned at ${versionResult.version}`);
+  }
+
+  if (versionResult.version) {
+    const notesResult = checkReleaseNotesExist(rootDir, versionResult.version);
+    if (!notesResult.ok) {
+      errorLog(`FAIL: ${notesResult.error}`);
+      errors.push(notesResult.error);
+    } else {
+      log(`PASS: release notes present (${notesResult.relPath})`);
+    }
+  }
+
+  const commands = [];
+  if (!skipCargoCheck) {
+    commands.push({ label: "cargo check --locked", cmd: "cargo", args: ["check", "--locked"] });
+  }
+  commands.push(
+    { label: "node scripts/docs-audit.mjs", cmd: process.execPath, args: [path.join(rootDir, "scripts/docs-audit.mjs")] },
+    { label: "node scripts/check-architecture.mjs", cmd: process.execPath, args: [path.join(rootDir, "scripts/check-architecture.mjs")] },
+  );
+
+  for (const step of commands) {
+    try {
+      runCommand(step.cmd, step.args, rootDir);
+      log(`PASS: ${step.label}`);
+    } catch (err) {
+      const msg = `Command failed: ${step.label}${err?.message ? ` (${err.message})` : ""}`;
+      errorLog(`FAIL: ${msg}`);
+      errors.push(msg);
+    }
+  }
+
+  return { ok: errors.length === 0, version: versionResult.version, errors };
+}
+
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (isMain) {
+  const skipCargoCheck = process.argv.includes("--skip-cargo");
+  const result = runReleaseReadinessCheck({ skipCargoCheck });
+  if (!result.ok) {
+    process.exit(1);
+  }
+  console.log("PASS: release readiness checks succeeded");
+}

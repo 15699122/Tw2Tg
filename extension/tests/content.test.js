@@ -6,7 +6,9 @@ import { readFileSync } from "node:fs";
 // `URL` is a web platform API rather than an ECMAScript intrinsic, so a bare
 // `vm` context does not provide it and `content-core.js` cannot parse links.
 const context = { globalThis: {}, URL };
-vm.runInNewContext(readFileSync(new URL("../src/content-core.js", import.meta.url), "utf8"), context);
+for (const script of ["dom-extractor.js", "graphql-parser.js", "button-ui.js", "content-core.js"]) {
+  vm.runInNewContext(readFileSync(new URL(`../src/${script}`, import.meta.url), "utf8"), context);
+}
 const {
   articlesForMutation,
   archiveStatusToUiState,

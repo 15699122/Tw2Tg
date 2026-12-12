@@ -1,4 +1,25 @@
-## Current Windows queue — 2026-12-07 (`95b785f2`, `v0.3.0-pre9`)
+## Current Windows queue — 2026-12-12 (`dev` post-`v0.3.1` closure & `v0.4.0` prep)
+
+Owner: Windows Platform Owner (`dev` @ `dfaefad` + closure batch). Branch: `dev`.
+
+### Windows local gates & closure checks (2026-12-12)
+- **`scripts/check-release-ready.mjs` & `scripts/check-release-ready.test.mjs`**: **PASS** (`5/5` unit tests PASS; 6 version sources aligned at `0.3.1`, `docs/release/notes/v0.3.1.md` present, `cargo check --locked` PASS, `docs-audit.mjs` PASS, `check-architecture.mjs` `302` files / `0` findings PASS).
+- **Popup Shadcn checkbox alignment (`extension/popup.html`, `extension/popup.css`)**: **PASS** (`npm --prefix extension test`: `75/75` PASS; native `<input type="checkbox">` visually unified with floating panel `14×14` Shadcn checkbox, supporting Light/Dark mode and `:focus-visible`).
+- **`gallery-dl 2026.12.07` third-party license hash audit (`desktop/third-party/gallery-dl/metadata.json`)**: **PASS** (`20/20` `LICENSE*` SHA-256 hashes and `windows-external-assets.json` pin match with `0` drift).
+- **`docs/status/platform-handoff.md` slimming**: **PASS** (archived `v0.3.0-pre9` and earlier cursors to `docs/status/platform-handoff-history.md`; `docs-audit.mjs` `0` dead links / `0` unlinked docs).
+- **Windows workspace gates**:
+  - `cargo fmt --all -- --check`: **PASS**
+  - `cargo clippy --workspace --all-targets -- -D warnings`: **PASS** (after extracting `BatchChunkHandler` type alias in `desktop/src-tauri/src/websocket_transport.rs`)
+  - `cargo test --workspace --offline`: **PASS** across `xarchive-core`, `xarchive-protocol`, `xarchive-storage`, `xarchive-download`, `xarchive-native-host`, `xarchive-telegram`, `xarchive-win-job-iocp`, `xarchive-desktop`, `xarchive-sidecar-supervisor` (`14/14` with `PYTHON=python`), and `xarchive-workflow` (`24/25`, 1 test `registered_piped_writer_refuses_publication_without_descendant_proof` requires Desktop keeper executable env).
+  - `npm --prefix extension test`: **PASS** (`75/75`)
+  - `npm --prefix desktop test`: **PASS** (`291/292`, `1` skipped)
+  - `npm --prefix desktop run check`: **PASS** (`vite build`)
+- **Open live-environment items**:
+  - **`100% DPI` UI visual check**: **NOT_RUN** (current host display is `2560×1600` at `200% DPI`).
+  - **Portable Updater cross-version download & replace**: **NOT_RUN / BLOCKED** (unit & SHA-256 checks PASS; live cross-version test awaits a newer GitHub Release tag above `v0.3.1`).
+  - **Telegram test channel live send**: **BLOCKED** (requires real Bot Token & test channel ID configured by user).
+
+## Prior Windows queue — 2026-12-07 (`95b785f2`, `v0.3.0-pre9`)
 
 Owner: Windows Platform Owner → Cross-platform Owner (`READY_FOR_CROSS_PLATFORM`). Branch: `dev`. Input revision: `95b785f2` (`v0.3.0-pre9`, Run `47762015652`; downloaded from GitHub Release without local compilation). Results are recorded in [Windows validation history](windows-validation-history.md).
 

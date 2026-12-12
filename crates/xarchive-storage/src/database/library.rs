@@ -7,7 +7,10 @@ use crate::{Database, StorageError};
 pub struct ArchivedLibraryFilter {
     pub query: Option<String>,
     pub username: Option<String>,
+    pub tag: Option<String>,
     pub media_kind: Option<String>,
+    pub since: Option<String>,
+    pub until: Option<String>,
     pub limit: u32,
     pub offset: u32,
 }
@@ -24,6 +27,23 @@ pub struct ArchivedLibraryCard {
     pub media_count: u64,
     pub media_kinds: Vec<String>,
     pub preview_relative_path: Option<String>,
+    pub tags: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ArchivedLibraryMediaItem {
+    pub media_index: i64,
+    pub media_type: String,
+    pub relative_path: String,
+    pub sha256: Option<String>,
+    pub file_size: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ArchivedLibraryDetail {
+    #[serde(flatten)]
+    pub card: ArchivedLibraryCard,
+    pub media: Vec<ArchivedLibraryMediaItem>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -87,6 +107,45 @@ impl Database {
             bind_values.push(Value::Text(pattern.clone()));
             bind_values.push(Value::Text(pattern.clone()));
             bind_values.push(Value::Text(pattern));
+        }
+
+        if let Some(tag) = filter
+            .tag
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            let pattern = format!("%{}%", tag.to_lowercase());
+            where_clauses.push(
+                "EXISTS (SELECT 1 FROM tweet_tags tt JOIN tags tg ON tg.id = tt.tag_id WHERE tt.tweet_id = t.id AND LOWER(tg.name) LIKE ?)"
+                    .to_owned(),
+            );
+            bind_values.push(Value::Text(pattern));
+        }
+
+        if let Some(since) = filter
+            .since
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            where_clauses.push("t.archived_at >= ?".to_owned());
+            bind_values.push(Value::Text(since.to_owned()));
+        }
+
+        if let Some(until) = filter
+            .until
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            let bound = if until.len() == 10 {
+                format!("{until}T23:59:59.999Z")
+            } else {
+                until.to_owned()
+            };
+            where_clauses.push("t.archived_at <= ?".to_owned());
+            bind_values.push(Value::Text(bound));
         }
 
         if let Some(media_kind) = filter
@@ -154,6 +213,9 @@ impl Database {
         let mut media_stmt = self.connection.prepare(
             "SELECT media_type, relative_path FROM media WHERE tweet_id = ?1 ORDER BY media_index ASC",
         )?;
+        let mut tags_stmt = self.connection.prepare(
+            "SELECT tg.name FROM tweet_tags tt JOIN tags tg ON tg.id = tt.tag_id WHERE tt.tweet_id = ?1 ORDER BY tg.name ASC",
+        )?;
 
         for (
             tweet_row_id,
@@ -170,6 +232,9 @@ impl Database {
                 .query_map([tweet_row_id], |row| {
                     Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
                 })?
+                .collect::<Result<Vec<_>, _>>()?;
+            let tags = tags_stmt
+                .query_map([tweet_row_id], |row| row.get::<_, String>(0))?
                 .collect::<Result<Vec<_>, _>>()?;
             let media_count = media_rows.len() as u64;
             let mut media_kinds: Vec<String> = Vec::new();
@@ -198,6 +263,7 @@ impl Database {
                 media_count,
                 media_kinds,
                 preview_relative_path,
+                tags,
             });
         }
 
@@ -209,7 +275,115 @@ impl Database {
         })
     }
 
-    /// List distinct historical batch accounts (excluding virtual `@bookmarks`) for incremental watchlist sync.
+    /// Fetch full archived tweet metadata, tags, and ordered media list by `tweet_id`.
+    pub fn get_archived_tweet_detail(
+        &self,
+        tweet_id: &str,
+    ) -> Result<Option<ArchivedLibraryDetail>, StorageError> {
+        use rusqlite::OptionalExtension;
+        let row = self
+            .connection
+            .query_row(
+                "SELECT t.id, t.tweet_id, un.username, un.display_name, t.text, t.created_at, t.archived_at, t.archive_directory
+                 FROM tweets t
+                 LEFT JOIN user_names un ON un.id = (SELECT id FROM user_names WHERE user_id = t.user_id ORDER BY id DESC LIMIT 1)
+                 WHERE t.tweet_id = ?1
+                   AND t.archived_at IS NOT NULL
+                   AND t.archive_directory IS NOT NULL",
+                [tweet_id],
+                |row| {
+                    Ok((
+                        row.get::<_, i64>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, Option<String>>(2)?,
+                        row.get::<_, Option<String>>(3)?,
+                        row.get::<_, Option<String>>(4)?,
+                        row.get::<_, Option<String>>(5)?,
+                        row.get::<_, String>(6)?,
+                        row.get::<_, String>(7)?,
+                    ))
+                },
+            )
+            .optional()?;
+        let Some((
+            tweet_row_id,
+            tweet_id,
+            username,
+            display_name,
+            text,
+            created_at,
+            archived_at,
+            archive_directory,
+        )) = row
+        else {
+            return Ok(None);
+        };
+
+        let mut media_stmt = self.connection.prepare(
+            "SELECT media_index, media_type, relative_path, sha256, file_size
+             FROM media
+             WHERE tweet_id = ?1
+             ORDER BY media_index ASC",
+        )?;
+        let media = media_stmt
+            .query_map([tweet_row_id], |row| {
+                Ok(ArchivedLibraryMediaItem {
+                    media_index: row.get(0)?,
+                    media_type: row.get(1)?,
+                    relative_path: row.get(2)?,
+                    sha256: row.get(3)?,
+                    file_size: row.get(4)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let mut tags_stmt = self.connection.prepare(
+            "SELECT tg.name FROM tweet_tags tt JOIN tags tg ON tg.id = tt.tag_id WHERE tt.tweet_id = ?1 ORDER BY tg.name ASC",
+        )?;
+        let tags = tags_stmt
+            .query_map([tweet_row_id], |row| row.get::<_, String>(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let media_count = media.len() as u64;
+        let mut media_kinds: Vec<String> = Vec::new();
+        let mut preview_relative_path: Option<String> = None;
+        for item in &media {
+            if !media_kinds
+                .iter()
+                .any(|existing| existing == &item.media_type)
+            {
+                media_kinds.push(item.media_type.clone());
+            }
+            if preview_relative_path.is_none()
+                && (item.media_type.eq_ignore_ascii_case("photo")
+                    || item.media_type.eq_ignore_ascii_case("image"))
+            {
+                preview_relative_path = Some(item.relative_path.clone());
+            }
+        }
+        if preview_relative_path.is_none() {
+            preview_relative_path = media.first().map(|item| item.relative_path.clone());
+        }
+
+        Ok(Some(ArchivedLibraryDetail {
+            card: ArchivedLibraryCard {
+                tweet_id,
+                username,
+                display_name,
+                text,
+                created_at,
+                archived_at,
+                archive_directory,
+                media_count,
+                media_kinds,
+                preview_relative_path,
+                tags,
+            },
+            media,
+        }))
+    }
+
+    /// List distinct historical batch accounts (excluding virtual `@bookmarks` and `@likes`) for incremental watchlist sync.
     pub fn list_known_batch_accounts(
         &self,
         limit: u32,
@@ -218,7 +392,7 @@ impl Database {
         let mut stmt = self.connection.prepare(
             "SELECT username, profile_url, MAX(created_at) AS last_batch_at
              FROM archive_batches
-             WHERE LOWER(username) != 'bookmarks'
+             WHERE LOWER(username) NOT IN ('bookmarks', 'likes')
              GROUP BY LOWER(username)
              ORDER BY last_batch_at DESC
              LIMIT ?1",

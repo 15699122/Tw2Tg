@@ -2,7 +2,7 @@
   if (typeof window === "undefined" || window.__xarchivePageInterceptorInstalled) return;
   window.__xarchivePageInterceptorInstalled = true;
 
-  var TARGET_OPERATIONS = /\/graphql\/[^/]+\/(UserTweets|UserTweetsAndReplies|UserMedia[A-Za-z]*|Bookmarks|BookmarksSearchTimeline)(?:\?|$)/;
+  var TARGET_OPERATIONS = /\/graphql\/[^/]+\/(UserTweets|UserTweetsAndReplies|UserMedia[A-Za-z]*|Bookmarks|BookmarksSearchTimeline|Likes)(?:\?|$)/;
   var BUFFER_KEY = "__xarchiveGraphqlBuffer";
   var CONTEXT_KEY = "__xarchiveGraphqlContext";
   var MAX_BUFFERED = 40;

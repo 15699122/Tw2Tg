@@ -36,7 +36,8 @@ pub const WEBSOCKET_TOKEN_ENV: &str = "XARCHIVE_WEBSOCKET_TOKEN";
 
 pub use browser::{
     BrowserArchiveStatus, BrowserDiscoveredCandidate, BrowserRequest, BrowserResponse,
-    BrowserTweet, VIRTUAL_BOOKMARKS_HANDLE, extract_tweet_id, is_virtual_bookmarks_handle,
+    BrowserTweet, VIRTUAL_BOOKMARKS_HANDLE, VIRTUAL_LIKES_HANDLE, extract_tweet_id,
+    is_virtual_batch_handle, is_virtual_bookmarks_handle, is_virtual_likes_handle,
 };
 pub use browser_pairing::{
     BrowserPairingAuthentication, BrowserPairingAuthenticationResponse, BrowserPairingRequest,
@@ -304,5 +305,27 @@ mod tests {
             media_kind: None,
         };
         assert_eq!(mismatched.validate(), Err(ProtocolError::InvalidTweetUrl));
+    }
+
+    #[test]
+    fn accepts_virtual_likes_account_batch_request() {
+        for url in ["https://x.com/alice/likes", "https://x.com/i/likes"] {
+            let request = BrowserRequest::AccountBatchRequest {
+                protocol_version: PROTOCOL_VERSION,
+                request_id: "req-likes-1".into(),
+                username: "@likes".into(),
+                profile_url: url.into(),
+                cookies_txt: None,
+                since: None,
+                limit: Some(50),
+                include_reposts: Some(false),
+                media_kind: Some("all".into()),
+            };
+            assert_eq!(request.validate(), Ok(()));
+        }
+        assert!(is_virtual_likes_handle("likes"));
+        assert!(is_virtual_batch_handle("likes"));
+        assert!(is_virtual_batch_handle("bookmarks"));
+        assert!(!is_virtual_batch_handle("alice"));
     }
 }

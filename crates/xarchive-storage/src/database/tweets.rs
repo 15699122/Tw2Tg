@@ -340,6 +340,12 @@ impl Database {
                       AND bc.state = 'DONE'
                       AND bc.created_at IS NOT NULL
                       AND bc.created_at != ''
+                    UNION ALL
+                    SELECT COALESCE(NULLIF(bc.created_at, ''), bc.updated_at) AS ts
+                    FROM batch_candidates bc
+                    JOIN archive_batches b ON b.id = bc.batch_id
+                    WHERE LOWER(b.username) = LOWER(?1)
+                      AND bc.state = 'DONE'
                 )",
                 params![normalized],
                 |row| row.get::<_, Option<String>>(0),

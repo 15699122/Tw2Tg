@@ -144,6 +144,7 @@ struct WebSocketDiagnostics {
 }
 
 type BatchCompletionHandler = Arc<dyn Fn(&str, bool) + Send + Sync>;
+type BatchChunkHandler = Arc<dyn Fn(&str) + Send + Sync>;
 
 #[derive(Default)]
 pub(crate) struct WebSocketSessionState {
@@ -158,7 +159,7 @@ pub(crate) struct WebSocketSessionState {
     cookie_waiters:
         std::sync::Mutex<std::collections::HashMap<String, std::sync::mpsc::Sender<()>>>,
     batch_completion_handler: std::sync::Mutex<Option<BatchCompletionHandler>>,
-    batch_chunk_handler: std::sync::Mutex<Option<Arc<dyn Fn(&str) + Send + Sync>>>,
+    batch_chunk_handler: std::sync::Mutex<Option<BatchChunkHandler>>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]

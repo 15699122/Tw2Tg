@@ -133,6 +133,7 @@ pub fn run() {
             commands::batches::create_account_batch,
             commands::batches::get_account_last_archived_at,
             commands::library::list_archived_library,
+            commands::library::get_archived_tweet_detail,
             commands::library::open_archived_tweet_folder,
             commands::library::list_known_batch_accounts,
             commands::library::audit_archive_completeness,

@@ -513,12 +513,12 @@ impl BrowserTransportAdapter {
             }
         };
         crate::runtime_cookies::cache_discovered_media_candidates(&candidates);
-        let is_virtual_bookmarks = database
+        let is_virtual_batch = database
             .account_batch(&batch_id)
             .ok()
             .flatten()
-            .is_some_and(|batch| xarchive_protocol::is_virtual_bookmarks_handle(&batch.username));
-        if !is_virtual_bookmarks {
+            .is_some_and(|batch| xarchive_protocol::is_virtual_batch_handle(&batch.username));
+        if !is_virtual_batch {
             let user_id = candidates.iter().find_map(|c| c.user_id.clone());
             let username = candidates.iter().find_map(|c| c.username.clone());
             if user_id.is_some() || username.is_some() {

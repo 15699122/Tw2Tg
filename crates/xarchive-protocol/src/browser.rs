@@ -461,14 +461,27 @@ fn is_valid_x_handle(handle: &str) -> bool {
 
 /// Virtual handle used to represent the authenticated user's X Bookmarks feed.
 pub const VIRTUAL_BOOKMARKS_HANDLE: &str = "bookmarks";
+/// Virtual handle used to represent the authenticated user's X Likes feed.
+pub const VIRTUAL_LIKES_HANDLE: &str = "likes";
 
 /// Return true when `handle` is the virtual `@bookmarks` batch source.
 pub fn is_virtual_bookmarks_handle(handle: &str) -> bool {
     handle.eq_ignore_ascii_case(VIRTUAL_BOOKMARKS_HANDLE)
 }
 
-/// Extract the account handle from one canonical X profile URL (`https://x.com/<handle>`)
-/// or the canonical X bookmarks URL (`https://x.com/i/bookmarks`).
+/// Return true when `handle` is the virtual `@likes` batch source.
+pub fn is_virtual_likes_handle(handle: &str) -> bool {
+    handle.eq_ignore_ascii_case(VIRTUAL_LIKES_HANDLE)
+}
+
+/// Return true when `handle` is any virtual multi-author batch source (`@bookmarks` or `@likes`).
+pub fn is_virtual_batch_handle(handle: &str) -> bool {
+    is_virtual_bookmarks_handle(handle) || is_virtual_likes_handle(handle)
+}
+
+/// Extract the account handle from one canonical X profile URL (`https://x.com/<handle>`),
+/// the canonical X bookmarks URL (`https://x.com/i/bookmarks`), or a likes URL
+/// (`https://x.com/<handle>/likes` / `https://x.com/i/likes`).
 pub fn extract_account_username(url: &str) -> Option<&str> {
     let (scheme, remainder) = url.split_once("://")?;
     if scheme != "https" {
@@ -485,7 +498,16 @@ pub fn extract_account_username(url: &str) -> Option<&str> {
     if trimmed.eq_ignore_ascii_case("i/bookmarks") {
         return Some(VIRTUAL_BOOKMARKS_HANDLE);
     }
-    if trimmed.contains('/') || !is_valid_x_handle(trimmed) {
+    if trimmed.eq_ignore_ascii_case("i/likes") {
+        return Some(VIRTUAL_LIKES_HANDLE);
+    }
+    if let Some((owner, sub)) = trimmed.split_once('/') {
+        if sub.eq_ignore_ascii_case("likes") && is_valid_x_handle(owner) {
+            return Some(VIRTUAL_LIKES_HANDLE);
+        }
+        return None;
+    }
+    if !is_valid_x_handle(trimmed) {
         return None;
     }
     Some(trimmed)

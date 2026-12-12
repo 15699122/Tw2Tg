@@ -48,7 +48,8 @@ pub use database::batches::{
     CreateAccountBatch, NewBatchCandidate,
 };
 pub use database::library::{
-    ArchivedLibraryCard, ArchivedLibraryFilter, ArchivedLibraryPage, KnownBatchAccount,
+    ArchivedLibraryCard, ArchivedLibraryDetail, ArchivedLibraryFilter, ArchivedLibraryMediaItem,
+    ArchivedLibraryPage, KnownBatchAccount,
 };
 pub use error::StorageError;
 pub use file_store::FileStore;

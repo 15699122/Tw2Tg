@@ -274,9 +274,10 @@ export default function BatchesPage({
     const nextNormalized = nextValue.trim().replace(/^@/, "");
     const defaultUrlFor = (handle) => {
       if (!handle) return "";
-      return handle.toLowerCase() === "bookmarks"
-        ? "https://x.com/i/bookmarks"
-        : `https://x.com/${handle}`;
+      const lower = handle.toLowerCase();
+      if (lower === "bookmarks") return "https://x.com/i/bookmarks";
+      if (lower === "likes") return "https://x.com/i/likes";
+      return `https://x.com/${handle}`;
     };
     setUsername(nextValue);
     if (!profileUrl.trim() || profileUrl.trim() === defaultUrlFor(previousNormalized)) {
@@ -547,7 +548,11 @@ export default function BatchesPage({
                     <div className="batch-row-identity">
                       <div className="batch-row-title-line">
                         <strong>
-                          {batch.username === "bookmarks" ? "书签 (@bookmarks)" : `@${batch.username}`}
+                          {batch.username === "bookmarks"
+                            ? "书签 (@bookmarks)"
+                            : batch.username === "likes"
+                              ? "喜欢 (@likes)"
+                              : `@${batch.username}`}
                         </strong>
                         {dateRange && <span className="batch-date-range">{dateRange}</span>}
                         <span className="batch-time-rel">{formatTime(batch.created_at)}</span>
@@ -667,7 +672,9 @@ export default function BatchesPage({
                   任务队列明细 ·{" "}
                   {selectedBatch.username === "bookmarks"
                     ? "书签 (@bookmarks)"
-                    : `@${selectedBatch.username}`}
+                    : selectedBatch.username === "likes"
+                      ? "喜欢 (@likes)"
+                      : `@${selectedBatch.username}`}
                 </CardTitle>
                 <CardDescription>按状态筛选当前批次已发现的候选 Tweet，支持追踪关联任务与失败原因。</CardDescription>
               </div>
