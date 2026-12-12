@@ -984,7 +984,7 @@
     "desktop/src-tauri/src/lib.rs": {
       "category": "rust-desktop",
       "lines": 388,
-      "sha256": "47e7e584fea71c63708914d643f6e11350d486ae8d9010e48b6c2bba5174c954"
+      "sha256": "8a5a061b27441f1f2a8265137178d3f00132b8b710eae546129de5e722805fb8"
     },
     "desktop/src-tauri/src/logging.rs": {
       "category": "rust-desktop",

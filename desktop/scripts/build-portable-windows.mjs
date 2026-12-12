@@ -39,7 +39,9 @@ const outputRoot = validatePortableOutputDir(process.env.PORTABLE_OUTPUT_DIR || 
 const packageType = process.env.PORTABLE_PACKAGE_TYPE || "full";
 validatePackageType(packageType);
 const exeName = process.platform === "win32" ? "xarchive-desktop.exe" : "xarchive-desktop";
+const debugExeName = process.platform === "win32" ? "xarchive-desktop_debug.exe" : "xarchive-desktop_debug";
 const sourceExe = resolve(projectRoot, process.env.PORTABLE_APP_BINARY || `target/release/${exeName}`);
+const sourceDebugExe = resolve(projectRoot, process.env.PORTABLE_DEBUG_APP_BINARY || `target/release/${debugExeName}`);
 const nativeHostExeName = process.platform === "win32" ? "xarchive-native-host.exe" : "xarchive-native-host";
 const sourceNativeHost = resolve(projectRoot, process.env.PORTABLE_NATIVE_HOST_BINARY || `target/release/${nativeHostExeName}`);
 const sourceWorkerDirectory = resolve(projectRoot, process.env.PORTABLE_WORKER_DIRECTORY || "sidecar/xarchive-downloader");
@@ -210,9 +212,17 @@ export async function main() {
   // default. Reuse requires an explicit opt-in and is still recorded in the
   // manifest so the package states where its executable came from.
   const allowBinaryReuse = process.env.PORTABLE_ALLOW_BINARY_REUSE === "1";
+  const includeDebugBinary = process.env.PORTABLE_INCLUDE_DEBUG_BINARY !== "0";
   const binaryIsStale = !existsSync(sourceExe);
+  const debugBinaryIsStale = includeDebugBinary && !existsSync(sourceDebugExe);
 
-  if (binaryIsStale || !allowBinaryReuse) {
+  if (includeDebugBinary && (debugBinaryIsStale || !allowBinaryReuse)) {
+    await run(
+      process.platform === "win32" ? "npm.cmd" : "npm",
+      ["run", "build:tauri:debug", "--workspace", "desktop"],
+    );
+  }
+  if (binaryIsStale || !allowBinaryReuse || (includeDebugBinary && (debugBinaryIsStale || !allowBinaryReuse))) {
     await run(
       process.platform === "win32" ? "npm.cmd" : "npm",
       ["run", "build:tauri", "--workspace", "desktop"],
@@ -251,6 +261,9 @@ export async function main() {
   }
 
   await cp(sourceExe, join(outputRoot, exeName));
+  if (includeDebugBinary && existsSync(sourceDebugExe)) {
+    await cp(sourceDebugExe, join(outputRoot, debugExeName));
+  }
   for (const name of noticeFiles) await cp(join(projectRoot, name), join(outputRoot, name));
   if (packageType === "full") {
     const extensionSource = resolve(projectRoot, "extension");

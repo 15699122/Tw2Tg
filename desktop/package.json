@@ -16,6 +16,7 @@
     "pretest:e2e:windows:advanced": "node scripts/patch-wdio-tauri-service.mjs",
     "build": "vite build",
     "build:tauri": "node scripts/build-tauri.mjs",
+    "build:tauri:debug": "node scripts/build-tauri-debug.mjs",
     "build:tauri:wdio": "node scripts/build-tauri-wdio.mjs",
     "build:portable:windows": "node scripts/build-portable-windows.mjs"
   },

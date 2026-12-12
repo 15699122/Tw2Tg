@@ -104,6 +104,10 @@ jobs:
         shell: pwsh
         run: cargo check --workspace --locked
 
+      - name: Build Windows Tauri debug executable
+        shell: pwsh
+        run: npm run build:tauri:debug --workspace desktop
+
       - name: Build Windows Tauri executable
         shell: pwsh
         run: npm run build:tauri --workspace desktop
@@ -202,10 +206,17 @@ jobs:
           if (-not (Test-Path $exe)) {
             throw "Expected executable was not generated: $exe"
           }
+          $debugExe = Join-Path $env:GITHUB_WORKSPACE "target\release\xarchive-desktop_debug.exe"
+          if (-not (Test-Path $debugExe)) {
+            throw "Expected debug executable was not generated: $debugExe"
+          }
 
           $versioned = Join-Path $env:GITHUB_WORKSPACE "XArchive-$env:RELEASE_TAG-windows-x64.exe"
           Copy-Item $exe $versioned -Force
+          $versionedDebug = Join-Path $env:GITHUB_WORKSPACE "XArchive-$env:RELEASE_TAG-windows-x64-debug.exe"
+          Copy-Item $debugExe $versionedDebug -Force
           "asset=$versioned" >> $env:GITHUB_OUTPUT
+          "debug_asset=$versionedDebug" >> $env:GITHUB_OUTPUT
 
       # ENG-07: record the exact source revision and artifact digest so a release
       # asset can always be traced back to the commit that produced it, even
@@ -257,13 +268,16 @@ jobs:
         shell: pwsh
         run: |
           $exe = [System.IO.Path]::GetFullPath("${{ steps.collect.outputs.asset }}")
+          $debugExe = [System.IO.Path]::GetFullPath("${{ steps.collect.outputs.debug_asset }}")
           $archive = Join-Path $env:GITHUB_WORKSPACE "XArchive-$env:RELEASE_TAG-windows-x64.7z"
           $staging = Join-Path $env:RUNNER_TEMP "xarchive-7z-content"
           $stagedExe = Join-Path $staging "xarchive-desktop.exe"
+          $stagedDebugExe = Join-Path $staging "xarchive-desktop_debug.exe"
 
           Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Path $staging | Out-Null
           Copy-Item $exe $stagedExe -Force
+          Copy-Item $debugExe $stagedDebugExe -Force
 
           $sevenZip = Get-Command 7z -ErrorAction SilentlyContinue
           if ($null -eq $sevenZip) {
@@ -277,7 +291,7 @@ jobs:
           }
 
           Remove-Item $archive -Force -ErrorAction SilentlyContinue
-          & $sevenZip a -t7z -mx=9 $archive (Join-Path $staging "xarchive-desktop.exe")
+          & $sevenZip a -t7z -mx=9 $archive (Join-Path $staging "xarchive-desktop.exe") (Join-Path $staging "xarchive-desktop_debug.exe")
           if ($LASTEXITCODE -ne 0) {
             throw "7-Zip archive creation failed with exit code $LASTEXITCODE"
           }
@@ -293,9 +307,10 @@ jobs:
               ForEach-Object { $_.Matches[0].Groups[1].Value } |
               Where-Object { $_ -ne $archive }
           )
-          if ($entries.Count -ne 1 -or $entries[0] -ne "xarchive-desktop.exe") {
+          $sortedEntries = @($entries | Sort-Object)
+          if ($sortedEntries.Count -ne 2 -or $sortedEntries[0] -ne "xarchive-desktop.exe" -or $sortedEntries[1] -ne "xarchive-desktop_debug.exe") {
             $entries | ForEach-Object { Write-Host "Unexpected archive entry: $_" }
-            throw "7z archive must contain exactly xarchive-desktop.exe"
+            throw "7z archive must contain exactly xarchive-desktop.exe and xarchive-desktop_debug.exe"
           }
 
           "archive=$archive" >> $env:GITHUB_OUTPUT
@@ -347,6 +362,7 @@ jobs:
           Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Path $root | Out-Null
           Copy-Item "${{ steps.collect.outputs.asset }}" (Join-Path $root "xarchive-desktop.exe") -Force
+          Copy-Item "${{ steps.collect.outputs.debug_asset }}" (Join-Path $root "xarchive-desktop_debug.exe") -Force
           node (Join-Path $env:GITHUB_WORKSPACE "desktop\scripts\extension-package.mjs") stage --extension-dir (Join-Path $env:GITHUB_WORKSPACE "extension") --extension-id $env:XARCHIVE_EXTENSION_ID --tag $env:RELEASE_TAG --output (Join-Path $root "extension")
           if ($LASTEXITCODE -ne 0) { throw "Extension staging failed for full bundle" }
           New-Item -ItemType Directory -Path (Join-Path $root "native-host") -Force | Out-Null
@@ -377,6 +393,7 @@ jobs:
             platform = "windows-x64"
             release_tag = $env:RELEASE_TAG
             desktop = "xarchive-desktop.exe"
+            desktop_debug = "xarchive-desktop_debug.exe"
             repository_dependencies = @("extension", "native-host/xarchive-native-host.exe", "native-host/com.tw2tg.xarchive.json", "sidecar/xarchive-downloader")
             external_dependencies = @{
               gallery_dl = @{ version = $env:GALLERY_DL_RELEASE; path = "sidecar/gallery-dl/gallery-dl.exe"; source = "gdl-org/builds" }

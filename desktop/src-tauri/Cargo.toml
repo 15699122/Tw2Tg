@@ -42,7 +42,7 @@ xarchive-native-host = { path = "../../crates/xarchive-native-host" }
 # `Coordinator` port; the Windows adapter implementation remains Windows Owner
 # work and no platform `cfg` removes the session from the shared lifecycle.
 xarchive-workflow = { path = "../../crates/xarchive-workflow" }
-tauri-plugin-mcp-bridge = "0.13.0"
+tauri-plugin-mcp-bridge = { version = "0.13.0", optional = true }
 tauri-plugin-wdio = { version = "1.4.0", optional = true }
 tauri-plugin-dialog = "2.2.1"
 
@@ -63,6 +63,7 @@ os-proxy-resolver = { git = "https://github.com/microsoft/os-proxy-resolver.git"
 [features]
 default = []
 wdio-e2e = ["dep:tauri-plugin-wdio"]
+debug-tools = ["tauri/devtools", "dep:tauri-plugin-mcp-bridge", "wdio-e2e"]
 
 [lints]
 workspace = true

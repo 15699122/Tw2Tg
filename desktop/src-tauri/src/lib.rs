@@ -79,7 +79,7 @@ pub fn run() {
     let runtime_state = Mutex::new(state);
     let builder = tauri::Builder::default();
 
-    #[cfg(debug_assertions)]
+    #[cfg(feature = "debug-tools")]
     let builder = builder.plugin(
         tauri_plugin_mcp_bridge::Builder::new()
             .bind_address("127.0.0.1")

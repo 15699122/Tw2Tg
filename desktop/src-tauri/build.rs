@@ -1,5 +1,7 @@
 fn main() {
-    let capabilities = if std::env::var_os("CARGO_FEATURE_WDIO_E2E").is_some() {
+    let capabilities = if std::env::var_os("CARGO_FEATURE_DEBUG_TOOLS").is_some() {
+        "./capabilities*/*.json"
+    } else if std::env::var_os("CARGO_FEATURE_WDIO_E2E").is_some() {
         "./capabilities/*.json"
     } else {
         "./capabilities/default.json"
