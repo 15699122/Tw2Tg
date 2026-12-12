@@ -307,8 +307,7 @@ jobs:
               ForEach-Object { $_.Matches[0].Groups[1].Value } |
               Where-Object { $_ -ne $archive }
           )
-          $sortedEntries = @($entries | Sort-Object)
-          if ($sortedEntries.Count -ne 2 -or $sortedEntries[0] -ne "xarchive-desktop.exe" -or $sortedEntries[1] -ne "xarchive-desktop_debug.exe") {
+          if ($entries.Count -ne 2 -or -not ($entries -ccontains "xarchive-desktop.exe") -or -not ($entries -ccontains "xarchive-desktop_debug.exe")) {
             $entries | ForEach-Object { Write-Host "Unexpected archive entry: $_" }
             throw "7z archive must contain exactly xarchive-desktop.exe and xarchive-desktop_debug.exe"
           }
