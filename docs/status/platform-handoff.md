@@ -7,6 +7,8 @@
 
 ### Cursor
 
+> **SUPERSEDED EVIDENCE (2026-12-13):** the evidence below came from a build published under the tag `v0.4.0-pre2`. Per `docs/release/release-policy.md` §7.2 the number was re-aligned to `v0.4.0-pre1` and the release is being rebuilt; run IDs, SHA-256 and the `release_tag` below are replaced after the rebuild.
+
 - Owner: Windows Platform Owner (full-stack authorized on `dev` @ `aeb7928`; Linux compatibility verified by GitHub Actions CI).
 - Branch: **`dev`** (ahead of `main` @ `f7a6478`).
 - `v0.4.0-pre2` dual-platform CI & artifact verification (**PASS**):

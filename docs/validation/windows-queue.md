@@ -1,5 +1,7 @@
 ## Current Windows queue — 2026-12-12 (`v0.4.0-pre2` dual-platform CI & dual-binary verification)
 
+> **SUPERSEDED EVIDENCE (2026-12-13):** the evidence below came from a build published under the tag `v0.4.0-pre2`. Per `docs/release/release-policy.md` §7.2 the number was re-aligned to `v0.4.0-pre1` and the release is being rebuilt; run IDs, SHA-256 and the `release_tag` below are replaced after the rebuild.
+
 Owner: Windows Platform Owner (full-stack authorized on `dev` @ `aeb7928`). Branch: `dev`.
 
 ### Verified `v0.4.0-pre2` GitHub Release assets (`dist-portable/v0.4.0-pre2/`)

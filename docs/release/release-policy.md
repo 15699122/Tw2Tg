@@ -114,3 +114,9 @@ This policy defines the release candidate as a state and deliberately introduces
 ## 9. Channel behaviour
 
 The build channel decides the default log level: a pre-release defaults to Debug, a release defaults to Info, and an explicit user setting always wins. The channel must come from the validated release tag, never from the build profile, because release builds are always optimized and a profile check would classify every pre-release as a release.
+
+### 7.2 Failed builds: no version skipping (mandatory)
+
+If a GitHub Actions build for a version number fails, do **not** skip that number and publish a newer one (for example `pre1` failing and `pre2` being published). Withdraw the failed release and tag, fix the cause on `dev`, and republish the **same** number with a complete asset set, so release numbering stays contiguous and assets are complete.
+
+Skipping a version number is allowed only with explicit, manual approval from the project owner for that specific case. Agents must not decide this on their own.
