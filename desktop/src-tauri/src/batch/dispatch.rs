@@ -169,7 +169,7 @@ pub(crate) fn dispatch_batch_pass(
         .batch_candidate_counts(batch_id)
         .map_err(|error| storage_error("failed to count batch candidates", error))?;
     let completed =
-        counts.pending == 0 && counts.submitted == 0 && batch.discovery_state == "COMPLETED";
+        counts.pending == 0 && counts.submitted == 0 && batch.discovery_state != "RUNNING";
     if completed {
         database
             .set_account_batch_state(batch_id, "COMPLETED")
