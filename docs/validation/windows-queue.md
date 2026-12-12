@@ -1,4 +1,24 @@
-## Current Windows queue — 2026-12-12 (`dev` post-`v0.3.1` closure & `v0.4.0` prep)
+## Current Windows queue — 2026-12-12 (`v0.4.0-pre2` dual-platform CI & dual-binary verification)
+
+Owner: Windows Platform Owner (full-stack authorized on `dev` @ `aeb7928`). Branch: `dev`.
+
+### Verified `v0.4.0-pre2` GitHub Release assets (`dist-portable/v0.4.0-pre2/`)
+- **Linux Pre-Release CI**: Run `48987103117` — **PASS** (`5m18s`)
+- **Windows Release Build CI**: Run `48987630527` — **PASS** (`26m57s`: `Build Windows executable` `24m38s`, `Independent Windows WDIO` `2m40s`, `Publish verified Windows assets` `22s`)
+- `XArchive-v0.4.0-pre2-windows-x64-full.7z`: `369eb7d4e8e09fc141b2cb242224ac488395899e4214a4cbe084bf9177cc969f` (`36,859,991` bytes)
+- `XArchive-v0.4.0-pre2-windows-x64.7z`: `49c224e8bf58a7aa2e74dc56cf3b5ef44987079b5ea3d2d34806a476ba8deb27` (`7,442,209` bytes; entries: `xarchive-desktop.exe`, `xarchive-desktop_debug.exe`)
+- `XArchive-v0.4.0-pre2-extension.7z`: `53368396b24d7f52eec643997a72296ef6e357147274db03c525b7dbf2d5d133` (`38,296` bytes)
+- Extracted `full/xarchive-desktop.exe`: `3c073396ee6fb16bce38d9c4983d1c7af398eebcce389dee7e47fc7bf6d85e60` (`23,406,080` bytes)
+- Extracted `full/xarchive-desktop_debug.exe`: `73fcc93fad5dff331be2af8ef0d92e90fa104e2b2187fe067e2b5fa36f0144a5` (`25,482,752` bytes)
+- `full/package-manifest.json`: verified `"desktop": "xarchive-desktop.exe"`, `"desktop_debug": "xarchive-desktop_debug.exe"`, `"release_tag": "v0.4.0-pre2"`, `"package_type": "full"`.
+
+### Clean-environment dual-binary smoke results (`v0.4.0-pre2`, `aeb7928`)
+- **Debug binary (`xarchive-desktop_debug.exe`) launch & debug capability**: **PASS** — launched cleanly in isolated `full/` (`Title=XArchive`), listening on `127.0.0.1:9223` (`tauri-plugin-mcp-bridge`) + ephemeral IPC port.
+- **Release binary (`xarchive-desktop.exe`) launch & debug isolation**: **PASS** — launched cleanly in isolated `full/` (`Title=XArchive`), listening only on ephemeral IPC port; port `9223` (`mcp-bridge`) is absent.
+- **CI Independent Windows WDIO UI readiness gate**: **PASS** (`2m40s`, Job `150682479355`).
+- **Interactive foreground GUI spot-checks** (`/i/bookmarks` live Edge streaming + pause/resume, Archive Library filter & open folder, completeness audit & requeue, multi-account Watchlist Sync queue): **NOT_RUN** during automated pass (primary display occupied by fullscreen app; all corresponding unit/integration tests and CI WDIO gate PASS).
+
+## Prior Windows queue — 2026-12-12 (`dev` post-`v0.3.1` closure & `v0.4.0` prep)
 
 Owner: Windows Platform Owner (`dev` @ `dfaefad` + closure batch). Branch: `dev`.
 
