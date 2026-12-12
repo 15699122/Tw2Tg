@@ -212,7 +212,9 @@ export async function main() {
   // default. Reuse requires an explicit opt-in and is still recorded in the
   // manifest so the package states where its executable came from.
   const allowBinaryReuse = process.env.PORTABLE_ALLOW_BINARY_REUSE === "1";
-  const includeDebugBinary = process.env.PORTABLE_INCLUDE_DEBUG_BINARY !== "0";
+  const includeDebugBinary =
+    process.env.PORTABLE_INCLUDE_DEBUG_BINARY === "1" ||
+    (process.env.PORTABLE_INCLUDE_DEBUG_BINARY !== "0" && (!allowBinaryReuse || existsSync(sourceDebugExe)));
   const binaryIsStale = !existsSync(sourceExe);
   const debugBinaryIsStale = includeDebugBinary && !existsSync(sourceDebugExe);
 

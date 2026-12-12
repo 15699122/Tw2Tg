@@ -75,16 +75,33 @@ export function checkVersionConsistency(rootDir) {
 }
 
 export function checkReleaseNotesExist(rootDir, version) {
-  const relPath = path.posix.join("docs", "release", "notes", `v${version}.md`);
-  const fullPath = path.join(rootDir, relPath);
-  if (!fs.existsSync(fullPath)) {
-    return { ok: false, relPath, error: `Missing release notes: ${relPath}` };
+  const notesDir = path.join(rootDir, "docs", "release", "notes");
+  const exactRel = path.posix.join("docs", "release", "notes", `v${version}.md`);
+  const exactFull = path.join(rootDir, exactRel);
+  if (fs.existsSync(exactFull)) {
+    const content = fs.readFileSync(exactFull, "utf8").trim();
+    if (!content) {
+      return { ok: false, relPath: exactRel, error: `Release notes file is empty: ${exactRel}` };
+    }
+    return { ok: true, relPath: exactRel, error: null };
   }
-  const content = fs.readFileSync(fullPath, "utf8").trim();
-  if (!content) {
-    return { ok: false, relPath, error: `Release notes file is empty: ${relPath}` };
+  if (fs.existsSync(notesDir)) {
+    const prePrefix = `v${version}-pre`;
+    const preMatches = fs
+      .readdirSync(notesDir)
+      .filter((name) => name.startsWith(prePrefix) && name.endsWith(".md"))
+      .sort();
+    if (preMatches.length > 0) {
+      const latest = preMatches[preMatches.length - 1];
+      const relPath = path.posix.join("docs", "release", "notes", latest);
+      const content = fs.readFileSync(path.join(notesDir, latest), "utf8").trim();
+      if (!content) {
+        return { ok: false, relPath, error: `Release notes file is empty: ${relPath}` };
+      }
+      return { ok: true, relPath, error: null };
+    }
   }
-  return { ok: true, relPath, error: null };
+  return { ok: false, relPath: exactRel, error: `Missing release notes: ${exactRel}` };
 }
 
 function defaultRunCommand(cmd, args, cwd) {

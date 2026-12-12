@@ -1314,7 +1314,7 @@
     "desktop/src/main.jsx": {
       "category": "frontend-source",
       "lines": 525,
-      "sha256": "50e35f87f46ef4916e9bbe40134b47905984b04c2970dd12b93fc840d2b393da"
+      "sha256": "6e0329504a0b7bfa98e36230eed4159d5d376eb954c270fd6844b66882a47e46"
     },
     "desktop/src/pages/batches-page.jsx": {
       "category": "frontend-source",
@@ -1473,8 +1473,8 @@
     },
     "scripts/check-release-ready.mjs": {
       "category": "frontend-source",
-      "lines": 154,
-      "sha256": "c3c7ffdf50aeca943c87cc404014c879d1f0a1dabd2fe8879905996360a10609"
+      "lines": 171,
+      "sha256": "9ac399ff8bfc9cb8be4582a1fd223e15abd666933d4514677f348e03f622aeac"
     },
     "scripts/check-release-ready.test.mjs": {
       "category": "frontend-source",
