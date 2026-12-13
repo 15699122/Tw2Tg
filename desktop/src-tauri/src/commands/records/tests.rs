@@ -6,6 +6,7 @@ use super::record_exchange::*;
 use crate::executor::CancellationToken;
 use sha2::{Digest, Sha256};
 use std::sync::Mutex;
+#[cfg(windows)]
 use std::time::Duration;
 use xarchive_core::DownloadRecord;
 use xarchive_storage::Database;
