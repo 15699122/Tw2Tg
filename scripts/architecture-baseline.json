@@ -863,8 +863,8 @@
     },
     "desktop/src-tauri/src/commands/records/tests.rs": {
       "category": "rust-desktop",
-      "lines": 645,
-      "sha256": "c9b9162d066689a66c85ae252fdb0840cf913daa38eeefa681ffe532a8b65a03"
+      "lines": 646,
+      "sha256": "220809f21c1e0f0fe5deaed8e66ec799a14ebfd423f887891e77be0c0d2afd9a"
     },
     "desktop/src-tauri/src/commands/settings.rs": {
       "category": "rust-desktop",

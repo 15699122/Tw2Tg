@@ -1,11 +1,18 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-13, `v0.4.0-pre3` dual-platform CI PASS on `dev`, `READY_FOR_GA_DECISION`)
+## Resume summary — authoritative cursor (2026-12-13, `v0.4.0` GA release on `main`, `RELEASING`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Windows Platform Owner (full-stack authorized for `v0.4.0` GA release).
+- Branch: **`main`** (fast-forwarded from `dev`; `v0.4.0` tag pushed to trigger `.github/workflows/windows-release.yml`).
+- Release notes: [`docs/release/notes/v0.4.0.md`](../release/notes/v0.4.0.md) (Simplified Chinese GA notes; explicitly excludes live Telegram send, Authenticode signing, MSI/NSIS installers, and Linux desktop packages).
+- Pre-release verification chain: `v0.4.0-pre1` (Linux `48994131418`, Windows `48994705426`) → `v0.4.0-pre2` → `v0.4.0-pre3` (Linux `49084352618`, Windows `49084850156`, dual-binary port `9223` isolation & foreground GUI smoke PASS).
+
+### Previous cursor (2026-12-13, `v0.4.0-pre3` dual-platform CI PASS on `dev`)
 
 - Owner: Windows Platform Owner (full-stack authorized on `dev` @ `d0a9289`; Linux compatibility verified by GitHub Actions CI).
 - Branch: **`dev`** (ahead of `main` @ `f7a6478`).
