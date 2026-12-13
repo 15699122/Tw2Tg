@@ -219,8 +219,17 @@
     if (!hasVisualMedia) return null;
     const handle = extractMediaTileHandle(rawHref);
     const container = link.closest?.('li[role="listitem"], li') || link.parentElement || link;
+    const hasVideo = Boolean(
+      container.querySelector?.('video, [data-testid="videoPlayer"], [data-testid="playButton"]') ||
+        link.querySelector?.('video, [data-testid="videoPlayer"], [data-testid="playButton"]'),
+    );
+    const photoNodes = queryAll(container, '[data-testid="tweetPhoto"], img[src*="pbs.twimg.com/media/"]');
+    const mediaCount = hasVideo ? 1 : Math.max(1, photoNodes.length);
+    const mediaKind = hasVideo ? "video" : "photo";
     return {
       container,
+      mediaKind,
+      mediaCount,
       tweet: {
         tweet_id: target.tweetId,
         url: `https://${target.host}/${handle || "i"}/status/${target.tweetId}`,
@@ -231,6 +240,9 @@
         tweet_type: "post",
         reply_to: null,
         quoted_tweet: null,
+        has_media: true,
+        media_kind: mediaKind,
+        media_count: mediaCount,
       },
     };
   }
@@ -330,6 +342,65 @@
       username: handle,
       profile_url: `${origin}/${handle}`,
     };
+  }
+
+  function extractPageContext(locationLike) {
+    const profile = extractAccountProfile(locationLike);
+    if (profile) {
+      if (profile.is_bookmarks || profile.username === "bookmarks") {
+        return {
+          kind: "bookmarks",
+          label: "书签 (@bookmarks) · 当前页直接抓取",
+          canAccountBatch: true,
+          profile,
+        };
+      }
+      if (profile.is_likes || profile.username === "likes") {
+        return {
+          kind: "likes",
+          label: "喜欢 (@likes) · 当前页直接抓取",
+          canAccountBatch: true,
+          profile,
+        };
+      }
+      return {
+        kind: "profile",
+        label: `@${profile.username} · 当前页直接抓取`,
+        canAccountBatch: true,
+        profile,
+      };
+    }
+    const loc = locationLike || global.location;
+    if (!loc) {
+      return { kind: "timeline", label: "当前页面流", canAccountBatch: false, profile: null };
+    }
+    let url;
+    try {
+      url = typeof loc === "string" ? new URL(loc) : new URL(loc.href || `https://${loc.hostname || ""}${loc.pathname || ""}`);
+    } catch {
+      return { kind: "timeline", label: "当前页面流", canAccountBatch: false, profile: null };
+    }
+    if (url.protocol === "https:" && (url.hostname === "x.com" || url.hostname === "twitter.com") && !url.port && !url.username && !url.password) {
+      const segments = url.pathname.split("/").filter(Boolean);
+      if (segments.length >= 1 && segments[0].toLowerCase() === "search") {
+        return {
+          kind: "search",
+          label: "搜索结果 · 当前页直接抓取",
+          canAccountBatch: false,
+          profile: null,
+        };
+      }
+      if (segments.length >= 3 && segments[0].toLowerCase() === "i" && segments[1].toLowerCase() === "lists" && /^\d+$/.test(segments[2])) {
+        return {
+          kind: "list",
+          listId: segments[2],
+          label: "列表流 · 当前页直接抓取",
+          canAccountBatch: false,
+          profile: null,
+        };
+      }
+    }
+    return { kind: "timeline", label: "当前页面流", canAccountBatch: false, profile: null };
   }
 
   function extractArticleHandle(article, tweet) {
@@ -478,6 +549,7 @@
     findMediaTileTargets,
     mediaTilesForMutation,
     extractAccountProfile,
+    extractPageContext,
     extractDomTimelineCandidates,
   };
 })(globalThis);

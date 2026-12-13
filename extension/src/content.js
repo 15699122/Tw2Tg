@@ -7,6 +7,7 @@
     createStatusQueryBatches,
     evaluateDiscoveryStop,
     extractAccountProfile,
+    extractPageContext,
     extractDomTimelineCandidates,
     parseGraphqlTimelineEntries,
     setAccountBatchButtonState,
@@ -413,6 +414,31 @@
   document.addEventListener?.("visibilitychange", () => poller.onVisibilityChange());
 
   let floatingPanel = null;
+  let desktopOnline = null;
+
+  function isStatusOnline(status) {
+    if (!status || typeof status !== "object") return false;
+    if (status.channel === "websocket") {
+      return Boolean(status.websocket?.authenticated || status.websocket?.state === "authenticated");
+    }
+    if (status.channel === "native") {
+      return status.native?.state === "connected";
+    }
+    return false;
+  }
+
+  function pollDesktopStatus() {
+    if (document.hidden) return;
+    sendRuntimeMessage({ type: "get_extension_status", observe_only: true })
+      .then((status) => {
+        desktopOnline = isStatusOnline(status);
+        floatingPanel?.refresh?.();
+      })
+      .catch(() => {
+        desktopOnline = false;
+        floatingPanel?.refresh?.();
+      });
+  }
 
   globalThis.XArchiveContent.startContentScript({
     onArchive: (tweet, button) => {
@@ -459,22 +485,33 @@
         if (node.tagName === "BUTTON" || !node.__xarchiveTweet) continue;
         const btn = buttonForArticle(node);
         const isRepost = Boolean(node.querySelector?.('[data-testid="socialContext"]'));
+        const isReply = Boolean(node.__xarchiveTweet?.tweet_type === "reply" || node.__xarchiveTweet?.reply_to);
         const hasVideo = Boolean(node.querySelector?.('video, [data-testid="videoPlayer"], [data-testid="playButton"]'));
-        const hasPhoto = Boolean(
-          node.querySelector?.('[data-testid="tweetPhoto"], img[src*="pbs.twimg.com/media/"], img[src*="pbs.twimg.com/ext_tw_video_thumb/"]'),
-        );
+        const photoNodes = node.querySelectorAll?.('[data-testid="tweetPhoto"], img[src*="pbs.twimg.com/media/"], img[src*="pbs.twimg.com/ext_tw_video_thumb/"]') || [];
+        const hasPhoto = photoNodes.length > 0;
         const mediaKind = hasVideo ? "video" : hasPhoto ? "photo" : "text";
+        const mediaCount = Number(node.__xarchiveTweet?.media_count) || (hasVideo ? 1 : photoNodes.length);
+        const tweet = {
+          ...node.__xarchiveTweet,
+          has_media: hasVideo || hasPhoto || Boolean(node.__xarchiveTweet?.has_media),
+          media_kind: mediaKind,
+          media_count: mediaCount,
+        };
         items.push({
           element: node,
-          tweet: node.__xarchiveTweet,
+          tweet,
           state: btn?.dataset?.xarchiveState || "idle",
           isRepost,
+          isReply,
           mediaKind,
+          mediaCount,
         });
       }
       return items;
     },
     getProfile: () => extractAccountProfile(window.location),
+    getPageContext: () => extractPageContext(window.location),
+    getDesktopOnline: () => desktopOnline,
     getActiveDiscovery: () =>
       activeDiscovery
         ? {
@@ -513,6 +550,7 @@
       let ok = 0;
       let fail = 0;
       const succeededIds = [];
+      const failedTweets = [];
       const total = (tweets || []).length;
       for (const tweet of tweets || []) {
         const container = document.querySelector?.(`[data-xarchive-archive="${tweet.tweet_id}"]:not(button)`);
@@ -533,11 +571,12 @@
         } catch {
           if (button) setArchiveButtonState(button, "disconnected");
           fail += 1;
+          failedTweets.push(tweet);
         }
         onProgress?.({ done: ok + fail, total, ok, fail });
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
-      return { ok, fail, succeededIds };
+      return { ok, fail, succeededIds, failedTweets };
     },
   });
 
@@ -547,5 +586,9 @@
         floatingPanel.setPrefs(stored.xarchive_panel_prefs);
       }
     });
+  }
+  pollDesktopStatus();
+  if (typeof setInterval === "function") {
+    setInterval(pollDesktopStatus, 15000);
   }
 })();

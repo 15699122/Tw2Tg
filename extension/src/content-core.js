@@ -24,6 +24,7 @@
     installArchiveButtons: ui.installArchiveButtons,
     tweetIdToIsoTimestamp: dom.tweetIdToIsoTimestamp,
     extractAccountProfile: dom.extractAccountProfile,
+    extractPageContext: dom.extractPageContext,
     setAccountBatchButtonState: ui.setAccountBatchButtonState,
     installAccountBatchButton: ui.installAccountBatchButton,
     startContentScript: ui.startContentScript,

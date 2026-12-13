@@ -232,6 +232,24 @@
       onArchive?.(tweet, button);
     });
     container.append(button);
+    const hasVideo = tile?.mediaKind === "video" || Boolean(container.querySelector?.('video, [data-testid="videoPlayer"], [data-testid="playButton"]'));
+    const photoCount = Number(tile?.mediaCount) || queryAll(container, '[data-testid="tweetPhoto"], img[src*="pbs.twimg.com/media/"]').length || 1;
+    const badgeText = hasVideo ? "视频" : photoCount > 1 ? `${photoCount}P` : "";
+    if (badgeText) {
+      const badge = documentRef.createElement("span");
+      badge.setAttribute("data-xarchive-media-badge", "true");
+      badge.textContent = badgeText;
+      badge.style.cssText = "position:absolute;left:8px;top:8px;z-index:3;pointer-events:none;display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:9999px;background:rgba(15,20,25,0.78);color:#ffffff;font:600 11px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backdrop-filter:blur(4px);opacity:0;transition:opacity .15s ease";
+      container.append(badge);
+      container.addEventListener?.("mouseenter", () => {
+        badge.style.opacity = "1";
+      });
+      container.addEventListener?.("mouseleave", () => {
+        if (container.dataset?.xarchiveSelected !== "true") {
+          badge.style.opacity = "0";
+        }
+      });
+    }
     container.setAttribute(BUTTON_ATTRIBUTE, tweet.tweet_id);
     container.setAttribute(MEDIA_TILE_ATTRIBUTE, tweet.tweet_id);
     container.__xarchiveTweet = tweet;
