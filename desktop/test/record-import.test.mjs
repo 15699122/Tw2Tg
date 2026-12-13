@@ -46,7 +46,7 @@ test("record exchange page exposes canonical exports and cancellable acceptance"
 test("configuration exchange apply wait is cancellable end to end", () => {
   const page = readFileSync(new URL("../src/pages/download-config-page.jsx", import.meta.url), "utf8");
   const main = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
-  const backend = readFileSync(new URL("../src-tauri/src/commands/records.rs", import.meta.url), "utf8");
+  const backend = readFileSync(new URL("../src-tauri/src/commands/records/configuration_exchange.rs", import.meta.url), "utf8");
   const config = readFileSync(new URL("../src-tauri/src/config/exchange.rs", import.meta.url), "utf8");
   const lib = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
   // This test is wiring only. The behavioural proof for cancellation lives in

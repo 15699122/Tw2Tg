@@ -563,7 +563,7 @@ test("download history pagination and dashboard summary navigation are wired", (
   assert.match(mainSource, /Math\.floor\(historyIndex \/ 20\)/);
   assert.match(mainSource, /result\.jobs\.some\(\(job\) => job\.job_id === jobId\)/);
   const commandSource = readFileSync(new URL("../src-tauri/src/commands/jobs.rs", import.meta.url), "utf8");
-  const storageSource = readFileSync(new URL("../../crates/xarchive-storage/src/database/jobs.rs", import.meta.url), "utf8");
+  const storageSource = readFileSync(new URL("../../crates/xarchive-storage/src/database/jobs/queries.rs", import.meta.url), "utf8");
   const tauriSource = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
   assert.match(commandSource, /pub\(crate\) fn get_job_history_index[\s\S]*?database\.job_history_index\(&job_id\)/);
   assert.match(storageSource, /pub fn job_history_index\(&self, job_id: &str\)/);
