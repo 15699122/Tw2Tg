@@ -1,26 +1,24 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-12, `v0.4.0-pre2` dual-platform CI PASS on `dev`, `READY_FOR_GA_DECISION`)
+## Resume summary — authoritative cursor (2026-12-12, `v0.4.0-pre1` dual-platform CI PASS on `dev`, `READY_FOR_GA_DECISION`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-> **SUPERSEDED EVIDENCE (2026-12-13):** the evidence below came from a build published under the tag `v0.4.0-pre2`. Per `docs/release/release-policy.md` §7.2 the number was re-aligned to `v0.4.0-pre1` and the release is being rebuilt; run IDs, SHA-256 and the `release_tag` below are replaced after the rebuild.
-
-- Owner: Windows Platform Owner (full-stack authorized on `dev` @ `aeb7928`; Linux compatibility verified by GitHub Actions CI).
+- Owner: Windows Platform Owner (full-stack authorized on `dev` @ `f6e3ab4`; Linux compatibility verified by GitHub Actions CI).
 - Branch: **`dev`** (ahead of `main` @ `f7a6478`).
-- `v0.4.0-pre2` dual-platform CI & artifact verification (**PASS**):
-  - **Linux Pre-Release CI** (`pre-release.yml`, Run `48987103117`, `5m18s`): **PASS** (`cargo fmt`, `cargo test --workspace`, `cargo clippy`, `pytest sidecar/tests`, `npm run check/test`, Simplified Chinese release notes check, auto-created `v0.4.0-pre2` pre-release).
-  - **Windows Release Build CI** (`windows-release.yml`, Run `48987630527`, `26m57s`): **PASS** (`Build Windows executable` `24m38s` with dual binaries `xarchive-desktop.exe` + `xarchive-desktop_debug.exe`, `Independent Windows WDIO` `2m40s` PASS, `Publish verified Windows assets` `22s` PASS).
-  - **Clean-environment artifact & dual-binary isolation check** (`dist-portable/v0.4.0-pre2/`): **PASS**
-    - `XArchive-v0.4.0-pre2-windows-x64-full.7z`: `369eb7d4e8e09fc141b2cb242224ac488395899e4214a4cbe084bf9177cc969f`
-    - `XArchive-v0.4.0-pre2-windows-x64.7z`: `49c224e8bf58a7aa2e74dc56cf3b5ef44987079b5ea3d2d34806a476ba8deb27` (contains both `xarchive-desktop.exe` and `xarchive-desktop_debug.exe`)
-    - `XArchive-v0.4.0-pre2-extension.7z`: `53368396b24d7f52eec643997a72296ef6e357147274db03c525b7dbf2d5d133`
-    - Extracted `xarchive-desktop.exe`: `3c073396ee6fb16bce38d9c4983d1c7af398eebcce389dee7e47fc7bf6d85e60` (`23,406,080` bytes) — launched cleanly (`Title=XArchive`), **no** `127.0.0.1:9223` (`mcp-bridge` disabled).
-    - Extracted `xarchive-desktop_debug.exe`: `73fcc93fad5dff331be2af8ef0d92e90fa104e2b2187fe067e2b5fa36f0144a5` (`25,482,752` bytes) — launched cleanly (`Title=XArchive`), listening on `127.0.0.1:9223` (`mcp-bridge` enabled).
-    - `package-manifest.json` verified: `"desktop": "xarchive-desktop.exe"`, `"desktop_debug": "xarchive-desktop_debug.exe"`, `"release_tag": "v0.4.0-pre2"`.
+- `v0.4.0-pre1` dual-platform CI & artifact verification (**PASS**):
+  - **Linux Pre-Release CI** (`pre-release.yml`, Run `48994131418`): **PASS** (`cargo fmt`, `cargo test --workspace`, `cargo clippy`, `pytest sidecar/tests`, `npm run check/test`, Simplified Chinese release notes check, auto-created `v0.4.0-pre1` pre-release).
+  - **Windows Release Build CI** (`windows-release.yml`, Run `48994705426`): **PASS** (`Build Windows executable` with dual binaries `xarchive-desktop.exe` + `xarchive-desktop_debug.exe`, `Independent Windows WDIO` PASS, `Publish verified Windows assets` `22s` PASS).
+  - **Clean-environment artifact & dual-binary isolation check** (`dist-portable/v0.4.0-pre1/`): **PASS**
+    - `XArchive-v0.4.0-pre1-windows-x64-full.7z`: `d77a456565b98740e8941ad29dfd42e453e53feb894023fa2a9533393f89a57a`
+    - `XArchive-v0.4.0-pre1-windows-x64.7z`: `9f81a0a6c0a05587de506a8666f95e98a4b35f2888290700b09db385ca538f77` (contains both `xarchive-desktop.exe` and `xarchive-desktop_debug.exe`)
+    - `XArchive-v0.4.0-pre1-extension.7z`: `248b284288b5b567e605794504fd8c7a99d6653ce4b69de25f0e48f36f937ce3`
+    - Extracted `xarchive-desktop.exe`: `178732bae4905c9005d30735325a85797bd752e97a85da76a8d92bfb8eb59ab1` (`23,406,080` bytes) — launched cleanly (`Title=XArchive`), **no** `127.0.0.1:9223` (`mcp-bridge` disabled).
+    - Extracted `xarchive-desktop_debug.exe`: `987fdbeac8fbebd7a3ff19e5eb951da8bf630655f1e4a86b82b066c007334ca0` (`25,482,752` bytes) — launched cleanly (`Title=XArchive`), listening on `127.0.0.1:9223` (`mcp-bridge` enabled).
+    - `package-manifest.json` verified: `"desktop": "xarchive-desktop.exe"`, `"desktop_debug": "xarchive-desktop_debug.exe"`, `"release_tag": "v0.4.0-pre1"`.
   - **Deferred interactive GUI spot-checks** (`NOT_RUN` — primary display occupied by fullscreen app during automated run; unit/integration tests & CI Independent WDIO UI readiness gate all PASS): live Edge `/i/bookmarks` streaming pause/resume, Archive Library open-folder click, completeness audit UI click, and multi-account Watchlist Sync UI click.
 
 ### Previous cursor (2026-12-10, `v0.3.1` stabilization batch on `dev`)

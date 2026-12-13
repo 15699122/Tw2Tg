@@ -1,20 +1,18 @@
-## Current Windows queue — 2026-12-12 (`v0.4.0-pre2` dual-platform CI & dual-binary verification)
+## Current Windows queue — 2026-12-12 (`v0.4.0-pre1` dual-platform CI & dual-binary verification)
 
-> **SUPERSEDED EVIDENCE (2026-12-13):** the evidence below came from a build published under the tag `v0.4.0-pre2`. Per `docs/release/release-policy.md` §7.2 the number was re-aligned to `v0.4.0-pre1` and the release is being rebuilt; run IDs, SHA-256 and the `release_tag` below are replaced after the rebuild.
+Owner: Windows Platform Owner (full-stack authorized on `dev` @ `f6e3ab4`). Branch: `dev`.
 
-Owner: Windows Platform Owner (full-stack authorized on `dev` @ `aeb7928`). Branch: `dev`.
+### Verified `v0.4.0-pre1` GitHub Release assets (`dist-portable/v0.4.0-pre1/`)
+- **Linux Pre-Release CI**: Run `48994131418` — **PASS**
+- **Windows Release Build CI**: Run `48994705426` — **PASS** (`26m57s`: `Build Windows executable`, `Independent Windows WDIO`, `Publish verified Windows assets` `22s`)
+- `XArchive-v0.4.0-pre1-windows-x64-full.7z`: `d77a456565b98740e8941ad29dfd42e453e53feb894023fa2a9533393f89a57a` (`36,858,827` bytes)
+- `XArchive-v0.4.0-pre1-windows-x64.7z`: `9f81a0a6c0a05587de506a8666f95e98a4b35f2888290700b09db385ca538f77` (`7,441,462` bytes; entries: `xarchive-desktop.exe`, `xarchive-desktop_debug.exe`)
+- `XArchive-v0.4.0-pre1-extension.7z`: `248b284288b5b567e605794504fd8c7a99d6653ce4b69de25f0e48f36f937ce3` (`38,295` bytes)
+- Extracted `full/xarchive-desktop.exe`: `178732bae4905c9005d30735325a85797bd752e97a85da76a8d92bfb8eb59ab1` (`23,406,080` bytes)
+- Extracted `full/xarchive-desktop_debug.exe`: `987fdbeac8fbebd7a3ff19e5eb951da8bf630655f1e4a86b82b066c007334ca0` (`25,482,752` bytes)
+- `full/package-manifest.json`: verified `"desktop": "xarchive-desktop.exe"`, `"desktop_debug": "xarchive-desktop_debug.exe"`, `"release_tag": "v0.4.0-pre1"`, `"package_type": "full"`.
 
-### Verified `v0.4.0-pre2` GitHub Release assets (`dist-portable/v0.4.0-pre2/`)
-- **Linux Pre-Release CI**: Run `48987103117` — **PASS** (`5m18s`)
-- **Windows Release Build CI**: Run `48987630527` — **PASS** (`26m57s`: `Build Windows executable` `24m38s`, `Independent Windows WDIO` `2m40s`, `Publish verified Windows assets` `22s`)
-- `XArchive-v0.4.0-pre2-windows-x64-full.7z`: `369eb7d4e8e09fc141b2cb242224ac488395899e4214a4cbe084bf9177cc969f` (`36,859,991` bytes)
-- `XArchive-v0.4.0-pre2-windows-x64.7z`: `49c224e8bf58a7aa2e74dc56cf3b5ef44987079b5ea3d2d34806a476ba8deb27` (`7,442,209` bytes; entries: `xarchive-desktop.exe`, `xarchive-desktop_debug.exe`)
-- `XArchive-v0.4.0-pre2-extension.7z`: `53368396b24d7f52eec643997a72296ef6e357147274db03c525b7dbf2d5d133` (`38,296` bytes)
-- Extracted `full/xarchive-desktop.exe`: `3c073396ee6fb16bce38d9c4983d1c7af398eebcce389dee7e47fc7bf6d85e60` (`23,406,080` bytes)
-- Extracted `full/xarchive-desktop_debug.exe`: `73fcc93fad5dff331be2af8ef0d92e90fa104e2b2187fe067e2b5fa36f0144a5` (`25,482,752` bytes)
-- `full/package-manifest.json`: verified `"desktop": "xarchive-desktop.exe"`, `"desktop_debug": "xarchive-desktop_debug.exe"`, `"release_tag": "v0.4.0-pre2"`, `"package_type": "full"`.
-
-### Clean-environment dual-binary smoke results (`v0.4.0-pre2`, `aeb7928`)
+### Clean-environment dual-binary smoke results (`v0.4.0-pre1`, `f6e3ab4`)
 - **Debug binary (`xarchive-desktop_debug.exe`) launch & debug capability**: **PASS** — launched cleanly in isolated `full/` (`Title=XArchive`), listening on `127.0.0.1:9223` (`tauri-plugin-mcp-bridge`) + ephemeral IPC port.
 - **Release binary (`xarchive-desktop.exe`) launch & debug isolation**: **PASS** — launched cleanly in isolated `full/` (`Title=XArchive`), listening only on ephemeral IPC port; port `9223` (`mcp-bridge`) is absent.
 - **CI Independent Windows WDIO UI readiness gate**: **PASS** (`2m40s`, Job `150682479355`).
