@@ -106,6 +106,8 @@ pub fn run() {
             commands::telegram::start_telegram_sender,
             commands::telegram::replace_telegram_credential,
             commands::telegram::delete_telegram_credential,
+            commands::telegram::enqueue_manual_telegram_send,
+            commands::telegram::enqueue_unsent_telegram_sends,
             commands::app::get_app_status,
             commands::app::check_for_updates,
             commands::app::download_verified_update,

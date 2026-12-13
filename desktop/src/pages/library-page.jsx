@@ -32,10 +32,12 @@ export default function LibraryPage() {
   const [since, setSince] = useState("");
   const [until, setUntil] = useState("");
   const [mediaKind, setMediaKind] = useState("all");
+  const [telegramStatus, setTelegramStatus] = useState("all");
+  const [telegramBusy, setTelegramBusy] = useState(false);
   const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [data, setData] = useState({ items: [], total: 0, limit: PAGE_SIZE, offset: 0 });
+  const [data, setData] = useState({ items: [], total: 0, limit: PAGE_SIZE, offset: 0, telegram_unsent_count: 0 });
   const [actionMessage, setActionMessage] = useState("");
   const [availableTags, setAvailableTags] = useState([]);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -77,6 +79,7 @@ export default function LibraryPage() {
       nextSelectedTags = selectedTags,
       nextSince = since,
       nextUntil = until,
+      nextTelegramStatus = telegramStatus,
     ) => {
       setLoading(true);
       setError("");
@@ -89,17 +92,18 @@ export default function LibraryPage() {
           media_kind: nextKind === "all" ? null : nextKind,
           since: nextSince.trim() || null,
           until: nextUntil.trim() || null,
+          telegram_status: nextTelegramStatus === "all" ? null : nextTelegramStatus,
           limit: PAGE_SIZE,
           offset: nextOffset,
         },
       })
         .then((result) => {
-          setData(result || { items: [], total: 0, limit: PAGE_SIZE, offset: nextOffset });
+          setData(result || { items: [], total: 0, limit: PAGE_SIZE, offset: nextOffset, telegram_unsent_count: 0 });
         })
         .catch((reason) => setError(`归档库加载失败：${String(reason)}`))
         .finally(() => setLoading(false));
     },
-    [author, mediaKind, offset, query, selectedTags, since, tag, until],
+    [author, mediaKind, offset, query, selectedTags, since, tag, telegramStatus, until],
   );
 
   useEffect(() => {
@@ -107,8 +111,8 @@ export default function LibraryPage() {
   }, [loadTagsAndRules]);
 
   useEffect(() => {
-    loadLibrary(offset, query, mediaKind, author, tag, selectedTags, since, until);
-  }, [offset, mediaKind, selectedTags]);
+    loadLibrary(offset, query, mediaKind, author, tag, selectedTags, since, until, telegramStatus);
+  }, [offset, mediaKind, selectedTags, telegramStatus]);
 
   const refreshCurrent = useCallback(
     (reloadLibrary = true) => {
@@ -284,6 +288,35 @@ export default function LibraryPage() {
     );
   };
 
+  const handleManualTelegramSend = async (tweetIds) => {
+    if (!Array.isArray(tweetIds) || tweetIds.length === 0) return;
+    setTelegramBusy(true);
+    setActionMessage("");
+    try {
+      const res = await invoke("enqueue_manual_telegram_send", { tweetIds });
+      setActionMessage(`Telegram 手动补推入队：入队 ${res.queued} 条，跳过 ${res.skipped} 条，失败 ${res.failed} 条。`);
+      refreshCurrent(true);
+    } catch (reason) {
+      setActionMessage(`Telegram 推送失败：${String(reason)}`);
+    } finally {
+      setTelegramBusy(false);
+    }
+  };
+
+  const handleEnqueueAllUnsentTelegram = async () => {
+    setTelegramBusy(true);
+    setActionMessage("");
+    try {
+      const res = await invoke("enqueue_unsent_telegram_sends", { limit: 200 });
+      setActionMessage(`一键推送未推送推文完成：入队 ${res.queued} 条，跳过 ${res.skipped} 条，失败 ${res.failed} 条。`);
+      refreshCurrent(true);
+    } catch (reason) {
+      setActionMessage(`一键推送失败：${String(reason)}`);
+    } finally {
+      setTelegramBusy(false);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil((data.total || 0) / PAGE_SIZE));
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
 
@@ -297,6 +330,28 @@ export default function LibraryPage() {
         </div>
         <div className="topbar-actions">
           <Badge variant="outline">共 {data.total} 条</Badge>
+          <Button
+            type="button"
+            size="sm"
+            variant={telegramStatus === "unsent" ? "default" : "outline"}
+            onClick={() => {
+              setOffset(0);
+              setTelegramStatus((cur) => (cur === "unsent" ? "all" : "unsent"));
+            }}
+          >
+            未推送至 Telegram ({data.telegram_unsent_count ?? 0})
+          </Button>
+          {(data.telegram_unsent_count ?? 0) > 0 && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={telegramBusy}
+              onClick={handleEnqueueAllUnsentTelegram}
+            >
+              {telegramBusy ? "入队中…" : "一键推送全部未推送"}
+            </Button>
+          )}
           <Button type="button" size="sm" variant={rulesOpen ? "default" : "outline"} onClick={() => setRulesOpen((v) => !v)}>
             自动标签 ({rules.filter((r) => r.enabled).length})
           </Button>
@@ -445,6 +500,15 @@ export default function LibraryPage() {
               >
                 批量移除标签
               </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={telegramBusy}
+                onClick={() => handleManualTelegramSend(selectedIds)}
+              >
+                {telegramBusy ? "推送中…" : `推送选中至 Telegram (${selectedIds.length})`}
+              </Button>
               <Button type="button" size="sm" variant="ghost" onClick={() => setSelectedIds([])}>
                 取消选择
               </Button>
@@ -513,6 +577,8 @@ export default function LibraryPage() {
         onSelectTweet={handleOpenDetail}
         onOpenFolder={handleOpenFolder}
         onCopyLink={handleCopyLink}
+        onPushToTelegram={handleManualTelegramSend}
+        onRedownloadLocal={handleRequeueItems}
         onOpenLightbox={(items, index) => setLightbox({ items, index })}
         onAddTag={(tweetId, name) => handleAddTag([tweetId], name)}
         onRemoveTag={(tweetId, name) => handleRemoveTag([tweetId], name)}
@@ -566,6 +632,9 @@ export default function LibraryPage() {
                     </label>
                     <Badge variant="secondary">{formatMediaBadge(item)}</Badge>
                   </div>
+                  {item.local_media_purged_at && (
+                    <Badge variant="outline">已推送至 Telegram，本地文件已清理</Badge>
+                  )}
                   <CardDescription className="library-mono">
                     {item.username ? `@${item.username} · ` : ""}#{item.tweet_id}
                   </CardDescription>
@@ -606,10 +675,23 @@ export default function LibraryPage() {
                   </div>
                   <div className="library-card-actions">
                     <div className="library-inline-actions">
-                      <Button type="button" size="sm" variant="outline" onClick={() => handleOpenFolder(item.archive_directory)}>
-                        <Icon name="folder" size={13} />
-                        打开目录
-                      </Button>
+                      {item.local_media_purged_at ? (
+                        <>
+                          {item.telegram_message_link && (
+                            <Button type="button" size="sm" variant="outline" onClick={() => window.open(item.telegram_message_link, "_blank", "noopener,noreferrer")}>
+                              打开 Telegram 消息
+                            </Button>
+                          )}
+                          <Button type="button" size="sm" variant="outline" disabled={requeueBusy} onClick={() => handleRequeueItems([item])}>
+                            重新下载到本地
+                          </Button>
+                        </>
+                      ) : (
+                        <Button type="button" size="sm" variant="outline" onClick={() => handleOpenFolder(item.archive_directory)}>
+                          <Icon name="folder" size={13} />
+                          打开目录
+                        </Button>
+                      )}
                       <Button type="button" size="sm" variant="ghost" disabled={detailLoading} onClick={() => handleOpenDetail(item.tweet_id)}>
                         详情
                       </Button>

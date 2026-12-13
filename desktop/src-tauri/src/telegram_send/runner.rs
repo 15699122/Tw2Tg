@@ -117,11 +117,85 @@ where
         bot_identity,
         None,
         None,
+        None,
         current_time,
         resolve,
         on_progress,
     )
     .await
+}
+
+fn purge_confirmed_tweet_local_media(
+    database: &Database,
+    archive_root: &std::path::Path,
+    bot_identity: &str,
+    chat_id: &str,
+    tweet_row_id: i64,
+    purged_at: &str,
+) {
+    let Ok(true) =
+        database.all_outbox_entries_confirmed_for_tweet(bot_identity, chat_id, tweet_row_id)
+    else {
+        return;
+    };
+    let Ok((archive_dir, media_rel_paths)) = database.list_media_paths_for_tweet_row(tweet_row_id)
+    else {
+        return;
+    };
+    let Ok(canonical_root) = std::fs::canonicalize(archive_root) else {
+        return;
+    };
+    for rel_path in &media_rel_paths {
+        let rel = std::path::Path::new(rel_path.trim());
+        if rel.as_os_str().is_empty()
+            || rel.is_absolute()
+            || rel.components().any(|c| {
+                matches!(
+                    c,
+                    std::path::Component::ParentDir
+                        | std::path::Component::RootDir
+                        | std::path::Component::Prefix(_)
+                )
+            })
+        {
+            continue;
+        }
+        let candidate = archive_root.join(rel);
+        if !candidate.exists() {
+            continue;
+        }
+        if let Ok(canonical_file) = std::fs::canonicalize(&candidate)
+            && canonical_file.starts_with(&canonical_root)
+            && canonical_file.is_file()
+        {
+            let _ = std::fs::remove_file(&canonical_file);
+        }
+    }
+    if let Some(dir_str) = archive_dir.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        let rel_dir = std::path::Path::new(dir_str);
+        if !rel_dir.is_absolute()
+            && !rel_dir.components().any(|c| {
+                matches!(
+                    c,
+                    std::path::Component::ParentDir
+                        | std::path::Component::RootDir
+                        | std::path::Component::Prefix(_)
+                )
+            })
+            && let Ok(mut current) = std::fs::canonicalize(archive_root.join(rel_dir))
+        {
+            while current.starts_with(&canonical_root) && current != canonical_root {
+                if std::fs::remove_dir(&current).is_err() {
+                    break;
+                }
+                let Some(parent) = current.parent() else {
+                    break;
+                };
+                current = parent.to_path_buf();
+            }
+        }
+    }
+    let _ = database.mark_tweet_local_media_purged(tweet_row_id, purged_at);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -133,6 +207,7 @@ async fn run_due_sends_with_generation<R, P, C>(
     bot_identity: &str,
     generation: Option<i64>,
     stop: Option<&crate::telegram_worker::WorkerStopSignal>,
+    archive_root: Option<&std::path::Path>,
     current_time: C,
     resolve: R,
     mut on_progress: P,
@@ -217,6 +292,7 @@ where
         match outcome {
             Ok(success) => {
                 summary.sent += 1;
+                let confirmed_at = current_time();
                 // Confirmed results are the only thing that may populate the cache.
                 if let Some(payload) = payload {
                     store_confirmed_files(
@@ -224,8 +300,24 @@ where
                         bot_identity,
                         &payload,
                         &success,
-                        &current_time(),
+                        &confirmed_at,
                     )?;
+                }
+                // Safety invariant: only purge local media after durable SENT
+                // confirmation with a non-empty telegram_message_id and archive
+                // root containment verification.
+                if config.delete_local_files_after_confirmed
+                    && !success.telegram_message_id.trim().is_empty()
+                    && let (Some(root), Some(tweet_row_id)) = (archive_root, entry.tweet_id)
+                {
+                    purge_confirmed_tweet_local_media(
+                        database,
+                        root,
+                        bot_identity,
+                        &entry.chat_id,
+                        tweet_row_id,
+                        &confirmed_at,
+                    );
                 }
             }
             Err(RunAttemptError::Failed { classification, .. }) => match classification {
@@ -319,13 +411,16 @@ pub async fn run_due_archived_sends<P>(
 where
     P: FnMut(&str, UploadStage),
 {
-    run_due_sends(
+    run_due_sends_with_generation(
         database,
         transport,
         token,
         config,
         bot_identity,
-        now,
+        None,
+        None,
+        Some(files.archive_root()),
+        || now.to_owned(),
         |entry| resolve_archived_payload(database, entry, files),
         on_progress,
     )
@@ -404,6 +499,7 @@ where
         &identity,
         Some(generation),
         stop,
+        Some(files.archive_root()),
         clock::now_iso,
         |entry| resolve_archived_payload(database, entry, files),
         on_progress,
@@ -419,4 +515,136 @@ pub(in crate::telegram_send) fn claim_token(bot_identity: &str, index: u32) -> S
         clock::now_iso(),
         std::process::id()
     )
+}
+
+#[cfg(test)]
+mod purge_tests {
+    use super::purge_confirmed_tweet_local_media;
+    use crate::config::TelegramConfig;
+    use crate::telegram_send::{ArchiveSendIntent, queue_archive_sends};
+    use xarchive_storage::Database;
+    use xarchive_telegram::TelegramOutboxStore;
+
+    #[test]
+    fn purge_deletes_local_media_only_when_confirmed_and_keeps_db_records() {
+        let root = std::env::temp_dir().join(format!("xarchive-purge-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let tweet_dir = root.join("alice").join("2001");
+        std::fs::create_dir_all(&tweet_dir).expect("mkdir");
+        let media_file = tweet_dir.join("01.jpg");
+        std::fs::write(&media_file, b"fake-jpeg").expect("write media");
+
+        let db = Database::open_in_memory().expect("db");
+        let row_id = db
+            .insert_tweet(
+                "2001",
+                "https://x.com/alice/status/2001",
+                "post",
+                "hello",
+                "2026-10-01T00:00:00Z",
+            )
+            .expect("insert tweet");
+        let metadata = xarchive_core::ArchiveMetadata {
+            schema_version: 1,
+            tweet_id: "2001".into(),
+            url: "https://x.com/alice/status/2001".into(),
+            tweet_type: "post".into(),
+            author: xarchive_core::ArchiveAuthor {
+                user_id: None,
+                username: Some("alice".into()),
+                display_name: None,
+            },
+            created_at: None,
+            text: "hello".into(),
+            media: vec![xarchive_core::ArchiveMedia {
+                index: 1,
+                media_id: Some("m1".into()),
+                media_type: "photo".into(),
+                file: "alice/2001/01.jpg".into(),
+                mime_type: Some("image/jpeg".into()),
+                size_bytes: 9,
+                sha256: "abc".into(),
+            }],
+            archived_at: "2026-10-01T00:00:00Z".into(),
+            reply_to: None,
+            quoted_tweet: None,
+        };
+        db.update_tweet_metadata(row_id, &metadata, "alice/2001")
+            .expect("update metadata");
+        db.insert_media(row_id, &metadata.media[0], "2026-10-01T00:00:00Z")
+            .expect("insert media");
+
+        let config = TelegramConfig {
+            enabled: true,
+            chat_id: "-100".into(),
+            delete_local_files_after_confirmed: true,
+            ..Default::default()
+        };
+        let intent = ArchiveSendIntent::from_archive_metadata(
+            row_id,
+            "alice/2001".into(),
+            &metadata,
+            &config,
+            "bot1",
+        )
+        .expect("intent");
+        queue_archive_sends(&db, &intent, "2026-10-01T00:00:00Z").expect("queue");
+
+        // Case 1: UNKNOWN state must NOT delete local files
+        let claimed = db
+            .claim_due_outbox("bot1", "tok1", "2026-10-01T00:00:01Z", "2026-10-01T00:05:00Z")
+            .expect("claim")
+            .expect("entry");
+        let key = claimed.idempotency_key.clone();
+        db.record_outbox_unknown("tok1", "timeout", None, "net", "2026-10-01T00:00:02Z")
+            .expect("mark unknown");
+        purge_confirmed_tweet_local_media(&db, &root, "bot1", "-100", row_id, "2026-10-02T00:00:00Z");
+        assert!(media_file.exists(), "UNKNOWN must never delete local media");
+        assert!(
+            db.get_archived_tweet_detail("2001")
+                .unwrap()
+                .unwrap()
+                .card
+                .local_media_purged_at
+                .is_none()
+        );
+
+        // Case 2: All entries confirmed SENT with telegram_message_id deletes local media & empty dir, keeps DB record
+        db.claim_outbox("bot1", &key, "tok2", "2026-10-01T00:01:00Z", "2026-10-01T00:05:00Z")
+            .expect("reclaim")
+            .expect("entry");
+        db.record_outbox_sent("tok2", "999", None, "2026-10-01T00:01:01Z")
+            .expect("mark sent");
+        // Mark any remaining planned entries (e.g. media after text) as SENT too
+        let mut idx = 3;
+        while let Some(_next) = db
+            .claim_due_outbox(
+                "bot1",
+                &format!("tok{idx}"),
+                "2026-10-01T00:01:02Z",
+                "2026-10-01T00:05:00Z",
+            )
+            .expect("claim next")
+        {
+            db.record_outbox_sent(
+                &format!("tok{idx}"),
+                &format!("{}", 999 + idx),
+                None,
+                "2026-10-01T00:01:03Z",
+            )
+            .expect("mark next sent");
+            idx += 1;
+        }
+        purge_confirmed_tweet_local_media(&db, &root, "bot1", "-100", row_id, "2026-10-02T00:00:00Z");
+        assert!(!media_file.exists(), "confirmed SENT must delete local media");
+        assert!(!tweet_dir.exists(), "empty tweet dir should be cleaned up");
+        let detail = db.get_archived_tweet_detail("2001").unwrap().unwrap();
+        assert_eq!(
+            detail.card.local_media_purged_at.as_deref(),
+            Some("2026-10-02T00:00:00Z")
+        );
+        assert_eq!(detail.media.len(), 1, "DB media metadata must be preserved");
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

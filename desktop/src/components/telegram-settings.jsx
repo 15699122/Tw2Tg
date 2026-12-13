@@ -46,6 +46,20 @@ export default function TelegramSettings({ expanded, onToggle }) {
         <div className="telegram-toggle-row">
           <Toggle checked={settings.enabled} onCheckedChange={(value) => field("enabled", value)}>启用 Telegram</Toggle>
           <Toggle checked={settings.auto_send_on_archive} onCheckedChange={(value) => field("auto_send_on_archive", value)}>归档完成后自动入队</Toggle>
+          <Toggle
+            checked={Boolean(settings.delete_local_files_after_confirmed)}
+            onCheckedChange={async (value) => {
+              if (value) {
+                const ok = await ask(
+                  "高风险操作确认：开启后，仅在 Telegram Bot API 明确确认发送成功并记录消息 ID 后，自动删除对应推文的本地媒体文件（数据库记录、标签与 Telegram 消息链接会保留）。确认开启？",
+                );
+                if (!ok) return;
+              }
+              field("delete_local_files_after_confirmed", value);
+            }}
+          >
+            推送确认后自动清理本地媒体文件
+          </Toggle>
         </div>
         <div className="settings-fields telegram-settings-grid">
           <div className="settings-field"><label htmlFor="telegram-endpoint-mode">Endpoint 模式</label><select id="telegram-endpoint-mode" value={settings.endpoint_mode} onChange={(e) => field("endpoint_mode", e.target.value)}><option value="cloud">Cloud HTTPS</option><option value="local">Local 回环服务</option></select></div>

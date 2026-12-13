@@ -494,6 +494,9 @@ pub struct TelegramConfig {
     pub message_thread_id: Option<i64>,
     #[serde(default)]
     pub auto_send_on_archive: bool,
+    /// Off by default: only delete local media files after Telegram confirms delivery.
+    #[serde(default)]
+    pub delete_local_files_after_confirmed: bool,
     #[serde(default)]
     pub credential_rotation_resume_policy: CredentialRotationResumePolicy,
     #[serde(default)]
@@ -523,6 +526,7 @@ pub struct TelegramSettings {
     pub chat_id: String,
     pub message_thread_id: Option<i64>,
     pub auto_send_on_archive: bool,
+    pub delete_local_files_after_confirmed: bool,
     pub credential_rotation_resume_policy: CredentialRotationResumePolicy,
     pub upload_mode: UploadMode,
     pub bot_token_present: bool,
@@ -558,6 +562,7 @@ impl Default for TelegramConfig {
             chat_id: String::new(),
             message_thread_id: None,
             auto_send_on_archive: false,
+            delete_local_files_after_confirmed: false,
             credential_rotation_resume_policy: CredentialRotationResumePolicy::Automatic,
             upload_mode: UploadMode::Display,
             connect_timeout_seconds: default_telegram_connect_timeout_seconds(),
@@ -665,6 +670,7 @@ impl TelegramConfig {
             chat_id: self.chat_id.clone(),
             message_thread_id: self.message_thread_id,
             auto_send_on_archive: self.auto_send_on_archive,
+            delete_local_files_after_confirmed: self.delete_local_files_after_confirmed,
             credential_rotation_resume_policy: self.credential_rotation_resume_policy,
             upload_mode: self.upload_mode,
             bot_token_present,

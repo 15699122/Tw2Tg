@@ -508,3 +508,162 @@ pub(crate) fn cancel_telegram_send(
         .cancel_outbox(&bot_identity, &idempotency_key, &crate::clock::now_iso())
         .map_err(|_| "telegram cancellation unavailable".into())
 }
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub(crate) struct ManualTelegramEnqueueResult {
+    pub queued: u32,
+    pub skipped: u32,
+    pub failed: u32,
+}
+
+fn enqueue_tweet_ids_for_telegram(
+    state: &mut RuntimeState,
+    tweet_ids: &[String],
+) -> Result<ManualTelegramEnqueueResult, String> {
+    if !state.config.telegram.enabled {
+        return Err("Telegram 推送未启用，请先在设置中启用 Telegram。".to_owned());
+    }
+    let chat_id = state.config.telegram.chat_id.trim().to_owned();
+    if chat_id.is_empty() {
+        return Err("未配置目标 Telegram Chat ID。".to_owned());
+    }
+    let database = state
+        .database
+        .as_ref()
+        .ok_or_else(|| "database unavailable".to_owned())?;
+    let (_, bot_identity, _) = database
+        .active_telegram_credential_generation()
+        .map_err(|_| "Telegram 凭据查询失败".to_owned())?
+        .ok_or_else(|| "未配置有效的 Telegram Bot 凭据。".to_owned())?;
+
+    let mut result = ManualTelegramEnqueueResult::default();
+    let now = crate::clock::now_iso();
+
+    for raw_id in tweet_ids {
+        let tweet_id = raw_id.trim();
+        if tweet_id.is_empty() {
+            continue;
+        }
+        let Ok(row_id) = database.tweet_row_id(tweet_id) else {
+            result.failed += 1;
+            continue;
+        };
+        if database
+            .all_outbox_entries_confirmed_for_tweet(&bot_identity, &chat_id, row_id)
+            .unwrap_or(false)
+        {
+            result.skipped += 1;
+            continue;
+        }
+        let Ok(Some(detail)) = database.get_archived_tweet_detail(tweet_id) else {
+            result.failed += 1;
+            continue;
+        };
+        let archive_dir_path = state.download_root.join(&detail.card.archive_directory);
+        let metadata: xarchive_core::ArchiveMetadata = std::fs::read_to_string(
+            archive_dir_path.join("tweet.json"),
+        )
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_else(|| xarchive_core::ArchiveMetadata {
+            schema_version: 1,
+            tweet_id: detail.card.tweet_id.clone(),
+            url: format!(
+                "https://x.com/{}/status/{}",
+                detail.card.username.as_deref().unwrap_or("i"),
+                detail.card.tweet_id
+            ),
+            author: xarchive_core::ArchiveAuthor {
+                user_id: None,
+                username: detail.card.username.clone(),
+                display_name: detail.card.display_name.clone(),
+            },
+            text: detail.card.text.clone().unwrap_or_default(),
+            created_at: detail.card.created_at.clone(),
+            archived_at: detail.card.archived_at.clone(),
+            tweet_type: "post".to_owned(),
+            reply_to: None,
+            quoted_tweet: None,
+            media: detail
+                .media
+                .iter()
+                .map(|m| xarchive_core::ArchiveMedia {
+                    index: u32::try_from(m.media_index).unwrap_or(1),
+                    media_id: None,
+                    media_type: m.media_type.clone(),
+                    file: m.relative_path.clone(),
+                    mime_type: None,
+                    size_bytes: m.file_size.and_then(|s| u64::try_from(s).ok()).unwrap_or(0),
+                    sha256: m.sha256.clone().unwrap_or_default(),
+                })
+                .collect(),
+        });
+        let Ok(intent) = crate::telegram_send::ArchiveSendIntent::from_archive_metadata(
+            row_id,
+            detail.card.archive_directory.clone(),
+            &metadata,
+            &state.config.telegram,
+            &bot_identity,
+        ) else {
+            result.failed += 1;
+            continue;
+        };
+        match crate::telegram_send::queue_archive_sends(database, &intent, &now) {
+            Ok(queued_ids) => {
+                if queued_ids.is_empty() {
+                    result.skipped += 1;
+                } else {
+                    result.queued += 1;
+                }
+            }
+            Err(_) => {
+                result.failed += 1;
+            }
+        }
+    }
+
+    if result.queued > 0 {
+        let _ = state.restart_telegram_sender();
+    }
+    Ok(result)
+}
+
+#[tauri::command]
+pub(crate) fn enqueue_manual_telegram_send(
+    state: State<'_, Mutex<RuntimeState>>,
+    tweet_ids: Vec<String>,
+) -> Result<ManualTelegramEnqueueResult, String> {
+    let mut guard = state.lock().map_err(|_| "runtime unavailable")?;
+    enqueue_tweet_ids_for_telegram(&mut guard, &tweet_ids)
+}
+
+#[tauri::command]
+pub(crate) fn enqueue_unsent_telegram_sends(
+    state: State<'_, Mutex<RuntimeState>>,
+    limit: Option<u32>,
+) -> Result<ManualTelegramEnqueueResult, String> {
+    let mut guard = state.lock().map_err(|_| "runtime unavailable")?;
+    let chat_id = guard.config.telegram.chat_id.trim().to_owned();
+    let bot_identity = guard
+        .database
+        .as_ref()
+        .ok_or_else(|| "database unavailable".to_owned())?
+        .active_telegram_credential_generation()
+        .map_err(|_| "Telegram 凭据查询失败".to_owned())?
+        .map(|(_, identity, _)| identity);
+    let ids = guard
+        .database
+        .as_ref()
+        .ok_or_else(|| "database unavailable".to_owned())?
+        .list_unsent_archived_tweet_ids(
+            bot_identity.as_deref(),
+            if chat_id.is_empty() {
+                None
+            } else {
+                Some(chat_id.as_str())
+            },
+            limit.unwrap_or(200),
+        )
+        .map_err(|error| error.to_string())?;
+    enqueue_tweet_ids_for_telegram(&mut guard, &ids)
+}

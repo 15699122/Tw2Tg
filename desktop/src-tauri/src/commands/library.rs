@@ -6,7 +6,7 @@ use tauri::State;
 use xarchive_storage::{
     ArchiveCompleteness, ArchiveCompletenessOptions, ArchivedLibraryCard, ArchivedLibraryDetail,
     ArchivedLibraryFilter, ArchivedLibraryMediaItem, CompletenessIssue, FileStore,
-    KnownBatchAccount, evaluate_archive_completeness,
+    KnownBatchAccount, TelegramLibraryFilter, evaluate_archive_completeness,
 };
 
 use crate::RuntimeState;
@@ -22,6 +22,7 @@ pub(crate) struct LibraryQueryRequest {
     pub media_kind: Option<String>,
     pub since: Option<String>,
     pub until: Option<String>,
+    pub telegram_status: Option<TelegramLibraryFilter>,
     pub limit: Option<u32>,
     pub offset: Option<u32>,
 }
@@ -38,6 +39,7 @@ pub(crate) struct LibraryDetailView {
     #[serde(flatten)]
     pub card: ArchivedLibraryCard,
     pub preview_path: Option<String>,
+    pub telegram_message_link: Option<String>,
     pub media: Vec<LibraryMediaView>,
 }
 
@@ -46,6 +48,7 @@ pub(crate) struct LibraryItemView {
     #[serde(flatten)]
     pub card: ArchivedLibraryCard,
     pub preview_path: Option<String>,
+    pub telegram_message_link: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -54,6 +57,7 @@ pub(crate) struct LibraryPageView {
     pub total: u64,
     pub limit: u32,
     pub offset: u32,
+    pub telegram_unsent_count: u64,
 }
 
 fn resolve_archive_subdir(archive_root: &Path, relative_dir: &str) -> Result<PathBuf, String> {
@@ -112,13 +116,26 @@ pub(crate) fn list_archived_library(
     state: State<'_, Mutex<RuntimeState>>,
 ) -> Result<LibraryPageView, String> {
     let req = request.unwrap_or_default();
-    let (archive_root, database) = {
+    let (archive_root, database, bot_identity, chat_id) = {
         let guard = state
             .lock()
             .map_err(|_| "runtime state lock poisoned".to_owned())?;
         let root = guard.download_root.clone();
         let db = open_batch_database(&guard)?;
-        (root, db)
+        let active_bot = db
+            .active_telegram_credential_generation()
+            .ok()
+            .flatten()
+            .map(|(_, identity, _)| identity);
+        let active_chat = {
+            let c = guard.config.telegram.chat_id.trim();
+            if c.is_empty() {
+                None
+            } else {
+                Some(c.to_owned())
+            }
+        };
+        (root, db, active_bot, active_chat)
     };
     allow_archive_assets(&app, &archive_root);
 
@@ -131,6 +148,9 @@ pub(crate) fn list_archived_library(
             media_kind: req.media_kind,
             since: req.since,
             until: req.until,
+            telegram_status: req.telegram_status,
+            telegram_bot_identity: bot_identity,
+            telegram_chat_id: chat_id,
             limit: req.limit.unwrap_or(24),
             offset: req.offset.unwrap_or(0),
         })
@@ -145,7 +165,16 @@ pub(crate) fn list_archived_library(
                 let full = resolve_archive_subdir(&dir, rel).ok()?;
                 full.is_file().then(|| full.to_string_lossy().into_owned())
             });
-            LibraryItemView { card, preview_path }
+            let telegram_message_link = card
+                .telegram_chat_id
+                .as_deref()
+                .zip(card.telegram_message_id.as_deref())
+                .and_then(|(chat_id, msg_id)| xarchive_telegram::message_link(chat_id, msg_id));
+            LibraryItemView {
+                card,
+                preview_path,
+                telegram_message_link,
+            }
         })
         .collect();
 
@@ -154,6 +183,7 @@ pub(crate) fn list_archived_library(
         total: page.total,
         limit: page.limit,
         offset: page.offset,
+        telegram_unsent_count: page.telegram_unsent_count,
     })
 }
 
@@ -202,9 +232,16 @@ fn to_detail_view(archive_root: &Path, detail: ArchivedLibraryDetail) -> Library
             LibraryMediaView { item, full_path }
         })
         .collect();
+    let telegram_message_link = detail
+        .card
+        .telegram_chat_id
+        .as_deref()
+        .zip(detail.card.telegram_message_id.as_deref())
+        .and_then(|(chat_id, msg_id)| xarchive_telegram::message_link(chat_id, msg_id));
     LibraryDetailView {
         card: detail.card,
         preview_path,
+        telegram_message_link,
         media,
     }
 }
@@ -475,6 +512,10 @@ mod tests {
                 media_kinds: vec!["photo".into()],
                 preview_relative_path: Some("01.jpg".into()),
                 tags: vec![],
+                telegram_delivery_state: None,
+                telegram_message_id: None,
+                telegram_chat_id: None,
+                local_media_purged_at: None,
             },
             media: vec![
                 ArchivedLibraryMediaItem {

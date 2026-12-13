@@ -52,6 +52,7 @@ pub use database::batches::{
 pub use database::library::{
     ArchivedLibraryCard, ArchivedLibraryDetail, ArchivedLibraryFilter, ArchivedLibraryMediaItem,
     ArchivedLibraryPage, ArchivedQuotedRef, ArchivedTweetContext, KnownBatchAccount,
+    TelegramLibraryFilter,
 };
 pub use error::StorageError;
 pub use file_store::FileStore;

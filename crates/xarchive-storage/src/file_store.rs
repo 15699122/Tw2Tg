@@ -31,6 +31,10 @@ impl FileStore {
         })
     }
 
+    pub fn archive_root(&self) -> &Path {
+        &self.archive_root
+    }
+
     pub fn staging_dir(&self, job_id: &str) -> Result<PathBuf, StorageError> {
         let path = self.safe_staging_child(job_id)?;
         fs::create_dir_all(&path)?;

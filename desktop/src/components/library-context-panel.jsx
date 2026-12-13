@@ -41,6 +41,8 @@ export default function LibraryContextPanel({
   onSelectTweet,
   onOpenFolder,
   onCopyLink,
+  onPushToTelegram,
+  onRedownloadLocal,
   onOpenLightbox,
   onAddTag,
   onRemoveTag,
@@ -209,6 +211,21 @@ export default function LibraryContextPanel({
             <Icon name="folder" size={13} />
             打开本地文件夹
           </Button>
+          {onPushToTelegram && (
+            <Button type="button" size="sm" variant="outline" onClick={() => onPushToTelegram([detail.tweet_id])}>
+              手动推送至 Telegram
+            </Button>
+          )}
+          {detail.local_media_purged_at && detail.telegram_message_link && (
+            <Button type="button" size="sm" variant="outline" onClick={() => window.open(detail.telegram_message_link, "_blank", "noopener,noreferrer")}>
+              打开 Telegram 消息
+            </Button>
+          )}
+          {detail.local_media_purged_at && onRedownloadLocal && (
+            <Button type="button" size="sm" variant="outline" onClick={() => onRedownloadLocal([detail])}>
+              重新下载到本地
+            </Button>
+          )}
           <Button type="button" size="sm" variant="outline" onClick={() => onCopyLink(detail)}>
             复制原帖链接
           </Button>

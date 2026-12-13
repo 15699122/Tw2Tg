@@ -3,6 +3,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Database, StorageError};
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TelegramLibraryFilter {
+    Unsent,
+    Sent,
+    FailedOrUnknown,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ArchivedLibraryFilter {
     pub query: Option<String>,
@@ -14,6 +22,12 @@ pub struct ArchivedLibraryFilter {
     pub media_kind: Option<String>,
     pub since: Option<String>,
     pub until: Option<String>,
+    #[serde(default)]
+    pub telegram_status: Option<TelegramLibraryFilter>,
+    #[serde(default)]
+    pub telegram_bot_identity: Option<String>,
+    #[serde(default)]
+    pub telegram_chat_id: Option<String>,
     pub limit: u32,
     pub offset: u32,
 }
@@ -31,6 +45,14 @@ pub struct ArchivedLibraryCard {
     pub media_kinds: Vec<String>,
     pub preview_relative_path: Option<String>,
     pub tags: Vec<String>,
+    #[serde(default)]
+    pub telegram_delivery_state: Option<String>,
+    #[serde(default)]
+    pub telegram_message_id: Option<String>,
+    #[serde(default)]
+    pub telegram_chat_id: Option<String>,
+    #[serde(default)]
+    pub local_media_purged_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -55,6 +77,8 @@ pub struct ArchivedLibraryPage {
     pub total: u64,
     pub limit: u32,
     pub offset: u32,
+    #[serde(default)]
+    pub telegram_unsent_count: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -209,6 +233,64 @@ impl Database {
             }
         }
 
+        let bot_scope = filter
+            .telegram_bot_identity
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
+        let chat_scope = filter
+            .telegram_chat_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
+
+        let mut scope_sql = String::new();
+        let mut scope_values: Vec<Value> = Vec::new();
+        if let Some(bot) = bot_scope {
+            scope_sql.push_str(" AND o.bot_identity = ?");
+            scope_values.push(Value::Text(bot.to_owned()));
+        }
+        if let Some(chat) = chat_scope {
+            scope_sql.push_str(" AND o.chat_id = ?");
+            scope_values.push(Value::Text(chat.to_owned()));
+        }
+
+        if let Some(tg_status) = filter.telegram_status {
+            match tg_status {
+                TelegramLibraryFilter::Unsent => {
+                    where_clauses.push(format!(
+                        "NOT EXISTS (SELECT 1 FROM telegram_outbox o WHERE o.tweet_id = t.id{scope_sql} AND o.state IN ('SENT', 'QUEUED', 'IN_FLIGHT', 'RETRY_WAIT'))"
+                    ));
+                    bind_values.extend(scope_values.iter().cloned());
+                }
+                TelegramLibraryFilter::Sent => {
+                    where_clauses.push(format!(
+                        "EXISTS (SELECT 1 FROM telegram_outbox o WHERE o.tweet_id = t.id{scope_sql} AND o.state = 'SENT')"
+                    ));
+                    bind_values.extend(scope_values.iter().cloned());
+                }
+                TelegramLibraryFilter::FailedOrUnknown => {
+                    where_clauses.push(format!(
+                        "EXISTS (SELECT 1 FROM telegram_outbox o WHERE o.tweet_id = t.id{scope_sql} AND o.state IN ('FAILED_PERMANENT', 'UNKNOWN'))"
+                    ));
+                    bind_values.extend(scope_values.iter().cloned());
+                }
+            }
+        }
+
+        let unsent_count_sql = format!(
+            "SELECT COUNT(*) FROM tweets t
+             WHERE t.archived_at IS NOT NULL
+               AND t.archive_directory IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM telegram_outbox o WHERE o.tweet_id = t.id{scope_sql} AND o.state IN ('SENT', 'QUEUED', 'IN_FLIGHT', 'RETRY_WAIT'))"
+        );
+        let unsent_i64: i64 = self.connection.query_row(
+            &unsent_count_sql,
+            params_from_iter(scope_values.iter()),
+            |row| row.get(0),
+        )?;
+        let telegram_unsent_count = u64::try_from(unsent_i64).unwrap_or(0);
+
         let where_sql = where_clauses.join(" AND ");
         let join_sql = "LEFT JOIN user_names un ON un.id = (SELECT id FROM user_names WHERE user_id = t.user_id ORDER BY id DESC LIMIT 1)";
         let count_sql = format!("SELECT COUNT(*) FROM tweets t {join_sql} WHERE {where_sql}");
@@ -220,7 +302,7 @@ impl Database {
         let total = u64::try_from(total_i64).unwrap_or(0);
 
         let select_sql = format!(
-            "SELECT t.id, t.tweet_id, un.username, un.display_name, t.text, t.created_at, t.archived_at, t.archive_directory
+            "SELECT t.id, t.tweet_id, un.username, un.display_name, t.text, t.created_at, t.archived_at, t.archive_directory, t.local_media_purged_at
              FROM tweets t
              {join_sql}
              WHERE {where_sql}
@@ -243,6 +325,7 @@ impl Database {
                     row.get::<_, Option<String>>(5)?,
                     row.get::<_, String>(6)?,
                     row.get::<_, String>(7)?,
+                    row.get::<_, Option<String>>(8)?,
                 ))
             })?
             .collect::<Result<Vec<_>, _>>()?;
@@ -254,6 +337,22 @@ impl Database {
         let mut tags_stmt = self.connection.prepare(
             "SELECT tg.name FROM tweet_tags tt JOIN tags tg ON tg.id = tt.tag_id WHERE tt.tweet_id = ?1 ORDER BY tg.name ASC",
         )?;
+        let outbox_state_sql = format!(
+            "SELECT o.state, o.telegram_message_id, o.chat_id
+             FROM telegram_outbox o
+             WHERE o.tweet_id = ?{scope_sql}
+             ORDER BY CASE o.state
+                 WHEN 'SENT' THEN 1
+                 WHEN 'IN_FLIGHT' THEN 2
+                 WHEN 'QUEUED' THEN 3
+                 WHEN 'RETRY_WAIT' THEN 4
+                 WHEN 'UNKNOWN' THEN 5
+                 WHEN 'FAILED_PERMANENT' THEN 6
+                 ELSE 7
+               END ASC, o.id DESC
+             LIMIT 1"
+        );
+        let mut outbox_stmt = self.connection.prepare(&outbox_state_sql)?;
 
         for (
             tweet_row_id,
@@ -264,6 +363,7 @@ impl Database {
             created_at,
             archived_at,
             archive_directory,
+            local_media_purged_at,
         ) in rows
         {
             let media_rows = media_stmt
@@ -274,6 +374,34 @@ impl Database {
             let tags = tags_stmt
                 .query_map([tweet_row_id], |row| row.get::<_, String>(0))?
                 .collect::<Result<Vec<_>, _>>()?;
+            let mut outbox_params = Vec::with_capacity(1 + scope_values.len());
+            outbox_params.push(Value::Integer(tweet_row_id));
+            outbox_params.extend(scope_values.iter().cloned());
+            let outbox_info: Option<(String, Option<String>, String)> = {
+                use rusqlite::OptionalExtension;
+                outbox_stmt
+                    .query_row(params_from_iter(outbox_params.iter()), |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, Option<String>>(1)?,
+                            row.get::<_, String>(2)?,
+                        ))
+                    })
+                    .optional()?
+            };
+            let (telegram_delivery_state, telegram_message_id, telegram_chat_id) = match outbox_info
+            {
+                Some((state, msg_id, chat_id)) => {
+                    let normalized = match state.as_str() {
+                        "SENT" => "sent",
+                        "QUEUED" | "IN_FLIGHT" | "RETRY_WAIT" => "pending",
+                        "FAILED_PERMANENT" | "UNKNOWN" => "failed_or_unknown",
+                        _ => "unsent",
+                    };
+                    (Some(normalized.to_owned()), msg_id, Some(chat_id))
+                }
+                None => (Some("unsent".to_owned()), None, None),
+            };
             let media_count = media_rows.len() as u64;
             let mut media_kinds: Vec<String> = Vec::new();
             let mut preview_relative_path: Option<String> = None;
@@ -302,6 +430,10 @@ impl Database {
                 media_kinds,
                 preview_relative_path,
                 tags,
+                telegram_delivery_state,
+                telegram_message_id,
+                telegram_chat_id,
+                local_media_purged_at,
             });
         }
 
@@ -310,7 +442,91 @@ impl Database {
             total,
             limit,
             offset,
+            telegram_unsent_count,
         })
+    }
+
+    pub fn mark_tweet_local_media_purged(
+        &self,
+        tweet_row_id: i64,
+        purged_at: &str,
+    ) -> Result<bool, StorageError> {
+        let updated = self.connection.execute(
+            "UPDATE tweets SET local_media_purged_at = ?1 WHERE id = ?2",
+            rusqlite::params![purged_at, tweet_row_id],
+        )?;
+        Ok(updated > 0)
+    }
+
+    pub fn all_outbox_entries_confirmed_for_tweet(
+        &self,
+        bot_identity: &str,
+        chat_id: &str,
+        tweet_row_id: i64,
+    ) -> Result<bool, StorageError> {
+        let (total, confirmed): (i64, i64) = self.connection.query_row(
+            "SELECT COUNT(*), COALESCE(SUM(CASE WHEN state = 'SENT' AND telegram_message_id IS NOT NULL AND telegram_message_id != '' THEN 1 ELSE 0 END), 0)
+             FROM telegram_outbox
+             WHERE bot_identity = ?1 AND chat_id = ?2 AND tweet_id = ?3 AND state != 'CANCELLED'",
+            rusqlite::params![bot_identity, chat_id, tweet_row_id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
+        Ok(total > 0 && total == confirmed)
+    }
+
+    pub fn list_media_paths_for_tweet_row(
+        &self,
+        tweet_row_id: i64,
+    ) -> Result<(Option<String>, Vec<String>), StorageError> {
+        use rusqlite::OptionalExtension;
+        let archive_dir: Option<String> = self
+            .connection
+            .query_row(
+                "SELECT archive_directory FROM tweets WHERE id = ?1",
+                [tweet_row_id],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten();
+        let mut stmt = self.connection.prepare(
+            "SELECT relative_path FROM media WHERE tweet_id = ?1 ORDER BY media_index ASC",
+        )?;
+        let paths = stmt
+            .query_map([tweet_row_id], |row| row.get::<_, String>(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok((archive_dir, paths))
+    }
+
+    pub fn list_unsent_archived_tweet_ids(
+        &self,
+        bot_identity: Option<&str>,
+        chat_id: Option<&str>,
+        limit: u32,
+    ) -> Result<Vec<String>, StorageError> {
+        let mut scope_sql = String::new();
+        let mut params: Vec<Value> = Vec::new();
+        if let Some(bot) = bot_identity.map(str::trim).filter(|v| !v.is_empty()) {
+            scope_sql.push_str(" AND o.bot_identity = ?");
+            params.push(Value::Text(bot.to_owned()));
+        }
+        if let Some(chat) = chat_id.map(str::trim).filter(|v| !v.is_empty()) {
+            scope_sql.push_str(" AND o.chat_id = ?");
+            params.push(Value::Text(chat.to_owned()));
+        }
+        params.push(Value::Integer(i64::from(limit.clamp(1, 500))));
+        let sql = format!(
+            "SELECT t.tweet_id FROM tweets t
+             WHERE t.archived_at IS NOT NULL
+               AND t.archive_directory IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM telegram_outbox o WHERE o.tweet_id = t.id{scope_sql} AND o.state IN ('SENT', 'QUEUED', 'IN_FLIGHT', 'RETRY_WAIT'))
+             ORDER BY t.archived_at DESC, t.id DESC
+             LIMIT ?"
+        );
+        let mut stmt = self.connection.prepare(&sql)?;
+        let ids = stmt
+            .query_map(params_from_iter(params.iter()), |row| row.get::<_, String>(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(ids)
     }
 
     /// Fetch full archived tweet metadata, tags, and ordered media list by `tweet_id`.
@@ -322,7 +538,7 @@ impl Database {
         let row = self
             .connection
             .query_row(
-                "SELECT t.id, t.tweet_id, un.username, un.display_name, t.text, t.created_at, t.archived_at, t.archive_directory
+                "SELECT t.id, t.tweet_id, un.username, un.display_name, t.text, t.created_at, t.archived_at, t.archive_directory, t.local_media_purged_at
                  FROM tweets t
                  LEFT JOIN user_names un ON un.id = (SELECT id FROM user_names WHERE user_id = t.user_id ORDER BY id DESC LIMIT 1)
                  WHERE t.tweet_id = ?1
@@ -339,6 +555,7 @@ impl Database {
                         row.get::<_, Option<String>>(5)?,
                         row.get::<_, String>(6)?,
                         row.get::<_, String>(7)?,
+                        row.get::<_, Option<String>>(8)?,
                     ))
                 },
             )
@@ -352,6 +569,7 @@ impl Database {
             created_at,
             archived_at,
             archive_directory,
+            local_media_purged_at,
         )) = row
         else {
             return Ok(None);
@@ -403,6 +621,45 @@ impl Database {
             preview_relative_path = media.first().map(|item| item.relative_path.clone());
         }
 
+        let outbox_info: Option<(String, Option<String>, String)> = self
+            .connection
+            .query_row(
+                "SELECT o.state, o.telegram_message_id, o.chat_id
+                 FROM telegram_outbox o
+                 WHERE o.tweet_id = ?1
+                 ORDER BY CASE o.state
+                     WHEN 'SENT' THEN 1
+                     WHEN 'IN_FLIGHT' THEN 2
+                     WHEN 'QUEUED' THEN 3
+                     WHEN 'RETRY_WAIT' THEN 4
+                     WHEN 'UNKNOWN' THEN 5
+                     WHEN 'FAILED_PERMANENT' THEN 6
+                     ELSE 7
+                   END ASC, o.id DESC
+                 LIMIT 1",
+                [tweet_row_id],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, Option<String>>(1)?,
+                        row.get::<_, String>(2)?,
+                    ))
+                },
+            )
+            .optional()?;
+        let (telegram_delivery_state, telegram_message_id, telegram_chat_id) = match outbox_info {
+            Some((state, msg_id, chat_id)) => {
+                let normalized = match state.as_str() {
+                    "SENT" => "sent",
+                    "QUEUED" | "IN_FLIGHT" | "RETRY_WAIT" => "pending",
+                    "FAILED_PERMANENT" | "UNKNOWN" => "failed_or_unknown",
+                    _ => "unsent",
+                };
+                (Some(normalized.to_owned()), msg_id, Some(chat_id))
+            }
+            None => (Some("unsent".to_owned()), None, None),
+        };
+
         Ok(Some(ArchivedLibraryDetail {
             card: ArchivedLibraryCard {
                 tweet_id,
@@ -416,6 +673,10 @@ impl Database {
                 media_kinds,
                 preview_relative_path,
                 tags,
+                telegram_delivery_state,
+                telegram_message_id,
+                telegram_chat_id,
+                local_media_purged_at,
             },
             media,
         }))
@@ -540,6 +801,80 @@ impl Database {
             });
         }
         Ok(accounts)
+    }
+}
+
+#[cfg(test)]
+mod telegram_filter_tests {
+    use super::*;
+
+    fn seed_archived_tweet(db: &Database, tweet_id: &str, dir: &str) -> i64 {
+        db.connection
+            .execute(
+                "INSERT INTO tweets (
+                    tweet_id, canonical_url, tweet_type, archived_at, archive_directory, created_at, updated_at
+                 ) VALUES (?1, ?2, 'tweet', '2026-10-01T00:00:00Z', ?3, '2026-10-01T00:00:00Z', '2026-10-01T00:00:00Z')",
+                rusqlite::params![tweet_id, format!("https://x.com/u/status/{tweet_id}"), dir],
+            )
+            .expect("insert tweet");
+        db.connection.last_insert_rowid()
+    }
+
+    fn seed_outbox(db: &Database, bot: &str, chat: &str, tweet_row_id: i64, key: &str, state: &str, msg_id: Option<&str>) {
+        db.connection
+            .execute(
+                "INSERT INTO telegram_outbox (
+                    bot_identity, target_scope, chat_id, idempotency_key, request_fingerprint, message_kind,
+                    tweet_id, state, telegram_message_id, created_at, updated_at
+                 ) VALUES (?1, 'chat', ?2, ?3, 'fp', 'text', ?4, ?5, ?6, '2026-10-01T00:00:00Z', '2026-10-01T00:00:00Z')",
+                rusqlite::params![bot, chat, key, tweet_row_id, state, msg_id],
+            )
+            .expect("insert outbox");
+    }
+
+    #[test]
+    fn library_filters_unsent_sent_and_failed_or_unknown() {
+        let db = Database::open_in_memory().expect("db");
+        let t1 = seed_archived_tweet(&db, "1001", "a/1001");
+        let t2 = seed_archived_tweet(&db, "1002", "a/1002");
+        let t3 = seed_archived_tweet(&db, "1003", "a/1003");
+        let _t4 = seed_archived_tweet(&db, "1004", "a/1004");
+
+        seed_outbox(&db, "botA", "-100", t1, "k1", "SENT", Some("55"));
+        seed_outbox(&db, "botA", "-100", t2, "k2", "QUEUED", None);
+        seed_outbox(&db, "botA", "-100", t3, "k3", "UNKNOWN", None);
+
+        let unsent = db
+            .query_archived_library(&ArchivedLibraryFilter {
+                telegram_status: Some(TelegramLibraryFilter::Unsent),
+                telegram_bot_identity: Some("botA".to_owned()),
+                telegram_chat_id: Some("-100".to_owned()),
+                limit: 20,
+                ..Default::default()
+            })
+            .expect("unsent query");
+        assert_eq!(unsent.telegram_unsent_count, 2); // t3 (UNKNOWN) + t4 (no row)
+        assert_eq!(unsent.total, 2);
+
+        let sent = db
+            .query_archived_library(&ArchivedLibraryFilter {
+                telegram_status: Some(TelegramLibraryFilter::Sent),
+                telegram_bot_identity: Some("botA".to_owned()),
+                telegram_chat_id: Some("-100".to_owned()),
+                limit: 20,
+                ..Default::default()
+            })
+            .expect("sent query");
+        assert_eq!(sent.total, 1);
+        assert_eq!(sent.items[0].tweet_id, "1001");
+        assert_eq!(sent.items[0].telegram_delivery_state.as_deref(), Some("sent"));
+        assert_eq!(sent.items[0].telegram_message_id.as_deref(), Some("55"));
+
+        assert!(db.all_outbox_entries_confirmed_for_tweet("botA", "-100", t1).unwrap());
+        assert!(!db.all_outbox_entries_confirmed_for_tweet("botA", "-100", t3).unwrap());
+        assert!(db.mark_tweet_local_media_purged(t1, "2026-10-02T00:00:00Z").unwrap());
+        let detail = db.get_archived_tweet_detail("1001").unwrap().unwrap();
+        assert_eq!(detail.card.local_media_purged_at.as_deref(), Some("2026-10-02T00:00:00Z"));
     }
 }
 
