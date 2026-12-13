@@ -105,7 +105,14 @@ pub(super) fn transfer_once(
     #[cfg(windows)] containment: Option<&crate::executor::WindowsAttemptWriterDomain>,
     writer_slot: u8,
 ) -> Result<Vec<TransferOutcome>, TransferAttemptFailure> {
-    let aria2_config = aria2_config(aria2_program, network, user_args)
+    let resolver = crate::proxy::platform_resolver();
+    let aria2_config = aria2_config_for_plan(
+        aria2_program,
+        network,
+        user_args,
+        plan,
+        resolver.as_ref(),
+    )
         .map_err(|error| TransferFailure {
             media_id: None,
             code: TransferFailureCode::Failed,
@@ -192,7 +199,14 @@ pub(super) fn transfer_once(
     network: &crate::executor::ExecutorNetworkConfig,
     user_args: &[String],
 ) -> Result<Vec<TransferOutcome>, TransferAttemptFailure> {
-    let aria2_config = aria2_config(aria2_program, network, user_args)
+    let resolver = crate::proxy::platform_resolver();
+    let aria2_config = aria2_config_for_plan(
+        aria2_program,
+        network,
+        user_args,
+        plan,
+        resolver.as_ref(),
+    )
         .map_err(|error| TransferFailure {
             media_id: None,
             code: TransferFailureCode::Failed,
@@ -467,9 +481,42 @@ impl TransferAttemptFailure {
     }
 }
 
+pub(super) fn aria2_config_for_plan(
+    aria2_program: Option<&str>,
+    network: &crate::executor::ExecutorNetworkConfig,
+    user_args: &[String],
+    plan: &MediaTransferPlan,
+    resolver: &dyn crate::proxy::ProxyResolver,
+) -> Result<Aria2SupervisorConfig, String> {
+    let (proxy_mode, proxy) = crate::proxy::resolve_aria2_proxy(
+        network.proxy_mode,
+        network.proxy.clone(),
+        resolver,
+        plan.items.iter().map(|item| item.url.as_str()),
+    )?;
+    aria2_config_with_proxy(aria2_program, network, proxy_mode, proxy, user_args)
+}
+
+#[cfg_attr(not(test), allow(dead_code))]
 pub(super) fn aria2_config(
     aria2_program: Option<&str>,
     network: &crate::executor::ExecutorNetworkConfig,
+    user_args: &[String],
+) -> Result<Aria2SupervisorConfig, String> {
+    aria2_config_with_proxy(
+        aria2_program,
+        network,
+        network.proxy_mode,
+        network.proxy.clone(),
+        user_args,
+    )
+}
+
+fn aria2_config_with_proxy(
+    aria2_program: Option<&str>,
+    network: &crate::executor::ExecutorNetworkConfig,
+    proxy_mode: xarchive_core::ProxyMode,
+    proxy: Option<String>,
     user_args: &[String],
 ) -> Result<Aria2SupervisorConfig, String> {
     let program = aria2_program
@@ -489,8 +536,8 @@ pub(super) fn aria2_config(
                     network.aria2_idle_timeout,
                     network.aria2_max_tries,
                 )
-                .with_proxy_mode(network.proxy_mode)
-                .with_proxy(network.proxy.clone())
+                .with_proxy_mode(proxy_mode)
+                .with_proxy(proxy)
                 .with_user_args(user_args.to_vec())
         })
         .map_err(|error| format!("invalid aria2 configuration: {error}"))

@@ -425,6 +425,101 @@ fn with_http_scheme(value: &str) -> String {
     format!("http://{authority}")
 }
 
+/// Resolve the concrete `(ProxyMode, Option<String>)` to hand to `aria2c`.
+///
+/// `aria2c` reads proxy settings only from its command line or process
+/// environment (`http_proxy`/`https_proxy`/`all_proxy`); on Windows it does not
+/// read the OS Registry static proxy (`ProxySource::SystemStatic`). Under
+/// `ProxyMode::System`, resolving the target URLs through the platform resolver
+/// materializes an OS-configured static HTTP proxy into the child environment
+/// while leaving environment-sourced proxies inherited and failing closed on
+/// PAC/WPAD, SOCKS-only, conflicting per-host bypass, or unresolved policies.
+pub(crate) fn resolve_aria2_proxy<'a>(
+    mode: ProxyMode,
+    manual_proxy: Option<String>,
+    resolver: &dyn ProxyResolver,
+    target_urls: impl IntoIterator<Item = &'a str>,
+) -> Result<(ProxyMode, Option<String>), String> {
+    match mode {
+        ProxyMode::Direct => Ok((ProxyMode::Direct, None)),
+        ProxyMode::Manual => Ok((ProxyMode::Manual, manual_proxy)),
+        ProxyMode::System => {
+            let mut urls: Vec<&str> = target_urls.into_iter().collect();
+            if urls.is_empty() {
+                urls.push(SIDECAR_PROXY_PROBE_URL);
+            }
+            let mut decided: Option<(ProxyMode, Option<String>)> = None;
+            for url in urls {
+                let resolution = resolver.resolve_ordered(url);
+                if resolution.is_empty() {
+                    return Err(format!(
+                        "the {} proxy policy could not be resolved, so aria2 was not started",
+                        resolution.source.as_str()
+                    ));
+                }
+                if resolution.source.is_per_url() {
+                    return Err(format!(
+                        "the {} proxy policy returns a different route per host, and aria2 \
+                         reads proxy settings only once, so it cannot follow it. Choose Manual or \
+                         Direct in the proxy settings.",
+                        resolution.source.as_str()
+                    ));
+                }
+                let route = match resolution.source {
+                    ProxySource::Environment => (ProxyMode::System, None),
+                    ProxySource::ExplicitDirect => (ProxyMode::Direct, None),
+                    ProxySource::SystemStatic => {
+                        let candidates = resolution.candidates_for(false).ok_or_else(|| {
+                            "the system-static proxy policy only returned a SOCKS proxy, which \
+                             aria2 does not support. Configure an HTTP proxy or disable aria2."
+                                .to_owned()
+                        })?;
+                        match candidates.first() {
+                            Some(ProxyCandidate::Direct) => (ProxyMode::Direct, None),
+                            Some(candidate @ ProxyCandidate::Http(_)) => {
+                                let endpoint = normalize_candidate(candidate)
+                                    .filter(|value| !value.is_empty())
+                                    .ok_or_else(|| {
+                                        "the system-static proxy policy returned an empty proxy \
+                                         endpoint, so aria2 was not started"
+                                            .to_owned()
+                                    })?;
+                                (ProxyMode::Manual, Some(endpoint))
+                            }
+                            _ => {
+                                return Err(
+                                    "the system-static proxy policy returned an unsupported \
+                                     candidate for aria2"
+                                        .to_owned(),
+                                );
+                            }
+                        }
+                    }
+                    ProxySource::Manual | ProxySource::Pac | ProxySource::Wpad => {
+                        return Err(format!(
+                            "unexpected {} proxy policy for System mode, so aria2 was not started",
+                            resolution.source.as_str()
+                        ));
+                    }
+                };
+                match &decided {
+                    None => decided = Some(route),
+                    Some(previous) if previous == &route => {}
+                    Some(_) => {
+                        return Err(
+                            "the system-static proxy policy resolved different routes for media \
+                             URLs in the same job, and aria2 cannot apply per-host bypass rules. \
+                             Choose Manual or Direct in the proxy settings."
+                                .to_owned(),
+                        );
+                    }
+                }
+            }
+            Ok(decided.unwrap_or((ProxyMode::System, None)))
+        }
+    }
+}
+
 /// A blocking HTTP client set that applies the configured mode.
 ///
 /// One instance is created when the configuration is applied and is then shared

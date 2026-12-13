@@ -477,6 +477,136 @@ mod tests {
     }
 
     #[test]
+    fn aria2_config_for_plan_forwards_windows_system_static_http_proxy() {
+        use xarchive_core::{ProxyCandidate, ProxyDecision, ProxyResolution, ProxySource};
+        use xarchive_download::{MediaTransferPlan, TransferPlanItem};
+
+        struct StubResolver(ProxyResolution);
+        impl crate::proxy::ProxyResolver for StubResolver {
+            fn resolve(&self, _url: &str) -> ProxyDecision {
+                self.0.to_decision()
+            }
+            fn resolve_ordered(&self, _url: &str) -> ProxyResolution {
+                self.0.clone()
+            }
+        }
+
+        let plan = MediaTransferPlan {
+            items: vec![TransferPlanItem {
+                media_id: "m1".to_owned(),
+                url: "https://pbs.twimg.com/media/HZaav7BbcAAxZ7S?format=jpg&name=orig".to_owned(),
+                filename: "HZaav7BbcAAxZ7S.jpg".to_owned(),
+                directory: "/tmp".to_owned(),
+                headers: Vec::new(),
+                media_type: "image".to_owned(),
+                mime_type: Some("image/jpeg".to_owned()),
+            }],
+        };
+        let system_network =
+            crate::executor::ExecutorNetworkConfig::from_seconds(60, 30, 5, 10, 2, 30, 60)
+                .with_proxy(
+                    ProxyMode::System,
+                    Some("http://stale-manual:9999".to_owned()),
+                );
+
+        // Windows Registry static HTTP proxy must be materialized into aria2's environment,
+        // never pinning the stale stored manual value.
+        let static_http = StubResolver(ProxyResolution {
+            candidates: vec![ProxyCandidate::Http("127.0.0.1:13629".to_owned())],
+            source: ProxySource::SystemStatic,
+            reason: None,
+        });
+        let cfg = transfer::aria2_config_for_plan(
+            Some("aria2c"),
+            &system_network,
+            &[],
+            &plan,
+            &static_http,
+        )
+        .expect("system static http proxy");
+        assert!(
+            cfg.environment()
+                .iter()
+                .any(|(k, v)| k == "all_proxy" && v == "http://127.0.0.1:13629"),
+            "expected resolved OS static proxy in aria2 env, got {:?}",
+            cfg.environment()
+        );
+        assert!(
+            !cfg.environment()
+                .iter()
+                .any(|(_, v)| v.contains("stale-manual")),
+            "stale manual proxy must never leak into System mode"
+        );
+
+        // Environment-sourced proxy stays inherited without rewriting env vars.
+        let env_proxy = StubResolver(ProxyResolution {
+            candidates: vec![ProxyCandidate::Http("http://127.0.0.1:8080".to_owned())],
+            source: ProxySource::Environment,
+            reason: None,
+        });
+        let cfg_env = transfer::aria2_config_for_plan(
+            Some("aria2c"),
+            &system_network,
+            &[],
+            &plan,
+            &env_proxy,
+        )
+        .expect("environment proxy");
+        assert_eq!(cfg_env.proxy_mode, ProxyMode::System);
+        assert!(cfg_env.environment().is_empty());
+        assert!(cfg_env.environment_remove().is_empty());
+
+        // Bypassed host under SystemStatic resolves to Direct.
+        let static_direct = StubResolver(ProxyResolution {
+            candidates: vec![ProxyCandidate::Direct],
+            source: ProxySource::SystemStatic,
+            reason: None,
+        });
+        let cfg_direct = transfer::aria2_config_for_plan(
+            Some("aria2c"),
+            &system_network,
+            &[],
+            &plan,
+            &static_direct,
+        )
+        .expect("system static direct");
+        assert_eq!(cfg_direct.proxy_mode, ProxyMode::Direct);
+        assert!(!cfg_direct.environment_remove().is_empty());
+
+        // SOCKS-only SystemStatic must fail closed because aria2 does not support SOCKS.
+        let static_socks = StubResolver(ProxyResolution {
+            candidates: vec![ProxyCandidate::Socks("127.0.0.1:1080".to_owned())],
+            source: ProxySource::SystemStatic,
+            reason: None,
+        });
+        let err = transfer::aria2_config_for_plan(
+            Some("aria2c"),
+            &system_network,
+            &[],
+            &plan,
+            &static_socks,
+        )
+        .expect_err("socks-only static proxy must fail closed");
+        assert!(err.contains("SOCKS"), "unexpected error: {err}");
+
+        // PAC/WPAD must fail closed.
+        let pac = StubResolver(ProxyResolution {
+            candidates: vec![ProxyCandidate::Http("127.0.0.1:13629".to_owned())],
+            source: ProxySource::Pac,
+            reason: None,
+        });
+        let pac_err = transfer::aria2_config_for_plan(
+            Some("aria2c"),
+            &system_network,
+            &[],
+            &plan,
+            &pac,
+        )
+        .expect_err("PAC must fail closed");
+        assert!(pac_err.contains("pac"), "unexpected error: {pac_err}");
+    }
+
+    #[test]
     fn converts_extraction_to_durable_metadata_without_headers_or_urls() {
         let result = ExtractionResult {
             tweet_id: "123".to_owned(),
