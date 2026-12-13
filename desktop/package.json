@@ -35,6 +35,6 @@
     "@wdio/spec-reporter": "^9.31.2",
     "@wdio/tauri-plugin": "1.5.1",
     "@wdio/tauri-service": "^1.5.1",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   }
 }
