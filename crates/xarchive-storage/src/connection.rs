@@ -32,6 +32,7 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0018_archive_recovery_v2_candidate.sql"),
     include_str!("../migrations/0019_batch_downloader_arguments.sql"),
     include_str!("../migrations/0020_record_exchange_ledger.sql"),
+    include_str!("../migrations/0021_auto_tag_rules.sql"),
 ];
 
 /// Open a database file and bring it up to the current schema version.

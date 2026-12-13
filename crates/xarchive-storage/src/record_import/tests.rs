@@ -68,7 +68,7 @@ mod tests {
                     "/archive",
                 )
                 .unwrap();
-            database.connection_for_test().execute_batch("DROP TABLE record_exchange_ledger; DELETE FROM schema_migrations WHERE version = 20;").unwrap();
+            database.connection_for_test().execute_batch("DROP TABLE record_exchange_ledger; DROP TABLE auto_tag_rules; DELETE FROM schema_migrations WHERE version >= 20;").unwrap();
         }
         {
             let database = Database::open(&path).unwrap();

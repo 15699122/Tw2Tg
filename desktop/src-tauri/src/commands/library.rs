@@ -4,9 +4,9 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 use xarchive_storage::{
-    ArchiveCompleteness, ArchiveCompletenessOptions, ArchivedLibraryCard, ArchivedLibraryFilter,
-    ArchivedLibraryMediaItem, CompletenessIssue, FileStore, KnownBatchAccount,
-    evaluate_archive_completeness,
+    ArchiveCompleteness, ArchiveCompletenessOptions, ArchivedLibraryCard, ArchivedLibraryDetail,
+    ArchivedLibraryFilter, ArchivedLibraryMediaItem, CompletenessIssue, FileStore,
+    KnownBatchAccount, evaluate_archive_completeness,
 };
 
 use crate::RuntimeState;
@@ -18,6 +18,7 @@ pub(crate) struct LibraryQueryRequest {
     pub query: Option<String>,
     pub username: Option<String>,
     pub tag: Option<String>,
+    pub tags: Option<Vec<String>>,
     pub media_kind: Option<String>,
     pub since: Option<String>,
     pub until: Option<String>,
@@ -95,9 +96,19 @@ fn resolve_existing_archive_subdir(
     Ok(canonical_target)
 }
 
+/// Grant the WebView `asset:` protocol read access to exactly the archive root
+/// (recursive). Media paths are additionally validated against the root before
+/// they reach the frontend, so the scope never exceeds the archive tree.
+fn allow_archive_assets(app: &tauri::AppHandle, archive_root: &Path) {
+    use tauri::Manager;
+    let root = std::fs::canonicalize(archive_root).unwrap_or_else(|_| archive_root.to_path_buf());
+    let _ = app.asset_protocol_scope().allow_directory(root, true);
+}
+
 #[tauri::command]
 pub(crate) fn list_archived_library(
     request: Option<LibraryQueryRequest>,
+    app: tauri::AppHandle,
     state: State<'_, Mutex<RuntimeState>>,
 ) -> Result<LibraryPageView, String> {
     let req = request.unwrap_or_default();
@@ -109,12 +120,14 @@ pub(crate) fn list_archived_library(
         let db = open_batch_database(&guard)?;
         (root, db)
     };
+    allow_archive_assets(&app, &archive_root);
 
     let page = database
         .query_archived_library(&ArchivedLibraryFilter {
             query: req.query,
             username: req.username,
             tag: req.tag,
+            tags: req.tags.unwrap_or_default(),
             media_kind: req.media_kind,
             since: req.since,
             until: req.until,
@@ -147,6 +160,7 @@ pub(crate) fn list_archived_library(
 #[tauri::command]
 pub(crate) fn get_archived_tweet_detail(
     tweet_id: String,
+    app: tauri::AppHandle,
     state: State<'_, Mutex<RuntimeState>>,
 ) -> Result<Option<LibraryDetailView>, String> {
     let (archive_root, database) = {
@@ -157,13 +171,18 @@ pub(crate) fn get_archived_tweet_detail(
         let db = open_batch_database(&guard)?;
         (root, db)
     };
+    allow_archive_assets(&app, &archive_root);
     let Some(detail) = database
         .get_archived_tweet_detail(tweet_id.trim())
         .map_err(|error| error.to_string())?
     else {
         return Ok(None);
     };
-    let dir = resolve_archive_subdir(&archive_root, &detail.card.archive_directory).ok();
+    Ok(Some(to_detail_view(&archive_root, detail)))
+}
+
+fn to_detail_view(archive_root: &Path, detail: ArchivedLibraryDetail) -> LibraryDetailView {
+    let dir = resolve_archive_subdir(archive_root, &detail.card.archive_directory).ok();
     let preview_path = detail
         .card
         .preview_relative_path
@@ -183,10 +202,55 @@ pub(crate) fn get_archived_tweet_detail(
             LibraryMediaView { item, full_path }
         })
         .collect();
-    Ok(Some(LibraryDetailView {
+    LibraryDetailView {
         card: detail.card,
         preview_path,
         media,
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct LibraryQuotedView {
+    pub tweet_id: String,
+    pub detail: Option<LibraryDetailView>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct LibraryContextView {
+    pub ancestors: Vec<LibraryDetailView>,
+    pub missing_ancestor_id: Option<String>,
+    pub replies: Vec<LibraryDetailView>,
+    pub quoted: Option<LibraryQuotedView>,
+}
+
+#[tauri::command]
+pub(crate) fn get_archived_tweet_context(
+    tweet_id: String,
+    app: tauri::AppHandle,
+    state: State<'_, Mutex<RuntimeState>>,
+) -> Result<Option<LibraryContextView>, String> {
+    let (archive_root, database) = {
+        let guard = state
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        (guard.download_root.clone(), open_batch_database(&guard)?)
+    };
+    allow_archive_assets(&app, &archive_root);
+    let Some(context) = database
+        .get_archived_tweet_context(tweet_id.trim())
+        .map_err(|error| error.to_string())?
+    else {
+        return Ok(None);
+    };
+    let view = |detail| to_detail_view(&archive_root, detail);
+    Ok(Some(LibraryContextView {
+        ancestors: context.ancestors.into_iter().map(view).collect(),
+        missing_ancestor_id: context.missing_ancestor_id,
+        replies: context.replies.into_iter().map(view).collect(),
+        quoted: context.quoted.map(|quoted| LibraryQuotedView {
+            tweet_id: quoted.tweet_id,
+            detail: quoted.detail.map(view),
+        }),
     }))
 }
 
@@ -383,5 +447,56 @@ mod tests {
         assert!(resolve_archive_subdir(root, "").is_err());
         let ok = resolve_archive_subdir(root, "alice/2026-12-10_1001").expect("valid subdir");
         assert_eq!(ok, root.join("alice/2026-12-10_1001"));
+    }
+
+    #[test]
+    fn detail_view_drops_media_paths_escaping_archive_root() {
+        use super::to_detail_view;
+        use xarchive_storage::{
+            ArchivedLibraryCard, ArchivedLibraryDetail, ArchivedLibraryMediaItem,
+        };
+
+        let root =
+            std::env::temp_dir().join(format!("xarchive-lib-view-test-{}", std::process::id()));
+        let tweet_dir = root.join("alice/100");
+        std::fs::create_dir_all(&tweet_dir).unwrap();
+        std::fs::write(tweet_dir.join("01.jpg"), b"img").unwrap();
+
+        let detail = ArchivedLibraryDetail {
+            card: ArchivedLibraryCard {
+                tweet_id: "100".into(),
+                username: Some("alice".into()),
+                display_name: None,
+                text: None,
+                created_at: None,
+                archived_at: "now".into(),
+                archive_directory: "alice/100".into(),
+                media_count: 2,
+                media_kinds: vec!["photo".into()],
+                preview_relative_path: Some("01.jpg".into()),
+                tags: vec![],
+            },
+            media: vec![
+                ArchivedLibraryMediaItem {
+                    media_index: 1,
+                    media_type: "photo".into(),
+                    relative_path: "01.jpg".into(),
+                    sha256: None,
+                    file_size: Some(3),
+                },
+                ArchivedLibraryMediaItem {
+                    media_index: 2,
+                    media_type: "photo".into(),
+                    relative_path: "../secret.jpg".into(),
+                    sha256: None,
+                    file_size: Some(3),
+                },
+            ],
+        };
+        let view = to_detail_view(&root, detail);
+        assert!(view.preview_path.is_some());
+        assert!(view.media[0].full_path.is_some());
+        assert!(view.media[1].full_path.is_none());
+        let _ = std::fs::remove_dir_all(root);
     }
 }

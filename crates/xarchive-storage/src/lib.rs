@@ -4,6 +4,7 @@ mod archive_recovery;
 mod archive_recovery_manifest;
 mod archive_service;
 mod database {
+    pub mod auto_tags;
     pub mod batches;
     pub mod jobs;
     pub mod library;
@@ -43,13 +44,14 @@ pub use archive_recovery_manifest::{
 pub use archive_service::{
     ArchivePreview, ArchiveRecoveryFailpoint, ArchiveService, SidecarArchiveRequest,
 };
+pub use database::auto_tags::{AutoTagApplyReport, AutoTagRule, TagCount};
 pub use database::batches::{
     AccountBatchSummary, BatchCandidateRecord, BatchCounts, BatchNamingMode, BatchOutputSettings,
     CreateAccountBatch, NewBatchCandidate,
 };
 pub use database::library::{
     ArchivedLibraryCard, ArchivedLibraryDetail, ArchivedLibraryFilter, ArchivedLibraryMediaItem,
-    ArchivedLibraryPage, KnownBatchAccount,
+    ArchivedLibraryPage, ArchivedQuotedRef, ArchivedTweetContext, KnownBatchAccount,
 };
 pub use error::StorageError;
 pub use file_store::FileStore;

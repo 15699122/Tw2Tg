@@ -14,7 +14,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["protocol-asset"] }
 arboard = "3"
 # `socks` is required because a PAC script may return `SOCKS host:port`; without
 # it reqwest cannot build a client for such a candidate and the application would

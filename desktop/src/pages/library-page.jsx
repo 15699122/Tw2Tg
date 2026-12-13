@@ -3,7 +3,10 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
+import AutoTagRulesPanel from "../components/auto-tag-rules-panel.jsx";
 import Icon from "../components/icon.jsx";
+import LibraryContextPanel from "../components/library-context-panel.jsx";
+import LibraryLightbox, { isImageMedia } from "../components/library-lightbox.jsx";
 
 const PAGE_SIZE = 24;
 
@@ -16,16 +19,16 @@ function formatMediaBadge(item) {
 }
 
 function buildTweetUrl(item) {
-  if (item.username) {
-    return `https://x.com/${item.username}/status/${item.tweet_id}`;
-  }
-  return `https://x.com/i/web/status/${item.tweet_id}`;
+  return item.username
+    ? `https://x.com/${item.username}/status/${item.tweet_id}`
+    : `https://x.com/i/web/status/${item.tweet_id}`;
 }
 
 export default function LibraryPage() {
   const [query, setQuery] = useState("");
   const [author, setAuthor] = useState("");
   const [tag, setTag] = useState("");
+  const [selectedTags, setSelectedTags] = useState([]);
   const [since, setSince] = useState("");
   const [until, setUntil] = useState("");
   const [mediaKind, setMediaKind] = useState("all");
@@ -34,6 +37,12 @@ export default function LibraryPage() {
   const [error, setError] = useState("");
   const [data, setData] = useState({ items: [], total: 0, limit: PAGE_SIZE, offset: 0 });
   const [actionMessage, setActionMessage] = useState("");
+  const [availableTags, setAvailableTags] = useState([]);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [rules, setRules] = useState([]);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [batchTagInput, setBatchTagInput] = useState("");
+  const [cardTagDrafts, setCardTagDrafts] = useState({});
   const [auditing, setAuditing] = useState(false);
   const [auditProgress, setAuditProgress] = useState(null);
   const [auditReport, setAuditReport] = useState(null);
@@ -41,6 +50,22 @@ export default function LibraryPage() {
   const auditCancelRef = useRef(false);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [context, setContext] = useState(null);
+  const [contextLoading, setContextLoading] = useState(false);
+  const [lightbox, setLightbox] = useState(null);
+
+  const loadTagsAndRules = useCallback(async () => {
+    try {
+      const [tagCounts, ruleList] = await Promise.all([
+        invoke("list_library_tags"),
+        invoke("list_auto_tag_rules"),
+      ]);
+      setAvailableTags(Array.isArray(tagCounts) ? tagCounts : []);
+      setRules(Array.isArray(ruleList) ? ruleList : []);
+    } catch {
+      // Non-fatal: filters fall back to empty chips.
+    }
+  }, []);
 
   const loadLibrary = useCallback(
     (
@@ -49,6 +74,7 @@ export default function LibraryPage() {
       nextKind = mediaKind,
       nextAuthor = author,
       nextTag = tag,
+      nextSelectedTags = selectedTags,
       nextSince = since,
       nextUntil = until,
     ) => {
@@ -59,6 +85,7 @@ export default function LibraryPage() {
           query: nextQuery.trim() || null,
           username: nextAuthor.trim() || null,
           tag: nextTag.trim() || null,
+          tags: nextSelectedTags.length ? nextSelectedTags : null,
           media_kind: nextKind === "all" ? null : nextKind,
           since: nextSince.trim() || null,
           until: nextUntil.trim() || null,
@@ -69,24 +96,52 @@ export default function LibraryPage() {
         .then((result) => {
           setData(result || { items: [], total: 0, limit: PAGE_SIZE, offset: nextOffset });
         })
-        .catch((reason) => {
-          setError(`归档库加载失败：${String(reason)}`);
-        })
-        .finally(() => {
-          setLoading(false);
-        });
+        .catch((reason) => setError(`归档库加载失败：${String(reason)}`))
+        .finally(() => setLoading(false));
     },
-    [author, mediaKind, offset, query, since, tag, until],
+    [author, mediaKind, offset, query, selectedTags, since, tag, until],
   );
 
   useEffect(() => {
-    loadLibrary(offset, query, mediaKind, author, tag, since, until);
-  }, [offset, mediaKind]);
+    loadTagsAndRules();
+  }, [loadTagsAndRules]);
+
+  useEffect(() => {
+    loadLibrary(offset, query, mediaKind, author, tag, selectedTags, since, until);
+  }, [offset, mediaKind, selectedTags]);
+
+  const refreshCurrent = useCallback(
+    (reloadLibrary = true) => {
+      loadTagsAndRules();
+      if (reloadLibrary) {
+        loadLibrary(offset, query, mediaKind, author, tag, selectedTags, since, until);
+      }
+      if (detail?.tweet_id) {
+        invoke("get_archived_tweet_detail", { tweetId: detail.tweet_id })
+          .then((updated) => updated && setDetail(updated))
+          .catch(() => {});
+      }
+    },
+    [author, detail?.tweet_id, loadLibrary, loadTagsAndRules, mediaKind, offset, query, selectedTags, since, tag, until],
+  );
 
   const handleSearch = (event) => {
     event.preventDefault();
     setOffset(0);
-    loadLibrary(0, query, mediaKind, author, tag, since, until);
+    loadLibrary(0, query, mediaKind, author, tag, selectedTags, since, until);
+  };
+
+  const toggleFilterTag = (name) => {
+    setOffset(0);
+    setSelectedTags((prev) =>
+      prev.includes(name) ? prev.filter((item) => item !== name) : [...prev, name],
+    );
+  };
+
+  const toggleSelectId = (tweetId) => {
+    setSelectedIds((prev) =>
+      prev.includes(tweetId) ? prev.filter((item) => item !== tweetId) : [...prev, tweetId],
+    );
   };
 
   const handleOpenFolder = (archiveDirectory) => {
@@ -107,13 +162,58 @@ export default function LibraryPage() {
     }
   };
 
-  const handleOpenDetail = (tweetId) => {
+  const handleOpenDetail = async (tweetId) => {
     setDetailLoading(true);
+    setContextLoading(true);
     setActionMessage("");
-    invoke("get_archived_tweet_detail", { tweetId })
-      .then((result) => setDetail(result || null))
-      .catch((reason) => setActionMessage(`加载详情失败：${String(reason)}`))
-      .finally(() => setDetailLoading(false));
+    try {
+      const [detailRes, contextRes] = await Promise.all([
+        invoke("get_archived_tweet_detail", { tweetId }),
+        invoke("get_archived_tweet_context", { tweetId }),
+      ]);
+      setDetail(detailRes || null);
+      setContext(contextRes || null);
+    } catch (reason) {
+      setActionMessage(`加载详情失败：${String(reason)}`);
+    } finally {
+      setDetailLoading(false);
+      setContextLoading(false);
+    }
+  };
+
+  const handleOpenTweetLightbox = async (tweetId, startIndex = 0) => {
+    try {
+      const detailRes =
+        detail?.tweet_id === tweetId
+          ? detail
+          : await invoke("get_archived_tweet_detail", { tweetId });
+      if (detailRes?.media?.length) {
+        setLightbox({ items: detailRes.media, index: startIndex });
+      }
+    } catch (reason) {
+      setActionMessage(`打开预览失败：${String(reason)}`);
+    }
+  };
+
+  const handleAddTag = async (tweetIds, tagName) => {
+    const cleaned = tagName.trim();
+    if (!tweetIds.length || !cleaned) return;
+    try {
+      await invoke("add_library_tags", { tweetIds, tags: [cleaned] });
+      refreshCurrent(true);
+    } catch (reason) {
+      setActionMessage(`添加标签失败：${String(reason)}`);
+    }
+  };
+
+  const handleRemoveTag = async (tweetIds, tagName) => {
+    if (!tweetIds.length || !tagName) return;
+    try {
+      await invoke("remove_library_tag", { tweetIds, tag: tagName });
+      refreshCurrent(true);
+    } catch (reason) {
+      setActionMessage(`移除标签失败：${String(reason)}`);
+    }
   };
 
   const runAudit = async (deep) => {
@@ -136,9 +236,7 @@ export default function LibraryPage() {
         totalScanned += report.scanned || 0;
         totalComplete += report.complete || 0;
         totalCount = report.total ?? totalScanned;
-        if (Array.isArray(report.incomplete)) {
-          allIncomplete.push(...report.incomplete);
-        }
+        if (Array.isArray(report.incomplete)) allIncomplete.push(...report.incomplete);
         setAuditProgress({ scanned: totalScanned, total: totalCount, deep });
         setAuditReport({
           scanned: totalScanned,
@@ -190,53 +288,51 @@ export default function LibraryPage() {
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
 
   return (
-    <div className="page-stack">
-      <header className="page-header">
+    <div className="library-page">
+      <header className="topbar">
         <div>
+          <p className="breadcrumb">XARCHIVE / LIBRARY</p>
           <h1>归档库</h1>
-          <p className="page-subtitle">浏览与检索本地已归档推文、缩略图预览及一键打开本地目录。</p>
+          <p className="page-description">浏览与检索本地已归档推文、回复链关联、大图灯箱及自动标签管理。</p>
         </div>
-        <div className="page-actions">
+        <div className="topbar-actions">
           <Badge variant="outline">共 {data.total} 条</Badge>
+          <Button type="button" size="sm" variant={rulesOpen ? "default" : "outline"} onClick={() => setRulesOpen((v) => !v)}>
+            自动标签 ({rules.filter((r) => r.enabled).length})
+          </Button>
           {auditing ? (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                auditCancelRef.current = true;
-              }}
-            >
+            <Button type="button" size="sm" variant="outline" onClick={() => { auditCancelRef.current = true; }}>
               停止巡检（{auditProgress ? `${auditProgress.scanned}/${auditProgress.total}` : "…"}）
             </Button>
           ) : (
             <>
-              <Button size="sm" variant="outline" onClick={() => runAudit(false)} disabled={loading}>
+              <Button type="button" size="sm" variant="outline" onClick={() => runAudit(false)} disabled={loading}>
                 快速完整性巡检
               </Button>
-              <Button size="sm" variant="outline" onClick={() => runAudit(true)} disabled={loading}>
+              <Button type="button" size="sm" variant="outline" onClick={() => runAudit(true)} disabled={loading}>
                 SHA-256 深度巡检
               </Button>
             </>
           )}
-          <Button size="sm" variant="outline" onClick={() => loadLibrary(offset, query, mediaKind)} disabled={loading}>
+          <Button type="button" size="sm" variant="outline" onClick={() => refreshCurrent(true)} disabled={loading}>
             <Icon name="refresh" size={14} />
             刷新
           </Button>
         </div>
       </header>
 
-      <Card>
-        <CardContent className="pt-4">
-          <form onSubmit={handleSearch} className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
+      <Card className="library-filter-card">
+        <CardContent className="library-filter-body">
+          <form onSubmit={handleSearch} className="library-filter-form">
+            <div className="library-filter-row">
               <input
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="搜索正文关键词、@用户名、昵称或推文 ID…"
-                className="settings-input flex-1 min-w-[220px]"
+                className="library-input library-input-grow"
               />
-              <div className="flex items-center gap-1 rounded-md border p-0.5">
+              <div className="library-segmented">
                 {[
                   { key: "all", label: "全部" },
                   { key: "image", label: "图片" },
@@ -260,81 +356,143 @@ export default function LibraryPage() {
                 搜索
               </Button>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="library-filter-row">
               <input
                 type="text"
                 value={author}
                 onChange={(event) => setAuthor(event.target.value)}
                 placeholder="作者 @username"
-                className="settings-input w-[160px]"
+                className="library-input"
               />
               <input
                 type="text"
                 value={tag}
                 onChange={(event) => setTag(event.target.value)}
-                placeholder="标签筛选"
-                className="settings-input w-[140px]"
+                placeholder="标签关键字"
+                className="library-input"
               />
               <input
                 type="date"
                 value={since}
                 onChange={(event) => setSince(event.target.value)}
                 aria-label="归档起始日期"
-                className="settings-input w-[150px]"
+                className="library-input"
               />
               <input
                 type="date"
                 value={until}
                 onChange={(event) => setUntil(event.target.value)}
                 aria-label="归档结束日期"
-                className="settings-input w-[150px]"
+                className="library-input"
               />
             </div>
           </form>
-          {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
-          {actionMessage && <p className="mt-2 text-xs text-muted-foreground">{actionMessage}</p>}
+
+          {availableTags.length > 0 && (
+            <div className="library-tag-filter-bar">
+              <span className="library-section-label">标签多选：</span>
+              {availableTags.slice(0, 24).map((entry) => {
+                const active = selectedTags.includes(entry.name);
+                return (
+                  <button
+                    key={entry.name}
+                    type="button"
+                    className={`library-tag-chip ${active ? "is-active" : ""}`}
+                    onClick={() => toggleFilterTag(entry.name)}
+                  >
+                    #{entry.name} ({entry.count})
+                  </button>
+                );
+              })}
+              {selectedTags.length > 0 && (
+                <Button type="button" size="sm" variant="ghost" onClick={() => setSelectedTags([])}>
+                  清空标签筛选
+                </Button>
+              )}
+            </div>
+          )}
+
+          {selectedIds.length > 0 && (
+            <div className="library-batch-bar">
+              <span>已选中 {selectedIds.length} 条推文</span>
+              <input
+                type="text"
+                value={batchTagInput}
+                onChange={(event) => setBatchTagInput(event.target.value)}
+                placeholder="批量标签名…"
+                className="library-input library-input-sm"
+              />
+              <Button
+                type="button"
+                size="sm"
+                disabled={!batchTagInput.trim()}
+                onClick={async () => {
+                  await handleAddTag(selectedIds, batchTagInput);
+                  setBatchTagInput("");
+                }}
+              >
+                批量添加标签
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!batchTagInput.trim()}
+                onClick={async () => {
+                  await handleRemoveTag(selectedIds, batchTagInput.trim());
+                  setBatchTagInput("");
+                }}
+              >
+                批量移除标签
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setSelectedIds([])}>
+                取消选择
+              </Button>
+            </div>
+          )}
+
+          {error && <p className="settings-message-error">{error}</p>}
+          {actionMessage && <p className="library-muted-note">{actionMessage}</p>}
         </CardContent>
       </Card>
 
+      {rulesOpen && (
+        <AutoTagRulesPanel
+          rules={rules}
+          onRefresh={(reloadLibrary = false) => refreshCurrent(reloadLibrary)}
+          onMessage={setActionMessage}
+          onClose={() => setRulesOpen(false)}
+        />
+      )}
+
       {auditReport && auditReport.incomplete.length > 0 && (
-        <Card>
-          <CardHeader className="pb-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+        <Card className="library-audit-card">
+          <CardHeader>
+            <div className="library-detail-header">
               <div>
-                <CardTitle className="text-sm">
+                <CardTitle>
                   发现 {auditReport.incomplete.length} 条残缺归档（{auditReport.deep ? "SHA-256 深度" : "快速"}扫描）
                 </CardTitle>
-                <CardDescription className="text-xs">
-                  可一键重新入队补齐缺失或损坏的媒体文件，或打开对应本地目录检查。
-                </CardDescription>
+                <CardDescription>可一键重新入队补齐缺失或损坏的媒体文件，或打开对应本地目录检查。</CardDescription>
               </div>
-              <Button
-                size="sm"
-                disabled={requeueBusy}
-                onClick={() => handleRequeueItems(auditReport.incomplete)}
-              >
+              <Button type="button" size="sm" disabled={requeueBusy} onClick={() => handleRequeueItems(auditReport.incomplete)}>
                 {requeueBusy ? "入队中…" : `一键重新入队补齐 (${auditReport.incomplete.length})`}
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="space-y-2 pt-0">
+          <CardContent className="library-audit-list">
             {auditReport.incomplete.slice(0, 20).map((item) => (
-              <div key={item.tweet_id} className="flex items-center justify-between gap-2 rounded border p-2 text-xs">
-                <div className="min-w-0">
+              <div key={item.tweet_id} className="library-audit-row">
+                <div className="library-audit-info">
                   <strong>{item.username ? `@${item.username}` : `Tweet ${item.tweet_id}`}</strong>{" "}
-                  <span className="text-muted-foreground font-mono">#{item.tweet_id}</span>
-                  <div className="text-destructive truncate">{item.issues.join("；")}</div>
+                  <span className="library-mono">#{item.tweet_id}</span>
+                  <div className="library-audit-issue">{item.issues.join("；")}</div>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={requeueBusy}
-                    onClick={() => handleRequeueItems([item])}
-                  >
+                <div className="library-inline-actions">
+                  <Button type="button" size="sm" variant="outline" disabled={requeueBusy} onClick={() => handleRequeueItems([item])}>
                     重新入队
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => handleOpenFolder(item.archive_directory)}>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => handleOpenFolder(item.archive_directory)}>
                     打开目录
                   </Button>
                 </div>
@@ -344,137 +502,119 @@ export default function LibraryPage() {
         </Card>
       )}
 
-      {detail && (
-        <Card>
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <CardTitle className="text-sm">
-                  {detail.display_name || (detail.username ? `@${detail.username}` : `Tweet ${detail.tweet_id}`)}
-                </CardTitle>
-                <CardDescription className="text-xs font-mono">
-                  {detail.username ? `@${detail.username} · ` : ""}#{detail.tweet_id} · {detail.archived_at}
-                </CardDescription>
-              </div>
-              <Button size="sm" variant="ghost" onClick={() => setDetail(null)}>
-                关闭详情
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-3 pt-0">
-            <p className="text-xs whitespace-pre-wrap">{detail.text || "（无正文）"}</p>
-            {Array.isArray(detail.tags) && detail.tags.length > 0 && (
-              <div className="flex flex-wrap gap-1">
-                {detail.tags.map((t) => (
-                  <Badge key={t} variant="outline" className="text-[11px]">#{t}</Badge>
-                ))}
-              </div>
-            )}
-            <div className="text-[11px] font-mono text-muted-foreground break-all">
-              目录：{detail.archive_directory}
-            </div>
-            {Array.isArray(detail.media) && detail.media.length > 0 && (
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                {detail.media.map((m) => (
-                  <div key={m.media_index} className="rounded border p-1.5 text-[11px]">
-                    {m.full_path && /\.(jpg|jpeg|png|webp|gif)$/i.test(m.full_path) && (
-                      <img
-                        src={convertFileSrc(m.full_path)}
-                        alt={m.relative_path}
-                        loading="lazy"
-                        className="mb-1 aspect-video w-full rounded object-cover bg-muted"
-                      />
-                    )}
-                    <div className="font-mono truncate">{m.relative_path}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-            <div className="flex flex-wrap gap-2 pt-2 border-t">
-              <Button size="sm" variant="outline" onClick={() => handleOpenFolder(detail.archive_directory)}>
-                <Icon name="folder" size={13} />
-                打开本地文件夹
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => handleCopyLink(detail)}>
-                复制原帖链接
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      <LibraryContextPanel
+        detail={detail}
+        context={context}
+        contextLoading={contextLoading}
+        onClose={() => {
+          setDetail(null);
+          setContext(null);
+        }}
+        onSelectTweet={handleOpenDetail}
+        onOpenFolder={handleOpenFolder}
+        onCopyLink={handleCopyLink}
+        onOpenLightbox={(items, index) => setLightbox({ items, index })}
+        onAddTag={(tweetId, name) => handleAddTag([tweetId], name)}
+        onRemoveTag={(tweetId, name) => handleRemoveTag([tweetId], name)}
+      />
 
       {loading ? (
         <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">正在加载本地归档库…</CardContent>
+          <CardContent className="library-empty">正在加载本地归档库…</CardContent>
         </Card>
       ) : data.items.length === 0 ? (
         <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            暂无匹配的已归档推文。
-          </CardContent>
+          <CardContent className="library-empty">暂无匹配的已归档推文。</CardContent>
         </Card>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <div className="library-grid">
           {data.items.map((item) => {
-            const isImagePreview =
-              item.preview_path && /\.(jpg|jpeg|png|webp|gif)$/i.test(item.preview_path);
+            const isImagePreview = item.preview_path && isImageMedia({ relative_path: item.preview_path, full_path: item.preview_path });
+            const isSelected = selectedIds.includes(item.tweet_id);
+            const draft = cardTagDrafts[item.tweet_id] || "";
             return (
-              <Card key={item.tweet_id} className="flex flex-col justify-between overflow-hidden">
-                {isImagePreview && (
-                  <div className="aspect-video w-full overflow-hidden bg-muted">
-                    <img
-                      src={convertFileSrc(item.preview_path)}
-                      alt={item.tweet_id}
-                      loading="lazy"
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
+              <Card key={item.tweet_id} className={`library-card ${isSelected ? "is-selected" : ""}`}>
+                {item.preview_path && (
+                  <button
+                    type="button"
+                    className="library-card-preview"
+                    onClick={() => handleOpenTweetLightbox(item.tweet_id, 0)}
+                    aria-label={`预览 ${item.tweet_id} 媒体`}
+                  >
+                    {isImagePreview ? (
+                      <img src={convertFileSrc(item.preview_path)} alt={item.tweet_id} loading="lazy" />
+                    ) : (
+                      <div className="library-card-video-cover">
+                        <Icon name="play" size={24} />
+                        <span>点击播放本地媒体</span>
+                      </div>
+                    )}
+                  </button>
                 )}
-                <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="text-sm truncate">
-                      {item.display_name || (item.username ? `@${item.username}` : `Tweet ${item.tweet_id}`)}
-                    </CardTitle>
-                    <Badge variant="secondary" className="shrink-0 text-[11px]">
-                      {formatMediaBadge(item)}
-                    </Badge>
+                <CardHeader className="library-card-head">
+                  <div className="library-card-title-row">
+                    <label className="library-card-select">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleSelectId(item.tweet_id)}
+                        aria-label={`选择 ${item.tweet_id}`}
+                      />
+                      <CardTitle className="library-card-title">
+                        {item.display_name || (item.username ? `@${item.username}` : `Tweet ${item.tweet_id}`)}
+                      </CardTitle>
+                    </label>
+                    <Badge variant="secondary">{formatMediaBadge(item)}</Badge>
                   </div>
-                  <CardDescription className="text-xs truncate">
-                    {item.username ? `@${item.username} · ` : ""}
-                    {item.archived_at}
+                  <CardDescription className="library-mono">
+                    {item.username ? `@${item.username} · ` : ""}#{item.tweet_id}
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="flex flex-1 flex-col justify-between gap-3 pt-0">
-                  <p className="text-xs text-muted-foreground line-clamp-3 whitespace-pre-wrap">
-                    {item.text || "（无正文）"}
-                  </p>
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t">
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleOpenFolder(item.archive_directory)}
-                      >
+                <CardContent className="library-card-body">
+                  <p className="library-card-text">{item.text || "（无正文）"}</p>
+                  <div className="library-card-tags">
+                    {(item.tags || []).map((t) => (
+                      <span key={t} className="library-tag-pill">
+                        #{t}
+                        <button
+                          type="button"
+                          className="library-tag-remove"
+                          aria-label={`移除标签 ${t}`}
+                          onClick={() => handleRemoveTag([item.tweet_id], t)}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                    <form
+                      className="library-card-tag-add"
+                      onSubmit={async (event) => {
+                        event.preventDefault();
+                        if (!draft.trim()) return;
+                        await handleAddTag([item.tweet_id], draft);
+                        setCardTagDrafts((prev) => ({ ...prev, [item.tweet_id]: "" }));
+                      }}
+                    >
+                      <input
+                        type="text"
+                        value={draft}
+                        onChange={(event) => setCardTagDrafts((prev) => ({ ...prev, [item.tweet_id]: event.target.value }))}
+                        placeholder="+标签"
+                        className="library-tag-inline-input"
+                      />
+                    </form>
+                  </div>
+                  <div className="library-card-actions">
+                    <div className="library-inline-actions">
+                      <Button type="button" size="sm" variant="outline" onClick={() => handleOpenFolder(item.archive_directory)}>
                         <Icon name="folder" size={13} />
                         打开目录
                       </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        disabled={detailLoading}
-                        onClick={() => handleOpenDetail(item.tweet_id)}
-                      >
+                      <Button type="button" size="sm" variant="ghost" disabled={detailLoading} onClick={() => handleOpenDetail(item.tweet_id)}>
                         详情
                       </Button>
                     </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleCopyLink(item)}
-                    >
+                    <Button type="button" size="sm" variant="ghost" onClick={() => handleCopyLink(item)}>
                       复制链接
                     </Button>
                   </div>
@@ -486,30 +626,27 @@ export default function LibraryPage() {
       )}
 
       {data.total > PAGE_SIZE && (
-        <div className="flex items-center justify-between pt-2">
-          <span className="text-xs text-muted-foreground">
+        <div className="library-pagination">
+          <span className="library-muted-note">
             第 {currentPage} / {totalPages} 页（共 {data.total} 条）
           </span>
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={offset === 0 || loading}
-              onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-            >
+          <div className="library-inline-actions">
+            <Button type="button" size="sm" variant="outline" disabled={offset === 0 || loading} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
               上一页
             </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={offset + PAGE_SIZE >= data.total || loading}
-              onClick={() => setOffset(offset + PAGE_SIZE)}
-            >
+            <Button type="button" size="sm" variant="outline" disabled={offset + PAGE_SIZE >= data.total || loading} onClick={() => setOffset(offset + PAGE_SIZE)}>
               下一页
             </Button>
           </div>
         </div>
       )}
+
+      <LibraryLightbox
+        items={lightbox?.items || null}
+        index={lightbox?.index ?? 0}
+        onIndexChange={(nextIndex) => setLightbox((prev) => (prev ? { ...prev, index: nextIndex } : null))}
+        onClose={() => setLightbox(null)}
+      />
     </div>
   );
 }

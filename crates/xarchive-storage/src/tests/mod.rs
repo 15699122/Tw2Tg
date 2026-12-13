@@ -8,6 +8,7 @@ mod archive_recovery_manifest;
 mod archive_service;
 mod database;
 mod database_telegram;
+mod library_context;
 mod telegram_credentials;
 mod telegram_outbox;
 

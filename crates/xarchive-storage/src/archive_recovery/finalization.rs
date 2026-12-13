@@ -97,6 +97,7 @@ impl Database {
                 rusqlite::params![tweet_row_id, fact.media_index, fact.media_id, fact.media_type, fact.relative_path, fact.mime_type, i64::try_from(fact.size_bytes).map_err(|_| StorageError::InvalidMetadata("media size exceeds i64".into()))?, fact.sha256, now],
             )?;
         }
+        let _ = crate::database::auto_tags::apply_auto_tags_on(&transaction, tweet_row_id, now);
         while next_job_state != xarchive_core::JobState::Downloaded {
             let state = match next_job_state {
                 xarchive_core::JobState::Queued => xarchive_core::JobState::Validating,

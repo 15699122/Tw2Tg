@@ -8,6 +8,9 @@ pub struct ArchivedLibraryFilter {
     pub query: Option<String>,
     pub username: Option<String>,
     pub tag: Option<String>,
+    /// Exact tag names; a tweet must carry every listed tag (multi-select filter).
+    #[serde(default)]
+    pub tags: Vec<String>,
     pub media_kind: Option<String>,
     pub since: Option<String>,
     pub until: Option<String>,
@@ -53,6 +56,28 @@ pub struct ArchivedLibraryPage {
     pub limit: u32,
     pub offset: u32,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ArchivedQuotedRef {
+    pub tweet_id: String,
+    /// `None` when the quoted tweet itself has not been archived locally.
+    pub detail: Option<ArchivedLibraryDetail>,
+}
+
+/// Reply-chain and quote relations of one archived tweet.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ArchivedTweetContext {
+    /// Archived ancestors, oldest first (the immediate parent is last).
+    pub ancestors: Vec<ArchivedLibraryDetail>,
+    /// First missing (not archived) ancestor id, when the chain breaks.
+    pub missing_ancestor_id: Option<String>,
+    /// Archived descendants in chronological order (nested replies included).
+    pub replies: Vec<ArchivedLibraryDetail>,
+    pub quoted: Option<ArchivedQuotedRef>,
+}
+
+const CONTEXT_MAX_ANCESTORS: usize = 25;
+const CONTEXT_MAX_REPLIES: usize = 50;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct KnownBatchAccount {
@@ -121,6 +146,19 @@ impl Database {
                     .to_owned(),
             );
             bind_values.push(Value::Text(pattern));
+        }
+
+        for tag in filter
+            .tags
+            .iter()
+            .map(|value| value.trim())
+            .filter(|value| !value.is_empty())
+        {
+            where_clauses.push(
+                "EXISTS (SELECT 1 FROM tweet_tags tt JOIN tags tg ON tg.id = tt.tag_id WHERE tt.tweet_id = t.id AND tg.name = ?)"
+                    .to_owned(),
+            );
+            bind_values.push(Value::Text(tag.to_owned()));
         }
 
         if let Some(since) = filter
@@ -320,7 +358,7 @@ impl Database {
         };
 
         let mut media_stmt = self.connection.prepare(
-            "SELECT media_index, media_type, relative_path, sha256, file_size
+            "SELECT media_index, media_type, relative_path, sha256, size_bytes
              FROM media
              WHERE tweet_id = ?1
              ORDER BY media_index ASC",
@@ -380,6 +418,90 @@ impl Database {
                 tags,
             },
             media,
+        }))
+    }
+
+    /// Resolve the archived reply chain (up and down) and quoted tweet of `tweet_id`.
+    pub fn get_archived_tweet_context(
+        &self,
+        tweet_id: &str,
+    ) -> Result<Option<ArchivedTweetContext>, StorageError> {
+        use rusqlite::OptionalExtension;
+        use std::collections::HashSet;
+
+        let tweet_id = tweet_id.trim();
+        type RelationIds = (Option<String>, Option<String>);
+        let relations = |id: &str| -> Result<Option<RelationIds>, StorageError> {
+            Ok(self
+                .connection
+                .query_row(
+                    "SELECT reply_to_tweet_id, quoted_tweet_id FROM tweets WHERE tweet_id = ?1 AND archived_at IS NOT NULL",
+                    [id],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()?)
+        };
+        let Some((reply_to, quoted_id)) = relations(tweet_id)? else {
+            return Ok(None);
+        };
+
+        let mut visited: HashSet<String> = HashSet::from([tweet_id.to_owned()]);
+        let mut ancestors: Vec<ArchivedLibraryDetail> = Vec::new();
+        let mut missing_ancestor_id = None;
+        let mut cursor = reply_to;
+        while let Some(parent_id) = cursor.take() {
+            if ancestors.len() >= CONTEXT_MAX_ANCESTORS || !visited.insert(parent_id.clone()) {
+                break;
+            }
+            match self.get_archived_tweet_detail(&parent_id)? {
+                Some(detail) => {
+                    cursor = relations(&parent_id)?.and_then(|(parent_reply, _)| parent_reply);
+                    ancestors.push(detail);
+                }
+                None => {
+                    missing_ancestor_id = Some(parent_id);
+                }
+            }
+        }
+        ancestors.reverse();
+
+        let mut replies: Vec<ArchivedLibraryDetail> = Vec::new();
+        let mut frontier = vec![tweet_id.to_owned()];
+        let mut seen: HashSet<String> = HashSet::from([tweet_id.to_owned()]);
+        let mut reply_stmt = self.connection.prepare(
+            "SELECT tweet_id FROM tweets WHERE reply_to_tweet_id = ?1 AND archived_at IS NOT NULL AND archive_directory IS NOT NULL ORDER BY COALESCE(created_at, archived_at) ASC, id ASC",
+        )?;
+        'walk: while let Some(parent) = (!frontier.is_empty()).then(|| frontier.remove(0)) {
+            let children = reply_stmt
+                .query_map([&parent], |row| row.get::<_, String>(0))?
+                .collect::<Result<Vec<_>, _>>()?;
+            for child in children {
+                if replies.len() >= CONTEXT_MAX_REPLIES {
+                    break 'walk;
+                }
+                if !seen.insert(child.clone()) {
+                    continue;
+                }
+                if let Some(detail) = self.get_archived_tweet_detail(&child)? {
+                    replies.push(detail);
+                    frontier.push(child);
+                }
+            }
+        }
+
+        let quoted = match quoted_id {
+            Some(id) if !id.is_empty() => Some(ArchivedQuotedRef {
+                detail: self.get_archived_tweet_detail(&id)?,
+                tweet_id: id,
+            }),
+            _ => None,
+        };
+
+        Ok(Some(ArchivedTweetContext {
+            ancestors,
+            missing_ancestor_id,
+            replies,
+            quoted,
         }))
     }
 

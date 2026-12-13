@@ -110,6 +110,7 @@ impl Database {
                 tweet_row_id
             ],
         )?;
+        self.auto_tag_after_commit(tweet_row_id, &metadata.archived_at);
         Ok(())
     }
 
@@ -310,6 +311,7 @@ impl Database {
                 now
             ],
         )?;
+        self.auto_tag_after_commit(tweet_row_id, now);
         Ok(self.connection.query_row(
             "SELECT id FROM media WHERE tweet_id = ?1 AND media_index = ?2",
             params![tweet_row_id, media.index],
