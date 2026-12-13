@@ -1,4 +1,28 @@
-## Current Windows queue — 2026-12-12 (`v0.4.0-pre1` dual-platform CI & dual-binary verification)
+## Current Windows queue — 2026-12-13 (`v0.4.0-pre3` dual-platform CI & foreground smoke)
+
+Owner: Windows Platform Owner (full-stack authorized on `dev` @ `d0a9289`). Branch: `dev`.
+
+### Verified `v0.4.0-pre3` GitHub Release assets (`dist-portable/v0.4.0-pre3/`)
+- **Linux Pre-Release CI**: Run `49084352618` — **PASS** (`5m39s`)
+- **Windows Release Build CI**: Run `49084850156` — **PASS** (`Build Windows executable` `18m45s`, `Publish verified Windows assets` `29s`, `Independent Windows WDIO` `1m57s`)
+- `XArchive-v0.4.0-pre3-windows-x64-full.7z`: `8E928CC715D9B22497924EC3C336653188E8D6E6E0E2A0188F37C88E7B523DBF`
+- `XArchive-v0.4.0-pre3-extension.7z`: `B9AAC9AB4BB1DFF4ABEA37D57835182D86C9E3AA9098633A8FFAB0C1E4C543C5`
+- Extracted `app/xarchive-desktop.exe`: `25,231,360` bytes
+- Extracted `app/xarchive-desktop_debug.exe`: `27,445,760` bytes
+- `app/package-manifest.json`: verified `"desktop": "xarchive-desktop.exe"`, `"desktop_debug": "xarchive-desktop_debug.exe"`, `"release_tag": "v0.4.0-pre3"`, `"package_type": "full"`.
+
+### Clean-environment dual-binary & foreground smoke results (`v0.4.0-pre3`, `d0a9289`)
+- **Debug binary (`xarchive-desktop_debug.exe`) port `9223` check**: **PASS** — `127.0.0.1:9223` `Listen=True` (`tauri-plugin-mcp-bridge` enabled).
+- **Release binary (`xarchive-desktop.exe`) port `9223` isolation**: **PASS** — `Port 9223 Listen=False` (`mcp-bridge` disabled).
+- **CI Independent Windows WDIO UI readiness gate**: **PASS** (`1m57s`, Job `150993075219`).
+- **Foreground GUI smoke (`xarchive-desktop.exe` via `windows-computer-use`)**: **PARTIAL PASS**
+  - **PASS**: Clean launch (`v0.4.0 · windows`), `创建便携目录`, `工作台` (`SQLite 已连接`, `aria2 已检测到`, `Core Bootstrap 组件目录就绪`), `归档库` (search/filter controls, `自动标签 (0)` rule panel with `一键应用到历史归档`/`添加规则`/`预览命中`, `快速完整性巡检`, `SHA-256 深度巡检`), `账号归档`, `应用设置` (`外观主题`, `归档输出设置`, `记录导入`, `Core Bootstrap`, `Sidecar 配置`, `浏览器 Extension`).
+  - **BLOCKED / NOT_RUN (environment capability)**:
+    - Live Edge `/i/bookmarks` streaming + pause/resume + incremental skip + Extension-driven archive: **BLOCKED** (`edge-browser` MCP could not connect to `http://127.0.0.1:9222/json/version`; user's active Edge was not started with `--remote-debugging-port=9222`).
+    - `100% DPI` visual check: **NOT_RUN** (primary display `DISPLAY1` is `2560×1600` scaled >100%).
+    - Live cross-version portable Updater download: **NOT_RUN** (no newer release tag above `v0.4.0-pre3`).
+
+## Prior Windows queue — 2026-12-12 (`v0.4.0-pre1` dual-platform CI & dual-binary verification)
 
 Owner: Windows Platform Owner (full-stack authorized on `dev` @ `f6e3ab4`). Branch: `dev`.
 

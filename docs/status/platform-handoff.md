@@ -1,11 +1,29 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-12, `v0.4.0-pre1` dual-platform CI PASS on `dev`, `READY_FOR_GA_DECISION`)
+## Resume summary — authoritative cursor (2026-12-13, `v0.4.0-pre3` dual-platform CI PASS on `dev`, `READY_FOR_GA_DECISION`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Windows Platform Owner (full-stack authorized on `dev` @ `d0a9289`; Linux compatibility verified by GitHub Actions CI).
+- Branch: **`dev`** (ahead of `main` @ `f7a6478`).
+- Completed in `v0.4.0-pre3` (`78dfb7a` + `d0a9289`):
+  - Behavior-equivalent modular split of the remaining 4 >1000-line Rust production files (`crates/xarchive-storage/src/database/jobs/`, `desktop/src-tauri/src/commands/records/`, `desktop/src-tauri/src/transport/`, `desktop/src-tauri/src/windows_transport/`), `scripts/architecture-baseline.json` synced (`328` files, `0` findings, `0` exceptions).
+- `v0.4.0-pre3` dual-platform CI & artifact verification (**PASS**):
+  - **Linux Pre-Release CI** (`pre-release.yml`, Run `49084352618`): **PASS** (`5m39s` — `cargo fmt`, `cargo test --workspace`, `cargo clippy`, `pytest sidecar/tests`, `npm run check/test`, Simplified Chinese release notes check, auto-created `v0.4.0-pre3` pre-release).
+  - **Windows Release Build CI** (`windows-release.yml`, Run `49084850156`): **PASS** (`Build Windows executable` `18m45s`, `Publish verified Windows assets` `29s`, `Independent Windows WDIO` `1m57s`).
+  - **Clean-environment artifact & dual-binary isolation check** (`dist-portable/v0.4.0-pre3/`): **PASS**
+    - `XArchive-v0.4.0-pre3-windows-x64-full.7z`: `8E928CC715D9B22497924EC3C336653188E8D6E6E0E2A0188F37C88E7B523DBF`
+    - `XArchive-v0.4.0-pre3-extension.7z`: `B9AAC9AB4BB1DFF4ABEA37D57835182D86C9E3AA9098633A8FFAB0C1E4C543C5`
+    - `package-manifest.json` verified: `"desktop": "xarchive-desktop.exe"` (`25,231,360` bytes), `"desktop_debug": "xarchive-desktop_debug.exe"` (`27,445,760` bytes), `"release_tag": "v0.4.0-pre3"`, `"package_type": "full"`.
+    - Dual-binary port `9223` isolation verified: `xarchive-desktop_debug.exe` listens on `127.0.0.1:9223`; `xarchive-desktop.exe` does **not** listen on `9223`.
+  - **Foreground GUI smoke (`xarchive-desktop.exe`, `windows-computer-use` UI tree)**: **PARTIAL PASS**
+    - Verified cleanly on foreground: portable directory creation (`创建便携目录`), `工作台`, `归档库` (search/filters, `自动标签 (0)` rule panel, `快速完整性巡检`, `SHA-256 深度巡检`), `账号归档`, `应用设置` (`外观主题`, `归档输出设置`, `记录导入`, `Core Bootstrap`, `Sidecar 配置`, `浏览器 Extension`), and clean window close.
+    - **Deferred live-environment items** (`BLOCKED` / `NOT_RUN` — environment capability, not product defect): Edge `/i/bookmarks` live streaming + Extension interaction (`BLOCKED`: running Edge has no `--remote-debugging-port=9222` CDP enabled; avoided restarting user's active Edge), `100% DPI` display check (`NOT_RUN`: primary display is `2560×1600` scaled >100%), and cross-version portable Updater live download (`NOT_RUN`: awaiting newer tag above `v0.4.0-pre3`).
+
+### Previous cursor (2026-12-12, `v0.4.0-pre1` dual-platform CI PASS on `dev`)
 
 - Owner: Windows Platform Owner (full-stack authorized on `dev` @ `f6e3ab4`; Linux compatibility verified by GitHub Actions CI).
 - Branch: **`dev`** (ahead of `main` @ `f7a6478`).
