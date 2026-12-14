@@ -106,21 +106,16 @@ pub(super) fn transfer_once(
     writer_slot: u8,
 ) -> Result<Vec<TransferOutcome>, TransferAttemptFailure> {
     let resolver = crate::proxy::platform_resolver();
-    let aria2_config = aria2_config_for_plan(
-        aria2_program,
-        network,
-        user_args,
-        plan,
-        resolver.as_ref(),
-    )
-        .map_err(|error| TransferFailure {
-            media_id: None,
-            code: TransferFailureCode::Failed,
-            message: error,
-            aria2_error_code: None,
-            completed: Vec::new(),
-        })
-        .map_err(TransferAttemptFailure::diagnostic)?;
+    let aria2_config =
+        aria2_config_for_plan(aria2_program, network, user_args, plan, resolver.as_ref())
+            .map_err(|error| TransferFailure {
+                media_id: None,
+                code: TransferFailureCode::Failed,
+                message: error,
+                aria2_error_code: None,
+                completed: Vec::new(),
+            })
+            .map_err(TransferAttemptFailure::diagnostic)?;
     let startup = match containment {
         Some(domain) => {
             let role = match writer_slot {
@@ -200,21 +195,16 @@ pub(super) fn transfer_once(
     user_args: &[String],
 ) -> Result<Vec<TransferOutcome>, TransferAttemptFailure> {
     let resolver = crate::proxy::platform_resolver();
-    let aria2_config = aria2_config_for_plan(
-        aria2_program,
-        network,
-        user_args,
-        plan,
-        resolver.as_ref(),
-    )
-        .map_err(|error| TransferFailure {
-            media_id: None,
-            code: TransferFailureCode::Failed,
-            message: error,
-            aria2_error_code: None,
-            completed: Vec::new(),
-        })
-        .map_err(TransferAttemptFailure::diagnostic)?;
+    let aria2_config =
+        aria2_config_for_plan(aria2_program, network, user_args, plan, resolver.as_ref())
+            .map_err(|error| TransferFailure {
+                media_id: None,
+                code: TransferFailureCode::Failed,
+                message: error,
+                aria2_error_code: None,
+                completed: Vec::new(),
+            })
+            .map_err(TransferAttemptFailure::diagnostic)?;
     let aria2 = Aria2Supervisor::spawn(aria2_config)
         .map_err(|error| TransferFailure {
             media_id: None,

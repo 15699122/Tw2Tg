@@ -524,7 +524,9 @@ impl Database {
         );
         let mut stmt = self.connection.prepare(&sql)?;
         let ids = stmt
-            .query_map(params_from_iter(params.iter()), |row| row.get::<_, String>(0))?
+            .query_map(params_from_iter(params.iter()), |row| {
+                row.get::<_, String>(0)
+            })?
             .collect::<Result<Vec<_>, _>>()?;
         Ok(ids)
     }
@@ -820,7 +822,15 @@ mod telegram_filter_tests {
         db.connection.last_insert_rowid()
     }
 
-    fn seed_outbox(db: &Database, bot: &str, chat: &str, tweet_row_id: i64, key: &str, state: &str, msg_id: Option<&str>) {
+    fn seed_outbox(
+        db: &Database,
+        bot: &str,
+        chat: &str,
+        tweet_row_id: i64,
+        key: &str,
+        state: &str,
+        msg_id: Option<&str>,
+    ) {
         db.connection
             .execute(
                 "INSERT INTO telegram_outbox (
@@ -867,14 +877,29 @@ mod telegram_filter_tests {
             .expect("sent query");
         assert_eq!(sent.total, 1);
         assert_eq!(sent.items[0].tweet_id, "1001");
-        assert_eq!(sent.items[0].telegram_delivery_state.as_deref(), Some("sent"));
+        assert_eq!(
+            sent.items[0].telegram_delivery_state.as_deref(),
+            Some("sent")
+        );
         assert_eq!(sent.items[0].telegram_message_id.as_deref(), Some("55"));
 
-        assert!(db.all_outbox_entries_confirmed_for_tweet("botA", "-100", t1).unwrap());
-        assert!(!db.all_outbox_entries_confirmed_for_tweet("botA", "-100", t3).unwrap());
-        assert!(db.mark_tweet_local_media_purged(t1, "2026-10-02T00:00:00Z").unwrap());
+        assert!(
+            db.all_outbox_entries_confirmed_for_tweet("botA", "-100", t1)
+                .unwrap()
+        );
+        assert!(
+            !db.all_outbox_entries_confirmed_for_tweet("botA", "-100", t3)
+                .unwrap()
+        );
+        assert!(
+            db.mark_tweet_local_media_purged(t1, "2026-10-02T00:00:00Z")
+                .unwrap()
+        );
         let detail = db.get_archived_tweet_detail("1001").unwrap().unwrap();
-        assert_eq!(detail.card.local_media_purged_at.as_deref(), Some("2026-10-02T00:00:00Z"));
+        assert_eq!(
+            detail.card.local_media_purged_at.as_deref(),
+            Some("2026-10-02T00:00:00Z")
+        );
     }
 }
 

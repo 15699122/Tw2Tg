@@ -986,8 +986,7 @@ pub fn evaluate_auto_retry(
         class.as_str().to_owned()
     };
 
-    let requires_attention =
-        class.requires_attention() || (class.is_retryable() && config.enabled);
+    let requires_attention = class.requires_attention() || (class.is_retryable() && config.enabled);
 
     AutoRetryAction::StopAndNotify {
         error_class: class,
@@ -1038,9 +1037,7 @@ fn run_scheduled_session(
     #[cfg(any(unix, windows))]
     for attempt in 0..MAX_SCHEDULE_RESCHEDULE_ATTEMPTS {
         if current_queue_pause_state().paused {
-            eprintln!(
-                "[xarchive-schedule] job={job_id} waiting because download queue is paused"
-            );
+            eprintln!("[xarchive-schedule] job={job_id} waiting because download queue is paused");
             thread::sleep(std::time::Duration::from_secs(2));
             continue;
         }

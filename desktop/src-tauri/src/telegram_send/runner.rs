@@ -171,7 +171,11 @@ fn purge_confirmed_tweet_local_media(
             let _ = std::fs::remove_file(&canonical_file);
         }
     }
-    if let Some(dir_str) = archive_dir.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(dir_str) = archive_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         let rel_dir = std::path::Path::new(dir_str);
         if !rel_dir.is_absolute()
             && !rel_dir.components().any(|c| {
@@ -592,13 +596,25 @@ mod purge_tests {
 
         // Case 1: UNKNOWN state must NOT delete local files
         let claimed = db
-            .claim_due_outbox("bot1", "tok1", "2026-10-01T00:00:01Z", "2026-10-01T00:05:00Z")
+            .claim_due_outbox(
+                "bot1",
+                "tok1",
+                "2026-10-01T00:00:01Z",
+                "2026-10-01T00:05:00Z",
+            )
             .expect("claim")
             .expect("entry");
         let key = claimed.idempotency_key.clone();
         db.record_outbox_unknown("tok1", "timeout", None, "net", "2026-10-01T00:00:02Z")
             .expect("mark unknown");
-        purge_confirmed_tweet_local_media(&db, &root, "bot1", "-100", row_id, "2026-10-02T00:00:00Z");
+        purge_confirmed_tweet_local_media(
+            &db,
+            &root,
+            "bot1",
+            "-100",
+            row_id,
+            "2026-10-02T00:00:00Z",
+        );
         assert!(media_file.exists(), "UNKNOWN must never delete local media");
         assert!(
             db.get_archived_tweet_detail("2001")
@@ -610,9 +626,15 @@ mod purge_tests {
         );
 
         // Case 2: All entries confirmed SENT with telegram_message_id deletes local media & empty dir, keeps DB record
-        db.claim_outbox("bot1", &key, "tok2", "2026-10-01T00:01:00Z", "2026-10-01T00:05:00Z")
-            .expect("reclaim")
-            .expect("entry");
+        db.claim_outbox(
+            "bot1",
+            &key,
+            "tok2",
+            "2026-10-01T00:01:00Z",
+            "2026-10-01T00:05:00Z",
+        )
+        .expect("reclaim")
+        .expect("entry");
         db.record_outbox_sent("tok2", "999", None, "2026-10-01T00:01:01Z")
             .expect("mark sent");
         // Mark any remaining planned entries (e.g. media after text) as SENT too
@@ -635,8 +657,18 @@ mod purge_tests {
             .expect("mark next sent");
             idx += 1;
         }
-        purge_confirmed_tweet_local_media(&db, &root, "bot1", "-100", row_id, "2026-10-02T00:00:00Z");
-        assert!(!media_file.exists(), "confirmed SENT must delete local media");
+        purge_confirmed_tweet_local_media(
+            &db,
+            &root,
+            "bot1",
+            "-100",
+            row_id,
+            "2026-10-02T00:00:00Z",
+        );
+        assert!(
+            !media_file.exists(),
+            "confirmed SENT must delete local media"
+        );
         assert!(!tweet_dir.exists(), "empty tweet dir should be cleaned up");
         let detail = db.get_archived_tweet_detail("2001").unwrap().unwrap();
         assert_eq!(

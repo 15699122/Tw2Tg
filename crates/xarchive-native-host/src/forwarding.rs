@@ -140,9 +140,7 @@ pub fn request_id(request: &BrowserRequest) -> Option<String> {
         | BrowserRequest::AccountBatchDiscoveryComplete { request_id, .. }
         | BrowserRequest::AccountBatchDiscoveryFailed { request_id, .. }
         | BrowserRequest::QueryAccountSummary { request_id, .. }
-        | BrowserRequest::ListCommonTags { request_id, .. } => {
-            Some(request_id.clone())
-        }
+        | BrowserRequest::ListCommonTags { request_id, .. } => Some(request_id.clone()),
     }
 }
 

@@ -46,6 +46,33 @@
     {
       "type": "object",
       "additionalProperties": false,
+      "required": ["protocol_version", "request_id", "message_type", "username", "last_archived_at", "archived_count"],
+      "properties": {
+        "protocol_version": { "type": "integer", "const": 1 },
+        "request_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "message_type": { "const": "account_summary" },
+        "username": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "last_archived_at": { "type": ["string", "null"] },
+        "archived_count": { "type": "integer", "minimum": 0 }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol_version", "request_id", "message_type", "tags"],
+      "properties": {
+        "protocol_version": { "type": "integer", "const": 1 },
+        "request_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "message_type": { "const": "common_tags" },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
       "required": ["protocol_version", "message_type", "error_code", "error_message", "retryable"],
       "properties": {
         "protocol_version": { "type": "integer", "const": 1 },

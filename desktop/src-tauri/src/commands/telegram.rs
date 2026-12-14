@@ -560,44 +560,46 @@ fn enqueue_tweet_ids_for_telegram(
             continue;
         };
         let archive_dir_path = state.download_root.join(&detail.card.archive_directory);
-        let metadata: xarchive_core::ArchiveMetadata = std::fs::read_to_string(
-            archive_dir_path.join("tweet.json"),
-        )
-        .ok()
-        .and_then(|raw| serde_json::from_str(&raw).ok())
-        .unwrap_or_else(|| xarchive_core::ArchiveMetadata {
-            schema_version: 1,
-            tweet_id: detail.card.tweet_id.clone(),
-            url: format!(
-                "https://x.com/{}/status/{}",
-                detail.card.username.as_deref().unwrap_or("i"),
-                detail.card.tweet_id
-            ),
-            author: xarchive_core::ArchiveAuthor {
-                user_id: None,
-                username: detail.card.username.clone(),
-                display_name: detail.card.display_name.clone(),
-            },
-            text: detail.card.text.clone().unwrap_or_default(),
-            created_at: detail.card.created_at.clone(),
-            archived_at: detail.card.archived_at.clone(),
-            tweet_type: "post".to_owned(),
-            reply_to: None,
-            quoted_tweet: None,
-            media: detail
-                .media
-                .iter()
-                .map(|m| xarchive_core::ArchiveMedia {
-                    index: u32::try_from(m.media_index).unwrap_or(1),
-                    media_id: None,
-                    media_type: m.media_type.clone(),
-                    file: m.relative_path.clone(),
-                    mime_type: None,
-                    size_bytes: m.file_size.and_then(|s| u64::try_from(s).ok()).unwrap_or(0),
-                    sha256: m.sha256.clone().unwrap_or_default(),
-                })
-                .collect(),
-        });
+        let metadata: xarchive_core::ArchiveMetadata =
+            std::fs::read_to_string(archive_dir_path.join("tweet.json"))
+                .ok()
+                .and_then(|raw| serde_json::from_str(&raw).ok())
+                .unwrap_or_else(|| xarchive_core::ArchiveMetadata {
+                    schema_version: 1,
+                    tweet_id: detail.card.tweet_id.clone(),
+                    url: format!(
+                        "https://x.com/{}/status/{}",
+                        detail.card.username.as_deref().unwrap_or("i"),
+                        detail.card.tweet_id
+                    ),
+                    author: xarchive_core::ArchiveAuthor {
+                        user_id: None,
+                        username: detail.card.username.clone(),
+                        display_name: detail.card.display_name.clone(),
+                    },
+                    text: detail.card.text.clone().unwrap_or_default(),
+                    created_at: detail.card.created_at.clone(),
+                    archived_at: detail.card.archived_at.clone(),
+                    tweet_type: "post".to_owned(),
+                    reply_to: None,
+                    quoted_tweet: None,
+                    media: detail
+                        .media
+                        .iter()
+                        .map(|m| xarchive_core::ArchiveMedia {
+                            index: u32::try_from(m.media_index).unwrap_or(1),
+                            media_id: None,
+                            media_type: m.media_type.clone(),
+                            file: m.relative_path.clone(),
+                            mime_type: None,
+                            size_bytes: m
+                                .file_size
+                                .and_then(|s| u64::try_from(s).ok())
+                                .unwrap_or(0),
+                            sha256: m.sha256.clone().unwrap_or_default(),
+                        })
+                        .collect(),
+                });
         let Ok(intent) = crate::telegram_send::ArchiveSendIntent::from_archive_metadata(
             row_id,
             detail.card.archive_directory.clone(),

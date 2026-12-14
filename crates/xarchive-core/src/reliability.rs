@@ -16,7 +16,10 @@ pub enum ErrorClass {
 
 impl ErrorClass {
     pub const fn is_retryable(self) -> bool {
-        matches!(self, Self::NetworkTransient | Self::Network | Self::Temporary)
+        matches!(
+            self,
+            Self::NetworkTransient | Self::Network | Self::Temporary
+        )
     }
 
     pub const fn should_pause_queue(self) -> bool {

@@ -595,14 +595,9 @@ mod tests {
             source: ProxySource::Pac,
             reason: None,
         });
-        let pac_err = transfer::aria2_config_for_plan(
-            Some("aria2c"),
-            &system_network,
-            &[],
-            &plan,
-            &pac,
-        )
-        .expect_err("PAC must fail closed");
+        let pac_err =
+            transfer::aria2_config_for_plan(Some("aria2c"), &system_network, &[], &plan, &pac)
+                .expect_err("PAC must fail closed");
         assert!(pac_err.contains("pac"), "unexpected error: {pac_err}");
     }
 
