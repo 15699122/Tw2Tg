@@ -202,6 +202,7 @@ pub fn run() {
             commands::records::export_record_exchange,
             commands::records::cancel_record_import,
             commands::records::cancel_configuration_exchange,
+            commands::library::rebuild_library_index_from_archive,
         ])
         .run(context)
         .expect("error while running XArchive desktop application");

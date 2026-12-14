@@ -471,6 +471,198 @@ pub(crate) fn audit_archive_completeness(
     })
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct LibraryRebuildReport {
+    pub scanned: u64,
+    pub imported: u64,
+    pub skipped: u64,
+    pub failed: u64,
+    pub errors: Vec<String>,
+}
+
+fn collect_tweet_json_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if file_type.is_symlink() {
+            continue;
+        }
+        let path = entry.path();
+        if file_type.is_dir() {
+            if entry.file_name().to_string_lossy() == "_staging" {
+                continue;
+            }
+            collect_tweet_json_files(&path, out);
+        } else if file_type.is_file() && entry.file_name().to_string_lossy() == "tweet.json" {
+            out.push(path);
+        }
+    }
+}
+
+pub(crate) fn rebuild_library_index_at(
+    database: &xarchive_storage::Database,
+    archive_root: &Path,
+) -> Result<LibraryRebuildReport, String> {
+    if !archive_root.exists() {
+        return Err(format!(
+            "archive directory does not exist: {}",
+            archive_root.display()
+        ));
+    }
+    let scan_root = {
+        let tweets_dir = archive_root.join("Tweets");
+        if tweets_dir.is_dir() {
+            tweets_dir
+        } else {
+            archive_root.to_path_buf()
+        }
+    };
+    let mut files = Vec::new();
+    collect_tweet_json_files(&scan_root, &mut files);
+    files.sort();
+
+    let mut report = LibraryRebuildReport {
+        scanned: files.len() as u64,
+        imported: 0,
+        skipped: 0,
+        failed: 0,
+        errors: Vec::new(),
+    };
+
+    for json_path in files {
+        let Some(tweet_dir) = json_path.parent() else {
+            report.failed += 1;
+            continue;
+        };
+        let Ok(rel_path) = tweet_dir.strip_prefix(archive_root) else {
+            report.failed += 1;
+            continue;
+        };
+        let relative_dir = rel_path.to_string_lossy().replace('\\', "/");
+
+        let raw = match std::fs::read_to_string(&json_path) {
+            Ok(content) => content,
+            Err(error) => {
+                report.failed += 1;
+                if report.errors.len() < 20 {
+                    report
+                        .errors
+                        .push(format!("{}: read failed: {error}", json_path.display()));
+                }
+                continue;
+            }
+        };
+        let metadata: xarchive_core::ArchiveMetadata = match serde_json::from_str(&raw) {
+            Ok(parsed) => parsed,
+            Err(error) => {
+                report.failed += 1;
+                if report.errors.len() < 20 {
+                    report.errors.push(format!(
+                        "{}: invalid tweet.json: {error}",
+                        json_path.display()
+                    ));
+                }
+                continue;
+            }
+        };
+
+        let already_indexed = database
+            .tweet_archive_facts(&metadata.tweet_id)
+            .ok()
+            .flatten()
+            .is_some();
+        if already_indexed {
+            report.skipped += 1;
+            continue;
+        }
+
+        let now = if metadata.archived_at.trim().is_empty() {
+            "0".to_owned()
+        } else {
+            metadata.archived_at.clone()
+        };
+        let user_row_id = metadata
+            .author
+            .user_id
+            .as_deref()
+            .filter(|id| !id.trim().is_empty())
+            .and_then(|user_id| {
+                database
+                    .upsert_user(
+                        user_id,
+                        metadata
+                            .author
+                            .username
+                            .as_deref()
+                            .filter(|v| !v.trim().is_empty()),
+                        metadata
+                            .author
+                            .display_name
+                            .as_deref()
+                            .filter(|v| !v.trim().is_empty()),
+                        &now,
+                    )
+                    .ok()
+            });
+
+        let tweet_row_id = match database.insert_tweet_for_user(
+            &metadata.tweet_id,
+            &metadata.url,
+            &metadata.tweet_type,
+            &metadata.text,
+            user_row_id,
+            &now,
+        ) {
+            Ok(id) => id,
+            Err(error) => {
+                report.failed += 1;
+                if report.errors.len() < 20 {
+                    report.errors.push(format!(
+                        "{}: insert tweet failed: {error}",
+                        metadata.tweet_id
+                    ));
+                }
+                continue;
+            }
+        };
+
+        if let Err(error) = database.update_tweet_metadata(tweet_row_id, &metadata, &relative_dir) {
+            report.failed += 1;
+            if report.errors.len() < 20 {
+                report.errors.push(format!(
+                    "{}: update metadata failed: {error}",
+                    metadata.tweet_id
+                ));
+            }
+            continue;
+        }
+
+        for media in &metadata.media {
+            let _ = database.insert_media(tweet_row_id, media, &now);
+        }
+        report.imported += 1;
+    }
+
+    Ok(report)
+}
+
+#[tauri::command]
+pub(crate) fn rebuild_library_index_from_archive(
+    state: State<'_, Mutex<RuntimeState>>,
+) -> Result<LibraryRebuildReport, String> {
+    let (archive_root, database) = {
+        let guard = state
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        (guard.download_root.clone(), open_batch_database(&guard)?)
+    };
+    rebuild_library_index_at(&database, &archive_root)
+}
+
 #[cfg(test)]
 mod tests {
     use super::resolve_archive_subdir;
@@ -538,6 +730,67 @@ mod tests {
         assert!(view.preview_path.is_some());
         assert!(view.media[0].full_path.is_some());
         assert!(view.media[1].full_path.is_none());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn rebuild_library_index_imports_tweet_json_and_is_idempotent() {
+        let root =
+            std::env::temp_dir().join(format!("xarchive-lib-rebuild-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let tweet_dir = root.join("Tweets/2088578911433073025");
+        std::fs::create_dir_all(&tweet_dir).unwrap();
+        std::fs::write(tweet_dir.join("01.jpg"), b"img").unwrap();
+        std::fs::write(
+            tweet_dir.join("tweet.json"),
+            r#"{
+              "schema_version": 1,
+              "tweet_id": "2088578911433073025",
+              "url": "https://x.com/i/status/2088578911433073025",
+              "tweet_type": "post",
+              "author": { "user_id": "1863983932351676416", "username": "alice", "display_name": "Alice" },
+              "created_at": "2026-08-15 10:49:51",
+              "text": "hello rebuilt",
+              "media": [{
+                "index": 1,
+                "media_id": "media-01",
+                "media_type": "photo",
+                "file": "01.jpg",
+                "mime_type": "image/jpeg",
+                "size_bytes": 3,
+                "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+              }],
+              "archived_at": "1797166545848",
+              "reply_to": null
+            }"#,
+        )
+        .unwrap();
+
+        let db_path = root.join("test.sqlite");
+        let database = xarchive_storage::Database::open(&db_path).unwrap();
+
+        let first = super::rebuild_library_index_at(&database, &root).unwrap();
+        assert_eq!(first.scanned, 1);
+        assert_eq!(first.imported, 1);
+        assert_eq!(first.skipped, 0);
+        assert_eq!(first.failed, 0);
+
+        let page = database
+            .query_archived_library(&super::ArchivedLibraryFilter::default())
+            .unwrap();
+        assert_eq!(page.total, 1);
+        assert_eq!(page.items[0].tweet_id, "2088578911433073025");
+        assert_eq!(
+            page.items[0].archive_directory,
+            "Tweets/2088578911433073025"
+        );
+
+        let second = super::rebuild_library_index_at(&database, &root).unwrap();
+        assert_eq!(second.scanned, 1);
+        assert_eq!(second.imported, 0);
+        assert_eq!(second.skipped, 1);
+        assert_eq!(second.failed, 0);
+
         let _ = std::fs::remove_dir_all(root);
     }
 }

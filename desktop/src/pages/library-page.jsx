@@ -49,6 +49,7 @@ export default function LibraryPage() {
   const [auditProgress, setAuditProgress] = useState(null);
   const [auditReport, setAuditReport] = useState(null);
   const [requeueBusy, setRequeueBusy] = useState(false);
+  const [rebuilding, setRebuilding] = useState(false);
   const auditCancelRef = useRef(false);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -317,6 +318,22 @@ export default function LibraryPage() {
     }
   };
 
+  const handleRebuildIndex = async () => {
+    setRebuilding(true);
+    setActionMessage("");
+    try {
+      const res = await invoke("rebuild_library_index_from_archive");
+      setActionMessage(
+        `扫描重建索引完成：发现 ${res.scanned} 条，新增导入 ${res.imported} 条，已存在跳过 ${res.skipped} 条${res.failed ? `，失败 ${res.failed} 条` : ""}。`,
+      );
+      refreshCurrent(true);
+    } catch (reason) {
+      setActionMessage(`扫描重建索引失败：${String(reason)}`);
+    } finally {
+      setRebuilding(false);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil((data.total || 0) / PAGE_SIZE));
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
 
@@ -369,6 +386,9 @@ export default function LibraryPage() {
               </Button>
             </>
           )}
+          <Button type="button" size="sm" variant="outline" onClick={handleRebuildIndex} disabled={rebuilding || loading}>
+            {rebuilding ? "扫描中…" : "扫描重建索引"}
+          </Button>
           <Button type="button" size="sm" variant="outline" onClick={() => refreshCurrent(true)} disabled={loading}>
             <Icon name="refresh" size={14} />
             刷新
