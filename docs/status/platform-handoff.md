@@ -1,11 +1,34 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-13, `v0.4.0` GA release on `main`, `RELEASING`)
+## Resume summary — authoritative cursor (2026-12-14, `v0.4.1-pre1` dual-platform CI PASS on `dev`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Windows Platform Owner (full-stack authorized on `dev` @ `3dc58f51` for `v0.4.1-pre1` closure, branch cleanup, dual-platform CI, and clean-artifact verification).
+- Branch: **`dev`** (ahead of `main` @ `5caaf16a`).
+- Completed in `v0.4.1-pre1` (`772a503b`..`3dc58f51`):
+  - Windows system static HTTP proxy forwarding to `aria2c`;
+  - Browser extension virtual-scroll auto-collect fix & batch panel UX upgrade;
+  - Telegram unsent filter, manual re-enqueue, and post-confirmation safe local media purge (`migration 0022`);
+  - Task-level auto-retry / 429 queue pause + Extension ↔ Desktop `query_account_summary` / `list_common_tags` / `BrowserTweet.tags` protocol integration;
+  - Protocol JSON Schema alignment, `scripts/architecture-baseline.json` sync (`328` files, `0` findings, `0` exceptions), version bump to `0.4.1`, and `docs/release/notes/v0.4.1-pre1.md`.
+- Repository branch & worktree hygiene:
+  - Removed 4 merged temporary worktrees (`.worktrees/feat-batch4`, `feat-ext-batch1`, `feat-telegram-batch3`, `fix-windows-system-proxy-aria2`); retained `.worktrees/feat-desktop-notifications` (uncommitted Batch 2 work).
+  - Deleted 25 obsolete local branches and 19 obsolete remote branches; preserved `main`, `dev`, all `v*` tags, and 4 open Dependabot PR branches (`#43`–`#46`).
+- `v0.4.1-pre1` dual-platform CI & clean-artifact verification (**PASS**):
+  - **Linux Pre-Release CI** (`pre-release.yml`, Run `49195358618`): **PASS** (auto-created `v0.4.1-pre1` Pre-release and dispatched Windows Release Build).
+  - **Windows Release Build CI** (`windows-release.yml`, Run `49195975134`): **PASS** (`Build Windows executable`, `Publish verified Windows assets`, and `Independent Windows WDIO` all `success`).
+  - **Clean-environment artifact & dual-binary isolation check** (`validation-artifacts/v0.4.1-pre1/`): **PASS**
+    - `XArchive-v0.4.1-pre1-windows-x64-full.7z`: `49E24C41B588B2869A87B5C237554D715260521EA057293D3E87362417CCD22C`
+    - `XArchive-v0.4.1-pre1-extension.7z`: `1C3E2BBFB83367AB16ED37290CE648AADD402628099F014D897921A8C4EE3E78`
+    - `package-manifest.json` verified: `"desktop": "xarchive-desktop.exe"` (`25,405,952` bytes), `"desktop_debug": "xarchive-desktop_debug.exe"` (`27,636,224` bytes), `"release_tag": "v0.4.1-pre1"`, `"package_type": "full"`.
+    - Dual-binary port `9223` isolation verified: `xarchive-desktop.exe` `Listen=False`; `xarchive-desktop_debug.exe` `Listen=True`.
+  - **Live interactive spot-checks** (`NOT_RUN` — non-intrusive automated run; all unit/integration tests and CI Independent WDIO PASS): live X page extension panel (`上次至今 (MM-DD)`, common tag pills, auto-scroll cutoff, tag writeback), foreground Desktop UI (`下载配置` auto-retry save/echo, `任务记录` queue pause banner), live Telegram Bot send/purge, and live Windows static HTTP proxy `aria2c` inheritance.
+
+### Previous cursor (2026-12-13, `v0.4.0` GA release on `main`, `RELEASED`)
 
 - Owner: Windows Platform Owner (full-stack authorized for `v0.4.0` GA release).
 - Branch: **`main`** (fast-forwarded from `dev`; `v0.4.0` tag pushed to trigger `.github/workflows/windows-release.yml`).

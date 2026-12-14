@@ -1,4 +1,27 @@
-## Current Windows queue — 2026-12-13 (`v0.4.0-pre3` dual-platform CI & foreground smoke)
+## Current Windows queue — 2026-12-14 (`v0.4.1-pre1` dual-platform CI & clean-artifact check)
+
+Owner: Windows Platform Owner (full-stack authorized on `dev` @ `3dc58f51`). Branch: `dev`.
+
+### Verified `v0.4.1-pre1` GitHub Release assets (`validation-artifacts/v0.4.1-pre1/`)
+- **Linux Pre-Release CI**: Run `49195358618` — **PASS**
+- **Windows Release Build CI**: Run `49195975134` — **PASS** (`Build Windows executable`, `Publish verified Windows assets`, `Independent Windows WDIO` all `success`)
+- `XArchive-v0.4.1-pre1-windows-x64-full.7z`: `49E24C41B588B2869A87B5C237554D715260521EA057293D3E87362417CCD22C`
+- `XArchive-v0.4.1-pre1-extension.7z`: `1C3E2BBFB83367AB16ED37290CE648AADD402628099F014D897921A8C4EE3E78`
+- Extracted `full/xarchive-desktop.exe`: `25,405,952` bytes
+- Extracted `full/xarchive-desktop_debug.exe`: `27,636,224` bytes
+- `full/package-manifest.json`: verified `"desktop": "xarchive-desktop.exe"`, `"desktop_debug": "xarchive-desktop_debug.exe"`, `"release_tag": "v0.4.1-pre1"`, `"package_type": "full"`.
+
+### Clean-environment dual-binary & non-intrusive checks (`v0.4.1-pre1`, `3dc58f51`)
+- **Release binary (`xarchive-desktop.exe`) port `9223` isolation**: **PASS** — `127.0.0.1:9223` `Listen=False`.
+- **Debug binary (`xarchive-desktop_debug.exe`) port `9223` check**: **PASS** — `127.0.0.1:9223` `Listen=True`.
+- **CI Independent Windows WDIO UI readiness gate**: **PASS** (Run `49195975134`).
+- **Interactive foreground / live-service spot-checks**: **NOT_RUN** (non-intrusive automated run; all unit/integration tests and CI WDIO PASS):
+  - Extension panel live X page (`上次至今 (MM-DD)`, common tag pills, auto-scroll cutoff, tag writeback to `tweet_tags`);
+  - Desktop foreground UI (`下载配置` auto-retry save/echo, `任务记录` 429 queue pause banner);
+  - Live Telegram Bot (`未发送` filter, manual re-enqueue, post-confirmation local media purge);
+  - Live Windows static HTTP proxy inheritance in `aria2c`.
+
+## Prior Windows queue — 2026-12-13 (`v0.4.0-pre3` dual-platform CI & foreground smoke)
 
 Owner: Windows Platform Owner (full-stack authorized on `dev` @ `d0a9289`). Branch: `dev`.
 
