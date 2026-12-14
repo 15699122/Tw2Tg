@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { Button } from "../components/ui/button";
 import Icon from "../components/icon.jsx";
 import CopyablePath from "../components/copyable-path.jsx";
@@ -76,6 +78,7 @@ export default function DownloadConfigPage({
         <SettingsSection id="transfer-backend-settings" title="下载方式" description="统一使用 gallery-dl 提取媒体元数据并由 aria2 传输媒体文件。" icon="activity" expanded={expandedSections.transfer ?? false} onToggle={() => toggleSettingsSection("transfer")}>
           <div className="settings-section-content"><p className="settings-help">当前媒体传输链路已收敛为 <code>gallery-dl</code> extraction-only → <code>aria2</code> 传输 → Rust staging 校验。请确保下方 <code>aria2</code> 可执行文件已就绪。</p></div>
         </SettingsSection>
+        <AutoRetrySettings expanded={expandedSections.autoRetry ?? true} onToggle={() => toggleSettingsSection("autoRetry")} />
         {isWindows && <Aria2Settings installation={aria2} busy={aria2Busy} pathBusy={aria2PathBusy} error={errors.aria2} customPath={aria2CustomPath} pathMessage={aria2PathMessage} copied={copied} copyPath={copyPath} onRefresh={refreshAria2} onDownload={downloadAria2} onCheck={checkAria2Path} onSavePath={saveAria2Path} onChoose={chooseAria2} expanded={expandedSections.aria2 ?? false} onToggle={() => toggleSettingsSection("aria2")} />}
       </div>
     </section>
@@ -89,4 +92,78 @@ function renderAria2StatusText(installation) {
 
 function Aria2Settings({ installation, busy, pathBusy, error, customPath, pathMessage, copied, copyPath, onRefresh, onDownload, onCheck, onSavePath, onChoose, expanded, onToggle }) {
   return <SettingsSection id="aria2-settings" title="aria2" description="管理可选下载引擎及其可执行文件路径。" icon="download" expanded={expanded} onToggle={onToggle}><div className="settings-section-content">{error && <Alert message={error} />}<div className="aria2-status-row"><Badge variant={installation.found ? "success" : "warning"}>{installation.found ? "已检测到" : "未检测到"}</Badge><span>{renderAria2StatusText(installation)}</span><Button className="aria2-refresh" variant="ghost" size="sm" aria-label="检测 aria2" onClick={onRefresh} disabled={busy}><Icon name="refresh" size={16} />检测</Button></div>{installation.path && <CopyablePath label="当前 aria2 可执行文件" value={installation.path} copied={copied === "aria2"} onCopy={() => copyPath("aria2", installation.path)} />}<div className="aria2-path-controls"><span className="aria2-path-label">自定义 aria2 路径</span><div className="aria2-path-actions"><Button variant="outline" size="sm" onClick={onChoose} disabled={pathBusy}>选择文件</Button><Button variant="outline" size="sm" onClick={onCheck} disabled={pathBusy || !customPath.trim()}>校验</Button><Button size="sm" onClick={onSavePath} disabled={pathBusy || !customPath.trim()}>保存</Button><Button className="aria2-download-button" onClick={onDownload} disabled={busy}><Icon name="download" size={17} />{busy ? "正在下载…" : installation.found ? "重新安装最新版" : "下载并安装"}</Button></div>{customPath ? <CopyablePath label="待保存的 aria2 路径" value={customPath} copied={copied === "aria2-custom"} onCopy={() => copyPath("aria2-custom", customPath)} /> : <PathDisplay label="当前生效的 aria2 可执行文件" value={installation.path || "尚未检测到 aria2 可执行文件"} />}{pathMessage && <p className="aria2-help" role="status">{pathMessage}</p>}</div><p className="aria2-help aria2-section-note">仅使用官方 aria2 Windows x64 发布包，下载后会校验 SHA-256；自定义路径必须指向可运行的 <code>aria2c</code>。</p></div></SettingsSection>;
+}
+
+function AutoRetrySettings({ expanded, onToggle }) {
+  const [cfg, setCfg] = useState({
+    enabled: true,
+    max_attempts: 3,
+    initial_delay_seconds: 5,
+    max_delay_seconds: 60,
+    pause_queue_on_rate_limit: true,
+  });
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    invoke("get_auto_retry_config").then((res) => { if (res) setCfg(res); }).catch(() => {});
+  }, []);
+
+  const handleSave = async () => {
+    setBusy(true);
+    setMessage("");
+    try {
+      const saved = await invoke("save_auto_retry_config", {
+        config: {
+          enabled: Boolean(cfg.enabled),
+          max_attempts: Number(cfg.max_attempts) || 1,
+          initial_delay_seconds: Number(cfg.initial_delay_seconds) || 1,
+          max_delay_seconds: Number(cfg.max_delay_seconds) || 1,
+          pause_queue_on_rate_limit: Boolean(cfg.pause_queue_on_rate_limit),
+        },
+      });
+      setCfg(saved);
+      setMessage("自动重试策略已保存。");
+    } catch (error) {
+      setMessage(`保存失败：${String(error)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SettingsSection id="auto-retry-settings" title="失败自动重试策略" description="按错误原因分类：仅网络瞬断自动退避重试；429 限流或鉴权失效立即停止并提醒。" icon="refresh" expanded={expanded} onToggle={onToggle}>
+      <div className="settings-section-content">
+        <label className="settings-checkbox" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <input type="checkbox" checked={cfg.enabled} disabled={busy} onChange={(e) => setCfg((c) => ({ ...c, enabled: e.target.checked }))} />
+          <span>启用网络瞬断自动重试（超时 / TLS 重置 / 5xx / aria2 瞬断）</span>
+        </label>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
+          <div className="settings-field">
+            <label htmlFor="auto-retry-max-attempts">最大重试次数 (1-10)</label>
+            <input id="auto-retry-max-attempts" type="number" min={1} max={10} value={cfg.max_attempts} disabled={busy || !cfg.enabled} onChange={(e) => setCfg((c) => ({ ...c, max_attempts: Number(e.target.value) }))} />
+          </div>
+          <div className="settings-field">
+            <label htmlFor="auto-retry-initial-delay">初始退避 (秒)</label>
+            <input id="auto-retry-initial-delay" type="number" min={1} max={3600} value={cfg.initial_delay_seconds} disabled={busy || !cfg.enabled} onChange={(e) => setCfg((c) => ({ ...c, initial_delay_seconds: Number(e.target.value) }))} />
+          </div>
+          <div className="settings-field">
+            <label htmlFor="auto-retry-max-delay">最大退避 (秒)</label>
+            <input id="auto-retry-max-delay" type="number" min={1} max={86400} value={cfg.max_delay_seconds} disabled={busy || !cfg.enabled} onChange={(e) => setCfg((c) => ({ ...c, max_delay_seconds: Number(e.target.value) }))} />
+          </div>
+        </div>
+        <label className="settings-checkbox" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <input type="checkbox" checked={cfg.pause_queue_on_rate_limit} disabled={busy} onChange={(e) => setCfg((c) => ({ ...c, pause_queue_on_rate_limit: e.target.checked }))} />
+          <span>遇到 X 限流（HTTP 429）时自动暂停下载队列</span>
+        </label>
+        {message && <p className={statusMessageClass(message)} role="status">{message}</p>}
+        <div className="config-card-footer">
+          <span className="config-footer-note">Cookie 失效（401/403）或内容不存在（404）将直接停止重试。</span>
+          <div className="config-footer-actions">
+            <Button size="sm" disabled={busy} onClick={handleSave}>{busy ? "保存中…" : "保存策略"}</Button>
+          </div>
+        </div>
+      </div>
+    </SettingsSection>
+  );
 }

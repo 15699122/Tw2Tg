@@ -10,6 +10,7 @@ impl BrowserTransportAdapter {
         request_id: String,
         tweet: BrowserTweet,
     ) -> BrowserResponse {
+        let extra_tags = tweet.tags.clone();
         let archive_request = crate::ArchiveTweetRequest {
             tweet,
             browser: None,
@@ -140,14 +141,31 @@ impl BrowserTransportAdapter {
                     None => self.service.submit_persisted(persistence, job),
                 };
                 match result {
-                    Ok(result) => BrowserResponse::ArchiveStatus {
-                        protocol_version: PROTOCOL_VERSION,
-                        request_id: request_id.clone(),
-                        tweet_id: result.job.tweet_id.clone(),
-                        job_id: Some(result.job.job_id.clone()),
-                        state: result.job.state.as_str().to_owned(),
-                        progress: None,
-                    },
+                    Ok(result) => {
+                        if !extra_tags.is_empty()
+                            && let Some(database_path) = &self.database_path
+                            && let Ok(db) = xarchive_storage::Database::open(database_path)
+                            && let Ok(tweet_row_id) = db.tweet_row_id(&result.job.tweet_id)
+                        {
+                            let now = now_iso();
+                            for raw_tag in &extra_tags {
+                                let trimmed = raw_tag.trim();
+                                if !trimmed.is_empty()
+                                    && let Ok(tag_id) = db.upsert_tag(trimmed, &now)
+                                {
+                                    let _ = db.attach_tag(tweet_row_id, tag_id);
+                                }
+                            }
+                        }
+                        BrowserResponse::ArchiveStatus {
+                            protocol_version: PROTOCOL_VERSION,
+                            request_id: request_id.clone(),
+                            tweet_id: result.job.tweet_id.clone(),
+                            job_id: Some(result.job.job_id.clone()),
+                            state: result.job.state.as_str().to_owned(),
+                            progress: None,
+                        }
+                    }
                     Err(error) => error_response(&request_id, &error),
                 }
             }
@@ -198,6 +216,79 @@ impl BrowserTransportAdapter {
             protocol_version: PROTOCOL_VERSION,
             request_id,
             statuses,
+        }
+    }
+
+    pub(super) fn handle_query_account_summary(
+        &self,
+        request_id: String,
+        username: String,
+    ) -> BrowserResponse {
+        let normalized = username.trim().trim_start_matches('@').to_owned();
+        let Some(database_path) = &self.database_path else {
+            return BrowserResponse::AccountSummary {
+                protocol_version: PROTOCOL_VERSION,
+                request_id,
+                username: normalized,
+                last_archived_at: None,
+                archived_count: 0,
+            };
+        };
+        let db = match xarchive_storage::Database::open(database_path) {
+            Ok(db) => db,
+            Err(error) => {
+                return error_response(&request_id, &ExecutorError::Persistence(error.to_string()));
+            }
+        };
+        let last_archived_at = match db.account_last_archived_at(&normalized) {
+            Ok(ts) => ts,
+            Err(error) => {
+                return error_response(&request_id, &ExecutorError::Persistence(error.to_string()));
+            }
+        };
+        let archived_count = match db.account_archived_count(&normalized) {
+            Ok(count) => count,
+            Err(error) => {
+                return error_response(&request_id, &ExecutorError::Persistence(error.to_string()));
+            }
+        };
+        BrowserResponse::AccountSummary {
+            protocol_version: PROTOCOL_VERSION,
+            request_id,
+            username: normalized,
+            last_archived_at,
+            archived_count,
+        }
+    }
+
+    pub(super) fn handle_list_common_tags(
+        &self,
+        request_id: String,
+        limit: Option<u32>,
+    ) -> BrowserResponse {
+        let Some(database_path) = &self.database_path else {
+            return BrowserResponse::CommonTags {
+                protocol_version: PROTOCOL_VERSION,
+                request_id,
+                tags: Vec::new(),
+            };
+        };
+        let db = match xarchive_storage::Database::open(database_path) {
+            Ok(db) => db,
+            Err(error) => {
+                return error_response(&request_id, &ExecutorError::Persistence(error.to_string()));
+            }
+        };
+        let limit = limit.unwrap_or(20).clamp(1, 200) as usize;
+        match db.list_common_tags(limit) {
+            Ok(tags) => BrowserResponse::CommonTags {
+                protocol_version: PROTOCOL_VERSION,
+                request_id,
+                tags,
+            },
+            Err(error) => {
+                error_response(&request_id, &ExecutorError::Persistence(error.to_string()))
+            }
         }
     }
 }

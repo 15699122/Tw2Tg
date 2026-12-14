@@ -63,7 +63,10 @@ pub(crate) use session::{
 };
 mod runtime;
 #[allow(unused_imports)]
-pub use runtime::{ArchiveApplicationService, ExecutorRuntime, JobExecutor, JobExecutorHandle};
+pub use runtime::{
+    ArchiveApplicationService, ExecutorRuntime, JobExecutor, JobExecutorHandle, QueuePauseState,
+    current_queue_pause_state, resume_download_queue,
+};
 mod recovery;
 #[cfg(any(target_os = "linux", windows))]
 use recovery::recover_internal_v1_on_runner;

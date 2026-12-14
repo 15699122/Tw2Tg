@@ -327,6 +327,7 @@ pub(crate) fn candidate_archive_request(
         tweet_type: candidate.tweet_type.clone(),
         reply_to: None,
         quoted_tweet: None,
+        tags: Vec::new(),
     };
     xarchive_protocol::BrowserRequest::ArchiveRequest {
         protocol_version: xarchive_protocol::PROTOCOL_VERSION,

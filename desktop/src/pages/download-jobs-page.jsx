@@ -26,6 +26,21 @@ export default function DownloadJobsPage({
   const [clearingPermanent, setClearingPermanent] = useState(false);
   const [clearFeedback, setClearFeedback] = useState("");
   const [clearError, setClearError] = useState("");
+  const [queuePause, setQueuePause] = useState(null);
+
+  useEffect(() => {
+    invoke("get_queue_pause_state").then((res) => { if (res) setQueuePause(res); }).catch(() => {});
+  }, [jobs]);
+
+  const handleResumeQueue = async () => {
+    try {
+      const next = await invoke("resume_download_queue");
+      setQueuePause(next);
+      setClearFeedback("已恢复下载队列执行。");
+    } catch (error) {
+      setClearError(`恢复队列失败：${String(error)}`);
+    }
+  };
 
   const TERMINAL_STATES = new Set(["COMPLETE", "FAILED", "CANCELLED", "INTERRUPTED", "AUTH_REQUIRED"]);
 
@@ -94,6 +109,15 @@ export default function DownloadJobsPage({
 
   return <>
     <PageHeader eyebrow="XARCHIVE / JOBS" title="任务记录" description="按添加时间倒序查看归档任务及其下载结果。" action={<Button variant="outline" size="sm" onClick={refreshDownloadPage} disabled={jobsLoading}><Icon name="refresh" size={14} />刷新</Button>} />
+    {queuePause?.paused && (
+      <div role="alert" style={{ marginBottom: 14, padding: "12px 16px", borderRadius: 10, border: "1px solid #d97706", background: "rgba(217, 119, 6, 0.08)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+        <div style={{ fontSize: 13 }}>
+          <strong>下载队列已因限流自动暂停</strong>
+          {queuePause.reason && <span style={{ marginLeft: 8, opacity: 0.85 }}>原因：{queuePause.reason}</span>}
+        </div>
+        <Button type="button" size="sm" onClick={handleResumeQueue}>恢复队列</Button>
+      </div>
+    )}
     {confirmPermanentClear && (
       <div
         role="alertdialog"

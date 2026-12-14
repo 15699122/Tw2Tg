@@ -21,7 +21,7 @@ pub use record_exchange::{
 pub use redaction::{
     REDACTED, redact, redact_literals, redact_query_secrets, redact_url_credentials,
 };
-pub use reliability::{ErrorClass, RetryDecision, RetryPolicy, decide_retry};
+pub use reliability::{ErrorClass, RetryDecision, RetryPolicy, classify_error, decide_retry};
 pub use tags::{TagInput, TagRule, evaluate_tags};
 
 use serde::{Deserialize, Serialize};

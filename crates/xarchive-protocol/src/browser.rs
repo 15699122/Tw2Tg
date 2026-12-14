@@ -59,6 +59,17 @@ pub enum BrowserRequest {
         error_code: String,
         error_message: String,
     },
+    QueryAccountSummary {
+        protocol_version: u32,
+        request_id: String,
+        username: String,
+    },
+    ListCommonTags {
+        protocol_version: u32,
+        request_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        limit: Option<u32>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -117,6 +128,18 @@ pub enum BrowserResponse {
         batch_id: String,
         accepted_count: u64,
     },
+    AccountSummary {
+        protocol_version: u32,
+        request_id: String,
+        username: String,
+        last_archived_at: Option<String>,
+        archived_count: u64,
+    },
+    CommonTags {
+        protocol_version: u32,
+        request_id: String,
+        tags: Vec<String>,
+    },
     Error {
         protocol_version: u32,
         request_id: Option<String>,
@@ -146,6 +169,9 @@ pub struct BrowserTweet {
     /// The tweet quoted by this tweet, if the DOM exposes enough nested data.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quoted_tweet: Option<Box<BrowserTweet>>,
+    /// Optional user-supplied tags from the browser extension (backward-compatible).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -391,6 +417,27 @@ impl BrowserRequest {
                         .all(|c| c.is_ascii_alphanumeric() || c == '_')
                     || error_message.len() > 512
                 {
+                    return Err(ProtocolError::InvalidRequestId);
+                }
+                (protocol_version, request_id)
+            }
+            Self::QueryAccountSummary {
+                protocol_version,
+                request_id,
+                username,
+            } => {
+                let normalized = username.trim().trim_start_matches('@');
+                if !is_valid_x_handle(normalized) {
+                    return Err(ProtocolError::InvalidTweetUrl);
+                }
+                (protocol_version, request_id)
+            }
+            Self::ListCommonTags {
+                protocol_version,
+                request_id,
+                limit,
+            } => {
+                if limit.is_some_and(|n| n == 0 || n > 200) {
                     return Err(ProtocolError::InvalidRequestId);
                 }
                 (protocol_version, request_id)

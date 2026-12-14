@@ -18,6 +18,7 @@ mod adapter_tests {
             tweet_type: "post".to_owned(),
             reply_to: None,
             quoted_tweet: None,
+            tags: Vec::new(),
         }
     }
 
@@ -460,6 +461,7 @@ mod adapter_tests {
                 tweet_type: "post".to_owned(),
                 reply_to: None,
                 quoted_tweet: None,
+                tags: Vec::new(),
             },
         };
 

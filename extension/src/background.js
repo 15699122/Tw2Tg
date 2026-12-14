@@ -28,6 +28,25 @@ export function createQueryStatusRequest(tweetIds, requestId = createRequestId("
   };
 }
 
+export function createQueryAccountSummaryRequest(username, requestId = createRequestId("acct")) {
+  return {
+    protocol_version: 1,
+    request_id: requestId,
+    message_type: "query_account_summary",
+    username: String(username || "").trim().replace(/^@/, ""),
+  };
+}
+
+export function createListCommonTagsRequest(limit = 12, requestId = createRequestId("tags")) {
+  const numeric = Number(limit);
+  return {
+    protocol_version: 1,
+    request_id: requestId,
+    message_type: "list_common_tags",
+    ...(Number.isInteger(numeric) && numeric > 0 && numeric <= 200 ? { limit: numeric } : {}),
+  };
+}
+
 export function formatNetscapeCookiesTxt(cookies) {
   if (!Array.isArray(cookies) || cookies.length === 0) return null;
   const lines = ["# Netscape HTTP Cookie File"];
@@ -459,8 +478,12 @@ export function authorizedSender(api, sender, message) {
   const content = url.protocol === "https:" && ["x.com", "twitter.com"].includes(url.hostname)
     && !url.port && !url.username && !url.password && Boolean(sender.tab);
   if (["get_websocket_settings", "save_websocket_settings", "reconnect_transport"].includes(message?.type)) return trustedPage;
-  if (!["get_extension_status", "archive_request", "query_status", "account_batch_request", "account_batch_discovery_chunk", "account_batch_discovery_complete", "account_batch_discovery_failed"].includes(message?.type)) return false;
+  if (!["get_extension_status", "archive_request", "query_status", "query_account_summary", "list_common_tags", "account_batch_request", "account_batch_discovery_chunk", "account_batch_discovery_complete", "account_batch_discovery_failed"].includes(message?.type)) return false;
   if (!(trustedPage || content)) return false;
+  if (message.type === "query_account_summary") return typeof message.username === "string"
+    && /^[A-Za-z0-9_]{1,15}$/.test(message.username.trim().replace(/^@/, ""));
+  if (message.type === "list_common_tags") return message.limit == null
+    || (Number.isInteger(Number(message.limit)) && Number(message.limit) >= 1 && Number(message.limit) <= 200);
   if (message.type === "query_status") return Array.isArray(message.tweet_ids) && message.tweet_ids.length > 0 && message.tweet_ids.length <= 100
     && message.tweet_ids.every((id) => typeof id === "string" && /^[0-9]{1,32}$/.test(id));
   if (message.type === "archive_request") return message.tweet && typeof message.tweet === "object"
@@ -501,6 +524,18 @@ export function installBackground(api = globalThis.chrome, bridge = new Transpor
     }
     if (message?.type === "query_status") {
       ready.then(() => bridge.send(createQueryStatusRequest(message.tweet_ids, message.request_id)))
+        .then(sendResponse)
+        .catch((error) => sendResponse(errorResponse(error, message.request_id)));
+      return true;
+    }
+    if (message?.type === "query_account_summary") {
+      ready.then(() => bridge.send(createQueryAccountSummaryRequest(message.username, message.request_id)))
+        .then(sendResponse)
+        .catch((error) => sendResponse(errorResponse(error, message.request_id)));
+      return true;
+    }
+    if (message?.type === "list_common_tags") {
+      ready.then(() => bridge.send(createListCommonTagsRequest(message.limit, message.request_id)))
         .then(sendResponse)
         .catch((error) => sendResponse(errorResponse(error, message.request_id)));
       return true;

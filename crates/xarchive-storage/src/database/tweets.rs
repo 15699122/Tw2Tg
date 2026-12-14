@@ -355,6 +355,24 @@ impl Database {
             .optional()?
             .flatten())
     }
+
+    /// Return the number of completed archived tweets for a username (case-insensitive).
+    pub fn account_archived_count(&self, username: &str) -> Result<u64, StorageError> {
+        let normalized = username.trim().trim_start_matches('@');
+        if normalized.is_empty() {
+            return Ok(0);
+        }
+        let count: i64 = self.connection.query_row(
+            "SELECT COUNT(DISTINCT t.id)
+             FROM tweets t
+             JOIN user_names un ON un.user_id = t.user_id
+             WHERE LOWER(un.username) = LOWER(?1)
+               AND t.archived_at IS NOT NULL",
+            params![normalized],
+            |row| row.get(0),
+        )?;
+        Ok(count.max(0) as u64)
+    }
 }
 
 #[cfg(test)]

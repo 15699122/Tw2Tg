@@ -38,6 +38,7 @@ fn replacing_executor_restarts_transport_on_the_new_service_generation() {
             tweet_type: "post".to_owned(),
             reply_to: None,
             quoted_tweet: None,
+            tags: Vec::new(),
         },
     };
     write_json(&mut stream, &request).expect("write request");

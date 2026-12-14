@@ -43,6 +43,7 @@ fn archive_request(tweet_id: &str) -> crate::ArchiveTweetRequest {
             tweet_type: "post".to_owned(),
             reply_to: None,
             quoted_tweet: None,
+            tags: Vec::new(),
         },
         browser: None,
         profile: None,

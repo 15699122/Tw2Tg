@@ -35,4 +35,20 @@ impl Database {
         rows.collect::<Result<Vec<String>, _>>()
             .map_err(StorageError::from)
     }
+
+    /// Return the most frequently used tags (ordered by usage count descending, then name ascending).
+    pub fn list_common_tags(&self, limit: usize) -> Result<Vec<String>, StorageError> {
+        let limit = limit.clamp(1, 200) as i64;
+        let mut statement = self.connection.prepare(
+            "SELECT tg.name
+             FROM tags tg
+             LEFT JOIN tweet_tags tt ON tt.tag_id = tg.id
+             GROUP BY tg.id, tg.name
+             ORDER BY COUNT(tt.tweet_id) DESC, tg.name ASC
+             LIMIT ?1",
+        )?;
+        let rows = statement.query_map(params![limit], |row| row.get(0))?;
+        rows.collect::<Result<Vec<String>, _>>()
+            .map_err(StorageError::from)
+    }
 }

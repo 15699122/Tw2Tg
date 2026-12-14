@@ -118,6 +118,10 @@ pub fn run() {
             commands::archive::complete_download_setup,
             commands::archive::set_archive_directory,
             commands::settings::set_use_aria2,
+            commands::settings::get_auto_retry_config,
+            commands::settings::save_auto_retry_config,
+            commands::settings::get_queue_pause_state,
+            commands::settings::resume_download_queue,
             commands::settings::save_application_settings,
             commands::settings::get_output_settings,
             commands::settings::get_metadata_output_settings,
@@ -353,9 +357,11 @@ mod tests {
                     tweet_type: "post".into(),
                     reply_to: None,
                     quoted_tweet: None,
+                    tags: Vec::new(),
                 }
                 .into(),
             ),
+            tags: Vec::new(),
         }
     }
 

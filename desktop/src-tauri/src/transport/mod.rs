@@ -105,7 +105,9 @@ impl BrowserTransportAdapter {
             | BrowserRequest::CookiesSnapshot { request_id, .. }
             | BrowserRequest::AccountBatchDiscoveryChunk { request_id, .. }
             | BrowserRequest::AccountBatchDiscoveryComplete { request_id, .. }
-            | BrowserRequest::AccountBatchDiscoveryFailed { request_id, .. } => request_id.clone(),
+            | BrowserRequest::AccountBatchDiscoveryFailed { request_id, .. }
+            | BrowserRequest::QueryAccountSummary { request_id, .. }
+            | BrowserRequest::ListCommonTags { request_id, .. } => request_id.clone(),
         };
         if let Err(error) = request.validate() {
             return BrowserResponse::Error {
@@ -195,6 +197,16 @@ impl BrowserTransportAdapter {
                 error_code,
                 error_message,
             } => self.handle_discovery_failed(request_id, batch_id, error_code, error_message),
+            BrowserRequest::QueryAccountSummary {
+                protocol_version: _,
+                request_id,
+                username,
+            } => self.handle_query_account_summary(request_id, username),
+            BrowserRequest::ListCommonTags {
+                protocol_version: _,
+                request_id,
+                limit,
+            } => self.handle_list_common_tags(request_id, limit),
         }
     }
 }

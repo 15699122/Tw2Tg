@@ -20,7 +20,9 @@ mod startup;
 
 // Compatibility re-exports: both halves of the runtime moved to child modules,
 // but `executor.rs` and the executor subtree keep using `runtime::<name>`.
-pub use application_service::ArchiveApplicationService;
+pub use application_service::{
+    ArchiveApplicationService, QueuePauseState, current_queue_pause_state, resume_download_queue,
+};
 
 /// Runtime-owned executor configuration and lifecycle boundary for the R1 worker.
 /// Production runner resources are created from immutable Job execution specs.

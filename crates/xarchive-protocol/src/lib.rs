@@ -161,6 +161,7 @@ mod tests {
             tweet_type: "post".into(),
             reply_to: None,
             quoted_tweet: None,
+            tags: Vec::new(),
         };
         let tweet = BrowserTweet {
             tweet_id: "123".into(),
@@ -172,6 +173,7 @@ mod tests {
             tweet_type: "quote".into(),
             reply_to: None,
             quoted_tweet: Some(Box::new(quoted)),
+            tags: vec!["fav".into(), "art".into()],
         };
         let json = serde_json::to_string(&tweet).expect("tweet JSON");
         assert!(json.contains("\"quoted_tweet\""));

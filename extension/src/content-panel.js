@@ -349,22 +349,75 @@
     let excludeReplies = false;
     let archivedViewMode = "normal"; // "normal" | "dim" | "hide"
     let mediaKind = "all"; // "all" | "photo" | "video"
-    let sincePreset = "all"; // "all" | "7" | "30"
+    let sincePreset = "all"; // "all" | "7" | "30" | "since_last"
     let limitPreset = 0; // 0 | 20 | 50 | 100
     let autoScrollTimer = null;
     let pushing = false;
     let statusMessage = "";
     let lastClickedId = null;
     let lastFailedTweets = [];
+    let accountSummary = null;
+    let accountSummaryUser = "";
+    let commonTags = [];
+    let commonTagsLoaded = false;
+    let tagsSectionOpen = false;
+    let extraTagsInput = "";
+
+    function parseExtraTags() {
+      return [...new Set(
+        String(extraTagsInput || "")
+          .split(/[\s,，]+/)
+          .map((t) => t.trim())
+          .filter(Boolean),
+      )];
+    }
+
+    function formatMonthDay(iso) {
+      if (!iso || typeof iso !== "string") return "";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return iso.slice(5, 10);
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${mm}-${dd}`;
+    }
+
+    function fetchBridgeMetadata(profile) {
+      const runtime = globalThis.chrome?.runtime;
+      if (!runtime?.sendMessage) return;
+      if (profile?.username && !profile.is_bookmarks && !profile.is_likes && accountSummaryUser !== profile.username) {
+        accountSummaryUser = profile.username;
+        runtime.sendMessage({ type: "query_account_summary", username: profile.username }, (res) => {
+          if (res?.message_type === "account_summary") {
+            accountSummary = res;
+            render();
+          }
+        });
+      }
+      if (!commonTagsLoaded) {
+        commonTagsLoaded = true;
+        runtime.sendMessage({ type: "list_common_tags", limit: 12 }, (res) => {
+          if (res?.message_type === "common_tags" && Array.isArray(res.tags)) {
+            commonTags = res.tags;
+            render();
+          }
+        });
+      }
+    }
 
     function currentFilterOptions() {
       const days = sincePreset === "7" ? 7 : sincePreset === "30" ? 30 : 0;
+      const sinceDate =
+        sincePreset === "since_last" && accountSummary?.last_archived_at
+          ? String(accountSummary.last_archived_at).slice(0, 10)
+          : days > 0
+            ? formatSinceDateOffset(days)
+            : "";
       return {
         excludeReposts,
         skipComplete,
         excludeReplies,
         mediaKind,
-        sinceDate: days > 0 ? formatSinceDateOffset(days) : "",
+        sinceDate,
         limit: limitPreset,
       };
     }
@@ -398,6 +451,20 @@
         store.selectAllVisible(items, currentFilterOptions());
         syncItemHighlights();
         const { selected: nextSelected } = store.counts();
+        if (sincePreset === "since_last" && accountSummary?.last_archived_at) {
+          const cutoffMs = Date.parse(accountSummary.last_archived_at);
+          if (!Number.isNaN(cutoffMs)) {
+            const reachedCutoff = items.some((item) => {
+              const ts = Date.parse(item?.tweet?.created_at || "");
+              return !Number.isNaN(ts) && ts <= cutoffMs;
+            });
+            if (reachedCutoff) {
+              stopAutoScroll(`已触达上次归档时间（${formatMonthDay(accountSummary.last_archived_at)}），共选中 ${nextSelected} 条`);
+              render();
+              return;
+            }
+          }
+        }
         const res = autoScrollTracker.step(items, { selectedCount: nextSelected, limit: limitPreset });
         if (res.stopped) {
           stopAutoScroll(res.reason);
@@ -617,6 +684,10 @@
         online,
         pageContext.kind,
         pageContext.label,
+        accountSummary?.last_archived_at || "",
+        commonTags.join(","),
+        tagsSectionOpen,
+        extraTagsInput,
         discovery?.batchId || "",
         discovery?.sentCount || 0,
         Boolean(discovery?.stoppedByUser),
@@ -793,6 +864,9 @@
             { label: "不限", value: "all" },
             { label: "近7天", value: "7" },
             { label: "近30天", value: "30" },
+            ...(accountSummary?.last_archived_at
+              ? [{ label: `上次至今(${formatMonthDay(accountSummary.last_archived_at)})`, value: "since_last" }]
+              : []),
           ],
           sincePreset,
           (v) => {
@@ -977,10 +1051,63 @@
       pushBtn.textContent = pushing ? "正在推送到 Desktop…" : `推送已选到 Desktop 下载 (${selected})`;
       pushBtn.style.cssText = `display:inline-flex;align-items:center;justify-content:center;text-align:center;width:100%;height:34px;border-radius:6px;border:none;background:${t.primary};color:${t.primaryText};font:600 12px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;cursor:${selected === 0 || pushing ? "not-allowed" : "pointer"};opacity:${selected === 0 || pushing ? "0.45" : "1"}`;
       pushBtn.addEventListener("click", () => {
-        void executePush(store.getSelectedTweets(), false);
+        const extraTags = parseExtraTags();
+        const tweets = store.getSelectedTweets().map((tw) =>
+          extraTags.length > 0 ? { ...tw, tags: extraTags } : tw,
+        );
+        void executePush(tweets, false);
       });
 
-      footer.append(stats, pushBtn);
+      const tagsToggle = document.createElement("button");
+      tagsToggle.type = "button";
+      const parsedTagCount = parseExtraTags().length;
+      tagsToggle.textContent = tagsSectionOpen
+        ? `收起附加标签${parsedTagCount ? ` (${parsedTagCount})` : ""}`
+        : `附加标签（可选）${parsedTagCount ? ` · 已选 ${parsedTagCount}` : ""}`;
+      tagsToggle.style.cssText = `display:flex;align-items:center;justify-content:space-between;width:100%;padding:4px 0;border:none;background:transparent;color:${t.muted};font:500 11px/1.3 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;cursor:pointer;text-align:left`;
+      tagsToggle.addEventListener("click", () => {
+        tagsSectionOpen = !tagsSectionOpen;
+        render();
+      });
+      footer.append(stats, tagsToggle);
+
+      if (tagsSectionOpen) {
+        const tagsWrap = document.createElement("div");
+        tagsWrap.style.cssText = "display:flex;flex-direction:column;gap:6px";
+        const tagsInput = document.createElement("input");
+        tagsInput.type = "text";
+        tagsInput.placeholder = "输入标签，用逗号或空格分隔";
+        tagsInput.value = extraTagsInput;
+        tagsInput.style.cssText = `width:100%;box-sizing:border-box;padding:5px 8px;border-radius:6px;border:1px solid ${t.border};background:transparent;color:${t.text};font-size:11px`;
+        tagsInput.addEventListener("input", (e) => {
+          extraTagsInput = e.target.value;
+        });
+        tagsWrap.append(tagsInput);
+        if (commonTags.length > 0) {
+          const pills = document.createElement("div");
+          pills.style.cssText = "display:flex;flex-wrap:wrap;gap:4px";
+          const activeSet = new Set(parseExtraTags());
+          for (const tag of commonTags) {
+            const pill = document.createElement("button");
+            pill.type = "button";
+            const isActive = activeSet.has(tag);
+            pill.textContent = `#${tag}`;
+            pill.style.cssText = `padding:2px 6px;border-radius:9999px;border:1px solid ${isActive ? t.primary : t.border};background:${isActive ? t.primary : "transparent"};color:${isActive ? t.primaryText : t.muted};font-size:10px;cursor:pointer`;
+            pill.addEventListener("click", () => {
+              const cur = new Set(parseExtraTags());
+              if (cur.has(tag)) cur.delete(tag);
+              else cur.add(tag);
+              extraTagsInput = [...cur].join(", ");
+              render();
+            });
+            pills.append(pill);
+          }
+          tagsWrap.append(pills);
+        }
+        footer.append(tagsWrap);
+      }
+
+      footer.append(pushBtn);
 
       if (pageContext.canAccountBatch && pageContext.profile) {
         const profile = pageContext.profile;
@@ -1046,6 +1173,7 @@
         return;
       }
       panelOpen = !panelOpen;
+      if (panelOpen) fetchBridgeMetadata(getProfile());
       render();
     });
 

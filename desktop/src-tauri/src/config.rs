@@ -708,6 +708,93 @@ impl TelegramConfig {
     }
 }
 
+pub const MIN_AUTO_RETRY_MAX_ATTEMPTS: u32 = 1;
+pub const MAX_AUTO_RETRY_MAX_ATTEMPTS: u32 = 10;
+pub const MIN_AUTO_RETRY_DELAY_SECONDS: u64 = 1;
+pub const MAX_AUTO_RETRY_DELAY_SECONDS: u64 = 86_400;
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct AutoRetryConfig {
+    #[serde(default = "default_auto_retry_enabled")]
+    pub enabled: bool,
+    #[serde(default = "default_auto_retry_max_attempts")]
+    pub max_attempts: u32,
+    #[serde(default = "default_auto_retry_initial_delay_seconds")]
+    pub initial_delay_seconds: u64,
+    #[serde(default = "default_auto_retry_max_delay_seconds")]
+    pub max_delay_seconds: u64,
+    #[serde(default = "default_auto_retry_pause_queue_on_rate_limit")]
+    pub pause_queue_on_rate_limit: bool,
+}
+
+fn default_auto_retry_enabled() -> bool {
+    true
+}
+fn default_auto_retry_max_attempts() -> u32 {
+    3
+}
+fn default_auto_retry_initial_delay_seconds() -> u64 {
+    5
+}
+fn default_auto_retry_max_delay_seconds() -> u64 {
+    60
+}
+fn default_auto_retry_pause_queue_on_rate_limit() -> bool {
+    true
+}
+
+impl Default for AutoRetryConfig {
+    fn default() -> Self {
+        Self {
+            enabled: default_auto_retry_enabled(),
+            max_attempts: default_auto_retry_max_attempts(),
+            initial_delay_seconds: default_auto_retry_initial_delay_seconds(),
+            max_delay_seconds: default_auto_retry_max_delay_seconds(),
+            pause_queue_on_rate_limit: default_auto_retry_pause_queue_on_rate_limit(),
+        }
+    }
+}
+
+impl AutoRetryConfig {
+    pub fn validate(&self) -> Result<(), String> {
+        if !(MIN_AUTO_RETRY_MAX_ATTEMPTS..=MAX_AUTO_RETRY_MAX_ATTEMPTS).contains(&self.max_attempts)
+        {
+            return Err(format!(
+                "auto_retry.max_attempts must be between {MIN_AUTO_RETRY_MAX_ATTEMPTS} and {MAX_AUTO_RETRY_MAX_ATTEMPTS}"
+            ));
+        }
+        if !(MIN_AUTO_RETRY_DELAY_SECONDS..=MAX_AUTO_RETRY_DELAY_SECONDS)
+            .contains(&self.initial_delay_seconds)
+        {
+            return Err(format!(
+                "auto_retry.initial_delay_seconds must be between {MIN_AUTO_RETRY_DELAY_SECONDS} and {MAX_AUTO_RETRY_DELAY_SECONDS}"
+            ));
+        }
+        if !(MIN_AUTO_RETRY_DELAY_SECONDS..=MAX_AUTO_RETRY_DELAY_SECONDS)
+            .contains(&self.max_delay_seconds)
+        {
+            return Err(format!(
+                "auto_retry.max_delay_seconds must be between {MIN_AUTO_RETRY_DELAY_SECONDS} and {MAX_AUTO_RETRY_DELAY_SECONDS}"
+            ));
+        }
+        if self.max_delay_seconds < self.initial_delay_seconds {
+            return Err(
+                "auto_retry.max_delay_seconds must be greater than or equal to initial_delay_seconds"
+                    .to_owned(),
+            );
+        }
+        Ok(())
+    }
+
+    pub fn retry_policy(&self) -> xarchive_core::RetryPolicy {
+        xarchive_core::RetryPolicy {
+            max_attempts: if self.enabled { self.max_attempts } else { 0 },
+            base_delay: std::time::Duration::from_secs(self.initial_delay_seconds),
+            max_delay: std::time::Duration::from_secs(self.max_delay_seconds),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct AppConfig {
     #[serde(default = "default_schema_version")]
@@ -728,6 +815,8 @@ pub struct AppConfig {
     /// then loads as disabled rather than failing (plan TG-01).
     #[serde(default)]
     pub telegram: TelegramConfig,
+    #[serde(default)]
+    pub auto_retry: AutoRetryConfig,
 }
 
 fn default_schema_version() -> u32 {
@@ -792,6 +881,7 @@ impl Default for AppConfig {
             network: NetworkConfig::default(),
             extension: ExtensionConfig::default(),
             telegram: TelegramConfig::default(),
+            auto_retry: AutoRetryConfig::default(),
         }
     }
 }
@@ -827,6 +917,7 @@ impl AppConfig {
         }
         self.network.validate()?;
         self.telegram.validate()?;
+        self.auto_retry.validate()?;
         Ok(())
     }
 

@@ -668,6 +668,43 @@ pub(crate) fn save_output_settings(
 }
 
 #[tauri::command]
+pub(crate) fn get_auto_retry_config(
+    state: State<'_, Mutex<RuntimeState>>,
+) -> Result<crate::config::AutoRetryConfig, String> {
+    let state = state
+        .lock()
+        .map_err(|_| "runtime state lock poisoned".to_owned())?;
+    Ok(state.config.auto_retry.clone())
+}
+
+#[tauri::command]
+pub(crate) fn save_auto_retry_config(
+    state: State<'_, Mutex<RuntimeState>>,
+    config: crate::config::AutoRetryConfig,
+) -> Result<crate::config::AutoRetryConfig, String> {
+    config.validate()?;
+    let mut state = state
+        .lock()
+        .map_err(|_| "runtime state lock poisoned".to_owned())?;
+    let paths = crate::portable::PortablePaths::from_root(state.portable_root.clone());
+    let mut candidate = state.config.clone();
+    candidate.auto_retry = config.clone();
+    candidate.save(&paths)?;
+    state.config.auto_retry = config.clone();
+    Ok(config)
+}
+
+#[tauri::command]
+pub(crate) fn get_queue_pause_state() -> crate::executor::QueuePauseState {
+    crate::executor::current_queue_pause_state()
+}
+
+#[tauri::command]
+pub(crate) fn resume_download_queue() -> crate::executor::QueuePauseState {
+    crate::executor::resume_download_queue()
+}
+
+#[tauri::command]
 pub(crate) fn save_application_settings(
     state: State<'_, Mutex<RuntimeState>>,
     settings: ApplicationSettingsInput,

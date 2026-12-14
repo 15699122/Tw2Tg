@@ -91,6 +91,27 @@ fn validate_response(
                 ));
             }
         }
+        BrowserResponse::AccountSummary {
+            protocol_version,
+            request_id,
+            ..
+        }
+        | BrowserResponse::CommonTags {
+            protocol_version,
+            request_id,
+            ..
+        } => {
+            if *protocol_version != PROTOCOL_VERSION {
+                return Err(NativeMessagingError::ProtocolViolation(format!(
+                    "unsupported response protocol version: {protocol_version}"
+                )));
+            }
+            if request_id != expected_request_id {
+                return Err(NativeMessagingError::ProtocolViolation(
+                    "response request_id does not match request".to_owned(),
+                ));
+            }
+        }
     }
     Ok(())
 }
@@ -117,7 +138,9 @@ pub fn request_id(request: &BrowserRequest) -> Option<String> {
         | BrowserRequest::CookiesSnapshot { request_id, .. }
         | BrowserRequest::AccountBatchDiscoveryChunk { request_id, .. }
         | BrowserRequest::AccountBatchDiscoveryComplete { request_id, .. }
-        | BrowserRequest::AccountBatchDiscoveryFailed { request_id, .. } => {
+        | BrowserRequest::AccountBatchDiscoveryFailed { request_id, .. }
+        | BrowserRequest::QueryAccountSummary { request_id, .. }
+        | BrowserRequest::ListCommonTags { request_id, .. } => {
             Some(request_id.clone())
         }
     }

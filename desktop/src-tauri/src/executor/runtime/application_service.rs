@@ -16,9 +16,10 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use std::thread;
 
-use xarchive_core::JobState;
+use xarchive_core::{ErrorClass, JobState, classify_error, decide_retry};
 
 #[cfg(any(target_os = "linux", windows))]
 use super::super::ProductionCoordinator;
@@ -891,6 +892,119 @@ impl ArchiveApplicationService {
 const MAX_SCHEDULE_RESCHEDULE_ATTEMPTS: usize = 3000;
 const SCHEDULE_RESCHEDULE_DELAY: std::time::Duration = std::time::Duration::from_millis(200);
 
+#[derive(Debug, Default, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct QueuePauseState {
+    pub paused: bool,
+    pub reason: Option<String>,
+    pub error_class: Option<String>,
+    pub job_id: Option<String>,
+    pub paused_at: Option<String>,
+}
+
+static QUEUE_PAUSE_STATE: OnceLock<Mutex<QueuePauseState>> = OnceLock::new();
+
+fn queue_pause_lock() -> &'static Mutex<QueuePauseState> {
+    QUEUE_PAUSE_STATE.get_or_init(|| Mutex::new(QueuePauseState::default()))
+}
+
+pub fn current_queue_pause_state() -> QueuePauseState {
+    queue_pause_lock()
+        .lock()
+        .map(|guard| guard.clone())
+        .unwrap_or_default()
+}
+
+pub fn pause_download_queue(job_id: &str, class: ErrorClass, reason: &str) -> QueuePauseState {
+    let state = QueuePauseState {
+        paused: true,
+        reason: Some(reason.to_owned()),
+        error_class: Some(class.as_str().to_owned()),
+        job_id: Some(job_id.to_owned()),
+        paused_at: Some(crate::clock::now_iso()),
+    };
+    if let Ok(mut guard) = queue_pause_lock().lock() {
+        *guard = state.clone();
+    }
+    state
+}
+
+pub fn resume_download_queue() -> QueuePauseState {
+    let state = QueuePauseState::default();
+    if let Ok(mut guard) = queue_pause_lock().lock() {
+        *guard = state.clone();
+    }
+    state
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AutoRetryAction {
+    RetryAfter {
+        delay: std::time::Duration,
+        next_attempt: u32,
+        error_class: ErrorClass,
+    },
+    StopAndNotify {
+        error_class: ErrorClass,
+        stop_reason: String,
+        pause_queue: bool,
+        requires_attention: bool,
+    },
+}
+
+pub fn evaluate_auto_retry(
+    config: &crate::config::AutoRetryConfig,
+    error_code: &str,
+    error_message: &str,
+    attempt: u32,
+) -> AutoRetryAction {
+    let class = classify_error(error_code, error_message);
+    let policy = config.retry_policy();
+    let decision = decide_retry(policy, class, attempt);
+
+    if decision.retry {
+        return AutoRetryAction::RetryAfter {
+            delay: decision.delay,
+            next_attempt: attempt + 1,
+            error_class: class,
+        };
+    }
+
+    let pause_queue = class.should_pause_queue() && config.pause_queue_on_rate_limit;
+    let stop_reason = if class == ErrorClass::RateLimited {
+        if pause_queue {
+            "rate_limited_queue_paused".to_owned()
+        } else {
+            "rate_limited".to_owned()
+        }
+    } else if class == ErrorClass::Authentication {
+        "authentication_required".to_owned()
+    } else if class.is_retryable() && config.enabled && attempt >= config.max_attempts {
+        format!("max_attempts_exhausted ({})", config.max_attempts)
+    } else if class.is_retryable() && !config.enabled {
+        "auto_retry_disabled".to_owned()
+    } else {
+        class.as_str().to_owned()
+    };
+
+    let requires_attention =
+        class.requires_attention() || (class.is_retryable() && config.enabled);
+
+    AutoRetryAction::StopAndNotify {
+        error_class: class,
+        stop_reason,
+        pause_queue,
+        requires_attention,
+    }
+}
+
+fn load_runtime_auto_retry_config(database_path: &Path) -> crate::config::AutoRetryConfig {
+    let Some(portable_root) = database_path.parent().and_then(Path::parent) else {
+        return crate::config::AutoRetryConfig::default();
+    };
+    let paths = crate::portable::PortablePaths::from_root(portable_root.to_path_buf());
+    crate::config::AppConfig::load(&paths).0.auto_retry
+}
+
 fn run_scheduled_session(
     service: ArchiveApplicationService,
     database_path: PathBuf,
@@ -919,7 +1033,17 @@ fn run_scheduled_session(
     }
 
     #[cfg(any(unix, windows))]
+    let mut retry_attempt: u32 = 0;
+
+    #[cfg(any(unix, windows))]
     for attempt in 0..MAX_SCHEDULE_RESCHEDULE_ATTEMPTS {
+        if current_queue_pause_state().paused {
+            eprintln!(
+                "[xarchive-schedule] job={job_id} waiting because download queue is paused"
+            );
+            thread::sleep(std::time::Duration::from_secs(2));
+            continue;
+        }
         let persistence = match StorageJobPersistence::open(&database_path) {
             Ok(persistence) => persistence,
             Err(error) => {
@@ -977,9 +1101,51 @@ fn run_scheduled_session(
                 );
             }
             Err(error) => {
-                eprintln!("[xarchive-schedule] job={job_id} execution failed: {error}");
-                record_scheduled_failure_if_unupdated(&database_path, &job_id, &error);
-                return;
+                let error_code = scheduled_error_code(&error).to_owned();
+                let error_message = error.to_string();
+                let retry_config = load_runtime_auto_retry_config(&database_path);
+                match evaluate_auto_retry(&retry_config, &error_code, &error_message, retry_attempt)
+                {
+                    AutoRetryAction::RetryAfter {
+                        delay,
+                        next_attempt,
+                        error_class,
+                    } => {
+                        retry_attempt = next_attempt;
+                        eprintln!(
+                            "[xarchive-schedule] job={job_id} transient failure ({error_class:?}, code={error_code}); retrying attempt {retry_attempt}/{} after {}s",
+                            retry_config.max_attempts,
+                            delay.as_secs()
+                        );
+                        thread::sleep(delay);
+                        continue;
+                    }
+                    AutoRetryAction::StopAndNotify {
+                        error_class,
+                        stop_reason,
+                        pause_queue,
+                        requires_attention,
+                    } => {
+                        if pause_queue {
+                            pause_download_queue(
+                                &job_id,
+                                error_class,
+                                &format!("{error_code}: {error_message}"),
+                            );
+                        }
+                        if requires_attention {
+                            eprintln!(
+                                "[xarchive-schedule] ATTENTION job={job_id} stopped ({stop_reason}): {error_code}: {error_message}"
+                            );
+                        } else {
+                            eprintln!(
+                                "[xarchive-schedule] job={job_id} execution failed ({stop_reason}): {error}"
+                            );
+                        }
+                        record_scheduled_failure_if_unupdated(&database_path, &job_id, &error);
+                        return;
+                    }
+                }
             }
         }
         thread::sleep(SCHEDULE_RESCHEDULE_DELAY);
@@ -1044,4 +1210,103 @@ fn record_scheduled_failure_if_unupdated(
             error_message,
         },
     );
+}
+
+#[cfg(test)]
+mod auto_retry_tests {
+    use super::*;
+    use crate::config::AutoRetryConfig;
+    use std::time::Duration;
+
+    #[test]
+    fn transient_network_error_retries_with_backoff_then_stops() {
+        let cfg = AutoRetryConfig {
+            enabled: true,
+            max_attempts: 3,
+            initial_delay_seconds: 5,
+            max_delay_seconds: 15,
+            pause_queue_on_rate_limit: true,
+        };
+
+        assert_eq!(
+            evaluate_auto_retry(&cfg, "ARIA2_TIMEOUT", "connection timed out", 0),
+            AutoRetryAction::RetryAfter {
+                delay: Duration::from_secs(5),
+                next_attempt: 1,
+                error_class: ErrorClass::NetworkTransient,
+            }
+        );
+        assert_eq!(
+            evaluate_auto_retry(&cfg, "HTTP_503", "service unavailable", 1),
+            AutoRetryAction::RetryAfter {
+                delay: Duration::from_secs(10),
+                next_attempt: 2,
+                error_class: ErrorClass::NetworkTransient,
+            }
+        );
+        assert_eq!(
+            evaluate_auto_retry(&cfg, "TLS_RESET", "tls handshake reset by peer", 2),
+            AutoRetryAction::RetryAfter {
+                delay: Duration::from_secs(15),
+                next_attempt: 3,
+                error_class: ErrorClass::NetworkTransient,
+            }
+        );
+        assert_eq!(
+            evaluate_auto_retry(&cfg, "TLS_RESET", "tls handshake reset by peer", 3),
+            AutoRetryAction::StopAndNotify {
+                error_class: ErrorClass::NetworkTransient,
+                stop_reason: "max_attempts_exhausted (3)".to_owned(),
+                pause_queue: false,
+                requires_attention: true,
+            }
+        );
+    }
+
+    #[test]
+    fn rate_limit_stops_immediately_and_pauses_queue() {
+        let cfg = AutoRetryConfig::default();
+        let action = evaluate_auto_retry(&cfg, "HTTP_429", "Too Many Requests", 0);
+        assert_eq!(
+            action,
+            AutoRetryAction::StopAndNotify {
+                error_class: ErrorClass::RateLimited,
+                stop_reason: "rate_limited_queue_paused".to_owned(),
+                pause_queue: true,
+                requires_attention: true,
+            }
+        );
+
+        let paused = pause_download_queue("job-429", ErrorClass::RateLimited, "HTTP 429");
+        assert!(paused.paused);
+        assert_eq!(paused.error_class.as_deref(), Some("rate_limited"));
+        assert!(current_queue_pause_state().paused);
+
+        let resumed = resume_download_queue();
+        assert!(!resumed.paused);
+        assert!(!current_queue_pause_state().paused);
+    }
+
+    #[test]
+    fn auth_and_not_found_stop_without_retry() {
+        let cfg = AutoRetryConfig::default();
+        assert_eq!(
+            evaluate_auto_retry(&cfg, "HTTP_401", "cookie expired", 0),
+            AutoRetryAction::StopAndNotify {
+                error_class: ErrorClass::Authentication,
+                stop_reason: "authentication_required".to_owned(),
+                pause_queue: false,
+                requires_attention: true,
+            }
+        );
+        assert_eq!(
+            evaluate_auto_retry(&cfg, "HTTP_404", "tweet deleted", 0),
+            AutoRetryAction::StopAndNotify {
+                error_class: ErrorClass::NotFound,
+                stop_reason: "not_found".to_owned(),
+                pause_queue: false,
+                requires_attention: true,
+            }
+        );
+    }
 }
