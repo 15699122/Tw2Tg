@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../co
 import Icon from "../components/icon.jsx";
 
 export const statusLabels = { QUEUED: "排队中", VALIDATING: "校验中", METADATA_READY: "元数据就绪", DOWNLOADING: "下载中", DOWNLOADED: "已下载", COMPLETE: "已完成", FAILED: "失败", CANCELLED: "已取消", INTERRUPTED: "已中断" };
+export const tweetTypeLabels = { post: "原帖", reply: "回复", quote: "引用", retweet: "转发" };
 export function formatTime(value) { if (!value) return "—"; const date = new Date(value); return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(date); }
 export function PageHeader({ eyebrow, title, description, action }) { return <><header className="topbar"><p className="breadcrumb">{eyebrow}</p><div className="topbar-actions">{action}</div></header><div className="page-heading"><h1>{title}</h1>{description && <p className="page-description">{description}</p>}</div></>; }
 export function Alert({ message }) { return <div className="widget-error" role="alert"><span>{message}</span></div>; }
@@ -16,7 +17,18 @@ export function MetricCard({ label, value, detail, icon, accent = "default" }) {
 export function StatusRow({ icon, label, detail, ready, showIcon = true }) { return <div className={`status-row ${ready ? "status-row-ready" : ""} ${showIcon ? "" : "status-row-no-icon"}`}>{showIcon && <span className="status-icon" aria-hidden="true"><Icon name={icon} size={18} /></span>}<div className="status-copy"><strong>{label}</strong><span>{detail}</span></div></div>; }
 export function JobRow({ job, onOpen, index = -1 }) {
   const errorText = job.last_error_code ? `${job.last_error_code}${job.last_error_message ? `：${job.last_error_message}` : ""}` : "";
-  return <li className={`job-row ${job.state === "FAILED" ? "job-row-failed" : ""}`}><span className={`job-type-mark ${job.state === "COMPLETE" ? "complete" : job.state === "FAILED" ? "failed" : ""}`}><Icon name={job.state === "COMPLETE" ? "check" : job.state === "FAILED" ? "alert" : "archive"} size={15} /></span><div className="job-main"><strong>Tweet <span className="job-tweet-id">{job.tweet_id}</span></strong><span title={`${job.job_id} · ${job.tweet_type}`}>{job.job_id} · {job.tweet_type}</span>{errorText && <small className="job-error" title={errorText}>{errorText}</small>}</div><time className="job-time" dateTime={job.created_at}>{formatTime(job.created_at)}</time><Badge variant={job.state === "COMPLETE" ? "success" : job.state === "FAILED" ? "destructive" : job.state === "DOWNLOADING" ? "warning" : "secondary"}>{statusLabels[job.state] || job.state}</Badge>{onOpen && <button type="button" className="job-open-button" onClick={() => onOpen(job.job_id, index)}>查看详情</button>}</li>;
+  const typeLabel = tweetTypeLabels[job.tweet_type] || job.tweet_type || "推文";
+  const subtitle = job.username ? `@${job.username} · ${typeLabel}` : typeLabel;
+  const clickable = Boolean(onOpen);
+  const handleOpen = () => { if (onOpen) onOpen(job.job_id, index); };
+  const handleKeyDown = (event) => {
+    if (!clickable) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      handleOpen();
+    }
+  };
+  return <li className={`job-row ${job.state === "FAILED" ? "job-row-failed" : ""}${clickable ? " job-row-clickable" : ""}`} role={clickable ? "button" : undefined} tabIndex={clickable ? 0 : undefined} onClick={clickable ? handleOpen : undefined} onKeyDown={clickable ? handleKeyDown : undefined}><div className="job-main"><strong>Tweet <span className="job-tweet-id">{job.tweet_id}</span></strong><span title={`${job.job_id} · ${typeLabel}`}>{subtitle}</span>{errorText && <small className="job-error" title={errorText}>{errorText}</small>}</div><time className="job-time" dateTime={job.created_at}>{formatTime(job.created_at)}</time><Badge variant={job.state === "COMPLETE" ? "success" : job.state === "FAILED" ? "destructive" : job.state === "DOWNLOADING" ? "warning" : "secondary"}><i className="status-pulse" aria-hidden="true" />{statusLabels[job.state] || job.state}</Badge>{clickable && <span className="job-row-chevron" aria-hidden="true">›</span>}</li>;
 }
 export function EmptyState({ icon = "archive", title, detail }) { return <div className="empty-jobs"><div className="empty-icon" aria-hidden="true"><Icon name={icon} size={22} /></div><strong>{title}</strong><span>{detail}</span></div>; }
 export function EmptyJobs() { return <EmptyState icon="archive" title="还没有归档任务" detail="从浏览器提交一个 Tweet 后，任务会显示在这里。" />; }

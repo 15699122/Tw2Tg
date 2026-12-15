@@ -655,6 +655,12 @@ test("Telegram settings follow shared form styling and preserve their dedicated 
   assert.match(telegram, /<label htmlFor="telegram-api-base">API 地址<\/label>/);
   assert.match(telegram, /type="password" autoComplete="new-password"/);
   assert.match(telegram, /<CardTitle>通道与目标配置<\/CardTitle>/);
+  assert.match(telegram, /className="notification-toggle-row"/);
+  assert.doesNotMatch(telegram, /notification-toggle-item/);
+  assert.match(telegram, /className="sidecar-status-indicator"/);
+  assert.match(telegram, /disabled=\{busy \|\| !projection\?\.provider_available \|\| Boolean\(projection\?\.sender_running\)\}/);
+  assert.match(telegram, /disabled=\{busy \|\| !projection\?\.sender_running\}/);
+  assert.match(styleSource, /\.telegram-status-strip \{[^}]*border-radius: 8px/);
 });
 
 test("application icon assets cover every size Windows requests", () => {

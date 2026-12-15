@@ -3,6 +3,7 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
+import { DatePicker } from "../components/ui/date-picker.jsx";
 import AutoTagRulesPanel from "../components/auto-tag-rules-panel.jsx";
 import Icon from "../components/icon.jsx";
 import LibraryContextPanel from "../components/library-context-panel.jsx";
@@ -23,6 +24,16 @@ function formatCardDate(item) {
   const raw = item.created_at || item.archived_at || "";
   if (!raw) return "";
   return String(raw).slice(0, 10);
+}
+
+function inferAuthorHandle(item) {
+  if (item.username) return String(item.username).replace(/^@/, "").trim();
+  const dir = String(item.archive_directory || "").replace(/\\/g, "/");
+  const match = dir.match(/\/Tweets\/([^/]+)\//i);
+  if (match?.[1] && !/^\d+$/.test(match[1]) && match[1].toLowerCase() !== "unknown") {
+    return match[1].replace(/^@/, "").trim();
+  }
+  return "";
 }
 
 function buildTweetUrl(item) {
@@ -353,6 +364,27 @@ export default function LibraryPage() {
         action={
           <>
             <Badge variant="outline">共 {data.total} 条</Badge>
+            <button
+              type="button"
+              className={`library-tag-chip ${telegramStatus === "unsent" ? "is-active" : ""}`}
+              onClick={() => {
+                setOffset(0);
+                setTelegramStatus((cur) => (cur === "unsent" ? "all" : "unsent"));
+              }}
+            >
+              未推送至 Telegram ({data.telegram_unsent_count ?? 0})
+            </button>
+            {(data.telegram_unsent_count ?? 0) > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={telegramBusy}
+                onClick={handleEnqueueAllUnsentTelegram}
+              >
+                {telegramBusy ? "入队中…" : "一键推送全部未推送"}
+              </Button>
+            )}
             <details className="library-tools-menu">
               <summary className="ui-button ui-button-outline ui-button-sm library-tools-trigger">
                 <span>维护工具</span>
@@ -464,43 +496,20 @@ export default function LibraryPage() {
                 placeholder="标签关键字"
                 className="library-input"
               />
-              <input
-                type="date"
+              <DatePicker
+                id="library-since"
                 value={since}
-                onChange={(event) => setSince(event.target.value)}
-                aria-label="归档起始日期"
-                className="library-input library-date-input"
+                max={until || undefined}
+                onChange={setSince}
+                placeholder="起始日期"
               />
-              <input
-                type="date"
+              <DatePicker
+                id="library-until"
                 value={until}
-                onChange={(event) => setUntil(event.target.value)}
-                aria-label="归档结束日期"
-                className="library-input library-date-input"
+                min={since || undefined}
+                onChange={setUntil}
+                placeholder="结束日期"
               />
-            </div>
-            <div className="library-quick-filters">
-              <button
-                type="button"
-                className={`library-tag-chip ${telegramStatus === "unsent" ? "is-active" : ""}`}
-                onClick={() => {
-                  setOffset(0);
-                  setTelegramStatus((cur) => (cur === "unsent" ? "all" : "unsent"));
-                }}
-              >
-                未推送至 Telegram ({data.telegram_unsent_count ?? 0})
-              </button>
-              {(data.telegram_unsent_count ?? 0) > 0 && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={telegramBusy}
-                  onClick={handleEnqueueAllUnsentTelegram}
-                >
-                  {telegramBusy ? "入队中…" : "一键推送全部未推送"}
-                </Button>
-              )}
             </div>
           </form>
 
@@ -660,6 +669,9 @@ export default function LibraryPage() {
             const isSelected = selectedIds.includes(item.tweet_id);
             const draft = cardTagDrafts[item.tweet_id] || "";
             const cardDate = formatCardDate(item);
+            const authorHandle = inferAuthorHandle(item);
+            const cardTitle = item.display_name || (authorHandle ? `@${authorHandle}` : `Tweet ${item.tweet_id}`);
+            const cardMeta = [authorHandle && item.display_name ? `@${authorHandle}` : null, cardDate || null].filter(Boolean).join(" · ") || "已归档";
             return (
               <Card key={item.tweet_id} className={`library-card ${isSelected ? "is-selected" : ""}`}>
                 {item.preview_path && (
@@ -700,13 +712,13 @@ export default function LibraryPage() {
                           onChange={() => toggleSelectId(item.tweet_id)}
                           aria-label={`选择 ${item.tweet_id}`}
                         />
-                        <CardTitle className="library-card-title">
-                          {item.display_name || (item.username ? `@${item.username}` : `Tweet ${item.tweet_id}`)}
+                        <CardTitle className="library-card-title" title={`Tweet ${item.tweet_id}`}>
+                          {cardTitle}
                         </CardTitle>
                       </label>
                     ) : (
-                      <CardTitle className="library-card-title">
-                        {item.display_name || (item.username ? `@${item.username}` : `Tweet ${item.tweet_id}`)}
+                      <CardTitle className="library-card-title" title={`Tweet ${item.tweet_id}`}>
+                        {cardTitle}
                       </CardTitle>
                     )}
                     {!item.preview_path && <Badge variant="secondary">{formatMediaBadge(item)}</Badge>}
@@ -714,8 +726,8 @@ export default function LibraryPage() {
                   {item.local_media_purged_at && (
                     <Badge variant="outline">已推送至 Telegram，本地文件已清理</Badge>
                   )}
-                  <CardDescription className="library-card-meta">
-                    {[item.username ? `@${item.username}` : null, cardDate || null].filter(Boolean).join(" · ") || `#${item.tweet_id}`}
+                  <CardDescription className="library-card-meta" title={`Tweet ${item.tweet_id}`}>
+                    {cardMeta}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="library-card-body">

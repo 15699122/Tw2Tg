@@ -61,24 +61,24 @@ export default function TelegramSettings() {
             <fieldset className="telegram-settings-fields" disabled={busy}>
               <legend className="sr-only">Telegram 设置</legend>
               <div className="notification-toggle-list">
-                <div className="notification-toggle-item">
+                <div className="notification-toggle-row">
                   <div className="notification-toggle-copy">
                     <strong>启用 Telegram</strong>
                     <small>开启后可使用自动入队与手动补推将归档发送到 Telegram</small>
                   </div>
                   <Toggle checked={settings.enabled} onCheckedChange={(value) => field("enabled", value)} aria-label="启用 Telegram" />
                 </div>
-                <div className={`notification-toggle-item${enabled ? "" : " is-dimmed"}`}>
+                <div className={`notification-toggle-row${enabled ? "" : " is-dimmed"}`}>
                   <div className="notification-toggle-copy">
                     <strong>归档完成后自动入队</strong>
                     <small>新推文归档完成后自动加入 Telegram 发送队列</small>
                   </div>
                   <Toggle checked={settings.auto_send_on_archive} disabled={!enabled} onCheckedChange={(value) => field("auto_send_on_archive", value)} aria-label="归档完成后自动入队" />
                 </div>
-                <div className={`notification-toggle-item${enabled ? "" : " is-dimmed"}`}>
+                <div className={`notification-toggle-row${enabled ? "" : " is-dimmed"}`}>
                   <div className="notification-toggle-copy">
                     <strong>推送确认后自动清理本地媒体文件</strong>
-                    <small>高风险：仅在 Bot API 确认发送成功后删除本地媒体，保留数据库记录</small>
+                    <small><span className="telegram-risk-label">高风险：</span>仅在 Bot API 确认发送成功后删除本地媒体，保留数据库记录</small>
                   </div>
                   <Toggle
                     checked={Boolean(settings.delete_local_files_after_confirmed)}
@@ -149,7 +149,7 @@ export default function TelegramSettings() {
             <div className="config-card-footer">
               <span className="config-footer-note">归档与发送状态独立；Bot API 确认发送成功不代表对方已接收或已读。</span>
               <div className="config-footer-actions">
-                <Button size="sm" variant="outline" disabled={busy} onClick={async () => { if (await ask("显式迁移端点：发送将持久化暂停。Cloud 源执行 logOut；Local 源先删除 webhook 再 close（启动前十分钟可能被拒绝）。失败或未知结果需人工核对，不会自动重试。继续？")) action("migrate_telegram_endpoint", { settings: telegramSettingsInput(settings), confirmed: true }); }}>确认并迁移端点…</Button>
+                <Button size="sm" variant="outline" disabled={busy} onClick={async () => { if (await ask("显式迁移端点：发送将持久化暂停。Cloud 源执行 logOut；Local 源先删除 webhook 再 close（启动前十分钟可能被拒绝）。失败或未知结果需人工核对，不会自动重试。继续？")) action("migrate_telegram_endpoint", { settings: telegramSettingsInput(settings), confirmed: true }); }}>迁移端点</Button>
                 <Button size="sm" disabled={busy} onClick={() => action("save_telegram_settings", { settings: telegramSettingsInput(settings) })}>保存设置</Button>
               </div>
             </div>
@@ -174,10 +174,11 @@ export default function TelegramSettings() {
             </div>
           </div>
           <div className="config-card-footer">
+            <span className="config-footer-note">基于当前已保存凭据执行连通性检查</span>
             <div className="config-footer-actions">
               <Button size="sm" variant="outline" disabled={busy || !projection?.settings.bot_token_present} onClick={() => action("inspect_telegram_connection", { operation: "auth", confirmed: false })}>检查认证</Button>
               <Button size="sm" variant="outline" disabled={busy || !projection?.settings.bot_token_present} onClick={() => action("inspect_telegram_connection", { operation: "target", confirmed: false })}>检查目标</Button>
-              <Button size="sm" variant="outline" disabled={busy || !projection?.settings.bot_token_present} onClick={async () => { if (await ask("向已保存目标发送一条真实测试消息？未知结果不得自动重复。")) action("inspect_telegram_connection", { operation: "message", confirmed: true }); }}>发送测试消息…</Button>
+              <Button size="sm" variant="outline" disabled={busy || !projection?.settings.bot_token_present} onClick={async () => { if (await ask("向已保存目标发送一条真实测试消息？未知结果不得自动重复。")) action("inspect_telegram_connection", { operation: "message", confirmed: true }); }}>发送测试消息</Button>
             </div>
           </div>
         </CardContent>
@@ -190,14 +191,14 @@ export default function TelegramSettings() {
         </CardHeader>
         <CardContent className="telegram-card-content">
           <div className="sidecar-status-bar">
-            <div className="sidecar-status-left">
+            <div className="sidecar-status-indicator">
               <i className={`dot ${projection?.sender_running ? "dot-online" : "dot-muted"}`} aria-hidden="true" />
               <strong>{projection?.sender_running ? "运行中" : "已停止"}</strong>
-              <span className="sidecar-status-sub">{projection?.sender_running ? "后台发送服务正在监听待发队列" : "启动后将按队列顺序发送已入队推文"}</span>
+              <span>{projection?.sender_running ? "后台发送服务正在监听待发队列" : "启动后将按队列顺序发送已入队推文"}</span>
             </div>
             <div className="sidecar-status-actions">
-              <Button size="sm" variant={projection?.sender_running ? "outline" : "default"} disabled={busy || !projection?.provider_available} onClick={() => action("start_telegram_sender")}>启动发送</Button>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => action("stop_telegram_sender")}>停止发送</Button>
+              <Button size="sm" variant={projection?.sender_running ? "outline" : "default"} disabled={busy || !projection?.provider_available || Boolean(projection?.sender_running)} onClick={() => action("start_telegram_sender")}>启动发送</Button>
+              <Button size="sm" variant="outline" className="telegram-stop-button" disabled={busy || !projection?.sender_running} onClick={() => action("stop_telegram_sender")}>停止发送</Button>
             </div>
           </div>
           {!!projection?.resume_candidates.length && (
