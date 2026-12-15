@@ -330,4 +330,23 @@ mod tests {
         assert!(is_virtual_batch_handle("bookmarks"));
         assert!(!is_virtual_batch_handle("alice"));
     }
+
+    #[test]
+    fn accepts_media_only_account_batch_request_and_roundtrips_json() {
+        let request = BrowserRequest::AccountBatchRequest {
+            protocol_version: PROTOCOL_VERSION,
+            request_id: "req-media-only".into(),
+            username: "alice".into(),
+            profile_url: "https://x.com/alice".into(),
+            cookies_txt: None,
+            since: Some("2026-12-01".into()),
+            limit: Some(50),
+            include_reposts: Some(false),
+            media_kind: Some("media".into()),
+        };
+        assert_eq!(request.validate(), Ok(()));
+        let encoded = serde_json::to_string(&request).expect("serialize");
+        let decoded: BrowserRequest = serde_json::from_str(&encoded).expect("deserialize");
+        assert_eq!(decoded, request);
+    }
 }

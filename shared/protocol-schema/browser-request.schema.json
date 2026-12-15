@@ -81,6 +81,23 @@
     {
       "type": "object",
       "additionalProperties": false,
+      "required": ["protocol_version", "request_id", "message_type", "username", "profile_url"],
+      "properties": {
+        "protocol_version": { "type": "integer", "const": 1 },
+        "request_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "message_type": { "const": "account_batch_request" },
+        "username": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "profile_url": { "type": "string", "format": "uri" },
+        "cookies_txt": { "type": ["string", "null"] },
+        "since": { "type": ["string", "null"] },
+        "limit": { "type": ["integer", "null"], "minimum": 1 },
+        "include_reposts": { "type": ["boolean", "null"] },
+        "media_kind": { "type": ["string", "null"], "enum": ["all", "media", "photo", "video", "image", null] }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
       "required": ["protocol_version", "request_id", "message_type"],
       "properties": {
         "protocol_version": { "type": "integer", "const": 1 },

@@ -1075,3 +1075,11 @@ test("batches page styles error alerts, crisp disabled outline buttons, neutral 
   assert.match(mainSource, /invoke\("get_cookies_file_path"\)/);
   assert.match(mainSource, /invoke\("save_cookies_file_path"/);
 });
+
+test("batches page supports media-only ('media') filter option, prefill sync, and submit payload", () => {
+  const batchesSource = readFileSync(new URL("../src/pages/batches-page.jsx", import.meta.url), "utf8");
+  assert.match(batchesSource, /<option value="media">仅媒体（图片\+视频）<\/option>/);
+  assert.match(batchesSource, /pendingPrefill\.media_kind === "media"/);
+  assert.match(batchesSource, /setIncludeWithoutMedia\(false\)/);
+  assert.match(batchesSource, /mediaKind === "media" \|\| mediaKind === "photo" \|\| mediaKind === "video"/);
+});

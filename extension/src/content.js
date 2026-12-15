@@ -541,7 +541,7 @@
       if (typeof filterOpts?.excludeReposts === "boolean") {
         payload.include_reposts = !filterOpts.excludeReposts;
       }
-      if (filterOpts?.mediaKind === "photo" || filterOpts?.mediaKind === "video") {
+      if (filterOpts?.mediaKind === "media" || filterOpts?.mediaKind === "photo" || filterOpts?.mediaKind === "video") {
         payload.media_kind = filterOpts.mediaKind;
       }
       await sendRuntimeMessage(payload);

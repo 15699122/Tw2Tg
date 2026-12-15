@@ -159,7 +159,12 @@ $("#send-account-batch").addEventListener("click", async () => {
       since: formatSinceDate(currentPrefs.sincePreset),
       limit: Number(currentPrefs.limitPreset) > 0 ? Number(currentPrefs.limitPreset) : undefined,
       include_reposts: !currentPrefs.excludeReposts,
-      media_kind: currentPrefs.mediaKind === "photo" || currentPrefs.mediaKind === "video" ? currentPrefs.mediaKind : undefined,
+      media_kind:
+        currentPrefs.mediaKind === "media" ||
+        currentPrefs.mediaKind === "photo" ||
+        currentPrefs.mediaKind === "video"
+          ? currentPrefs.mediaKind
+          : undefined,
     });
     $("#action-feedback").textContent = `已发送 @${activeProfile.username} 及默认筛选条件到 Desktop。`;
   } catch {

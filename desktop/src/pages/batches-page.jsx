@@ -162,7 +162,7 @@ export default function BatchesPage({
       profile_url: nextAccount.profile_url,
       browser: browserCookie || null,
       include_reposts: includeReposts,
-      include_without_media: includeWithoutMedia,
+      include_without_media: mediaKind === "all" && includeWithoutMedia,
       media_kind: mediaKind === "all" ? null : mediaKind,
       since: sinceDate,
       until: null,
@@ -216,8 +216,13 @@ export default function BatchesPage({
     if (typeof pendingPrefill.include_reposts === "boolean") {
       setIncludeReposts(pendingPrefill.include_reposts);
     }
-    if (pendingPrefill.media_kind === "photo" || pendingPrefill.media_kind === "video") {
+    if (
+      pendingPrefill.media_kind === "media" ||
+      pendingPrefill.media_kind === "photo" ||
+      pendingPrefill.media_kind === "video"
+    ) {
       setMediaKind(pendingPrefill.media_kind);
+      setIncludeWithoutMedia(false);
     }
   }, [pendingPrefill]);
 
@@ -299,11 +304,14 @@ export default function BatchesPage({
       filters: {
         ...EMPTY_FILTERS,
         include_reposts: includeReposts,
-        include_without_media: includeWithoutMedia,
+        include_without_media: mediaKind === "all" && includeWithoutMedia,
         since: since || null,
         until: until || null,
         limit: limit ? Number(limit) : null,
-        media_kind: mediaKind === "photo" || mediaKind === "video" ? mediaKind : null,
+        media_kind:
+          mediaKind === "media" || mediaKind === "photo" || mediaKind === "video"
+            ? mediaKind
+            : null,
       },
     });
   };
@@ -511,7 +519,8 @@ export default function BatchesPage({
                     if (nextKind !== "all") setIncludeWithoutMedia(false);
                   }}
                 >
-                  <option value="all">全部媒体</option>
+                  <option value="all">全部（含纯文字）</option>
+                  <option value="media">仅媒体（图片+视频）</option>
                   <option value="photo">仅图片</option>
                   <option value="video">仅视频</option>
                 </select>

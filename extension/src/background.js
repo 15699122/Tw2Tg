@@ -136,7 +136,11 @@ export function createAccountBatchRequest(
   if (typeof filters?.include_reposts === "boolean") {
     payload.include_reposts = filters.include_reposts;
   }
-  if (filters?.media_kind === "photo" || filters?.media_kind === "video") {
+  if (
+    filters?.media_kind === "media" ||
+    filters?.media_kind === "photo" ||
+    filters?.media_kind === "video"
+  ) {
     payload.media_kind = filters.media_kind;
   }
   return payload;

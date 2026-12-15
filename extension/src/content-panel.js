@@ -50,7 +50,11 @@
       const mediaKind = options.mediaKind || "all";
       if (mediaKind !== "all") {
         const itemKind = item?.mediaKind || tweet?.mediaKind || tweet?.media_kind || "text";
-        if (itemKind !== mediaKind) return false;
+        if (mediaKind === "media") {
+          if (itemKind !== "photo" && itemKind !== "video") return false;
+        } else if (itemKind !== mediaKind) {
+          return false;
+        }
       }
       const sinceDate = typeof options.sinceDate === "string" ? options.sinceDate.trim() : "";
       if (sinceDate && typeof tweet.created_at === "string" && tweet.created_at.length >= 10) {
@@ -348,7 +352,7 @@
     let skipComplete = true;
     let excludeReplies = false;
     let archivedViewMode = "normal"; // "normal" | "dim" | "hide"
-    let mediaKind = "all"; // "all" | "photo" | "video"
+    let mediaKind = "all"; // "all" | "media" | "photo" | "video"
     let sincePreset = "all"; // "all" | "7" | "30" | "since_last"
     let limitPreset = 0; // 0 | 20 | 50 | 100
     let autoScrollTimer = null;
@@ -845,17 +849,36 @@
         return row;
       };
 
+      const persistPrefs = () => {
+        try {
+          if (typeof chrome !== "undefined" && chrome.storage?.local?.set) {
+            chrome.storage.local.set({
+              xarchive_panel_prefs: {
+                mediaKind,
+                sincePreset,
+                limitPreset,
+                excludeReposts,
+              },
+            });
+          }
+        } catch {
+          // ignore storage failures
+        }
+      };
+
       filterBox.append(
         makeSegmentedRow(
           "媒体",
           [
             { label: "全部", value: "all" },
+            { label: "仅媒体", value: "media" },
             { label: "图片", value: "photo" },
             { label: "视频", value: "video" },
           ],
           mediaKind,
           (v) => {
             mediaKind = v;
+            persistPrefs();
           },
         ),
         makeSegmentedRow(

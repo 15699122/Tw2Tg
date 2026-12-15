@@ -934,3 +934,84 @@ fn date_only_until_filter_includes_all_timestamps_on_that_day() {
     assert_eq!(selected_ids(&selected), ["402", "401"]);
     let _ = fs::remove_dir_all(root);
 }
+
+#[test]
+fn selection_media_kind_media_keeps_photo_and_video_and_excludes_text_only() {
+    let root = temp_root("batch-media-only");
+    let database = Database::open_in_memory().expect("database");
+    let files = FileStore::new(&root).expect("files");
+    open_batch(&database, "batch-media-only");
+    persist_discovered_candidates(
+        &database,
+        "batch-media-only",
+        &outcome(vec![
+            candidate_full("501", Some("2026-12-15T01:00:00Z"), 2, false),
+            candidate_full("502", Some("2026-12-15T02:00:00Z"), 1, false),
+            candidate_full("503", Some("2026-12-15T03:00:00Z"), 0, false),
+            candidate_full("504", Some("2026-12-15T04:00:00Z"), 1, false),
+        ]),
+    )
+    .expect("persist");
+    crate::runtime_cookies::cache_discovered_media_candidates(&[
+        xarchive_protocol::BrowserDiscoveredCandidate {
+            tweet_id: "501".into(),
+            url: "https://x.com/alice/status/501".into(),
+            created_at: None,
+            tweet_type: "post".into(),
+            is_repost: false,
+            has_media: true,
+            media_count: 2,
+            user_id: None,
+            username: Some("alice".into()),
+            display_name: None,
+            text: None,
+            reply_to: None,
+            quoted_tweet: None,
+            media_kind: Some("photo".into()),
+            media_urls: Vec::new(),
+        },
+        xarchive_protocol::BrowserDiscoveredCandidate {
+            tweet_id: "502".into(),
+            url: "https://x.com/alice/status/502".into(),
+            created_at: None,
+            tweet_type: "post".into(),
+            is_repost: false,
+            has_media: true,
+            media_count: 1,
+            user_id: None,
+            username: Some("alice".into()),
+            display_name: None,
+            text: None,
+            reply_to: None,
+            quoted_tweet: None,
+            media_kind: Some("video".into()),
+            media_urls: Vec::new(),
+        },
+        xarchive_protocol::BrowserDiscoveredCandidate {
+            tweet_id: "503".into(),
+            url: "https://x.com/alice/status/503".into(),
+            created_at: None,
+            tweet_type: "post".into(),
+            is_repost: false,
+            has_media: false,
+            media_count: 0,
+            user_id: None,
+            username: Some("alice".into()),
+            display_name: None,
+            text: None,
+            reply_to: None,
+            quoted_tweet: None,
+            media_kind: Some("text".into()),
+            media_urls: Vec::new(),
+        },
+    ]);
+    let filters = BatchFilters {
+        include_without_media: true,
+        media_kind: Some("media".to_owned()),
+        ..BatchFilters::default()
+    };
+    let selected = select_dispatch_candidates(&database, &files, "batch-media-only", &filters, 10)
+        .expect("select");
+    assert_eq!(selected_ids(&selected), ["504", "502", "501"]);
+    let _ = fs::remove_dir_all(root);
+}

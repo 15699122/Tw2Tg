@@ -52,7 +52,7 @@ pub struct BatchFilters {
     /// Upper bound on how many candidates of this batch are ever dispatched,
     /// counting already submitted/done candidates. The newest candidates win.
     pub limit: Option<u32>,
-    /// Optional media type filter ("photo" | "video"); None / "all" allows any.
+    /// Optional media type filter ("media" | "photo" | "video"); None / "all" allows any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub media_kind: Option<String>,
 }
@@ -78,15 +78,26 @@ impl BatchFilters {
         if (!candidate.has_media || candidate.media_count == 0) && !self.include_without_media {
             return Some(SKIP_NO_MEDIA);
         }
-        if let Some(expected_kind) = self
-            .media_kind
-            .as_deref()
-            .filter(|k| *k == "photo" || *k == "video")
-            && let Some(actual_kind) =
-                crate::runtime_cookies::cached_candidate_media_kind(&candidate.tweet_id)
-            && actual_kind != expected_kind
-        {
-            return Some(SKIP_NO_MEDIA);
+        if let Some(expected_kind) = self.media_kind.as_deref() {
+            if expected_kind == "media" {
+                let actual_kind =
+                    crate::runtime_cookies::cached_candidate_media_kind(&candidate.tweet_id);
+                let has_media_kind = matches!(actual_kind.as_deref(), Some("photo" | "video"));
+                let has_media_fact = candidate.has_media && candidate.media_count > 0;
+                if actual_kind.as_deref() == Some("text") || (!has_media_kind && !has_media_fact) {
+                    return Some(SKIP_NO_MEDIA);
+                }
+            } else if expected_kind == "photo" || expected_kind == "video" {
+                if !candidate.has_media || candidate.media_count == 0 {
+                    return Some(SKIP_NO_MEDIA);
+                }
+                if let Some(actual_kind) =
+                    crate::runtime_cookies::cached_candidate_media_kind(&candidate.tweet_id)
+                    && actual_kind != expected_kind
+                {
+                    return Some(SKIP_NO_MEDIA);
+                }
+            }
         }
         if let Some(created_at) = candidate.created_at.as_deref() {
             if self.since.as_deref().is_some_and(|since| {

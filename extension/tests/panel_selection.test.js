@@ -268,3 +268,131 @@ test("mountFloatingPanel retries only failed items on retry button click", async
     globalThis.document = prevDoc;
   }
 });
+
+test("createSelectionStore mediaKind='media' keeps photo and video while excluding text", () => {
+  const store = createSelectionStore();
+  const items = [
+    { tweet: { tweet_id: "301" }, state: "idle", mediaKind: "photo" },
+    { tweet: { tweet_id: "302" }, state: "idle", mediaKind: "video" },
+    { tweet: { tweet_id: "303" }, state: "idle", mediaKind: "text" },
+    { tweet: { tweet_id: "304" }, state: "idle" },
+  ];
+  assert.equal(store.selectAllVisible(items, { mediaKind: "media" }), 2);
+  assert.equal(store.counts().selected, 2);
+  assert.equal(store.isSelected("301"), true);
+  assert.equal(store.isSelected("302"), true);
+  assert.equal(store.isSelected("303"), false);
+  assert.equal(store.isSelected("304"), false);
+
+  store.clearSelection();
+  assert.equal(store.selectAllVisible(items, { mediaKind: "all" }), 4);
+  assert.equal(store.counts().selected, 4);
+});
+
+test("mountFloatingPanel exposes '仅媒体', syncs prefs to storage, and forwards mediaKind='media' to onAccountBatch", async () => {
+  const listeners = new Map();
+  function makeEl(tag) {
+    return {
+      tagName: tag.toUpperCase(),
+      id: "",
+      style: {},
+      dataset: {},
+      children: [],
+      attributes: new Map(),
+      _text: "",
+      _html: "",
+      setAttribute(k, v) { this.attributes.set(k, String(v)); },
+      getAttribute(k) { return this.attributes.get(k) ?? null; },
+      append(...nodes) { for (const n of nodes) this.children.push(n); },
+      addEventListener(type, fn) {
+        if (!this._ev) this._ev = new Map();
+        const arr = this._ev.get(type) || [];
+        arr.push(fn);
+        this._ev.set(type, arr);
+      },
+      click() {
+        for (const fn of this._ev?.get("click") || []) fn({ preventDefault() {}, stopPropagation() {} });
+      },
+      contains() { return false; },
+      remove() {},
+      getBoundingClientRect() { return { left: 100, top: 100 }; },
+      get textContent() { return this._text; },
+      set textContent(v) { this._text = String(v); },
+      get innerHTML() { return this._html; },
+      set innerHTML(v) { this._html = String(v); if (v === "") this.children = []; },
+    };
+  }
+  function findButtons(node, out = []) {
+    if (!node || typeof node !== "object") return out;
+    if (node.tagName === "BUTTON") out.push(node);
+    for (const c of node.children || []) findButtons(c, out);
+    return out;
+  }
+
+  const body = makeEl("body");
+  const prevDoc = globalThis.document;
+  const prevChrome = globalThis.chrome;
+  const savedPrefs = [];
+  const batchCalls = [];
+  globalThis.document = {
+    body,
+    documentElement: body,
+    getElementById: () => null,
+    createElement: makeEl,
+    createTextNode: (t) => ({ textContent: t }),
+    addEventListener(type, fn) { listeners.set(type, fn); },
+    removeEventListener(type) { listeners.delete(type); },
+  };
+  globalThis.chrome = {
+    storage: {
+      local: {
+        set(obj) { savedPrefs.push(obj); },
+      },
+    },
+  };
+
+  try {
+    const items = [
+      { element: makeEl("article"), tweet: { tweet_id: "401", media_count: 1 }, state: "idle", mediaKind: "photo" },
+      { element: makeEl("article"), tweet: { tweet_id: "402", media_count: 1 }, state: "idle", mediaKind: "video" },
+      { element: makeEl("article"), tweet: { tweet_id: "403", media_count: 0 }, state: "idle", mediaKind: "text" },
+    ];
+    const panelApi = mountFloatingPanel({
+      getVisibleItems: () => items,
+      getProfile: () => ({ username: "alice", profile_url: "https://x.com/alice" }),
+      getPageContext: () => ({
+        kind: "profile",
+        label: "@alice · 当前页直接抓取",
+        canAccountBatch: true,
+        profile: { username: "alice", profile_url: "https://x.com/alice" },
+      }),
+      getDesktopOnline: () => true,
+      onAccountBatch: async (profile, filterOpts) => {
+        batchCalls.push({ profile, filterOpts });
+      },
+    });
+
+    panelApi.toggleOpen();
+    const mediaOnlyBtn = findButtons(body).find((b) => b.textContent === "仅媒体");
+    assert.ok(mediaOnlyBtn, "floating panel should render '仅媒体' segment");
+    mediaOnlyBtn.click();
+
+    assert.equal(savedPrefs.at(-1)?.xarchive_panel_prefs?.mediaKind, "media");
+    panelApi.triggerSelectAll();
+    assert.equal(panelApi.store.counts().selected, 2);
+    assert.equal(panelApi.store.isSelected("401"), true);
+    assert.equal(panelApi.store.isSelected("402"), true);
+    assert.equal(panelApi.store.isSelected("403"), false);
+
+    const batchBtn = findButtons(body).find((b) => b.textContent.includes("账号批量抓取"));
+    assert.ok(batchBtn);
+    batchBtn.click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(batchCalls.length, 1);
+    assert.equal(batchCalls[0].filterOpts.mediaKind, "media");
+    panelApi.destroy();
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.chrome = prevChrome;
+  }
+});

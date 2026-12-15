@@ -158,8 +158,8 @@
     },
     "crates/xarchive-protocol/src/lib.rs": {
       "category": "rust-library",
-      "lines": 333,
-      "sha256": "ab86e094119d9d0eca32607cbfbbf99592955ff3e960bce5d11425883609e5cf"
+      "lines": 352,
+      "sha256": "2b8892e75b5b09c6b9fed2118383ca0acdac8d9a5a1df21fff98d5bc08e7a316"
     },
     "crates/xarchive-protocol/src/media.rs": {
       "category": "rust-library",
@@ -753,8 +753,8 @@
     },
     "desktop/src-tauri/src/batch/selection.rs": {
       "category": "rust-desktop",
-      "lines": 349,
-      "sha256": "3d83aef608ca37b18c049fde1f598601b030572041b84c8a06b168dd7a5e2468"
+      "lines": 360,
+      "sha256": "1a275d9ac23dcd25b87cdd836fdcf73b71fc65e47ebceec1bad580785611f7e0"
     },
     "desktop/src-tauri/src/batch/submission.rs": {
       "category": "rust-desktop",
@@ -763,8 +763,8 @@
     },
     "desktop/src-tauri/src/batch/tests.rs": {
       "category": "rust-desktop",
-      "lines": 936,
-      "sha256": "1cb9c66433d331b1fbc78d19acdd175d736ff5dd23bb81b6e9b2f7bc400ecb93"
+      "lines": 1017,
+      "sha256": "c993a13129a419983a24793bdd8a6911b3fbc2b10f0b3b4e9dce602acb90a676"
     },
     "desktop/src-tauri/src/browser_pairing.rs": {
       "category": "rust-desktop",
@@ -1418,8 +1418,8 @@
     },
     "desktop/src/pages/batches-page.jsx": {
       "category": "frontend-source",
-      "lines": 774,
-      "sha256": "30b57dc7b9d9f00e232cd3c46db36fc5f4dfc31f434504b8eb2c56ff61ae47bd"
+      "lines": 783,
+      "sha256": "6c054078628a1c956e7e8d6de9de00670ee4719c7f044d0839c6241fc8ae2ac8"
     },
     "desktop/src/pages/dashboard-page.jsx": {
       "category": "frontend-source",
@@ -1478,13 +1478,13 @@
     },
     "extension/popup.js": {
       "category": "frontend-source",
-      "lines": 188,
-      "sha256": "f085a71dc143ea9baf5f8b3bc5a6b9cf515a74a476b6082807b743a03b3df8b1"
+      "lines": 193,
+      "sha256": "bced713274fc67ece0653e4d2d84eae5a26ed43b381aef5c93c935e64c62e037"
     },
     "extension/src/background.js": {
       "category": "frontend-source",
-      "lines": 641,
-      "sha256": "a9994ee2e4e1e3665a9a226aabfaab6c72e8201cd3e4b1a424841244228f914d"
+      "lines": 645,
+      "sha256": "a500fc164c715ed15f1ed2f2f096fa2dded7c97836729b16eebca3bf92e2f367"
     },
     "extension/src/browser-pairing.js": {
       "category": "frontend-source",
@@ -1503,13 +1503,13 @@
     },
     "extension/src/content-panel.js": {
       "category": "frontend-source",
-      "lines": 1261,
-      "sha256": "24f37fd9ce449029793cbc4e242107f3db59db1b4a86e8207cc35444b80770d5"
+      "lines": 1284,
+      "sha256": "67ea49ebe2607a8afcb1039f00969f734df7a5ee75255600fb5924e532d72ffc"
     },
     "extension/src/content.js": {
       "category": "frontend-source",
       "lines": 594,
-      "sha256": "5fe48137d4931d4b05f1259c963fb3b8bfcae11ba604f6078fbea881182fce3b"
+      "sha256": "8a81ae2b66804d0a704fe67c21e5cd8789f2e07d6b1160abeb9b1d739d345774"
     },
     "extension/src/dom-extractor.js": {
       "category": "frontend-source",
@@ -1538,8 +1538,8 @@
     },
     "extension/tests/background.test.js": {
       "category": "frontend-source",
-      "lines": 488,
-      "sha256": "654f91667ce2fc41f29e4873b34d4f74ef4399b6f68c70afc1a4face108592c0"
+      "lines": 513,
+      "sha256": "a97b1aa89523b4e197a8cca8268397df717783df56b35a92ecb22e73d9b09125"
     },
     "extension/tests/browser-pairing.test.js": {
       "category": "frontend-source",
@@ -1563,8 +1563,8 @@
     },
     "extension/tests/panel_selection.test.js": {
       "category": "frontend-source",
-      "lines": 270,
-      "sha256": "7224bc916fe5fe0bed270efdbb84f2dd2201a50f8c5511b9e02bb8579edb76f6"
+      "lines": 398,
+      "sha256": "5e5f536763c96ccd0ec03159adf3558ae2749588bc223b47a2f1d1819cde02b1"
     },
     "scripts/check-architecture.mjs": {
       "category": "frontend-source",

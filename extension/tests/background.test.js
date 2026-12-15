@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { NativeBridge, TransportBridge, createArchiveRequest, createQueryStatusRequest, isProtocolResponse } from "../src/background.js";
+import { readFileSync } from "node:fs";
+import { NativeBridge, TransportBridge, createAccountBatchRequest, createArchiveRequest, createQueryStatusRequest, isProtocolResponse } from "../src/background.js";
 import { WebSocketBridge } from "../src/websocket-bridge.js";
 
 function createEvent() {
@@ -485,4 +486,28 @@ test("routes account_summary and common_tags responses over Native and WebSocket
   assert.equal(tags.message_type, "common_tags");
   assert.deepEqual(tags.tags, ["art", "photo"]);
   bridge.disconnect();
+});
+
+test("createAccountBatchRequest forwards media_kind='media' and popup exposes media-only option", () => {
+  const mediaReq = createAccountBatchRequest("alice", "https://x.com/alice", "req-m1", null, {
+    include_reposts: false,
+    media_kind: "media",
+  });
+  assert.equal(mediaReq.media_kind, "media");
+  assert.equal(mediaReq.include_reposts, false);
+
+  const photoReq = createAccountBatchRequest("alice", "https://x.com/alice", "req-m2", null, {
+    media_kind: "photo",
+  });
+  assert.equal(photoReq.media_kind, "photo");
+
+  const allReq = createAccountBatchRequest("alice", "https://x.com/alice", "req-m3", null, {
+    media_kind: "all",
+  });
+  assert.equal("media_kind" in allReq, false);
+
+  const popupHtml = readFileSync(new URL("../popup.html", import.meta.url), "utf8");
+  const popupJs = readFileSync(new URL("../popup.js", import.meta.url), "utf8");
+  assert.match(popupHtml, /data-media="media">仅媒体</);
+  assert.match(popupJs, /currentPrefs\.mediaKind === "media"/);
 });
