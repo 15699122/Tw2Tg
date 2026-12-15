@@ -10,12 +10,40 @@ export function createRequestId(prefix = "browser") {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+export function sanitizeBrowserTweet(tweet) {
+  if (!tweet || typeof tweet !== "object") return tweet;
+  const sanitized = {
+    tweet_id: tweet.tweet_id,
+    url: tweet.url,
+  };
+  if (tweet.username !== undefined) sanitized.username = tweet.username;
+  if (tweet.display_name !== undefined) sanitized.display_name = tweet.display_name;
+  if (tweet.text !== undefined) sanitized.text = tweet.text;
+  if (tweet.created_at !== undefined) sanitized.created_at = tweet.created_at;
+  if (typeof tweet.tweet_type === "string" && tweet.tweet_type) {
+    sanitized.tweet_type = tweet.tweet_type;
+  }
+  if (tweet.reply_to !== undefined) sanitized.reply_to = tweet.reply_to;
+  if (tweet.quoted_tweet !== undefined) {
+    sanitized.quoted_tweet = tweet.quoted_tweet && typeof tweet.quoted_tweet === "object"
+      ? sanitizeBrowserTweet(tweet.quoted_tweet)
+      : tweet.quoted_tweet;
+  }
+  if (Array.isArray(tweet.tags)) {
+    const tags = tweet.tags
+      .filter((tag) => typeof tag === "string" && tag.trim())
+      .map((tag) => tag.trim());
+    if (tags.length > 0) sanitized.tags = tags;
+  }
+  return sanitized;
+}
+
 export function createArchiveRequest(tweet, requestId = createRequestId("archive")) {
   return {
     protocol_version: 1,
     request_id: requestId,
     message_type: "archive_request",
-    tweet,
+    tweet: sanitizeBrowserTweet(tweet),
   };
 }
 
@@ -119,7 +147,7 @@ export function isProtocolResponse(message) {
     message &&
       message.protocol_version === 1 &&
       typeof message.request_id === "string" &&
-      ["archive_status", "archive_status_batch", "account_batch_accepted", "cookies_accepted", "account_batch_discovery_ack", "error"].includes(message.message_type),
+      ["archive_status", "archive_status_batch", "account_batch_accepted", "cookies_accepted", "account_batch_discovery_ack", "account_summary", "common_tags", "error"].includes(message.message_type),
   );
 }
 

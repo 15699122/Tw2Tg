@@ -412,3 +412,77 @@ test("WebSocket request failure after submission is not replayed over Native Mes
   assert.equal(websocketSends, 1);
   assert.equal(nativeSends, 0);
 });
+
+test("createArchiveRequest strips UI-only media metadata fields prohibited by BrowserTweet", () => {
+  const archive = createArchiveRequest(
+    {
+      tweet_id: "1234567890",
+      url: "https://x.com/xiaost111/status/1234567890",
+      username: "xiaost111",
+      display_name: "Xiaost",
+      text: "hello",
+      created_at: "2026-12-15T10:00:00.000Z",
+      tweet_type: "quote",
+      reply_to: null,
+      has_media: true,
+      media_kind: "photo",
+      media_count: 4,
+      tags: [" illustration ", "", "art"],
+      quoted_tweet: {
+        tweet_id: "987654321",
+        url: "https://x.com/i/status/987654321",
+        tweet_type: "post",
+        has_media: true,
+        media_count: 1,
+      },
+    },
+    "r-sanitize",
+  );
+  assert.deepEqual(archive.tweet, {
+    tweet_id: "1234567890",
+    url: "https://x.com/xiaost111/status/1234567890",
+    username: "xiaost111",
+    display_name: "Xiaost",
+    text: "hello",
+    created_at: "2026-12-15T10:00:00.000Z",
+    tweet_type: "quote",
+    reply_to: null,
+    quoted_tweet: {
+      tweet_id: "987654321",
+      url: "https://x.com/i/status/987654321",
+      tweet_type: "post",
+    },
+    tags: ["illustration", "art"],
+  });
+  assert.equal("has_media" in archive.tweet, false);
+  assert.equal("media_kind" in archive.tweet, false);
+  assert.equal("media_count" in archive.tweet, false);
+});
+
+test("routes account_summary and common_tags responses over Native and WebSocket bridges", async () => {
+  assert.equal(isProtocolResponse({ protocol_version: 1, request_id: "r1", message_type: "account_summary" }), true);
+  assert.equal(isProtocolResponse({ protocol_version: 1, request_id: "r2", message_type: "common_tags" }), true);
+  class FakeSocket {
+    constructor() { this.readyState = 0; queueMicrotask(() => { this.readyState = 1; this.onopen?.(); }); }
+    send(value) {
+      const message = JSON.parse(value);
+      if (message.message_type === "authenticate") {
+        queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ protocol_version: 1, message_type: "authentication_response", authenticated: true }) }));
+      } else if (message.message_type === "query_account_summary") {
+        queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ protocol_version: 1, request_id: message.request_id, message_type: "account_summary", username: message.username, last_archived_at: "2026-12-14T00:00:00Z", archived_count: 12 }) }));
+      } else if (message.message_type === "list_common_tags") {
+        queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ protocol_version: 1, request_id: message.request_id, message_type: "common_tags", tags: ["art", "photo"] }) }));
+      }
+    }
+    close() { this.readyState = 3; this.onclose?.(); }
+  }
+  const bridge = new WebSocketBridge({}, { socketFactory: FakeSocket, requestTimeoutMs: 50 });
+  bridge.settings = { enabled: true, mode: "legacy", port: 17321, token: "pairing-token" };
+  const summary = await bridge.send({ protocol_version: 1, request_id: "acct-1", message_type: "query_account_summary", username: "xiaost111" });
+  assert.equal(summary.message_type, "account_summary");
+  assert.equal(summary.archived_count, 12);
+  const tags = await bridge.send({ protocol_version: 1, request_id: "tags-1", message_type: "list_common_tags", limit: 12 });
+  assert.equal(tags.message_type, "common_tags");
+  assert.deepEqual(tags.tags, ["art", "photo"]);
+  bridge.disconnect();
+});

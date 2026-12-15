@@ -230,7 +230,7 @@ export class WebSocketBridge {
       this.onStopAccountBatchDiscovery?.(message);
       return;
     }
-    if (!["archive_status", "archive_status_batch", "account_batch_accepted", "cookies_accepted", "account_batch_discovery_ack", "error"].includes(message.message_type)) return;
+    if (!["archive_status", "archive_status_batch", "account_batch_accepted", "cookies_accepted", "account_batch_discovery_ack", "account_summary", "common_tags", "error"].includes(message.message_type)) return;
     const waiter = this.pending.get(message.request_id);
     if (!waiter) return;
     this.pending.delete(message.request_id); clearTimeout(waiter.timer);
