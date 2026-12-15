@@ -611,7 +611,7 @@ function Sidebar({ page, setPage, refreshDownloadPage, openSettingsSection, stat
       <div className="sidebar-footer">
         <p className="sidebar-caption">服务状态</p>
         <ConnectionStatus label="SQLite" ready={databaseReady} loading={initialLoad} onClick={() => { setPage("downloads"); void refreshDownloadPage(); }} />
-        <ConnectionStatus label="Sidecar" ready={sidecarReady} loading={initialLoad} onClick={() => openSettingsSection("sidecar")} />
+        <ConnectionStatus label="Sidecar" ready={sidecarReady} loading={initialLoad} offlineTone="warning" offlineText="未启动" onClick={() => openSettingsSection("sidecar")} />
         <ExtensionConnectionStatus extension={extension} initialLoad={initialLoad} checking={extensionBusy} onClick={() => openSettingsSection("extension")} />
         <Separator className="sidebar-footer-separator" />
         <span className="version-label">v{status.app_version} · {status.platform}</span>

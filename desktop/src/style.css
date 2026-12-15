@@ -12,7 +12,7 @@
   /* Brand green used for active controls (toggle track, brand mark). Kept apart
      from `--success`, which is a status color and must keep its own contrast. */
   --accent: #2e6f59; --accent-surface: #eaf4f0;
-  --focus-ring: rgba(23, 23, 23, 0.28); --font-mono: "Cascadia Mono", "Segoe UI Mono", Consolas, monospace;
+  --focus-ring: rgba(23, 23, 23, 0.28); --font-mono: "Cascadia Mono", "Segoe UI Mono", Consolas, "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", monospace;
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] {
@@ -186,7 +186,7 @@ input::placeholder, textarea::placeholder { font-family: "Segoe UI", "Microsoft 
 /* Collapsible panels are cards. The previous `border-top` alone left every panel
    floating on the page with no boundary, unlike the `.ui-card` sections above. */
 .settings-panel { padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.02); }
-.settings-panel-static .settings-panel-header { padding: 18px 20px 0; }
+.settings-panel-static .settings-panel-header { padding: 16px 20px; }
 .settings-panel-static-header { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .settings-panel-static-header .settings-panel-copy { flex: 1 1 auto; }
 .settings-panel-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
@@ -237,6 +237,8 @@ input::placeholder, textarea::placeholder { font-family: "Segoe UI", "Microsoft 
 .nav-item:hover, .nav-item-active { color: var(--foreground); background: var(--surface-hover); }
 .connection-line-button small { color: var(--foreground-muted); font-size: 11px; }
 .connection-line-error small { color: var(--danger); font-weight: 550; }
+.dot-warning { background: var(--warning); }
+.connection-line-warning small { color: var(--warning); font-weight: 550; }
 
 @media (max-width: 680px) {
   .settings-fields { grid-template-columns: 1fr; }
@@ -491,6 +493,19 @@ input::placeholder, textarea::placeholder { font-family: "Segoe UI", "Microsoft 
 .library-filter-body, .library-rules-body, .library-detail-body { display: grid; gap: 12px; }
 .library-filter-form { display: grid; gap: 10px; }
 .library-filter-row, .library-inline-actions, .library-rule-form, .library-batch-bar, .library-tag-filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.library-filter-row-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.library-filter-row-grid .library-input { width: 100%; min-width: 0; }
+.library-date-input::-webkit-calendar-picker-indicator { opacity: 0.55; cursor: pointer; }
+.library-quick-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 2px; }
+.library-tools-menu { position: relative; }
+.library-tools-trigger { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.library-tools-trigger::-webkit-details-marker { display: none; }
+.library-tools-menu[open] .library-tools-trigger svg { transform: rotate(180deg); }
+.library-tools-dropdown { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; min-width: 196px; padding: 4px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--surface); box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08); display: grid; gap: 2px; }
+.library-tools-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); font-size: 13px; text-align: left; cursor: pointer; }
+.library-tools-item:hover:not(:disabled) { background: var(--surface-muted); }
+.library-tools-item:disabled { opacity: 0.5; cursor: not-allowed; }
+.library-tools-meta { font-family: var(--font-mono); font-size: 11px; color: var(--foreground-muted); }
 .library-input { min-height: 34px; border: 1px solid var(--border-strong); border-radius: 7px; padding: 5px 10px; color: var(--foreground); background: var(--surface); font-size: 13px; }
 .library-input-sm { min-height: 28px; padding: 3px 8px; font-size: 12px; }
 .library-input-grow { flex: 1 1 220px; min-width: 180px; }
@@ -536,8 +551,14 @@ input::placeholder, textarea::placeholder { font-family: "Segoe UI", "Microsoft 
 .library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .library-card { display: flex; flex-direction: column; overflow: hidden; }
 .library-card.is-selected { border-color: var(--primary); }
+.library-card-media-wrap { position: relative; }
 .library-card-preview { display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; border-bottom: 1px solid var(--border); background: var(--surface-muted); cursor: pointer; overflow: hidden; }
-.library-card-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.library-card-preview img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; display: block; }
+.library-card-checkbox-overlay { position: absolute; top: 8px; left: 8px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; background: rgba(255, 255, 255, 0.9); border: 1px solid rgba(15, 23, 42, 0.14); opacity: 0; transition: opacity 120ms ease; cursor: pointer; }
+.library-card-checkbox-overlay input { margin: 0; accent-color: var(--primary); cursor: pointer; }
+.library-card:hover .library-card-checkbox-overlay, .library-card.is-selected .library-card-checkbox-overlay, .library-grid.is-batch-mode .library-card-checkbox-overlay { opacity: 1; }
+.library-card-media-badge { position: absolute; right: 8px; bottom: 8px; z-index: 2; padding: 2px 8px; border-radius: 999px; background: rgba(15, 23, 42, 0.72); color: #fff; font-size: 11px; font-weight: 500; line-height: 1.4; pointer-events: none; backdrop-filter: blur(4px); }
+.library-card-meta { font-size: 12px; color: var(--foreground-muted); }
 .library-card-video-cover { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; color: var(--foreground-secondary); font-size: 12px; }
 .library-card-head { padding-bottom: 8px; }
 .library-card-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -556,3 +577,16 @@ input::placeholder, textarea::placeholder { font-family: "Segoe UI", "Microsoft 
 .library-lightbox-stage { display: grid; place-items: center; flex: 1 1 auto; min-height: 240px; max-height: calc(92vh - 76px); overflow: hidden; border-radius: 7px; background: var(--surface-log); }
 .library-lightbox-media { max-width: 100%; max-height: calc(92vh - 80px); object-fit: contain; }
 .library-lightbox-missing { padding: 24px; color: var(--danger); font-size: 13px; }
+.telegram-page-stack { display: grid; gap: 16px; }
+.telegram-status-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.telegram-status-strip > span { padding: 14px 18px; }
+.telegram-status-strip > span + span { border-left: 1px solid var(--border); }
+.telegram-card-header { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.telegram-card-content { padding: 18px 20px 0; display: grid; gap: 14px; }
+.telegram-card-content > .sidecar-status-bar:last-child { margin-bottom: 18px; }
+.telegram-endpoint-row { display: grid; grid-template-columns: 4fr 8fr; gap: 14px; }
+.telegram-form-section { display: grid; gap: 14px; margin-top: 14px; transition: opacity 150ms ease; }
+.telegram-form-section.is-dimmed, .notification-toggle-item.is-dimmed { opacity: 0.5; }
+.telegram-token-row { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.telegram-token-input { flex: 1; min-width: 240px; }
+.telegram-token-actions { display: flex; align-items: center; gap: 8px; flex: none; }

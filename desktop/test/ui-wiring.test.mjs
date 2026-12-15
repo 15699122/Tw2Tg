@@ -603,7 +603,7 @@ test("settings panels use concise purpose descriptions and preserve detailed hel
     storageSource.match(/title="存储位置" description="([^"]+)"/)?.[1],
     configSource.match(/title="失败自动重试策略" description="([^"]+)"/)?.[1],
     configSource.match(/title="aria2" description="([^"]+)"/)?.[1],
-    telegram.match(/title="Telegram"\s+description="([^"]+)"/)?.[1],
+    telegram.match(/<CardTitle>通道与目标配置<\/CardTitle>\s*<CardDescription>([^<]+)<\/CardDescription>/)?.[1],
   ];
   assert.equal(descriptions.length, 9);
   assert.ok(descriptions.every((description) => description && !/JSONL|stdout|stderr|catalog|Package|不代表|SHA-256|staging|Windows x64/.test(description)));
@@ -649,12 +649,12 @@ test("Extension uses a puzzle icon distinct from the network proxy globe", () =>
 test("Telegram settings follow shared form styling and preserve their dedicated icon", () => {
   const telegram = readFileSync(new URL("../src/components/telegram-settings.jsx", import.meta.url), "utf8");
   const icons = readFileSync(new URL("../src/components/icon.jsx", import.meta.url), "utf8");
-  assert.match(telegram, /icon="telegram"/);
+  assert.match(telegram, /className="telegram-page-stack"/);
   assert.match(icons, /telegram:/);
   assert.match(telegram, /className="settings-fields telegram-settings-grid"/);
   assert.match(telegram, /<label htmlFor="telegram-api-base">API 地址<\/label>/);
   assert.match(telegram, /type="password" autoComplete="new-password"/);
-  assert.match(telegram, /description="配置发送目标、服务端点和凭据，管理归档发送服务。"/);
+  assert.match(telegram, /<CardTitle>通道与目标配置<\/CardTitle>/);
 });
 
 test("application icon assets cover every size Windows requests", () => {
@@ -815,7 +815,7 @@ test("collapsible settings panels are cards", () => {
 test("dashboard keeps a compact jobs action and a defined detail type scale", () => {
   const dashboard = readFileSync(new URL("../src/pages/dashboard-page.jsx", import.meta.url), "utf8");
   // The outline button was stretched to the full card width by the column flex.
-  assert.match(dashboard, /className="button-row jobs-footer"><Button variant="outline" onClick=\{onShowAllJobs\}>/);
+  assert.match(dashboard, /jobs\.length > 0 && <Button variant="ghost" size="sm" onClick=\{onShowAllJobs\}>查看全部 →<\/Button>/);
   const footer = styleSource.match(/\.jobs-content > \.jobs-footer \{[^}]*\}/)?.[0] ?? "";
   assert.match(footer, /align-self: flex-start/);
   // `.dashboard-detail` had no rule, so it inherited the 16px body size.
@@ -957,7 +957,7 @@ test("a page with a single panel renders it as a static card", () => {
   // 存储位置 is the only panel on its page, so it must not offer a collapse.
   assert.match(storageSource, /<SettingsSection id="archive-storage-settings"[^>]*icon="folder">/);
   assert.doesNotMatch(storageSource, /archive-storage-settings"[^>]*onToggle=/);
-  assert.match(styleSource, /\.settings-panel-static \.settings-panel-header \{ padding: 18px 20px 0; \}/);
+  assert.match(styleSource, /\.settings-panel-static \.settings-panel-header \{ padding: 16px 20px; \}/);
 });
 
 test("empty states share one centered component", () => {

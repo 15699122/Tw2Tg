@@ -1298,8 +1298,8 @@
     },
     "desktop/src/components/connection-status.jsx": {
       "category": "frontend-source",
-      "lines": 58,
-      "sha256": "e3e19d927af2a19bddfdc0b3634140f0883ffb631414f848b8b3b37a5307f71d"
+      "lines": 59,
+      "sha256": "47e534b40edc0cb494d4f2c8ee4730dc24b11c13b3bba51cc7c83514dd92e2f0"
     },
     "desktop/src/components/copyable-path.jsx": {
       "category": "frontend-source",
@@ -1338,8 +1338,8 @@
     },
     "desktop/src/components/telegram-settings.jsx": {
       "category": "frontend-source",
-      "lines": 102,
-      "sha256": "8c8c6cbe68e24eb379fb76c1d76681222f466dea76ffa2146a62856bed410156"
+      "lines": 215,
+      "sha256": "862614b5e26de4223aa8000dd34a54835db34d4dc5b4142a3737ca64a7bfd4c4"
     },
     "desktop/src/components/ui/badge.jsx": {
       "category": "frontend-source",
@@ -1414,7 +1414,7 @@
     "desktop/src/main.jsx": {
       "category": "frontend-source",
       "lines": 633,
-      "sha256": "ee8850ddba77ea22bc14bedea931664fa66467779b70d5605f2562504715e066"
+      "sha256": "8581143c27d3e1187d9179e356340cffb8da1b46ec645dfd9749f4a5748cdf7f"
     },
     "desktop/src/pages/batches-page.jsx": {
       "category": "frontend-source",
@@ -1424,12 +1424,12 @@
     "desktop/src/pages/dashboard-page.jsx": {
       "category": "frontend-source",
       "lines": 17,
-      "sha256": "c5f530da92ffbf7c80123260f0e137b83008cef2cb6b949efd946cfdc8a502ce"
+      "sha256": "202176ac9f6492a42551d14ac50e07ba86c1ac9aadb7ecd8a7488e573d7c8339"
     },
     "desktop/src/pages/download-config-page.jsx": {
       "category": "frontend-source",
       "lines": 243,
-      "sha256": "fbdf15d21fa4fa0213837a6303d09309bcdff2d70ce71c9fd289b7c1274a21e5"
+      "sha256": "f2f45b76d37e5e1ff1e4ef004d1d81201be82d761f3d46b832b062007719f74e"
     },
     "desktop/src/pages/download-jobs-page.jsx": {
       "category": "frontend-source",
@@ -1438,8 +1438,8 @@
     },
     "desktop/src/pages/library-page.jsx": {
       "category": "frontend-source",
-      "lines": 754,
-      "sha256": "620adb3c6f4e1cf2d81661e3ebd02d196ca8b231ada2b7bbad35088ab33660bc"
+      "lines": 813,
+      "sha256": "6f9749c5d38c2c61441ecaa069ef8729e00a9c68100119758e068f1863257147"
     },
     "desktop/src/pages/logs-page.jsx": {
       "category": "frontend-source",

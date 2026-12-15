@@ -1,10 +1,11 @@
 import { extensionSidebarState } from "../lib/ui-state.js";
 
-export default function ConnectionStatus({ label, ready, loading, onClick }) {
-  const tone = ready ? "dot-online" : loading ? "dot-muted" : "dot-error";
-  const text = ready ? "已连接" : loading ? "检测中…" : "未连接";
+export default function ConnectionStatus({ label, ready, loading, onClick, offlineTone = "error", offlineText = "未连接" }) {
+  const tone = ready ? "dot-online" : loading ? "dot-muted" : `dot-${offlineTone}`;
+  const text = ready ? "已连接" : loading ? "检测中…" : offlineText;
+  const lineTone = !ready && !loading ? ` connection-line-${offlineTone}` : "";
   return (
-    <button type="button" className={`connection-line connection-line-button${!ready && !loading ? " connection-line-error" : ""}`} onClick={onClick} aria-label={`${label}服务状态，打开设置`}>
+    <button type="button" className={`connection-line connection-line-button${lineTone}`} onClick={onClick} aria-label={`${label}服务状态，打开设置`}>
       <i className={`dot ${tone}`} />
       <span className="connection-name-mono">{label}</span>
       <small>{text}</small>

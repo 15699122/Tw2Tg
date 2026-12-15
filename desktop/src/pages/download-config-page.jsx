@@ -38,7 +38,7 @@ export default function DownloadConfigPage({
         </div>
       </div>
     </SettingsSection>
-        <SettingsSection id="downloader-arguments" title="下载器参数" description="支持 JSON 字符串数组，按任务快照；当前 gallery-dl 选项尚未审核，暂不可设置。" icon="activity" expanded={expandedSections.downloaderArguments ?? false} onToggle={() => toggleSettingsSection("downloaderArguments")}>
+        <SettingsSection id="downloader-arguments" title="下载器参数" description="支持 JSON 字符串数组，按任务快照（当前仅开放 aria2 参数）。" icon="activity" expanded={expandedSections.downloaderArguments ?? false} onToggle={() => toggleSettingsSection("downloaderArguments")}>
       <div className="settings-section-content">
         <div className="settings-field"><label htmlFor="gallery-dl-arguments">gallery-dl JSON 参数数组（当前策略暂不开放选项）</label><textarea id="gallery-dl-arguments" rows={3} value={downloaderSettings?.gallery_dl_json ?? "[]"} disabled /></div>
         <div className="settings-field"><label htmlFor="aria2-arguments">aria2 JSON 参数数组</label><textarea id="aria2-arguments" rows={3} value={downloaderSettings?.aria2_json ?? "[]"} disabled={downloaderSettingsBusy} onChange={(event) => setDownloaderSettings((current) => ({ ...current, aria2_json: event.target.value }))} /></div>
@@ -126,7 +126,7 @@ function Aria2Settings({ installation, busy, pathBusy, error, customPath, pathMe
           <div className="aria2-path-actions">
             <Button variant="outline" size="sm" onClick={onChoose} disabled={pathBusy}>选择文件</Button>
             <Button variant="outline" size="sm" onClick={onCheck} disabled={pathBusy || !customPath.trim()}>校验</Button>
-            <Button size="sm" onClick={onSavePath} disabled={pathBusy || !customPath.trim()}>保存</Button>
+            <Button variant={customPath.trim() ? "default" : "outline"} size="sm" onClick={onSavePath} disabled={pathBusy || !customPath.trim()}>保存</Button>
           </div>
           {customPath && <CopyablePath label="待保存的 aria2 路径" value={customPath} copied={copied === "aria2-custom"} onCopy={() => copyPath("aria2-custom", customPath)} />}
           {pathMessage && <p className="aria2-help" role="status">{pathMessage}</p>}

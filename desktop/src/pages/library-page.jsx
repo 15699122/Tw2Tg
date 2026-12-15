@@ -7,6 +7,7 @@ import AutoTagRulesPanel from "../components/auto-tag-rules-panel.jsx";
 import Icon from "../components/icon.jsx";
 import LibraryContextPanel from "../components/library-context-panel.jsx";
 import LibraryLightbox, { isImageMedia } from "../components/library-lightbox.jsx";
+import { PageHeader } from "./shared.jsx";
 
 const PAGE_SIZE = 24;
 
@@ -16,6 +17,12 @@ function formatMediaBadge(item) {
   const hasPhoto = kinds.some((k) => k === "photo" || k === "image");
   const kindLabel = hasVideo && hasPhoto ? "图文/视频" : hasVideo ? "视频" : hasPhoto ? "图片" : "媒体";
   return `${kindLabel} · ${item.media_count ?? 0}`;
+}
+
+function formatCardDate(item) {
+  const raw = item.created_at || item.archived_at || "";
+  if (!raw) return "";
+  return String(raw).slice(0, 10);
 }
 
 function buildTweetUrl(item) {
@@ -339,62 +346,73 @@ export default function LibraryPage() {
 
   return (
     <div className="library-page">
-      <header className="topbar">
-        <div>
-          <p className="breadcrumb">XARCHIVE / LIBRARY</p>
-          <h1>归档库</h1>
-          <p className="page-description">浏览与检索本地已归档推文、回复链关联、大图灯箱及自动标签管理。</p>
-        </div>
-        <div className="topbar-actions">
-          <Badge variant="outline">共 {data.total} 条</Badge>
-          <Button
-            type="button"
-            size="sm"
-            variant={telegramStatus === "unsent" ? "default" : "outline"}
-            onClick={() => {
-              setOffset(0);
-              setTelegramStatus((cur) => (cur === "unsent" ? "all" : "unsent"));
-            }}
-          >
-            未推送至 Telegram ({data.telegram_unsent_count ?? 0})
-          </Button>
-          {(data.telegram_unsent_count ?? 0) > 0 && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={telegramBusy}
-              onClick={handleEnqueueAllUnsentTelegram}
-            >
-              {telegramBusy ? "入队中…" : "一键推送全部未推送"}
+      <PageHeader
+        eyebrow="XARCHIVE / LIBRARY"
+        title="归档库"
+        description="浏览与检索本地已归档推文、回复链关联、大图灯箱及自动标签管理。"
+        action={
+          <>
+            <Badge variant="outline">共 {data.total} 条</Badge>
+            <details className="library-tools-menu">
+              <summary className="ui-button ui-button-outline ui-button-sm library-tools-trigger">
+                <span>维护工具</span>
+                <Icon name="chevron" size={14} />
+              </summary>
+              <div className="library-tools-dropdown">
+                <button
+                  type="button"
+                  className="library-tools-item"
+                  onClick={() => setRulesOpen((v) => !v)}
+                >
+                  <span>自动标签规则</span>
+                  <span className="library-tools-meta">{rules.filter((r) => r.enabled).length}</span>
+                </button>
+                {auditing ? (
+                  <button
+                    type="button"
+                    className="library-tools-item"
+                    onClick={() => { auditCancelRef.current = true; }}
+                  >
+                    <span>停止巡检</span>
+                    <span className="library-tools-meta">{auditProgress ? `${auditProgress.scanned}/${auditProgress.total}` : "…"}</span>
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="library-tools-item"
+                      disabled={loading}
+                      onClick={() => runAudit(false)}
+                    >
+                      <span>快速完整性巡检</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="library-tools-item"
+                      disabled={loading}
+                      onClick={() => runAudit(true)}
+                    >
+                      <span>SHA-256 深度巡检</span>
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="library-tools-item"
+                  disabled={rebuilding || loading}
+                  onClick={handleRebuildIndex}
+                >
+                  <span>{rebuilding ? "扫描重建中…" : "扫描重建索引"}</span>
+                </button>
+              </div>
+            </details>
+            <Button type="button" size="sm" variant="outline" onClick={() => refreshCurrent(true)} disabled={loading}>
+              <Icon name="refresh" size={14} />
+              刷新
             </Button>
-          )}
-          <Button type="button" size="sm" variant={rulesOpen ? "default" : "outline"} onClick={() => setRulesOpen((v) => !v)}>
-            自动标签 ({rules.filter((r) => r.enabled).length})
-          </Button>
-          {auditing ? (
-            <Button type="button" size="sm" variant="outline" onClick={() => { auditCancelRef.current = true; }}>
-              停止巡检（{auditProgress ? `${auditProgress.scanned}/${auditProgress.total}` : "…"}）
-            </Button>
-          ) : (
-            <>
-              <Button type="button" size="sm" variant="outline" onClick={() => runAudit(false)} disabled={loading}>
-                快速完整性巡检
-              </Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => runAudit(true)} disabled={loading}>
-                SHA-256 深度巡检
-              </Button>
-            </>
-          )}
-          <Button type="button" size="sm" variant="outline" onClick={handleRebuildIndex} disabled={rebuilding || loading}>
-            {rebuilding ? "扫描中…" : "扫描重建索引"}
-          </Button>
-          <Button type="button" size="sm" variant="outline" onClick={() => refreshCurrent(true)} disabled={loading}>
-            <Icon name="refresh" size={14} />
-            刷新
-          </Button>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       <Card className="library-filter-card">
         <CardContent className="library-filter-body">
@@ -431,7 +449,7 @@ export default function LibraryPage() {
                 搜索
               </Button>
             </div>
-            <div className="library-filter-row">
+            <div className="library-filter-row-grid">
               <input
                 type="text"
                 value={author}
@@ -451,15 +469,38 @@ export default function LibraryPage() {
                 value={since}
                 onChange={(event) => setSince(event.target.value)}
                 aria-label="归档起始日期"
-                className="library-input"
+                className="library-input library-date-input"
               />
               <input
                 type="date"
                 value={until}
                 onChange={(event) => setUntil(event.target.value)}
                 aria-label="归档结束日期"
-                className="library-input"
+                className="library-input library-date-input"
               />
+            </div>
+            <div className="library-quick-filters">
+              <button
+                type="button"
+                className={`library-tag-chip ${telegramStatus === "unsent" ? "is-active" : ""}`}
+                onClick={() => {
+                  setOffset(0);
+                  setTelegramStatus((cur) => (cur === "unsent" ? "all" : "unsent"));
+                }}
+              >
+                未推送至 Telegram ({data.telegram_unsent_count ?? 0})
+              </button>
+              {(data.telegram_unsent_count ?? 0) > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={telegramBusy}
+                  onClick={handleEnqueueAllUnsentTelegram}
+                >
+                  {telegramBusy ? "入队中…" : "一键推送全部未推送"}
+                </Button>
+              )}
             </div>
           </form>
 
@@ -613,50 +654,68 @@ export default function LibraryPage() {
           <CardContent className="library-empty">暂无匹配的已归档推文。</CardContent>
         </Card>
       ) : (
-        <div className="library-grid">
+        <div className={`library-grid${selectedIds.length > 0 ? " is-batch-mode" : ""}`}>
           {data.items.map((item) => {
             const isImagePreview = item.preview_path && isImageMedia({ relative_path: item.preview_path, full_path: item.preview_path });
             const isSelected = selectedIds.includes(item.tweet_id);
             const draft = cardTagDrafts[item.tweet_id] || "";
+            const cardDate = formatCardDate(item);
             return (
               <Card key={item.tweet_id} className={`library-card ${isSelected ? "is-selected" : ""}`}>
                 {item.preview_path && (
-                  <button
-                    type="button"
-                    className="library-card-preview"
-                    onClick={() => handleOpenTweetLightbox(item.tweet_id, 0)}
-                    aria-label={`预览 ${item.tweet_id} 媒体`}
-                  >
-                    {isImagePreview ? (
-                      <img src={convertFileSrc(item.preview_path)} alt={item.tweet_id} loading="lazy" />
-                    ) : (
-                      <div className="library-card-video-cover">
-                        <Icon name="play" size={24} />
-                        <span>点击播放本地媒体</span>
-                      </div>
-                    )}
-                  </button>
-                )}
-                <CardHeader className="library-card-head">
-                  <div className="library-card-title-row">
-                    <label className="library-card-select">
+                  <div className="library-card-media-wrap">
+                    <button
+                      type="button"
+                      className="library-card-preview"
+                      onClick={() => handleOpenTweetLightbox(item.tweet_id, 0)}
+                      aria-label={`预览 ${item.tweet_id} 媒体`}
+                    >
+                      {isImagePreview ? (
+                        <img src={convertFileSrc(item.preview_path)} alt={item.tweet_id} loading="lazy" />
+                      ) : (
+                        <div className="library-card-video-cover">
+                          <Icon name="play" size={24} />
+                          <span>点击播放本地媒体</span>
+                        </div>
+                      )}
+                    </button>
+                    <label className="library-card-checkbox-overlay" title="选择推文">
                       <input
                         type="checkbox"
                         checked={isSelected}
                         onChange={() => toggleSelectId(item.tweet_id)}
                         aria-label={`选择 ${item.tweet_id}`}
                       />
+                    </label>
+                    <span className="library-card-media-badge">{formatMediaBadge(item)}</span>
+                  </div>
+                )}
+                <CardHeader className="library-card-head">
+                  <div className="library-card-title-row">
+                    {!item.preview_path ? (
+                      <label className="library-card-select">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleSelectId(item.tweet_id)}
+                          aria-label={`选择 ${item.tweet_id}`}
+                        />
+                        <CardTitle className="library-card-title">
+                          {item.display_name || (item.username ? `@${item.username}` : `Tweet ${item.tweet_id}`)}
+                        </CardTitle>
+                      </label>
+                    ) : (
                       <CardTitle className="library-card-title">
                         {item.display_name || (item.username ? `@${item.username}` : `Tweet ${item.tweet_id}`)}
                       </CardTitle>
-                    </label>
-                    <Badge variant="secondary">{formatMediaBadge(item)}</Badge>
+                    )}
+                    {!item.preview_path && <Badge variant="secondary">{formatMediaBadge(item)}</Badge>}
                   </div>
                   {item.local_media_purged_at && (
                     <Badge variant="outline">已推送至 Telegram，本地文件已清理</Badge>
                   )}
-                  <CardDescription className="library-mono">
-                    {item.username ? `@${item.username} · ` : ""}#{item.tweet_id}
+                  <CardDescription className="library-card-meta">
+                    {[item.username ? `@${item.username}` : null, cardDate || null].filter(Boolean).join(" · ") || `#${item.tweet_id}`}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="library-card-body">
