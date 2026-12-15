@@ -493,7 +493,12 @@ fn collect_tweet_json_files(dir: &Path, out: &mut Vec<PathBuf>) {
         }
         let path = entry.path();
         if file_type.is_dir() {
-            if entry.file_name().to_string_lossy() == "_staging" {
+            let name = entry.file_name();
+            let name_str = name.to_string_lossy();
+            if name_str == "_staging"
+                || name_str == xarchive_core::ARCHIVE_MIGRATION_DIR
+                || name_str.starts_with('.')
+            {
                 continue;
             }
             collect_tweet_json_files(&path, out);

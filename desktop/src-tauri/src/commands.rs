@@ -10,6 +10,7 @@ pub(crate) mod jobs;
 pub(crate) mod library;
 pub(crate) mod library_tags;
 pub(crate) mod logs;
+pub(crate) mod migration;
 pub(crate) mod records;
 pub(crate) mod settings;
 pub(crate) mod sidecar;

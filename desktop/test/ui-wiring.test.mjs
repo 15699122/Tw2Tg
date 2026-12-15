@@ -1083,3 +1083,28 @@ test("batches page supports media-only ('media') filter option, prefill sync, an
   assert.match(batchesSource, /setIncludeWithoutMedia\(false\)/);
   assert.match(batchesSource, /mediaKind === "media" \|\| mediaKind === "photo" \|\| mediaKind === "video"/);
 });
+
+test("archive migration card and auto-import banner are wired across settings, storage, main, and styles", () => {
+  const migrationCardSource = readFileSync(new URL("../src/components/archive-migration-card.jsx", import.meta.url), "utf8");
+  const settingsSource = readFileSync(new URL("../src/pages/settings-page.jsx", import.meta.url), "utf8");
+  const storageSource = readFileSync(new URL("../src/pages/storage-page.jsx", import.meta.url), "utf8");
+
+  assert.match(migrationCardSource, /title="下载目录完整迁移"/);
+  assert.match(migrationCardSource, /invoke\("inspect_archive_migration_snapshot"/);
+  assert.match(migrationCardSource, /invoke\("save_archive_migration_snapshot"\)/);
+  assert.match(migrationCardSource, /invoke\("import_archive_migration_snapshot"/);
+  assert.match(migrationCardSource, /invoke\("set_archive_migration_auto_sync"/);
+  assert.match(migrationCardSource, /立即保存到下载目录/);
+  assert.match(migrationCardSource, /从下载目录导入/);
+  assert.match(migrationCardSource, /export function ArchiveMigrationBanner/);
+  assert.match(migrationCardSource, /合并导入/);
+  assert.match(migrationCardSource, /忽略本次快照/);
+
+  assert.match(settingsSource, /<ArchiveMigrationCard/);
+  assert.match(storageSource, /<ArchiveMigrationCard/);
+  assert.match(mainSource, /<ArchiveMigrationBanner/);
+  assert.match(mainSource, /invoke\("get_archive_migration_notice"\)/);
+  assert.match(mainSource, /invoke\("dismiss_archive_migration_notice"/);
+  assert.match(styleSource, /\.migration-banner \{/);
+  assert.match(styleSource, /\.migration-kpi-grid \{/);
+});

@@ -20,6 +20,7 @@ mod connection;
 mod error;
 mod file_store;
 mod metadata;
+mod migration_snapshot;
 mod models;
 mod naming;
 pub mod record_evidence;
@@ -57,6 +58,12 @@ pub use database::library::{
 pub use error::StorageError;
 pub use file_store::FileStore;
 pub use metadata::build_archive_metadata;
+pub use migration_snapshot::{
+    MigrationImportReport, MigrationSnapshotSummary, SETTING_MIGRATION_AUTO_SYNC,
+    SETTING_MIGRATION_IGNORED_ID, SETTING_MIGRATION_LAST_IMPORTED_ID,
+    build_migration_snapshot_envelope, compute_migration_payload_sha256, migration_snapshot_path,
+    read_and_verify_migration_snapshot, write_migration_snapshot_atomic,
+};
 pub use models::{
     ArchivedMediaFact, JobDownloadMetrics, JobEventRecord, JobMetrics, JobSummary, PagedJobs,
     SettingEntry, TelegramArchiveIntentRecord, TweetArchiveFacts, TweetRelationships,

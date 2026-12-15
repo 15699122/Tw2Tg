@@ -24,6 +24,7 @@ import DownloadJobsPage from "./pages/download-jobs-page.jsx";
 import DownloadConfigPage from "./pages/download-config-page.jsx";
 import TelegramPage from "./pages/telegram-page.jsx";
 import StoragePage from "./pages/storage-page.jsx";
+import { ArchiveMigrationBanner } from "./components/archive-migration-card.jsx";
 import PreviewAcceptPage from "./pages/preview-accept-page.jsx";
 import LogsPage from "./pages/logs-page.jsx";
 import ErrorBoundary from "./components/error-boundary.jsx";
@@ -304,7 +305,7 @@ function App() {
   const loadCookiesFilePath = () => invoke("get_cookies_file_path").then((path) => setCookiesFilePath(path || "")).catch(() => setCookiesFilePath(""));
   useEffect(() => {
     emitFrontendEvent("initial_ipc_started");
-    Promise.allSettled([refreshStatus(), refreshJobs(), refreshDownloadPage(0), refreshAria2(), refreshExtension(), refreshBootstrap(), loadSidecarPath(), loadCookiesFilePath(), refreshBatches(), refreshProxy(), refreshOutputSettings(), refreshDownloaderSettings(), refreshNotificationSettings()])
+    Promise.allSettled([refreshStatus(), refreshJobs(), refreshDownloadPage(0), refreshAria2(), refreshExtension(), refreshBootstrap(), loadSidecarPath(), loadCookiesFilePath(), refreshBatches(), refreshProxy(), refreshOutputSettings(), refreshDownloaderSettings(), refreshNotificationSettings(), refreshMigrationNotice()])
       .finally(() => { setInitialLoad(false); emitFrontendEvent("initial_ipc_settled"); });
   }, []);
   useEffect(() => {
@@ -325,7 +326,31 @@ function App() {
     }, 1500);
     return () => window.clearInterval(interval);
   }, []);
-  const refreshAll = () => Promise.allSettled([refreshStatus(), refreshJobs(), refreshDownloadPage(), refreshAria2(), refreshExtension(), refreshBootstrap(), refreshBatches(), refreshProxy(), refreshOutputSettings()]);
+  const [migrationNotice, setMigrationNotice] = useState(null);
+  const [migrationBannerBusy, setMigrationBannerBusy] = useState(false);
+  const refreshMigrationNotice = () => invoke("get_archive_migration_notice").then((next) => setMigrationNotice(next || null)).catch(() => {});
+  const dismissMigrationNotice = (ignoreSnapshot = false) => {
+    setMigrationBannerBusy(true);
+    invoke("dismiss_archive_migration_notice", { ignoreSnapshot })
+      .then(() => setMigrationNotice(null))
+      .catch(() => setMigrationNotice(null))
+      .finally(() => setMigrationBannerBusy(false));
+  };
+  const mergeMigrationNotice = () => {
+    setMigrationBannerBusy(true);
+    invoke("import_archive_migration_snapshot", { directory: null })
+      .then((outcome) => {
+        setMigrationNotice({
+          kind: "auto_imported",
+          snapshot_id: outcome.report?.snapshot_id || "",
+          summary_text: outcome.summary_text || "迁移快照已合并导入。",
+        });
+        return refreshAll();
+      })
+      .catch((reason) => setError("status", "迁移快照导入失败", reason))
+      .finally(() => setMigrationBannerBusy(false));
+  };
+  const refreshAll = () => Promise.allSettled([refreshStatus(), refreshJobs(), refreshDownloadPage(), refreshAria2(), refreshExtension(), refreshBootstrap(), refreshBatches(), refreshProxy(), refreshOutputSettings(), refreshMigrationNotice()]);
   const runSidecar = (command) => { setBusy(true); clearError("sidecar"); invoke(command).then(() => Promise.all([refreshStatus(), refreshJobs()])).catch((reason) => setError("sidecar", "Sidecar 操作失败", reason)).finally(() => setBusy(false)); };
   const downloadAria2 = () => { setAria2Busy(true); clearError("aria2"); invoke("download_aria2", { version: "" }).then(refreshAria2).catch((reason) => setError("aria2", "aria2 安装失败", reason)).finally(() => setAria2Busy(false)); };
   const copyPath = (key, value) => { if (!value) return; clearError(key); invoke("copy_text_to_clipboard", { text: String(value) }).then(() => { setCopied(key); window.setTimeout(() => setCopied((current) => (current === key ? "" : current)), 1600); }).catch((reason) => setError(key, "复制失败", reason)); };
@@ -337,8 +362,8 @@ function App() {
   const clearCookiesFile = () => { setCookiesFileBusy(true); setCookiesFileMessage(""); invoke("save_cookies_file_path", { path: "" }).then(() => { setCookiesFilePath(""); setCookiesFileMessage("已清除 cookies.txt 路径。"); }).catch((reason) => setCookiesFileMessage(`清除失败：${String(reason)}`)).finally(() => setCookiesFileBusy(false)); };
   const chooseAria2 = () => chooseExecutable(setAria2CustomPath, setAria2PathMessage, ["exe"]);
   const openFolder = (command, key, label) => { setFolderBusy(true); clearError(key); invoke(command).catch((reason) => setError(key, label, reason)).finally(() => setFolderBusy(false)); };
-  const chooseArchiveDirectory = async () => { setArchiveBusy(true); setArchiveMessage(""); try { const path = await open({ multiple: false, directory: true }); if (typeof path !== "string") return; const next = await invoke("set_archive_directory", { directory: path }); setStatus(next); setArchiveMessage(`归档目录已更新为 ${next.archive_root}。已有文件未移动。`); } catch (reason) { setArchiveMessage(`归档目录更新失败：${String(reason)}`); } finally { setArchiveBusy(false); } };
-  const completeSetup = (choice) => { setSetupBusy(true); invoke("complete_download_setup", { choice }).then(() => Promise.all([refreshStatus(), refreshJobs()])).catch((reason) => setError("status", "下载目录设置失败", reason)).finally(() => setSetupBusy(false)); };
+  const chooseArchiveDirectory = async () => { setArchiveBusy(true); setArchiveMessage(""); try { const path = await open({ multiple: false, directory: true }); if (typeof path !== "string") return; const next = await invoke("set_archive_directory", { directory: path }); setStatus(next); setArchiveMessage(`归档目录已更新为 ${next.archive_root}。已有文件未移动。`); void refreshMigrationNotice(); } catch (reason) { setArchiveMessage(`归档目录更新失败：${String(reason)}`); } finally { setArchiveBusy(false); } };
+  const completeSetup = (choice) => { setSetupBusy(true); invoke("complete_download_setup", { choice }).then(() => Promise.all([refreshStatus(), refreshJobs(), refreshMigrationNotice()])).catch((reason) => setError("status", "下载目录设置失败", reason)).finally(() => setSetupBusy(false)); };
   const saveSettings = () => { const parsed = Number(maxLogFiles); if (!Number.isInteger(parsed) || parsed < 1 || parsed > 100) { setSettingsMessage("最大日志文件数必须是 1–100 之间的整数。"); return; } setSettingsBusy(true); setSettingsMessage(""); invoke("save_application_settings", { settings: { logging_level: loggingLevel, max_log_files: parsed } }).then((next) => { setStatus(next); setSettingsMessage("设置已保存。"); }).catch((reason) => setSettingsMessage(`设置保存失败：${String(reason)}`)).finally(() => setSettingsBusy(false)); };
   const saveThemePreference = (theme) => {
     const previous = themePreference;
@@ -398,6 +423,12 @@ function App() {
         initialLoad={initialLoad}
       />
       <main className="main-panel">
+        <ArchiveMigrationBanner
+          notice={migrationNotice}
+          busy={migrationBannerBusy}
+          onMerge={mergeMigrationNotice}
+          onDismiss={dismissMigrationNotice}
+        />
         <ErrorBoundary key={page} setPage={setPage}>
           {page === "dashboard" ? (
             <DashboardPage

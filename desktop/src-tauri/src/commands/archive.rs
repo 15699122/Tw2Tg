@@ -130,6 +130,7 @@ pub(crate) fn complete_download_setup(
         state.download_root.clone(),
     );
     state.replace_executor(executor_config)?;
+    crate::commands::migration::detect_and_maybe_auto_import(&mut state);
     let system_download_root =
         system_download_archive_directory(&app).map(|path| path.display().to_string());
     Ok(PortableSetup {
@@ -178,6 +179,7 @@ pub(crate) fn set_archive_directory(
         selected,
     );
     state.replace_executor(executor_config)?;
+    crate::commands::migration::detect_and_maybe_auto_import(&mut state);
     Ok(app_status(&state))
 }
 

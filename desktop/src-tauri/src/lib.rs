@@ -213,9 +213,25 @@ pub fn run() {
             commands::records::cancel_record_import,
             commands::records::cancel_configuration_exchange,
             commands::library::rebuild_library_index_from_archive,
+            commands::migration::save_archive_migration_snapshot,
+            commands::migration::inspect_archive_migration_snapshot,
+            commands::migration::import_archive_migration_snapshot,
+            commands::migration::set_archive_migration_auto_sync,
+            commands::migration::get_archive_migration_notice,
+            commands::migration::dismiss_archive_migration_notice,
         ])
-        .run(context)
-        .expect("error while running XArchive desktop application");
+        .build(context)
+        .expect("error while building XArchive desktop application")
+        .run(|app_handle, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                use tauri::Manager;
+                if let Some(state_mutex) = app_handle.try_state::<Mutex<RuntimeState>>()
+                    && let Ok(mut state) = state_mutex.lock()
+                {
+                    commands::migration::maybe_auto_save_migration_snapshot(&mut state, true);
+                }
+            }
+        });
 }
 
 #[cfg(test)]

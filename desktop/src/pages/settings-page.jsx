@@ -9,6 +9,7 @@ import {
 } from "../lib/ui-state.js";
 import { PageHeader, Alert, StatusRow, statusMessageClass } from "./shared.jsx";
 import { ComponentBootstrapStatus } from "../components/connection-status.jsx";
+import ArchiveMigrationCard from "../components/archive-migration-card.jsx";
 import { RecordImportPanels } from "./preview-accept-page.jsx";
 import { ReleaseNotesMarkdown } from "../lib/release-notes.jsx";
 
@@ -229,6 +230,13 @@ export default function SettingsPage({
             </div>
           </SettingsSection>
           <h2 className="settings-group-heading">数据管理</h2>
+          <ArchiveMigrationCard
+            archiveRoot={status?.archive_root || ""}
+            copyPath={copyPath}
+            copied={copied}
+            expanded={expandedSections.archiveMigration ?? true}
+            onToggle={() => toggleSettingsSection("archiveMigration")}
+          />
           <SettingsSection id="record-import-settings" title="记录导入" description="导出已归档记录或预览并提交导入记录。" icon="file" expanded={expandedSections.recordImport ?? false} onToggle={() => toggleSettingsSection("recordImport")}>
             <div className="settings-section-content">
               <RecordImportPanels

@@ -45,6 +45,8 @@ pub struct RuntimeState {
     pub(crate) sidecar: Option<SidecarSupervisor>,
     pub(crate) sidecar_error: Option<String>,
     pub(crate) batch_cancellations: Arc<StdMutex<HashMap<String, CancellationToken>>>,
+    pub(crate) migration_notice: Option<crate::commands::migration::MigrationNotice>,
+    pub(crate) last_migration_auto_save_ms: u128,
 }
 
 /// Shared platform adapter handle. The wrapper sanitizes native errors before
@@ -782,6 +784,8 @@ impl RuntimeState {
             telegram_batch_error: Arc::new(StdMutex::new(None)),
             telegram_migration_busy: false,
             telegram_progress: Arc::new(StdMutex::new(HashMap::new())),
+            migration_notice: None,
+            last_migration_auto_save_ms: 0,
         };
         let mut state = state;
         state.debug(
@@ -837,6 +841,7 @@ impl RuntimeState {
             Err(error) => state.warn("executor", &format!("startup recovery failed: {error}")),
         }
         let _ = state.restart_telegram_sender();
+        crate::commands::migration::detect_and_maybe_auto_import(&mut state);
         state
     }
 }

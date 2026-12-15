@@ -213,6 +213,7 @@ pub(crate) fn save_telegram_settings(
     candidate.save(&paths)?;
     state.config = candidate;
     state.restart_telegram_sender()?;
+    crate::commands::migration::maybe_auto_save_migration_snapshot(&mut state, false);
     Ok(state.config.telegram.revision)
 }
 

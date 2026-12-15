@@ -1,6 +1,7 @@
 //! Domain primitives shared by the Desktop application and future tooling.
 
 mod job;
+mod migration;
 mod proxy;
 mod record_exchange;
 mod redaction;
@@ -8,6 +9,15 @@ mod reliability;
 mod tags;
 
 pub use job::{JobEvent, JobState, JobStateError, is_active_state, is_terminal_state};
+pub use migration::{
+    ALLOWED_MIGRATION_SETTING_KEYS, ARCHIVE_MIGRATION_DIR, ARCHIVE_MIGRATION_FILE,
+    ARCHIVE_MIGRATION_SCHEMA_VERSION, MigrationAutoTagRuleRecord, MigrationKnownAccountRecord,
+    MigrationMediaRecord, MigrationNetworkTimeouts, MigrationPayload, MigrationProxySettings,
+    MigrationSettingEntry, MigrationSettings, MigrationSnapshotEnvelope, MigrationTagRecord,
+    MigrationTelegramDeliveryRecord, MigrationTelegramSettings, MigrationTweetRecord,
+    MigrationUserNameRecord, MigrationUserRecord, is_allowed_migration_setting_key,
+    sanitize_proxy_for_migration,
+};
 pub use proxy::{
     ChildEnvironment, PROXY_ENVIRONMENT_KEYS, ProxyBypass, ProxyCandidate, ProxyDecision,
     ProxyMode, ProxyRequirement, ProxyResolution, ProxySource, child_proxy_environment,

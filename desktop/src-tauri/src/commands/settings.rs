@@ -744,6 +744,7 @@ pub(crate) fn save_application_settings(
     )
     .map(|log| log.with_secrets(state.config.log_secrets()))
     .ok();
+    crate::commands::migration::maybe_auto_save_migration_snapshot(&mut state, false);
     Ok(app_status(&state))
 }
 
@@ -903,6 +904,7 @@ pub(crate) fn save_notification_settings(
     state.config.notification = settings.clone();
     let paths = crate::portable::PortablePaths::from_root(state.portable_root.clone());
     state.config.save(&paths)?;
+    crate::commands::migration::maybe_auto_save_migration_snapshot(&mut state, false);
     Ok(settings)
 }
 

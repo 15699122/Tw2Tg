@@ -94,9 +94,13 @@ pub(crate) fn add_auto_tag_rule(
     tag: String,
     state: State<'_, Mutex<RuntimeState>>,
 ) -> Result<AutoTagRule, String> {
-    database(&state)?
+    let rule = database(&state)?
         .add_auto_tag_rule(&kind, &pattern, &tag, &now_iso())
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    if let Ok(mut guard) = state.lock() {
+        crate::commands::migration::maybe_auto_save_migration_snapshot(&mut guard, false);
+    }
+    Ok(rule)
 }
 
 #[tauri::command]
@@ -105,9 +109,13 @@ pub(crate) fn set_auto_tag_rule_enabled(
     enabled: bool,
     state: State<'_, Mutex<RuntimeState>>,
 ) -> Result<bool, String> {
-    database(&state)?
+    let changed = database(&state)?
         .set_auto_tag_rule_enabled(id, enabled)
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    if changed && let Ok(mut guard) = state.lock() {
+        crate::commands::migration::maybe_auto_save_migration_snapshot(&mut guard, false);
+    }
+    Ok(changed)
 }
 
 #[tauri::command]
@@ -115,9 +123,13 @@ pub(crate) fn delete_auto_tag_rule(
     id: i64,
     state: State<'_, Mutex<RuntimeState>>,
 ) -> Result<bool, String> {
-    database(&state)?
+    let deleted = database(&state)?
         .delete_auto_tag_rule(id)
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    if deleted && let Ok(mut guard) = state.lock() {
+        crate::commands::migration::maybe_auto_save_migration_snapshot(&mut guard, false);
+    }
+    Ok(deleted)
 }
 
 #[tauri::command]
