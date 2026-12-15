@@ -22,6 +22,7 @@ import LibraryPage from "./pages/library-page.jsx";
 import SettingsPage from "./pages/settings-page.jsx";
 import DownloadJobsPage from "./pages/download-jobs-page.jsx";
 import DownloadConfigPage from "./pages/download-config-page.jsx";
+import TelegramPage from "./pages/telegram-page.jsx";
 import StoragePage from "./pages/storage-page.jsx";
 import PreviewAcceptPage from "./pages/preview-accept-page.jsx";
 import LogsPage from "./pages/logs-page.jsx";
@@ -492,6 +493,8 @@ function App() {
               applyExchange={applyExchange}
               cancelExchange={cancelExchange}
             />
+          ) : page === "telegram" ? (
+            <TelegramPage />
           ) : (
             <SettingsPage
               status={status}
@@ -591,13 +594,13 @@ function Sidebar({ page, setPage, refreshDownloadPage, openSettingsSection, stat
         <div className="brand-mark"><Icon name="archive" size={18} /></div>
         <div><strong>XArchive</strong><span>LOCAL ARCHIVE</span></div>
       </div>
-      <Separator />
       <nav className="nav-list" aria-label="主导航">
         <NavItem icon="dashboard" label="工作台" active={page === "dashboard"} onClick={() => setPage("dashboard")} />
-        <NavItem icon="folder" label="归档库" active={page === "library"} onClick={() => setPage("library")} />
-        <NavItem icon="archive" label="账号归档" active={page === "batches"} onClick={() => setPage("batches")} />
+        <NavItem icon="library" label="归档库" active={page === "library"} onClick={() => setPage("library")} />
+        <NavItem icon="users" label="账号归档" active={page === "batches"} onClick={() => setPage("batches")} />
         <NavItem icon="download" label="任务记录" active={page === "downloads"} onClick={() => { setPage("downloads"); void refreshDownloadPage(); }} />
-        <NavItem icon="settings" label="下载配置" active={page === "download-config"} onClick={() => setPage("download-config")} />
+        <NavItem icon="sliders" label="下载配置" active={page === "download-config"} onClick={() => setPage("download-config")} />
+        <NavItem icon="telegram" label="Telegram" active={page === "telegram"} onClick={() => setPage("telegram")} />
       </nav>
       <div className="sidebar-spacer" />
       <Separator className="sidebar-settings-separator" />

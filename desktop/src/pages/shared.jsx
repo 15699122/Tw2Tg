@@ -4,7 +4,7 @@ import Icon from "../components/icon.jsx";
 
 export const statusLabels = { QUEUED: "排队中", VALIDATING: "校验中", METADATA_READY: "元数据就绪", DOWNLOADING: "下载中", DOWNLOADED: "已下载", COMPLETE: "已完成", FAILED: "失败", CANCELLED: "已取消", INTERRUPTED: "已中断" };
 export function formatTime(value) { if (!value) return "—"; const date = new Date(value); return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(date); }
-export function PageHeader({ eyebrow, title, description, action }) { return <header className="topbar"><div><p className="breadcrumb">{eyebrow}</p><h1>{title}</h1><p className="page-description">{description}</p></div><div className="topbar-actions">{action}</div></header>; }
+export function PageHeader({ eyebrow, title, description, action }) { return <><header className="topbar"><p className="breadcrumb">{eyebrow}</p><div className="topbar-actions">{action}</div></header><div className="page-heading"><h1>{title}</h1>{description && <p className="page-description">{description}</p>}</div></>; }
 export function Alert({ message }) { return <div className="widget-error" role="alert"><span>{message}</span></div>; }
 // Re-exported so pages keep one import site; the classifier itself belongs with
 // the other pure UI state helpers.

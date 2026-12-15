@@ -458,39 +458,72 @@ export default function BatchesPage({
                 <input id="batch-limit" className="tabular-input" type="number" min="1" max="100000" value={limit} onChange={(event) => setLimit(event.target.value)} placeholder="不限" />
               </div>
             </div>
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", marginTop: "10px" }}>
-              <span style={{ fontSize: "12px", color: "var(--muted-foreground)" }}>快捷增量范围：</span>
-              {lastArchivedAt && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setSince(lastArchivedAt.slice(0, 10));
-                    setUntil("");
-                  }}
-                >
-                  从上次归档至今 ({lastArchivedAt.slice(0, 10)})
-                </Button>
-              )}
-              <Button type="button" variant="outline" size="sm" onClick={() => applySinceDaysAgo(1)}>近 1 天</Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => applySinceDaysAgo(7)}>近 7 天</Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => applySinceDaysAgo(30)}>近 30 天</Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => applySinceDaysAgo(0)}>不限时间</Button>
+            <div className="batch-preset-row">
+              <span className="batch-preset-label">快捷增量范围：</span>
+              <div className="batch-preset-group" role="group" aria-label="快捷增量范围">
+                {lastArchivedAt && (
+                  <button
+                    type="button"
+                    className={`batch-preset-btn${since === lastArchivedAt.slice(0, 10) && !until ? " is-active" : ""}`}
+                    onClick={() => {
+                      setSince(lastArchivedAt.slice(0, 10));
+                      setUntil("");
+                    }}
+                  >
+                    从上次归档至今 ({lastArchivedAt.slice(0, 10)})
+                  </button>
+                )}
+                {[
+                  { days: 1, label: "近 1 天" },
+                  { days: 7, label: "近 7 天" },
+                  { days: 30, label: "近 30 天" },
+                  { days: 0, label: "不限时间" },
+                ].map(({ days, label }) => {
+                  const expectedSince = days === 0
+                    ? ""
+                    : new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10);
+                  const active = !until && since === expectedSince;
+                  return (
+                    <button
+                      key={days}
+                      type="button"
+                      className={`batch-preset-btn${active ? " is-active" : ""}`}
+                      aria-pressed={active}
+                      onClick={() => applySinceDaysAgo(days)}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </CardContent>
           <CardFooter className="batch-form-footer">
             <div className="batch-form-toggles">
-              <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", color: "var(--muted-foreground)" }}>
+              <label className="batch-media-filter">
                 <span>媒体类型</span>
-                <select value={mediaKind} onChange={(event) => setMediaKind(event.target.value)} style={{ height: "28px", fontSize: "12px" }}>
+                <select
+                  className="batch-media-select"
+                  value={mediaKind}
+                  onChange={(event) => {
+                    const nextKind = event.target.value;
+                    setMediaKind(nextKind);
+                    if (nextKind !== "all") setIncludeWithoutMedia(false);
+                  }}
+                >
                   <option value="all">全部媒体</option>
                   <option value="photo">仅图片</option>
                   <option value="video">仅视频</option>
                 </select>
               </label>
               <Toggle checked={includeReposts} onCheckedChange={setIncludeReposts}>包含转帖</Toggle>
-              <Toggle checked={includeWithoutMedia} onCheckedChange={setIncludeWithoutMedia}>包含无媒体 Tweet</Toggle>
+              <Toggle
+                checked={mediaKind === "all" && includeWithoutMedia}
+                disabled={mediaKind !== "all"}
+                onCheckedChange={setIncludeWithoutMedia}
+              >
+                包含无媒体 Tweet
+              </Toggle>
             </div>
             <Button size="sm" disabled={busy}>{busy ? "创建中…" : "创建并开始发现"}</Button>
           </CardFooter>
@@ -505,18 +538,18 @@ export default function BatchesPage({
             <strong>{loading ? "…" : batches.length}</strong>
             <small>当前账号归档批次</small>
           </div>
-          <div className={`batch-kpi-cell${batches.filter((batch) => batch.state === "ACTIVE").length === 0 ? " metric-zero" : ""}`}>
-            <span className="batch-kpi-label">进行中</span>
+          <div className={`batch-kpi-cell${batches.filter((batch) => batch.state === "ACTIVE").length > 0 ? " metric-amber" : " metric-zero"}`}>
+            <span className="batch-kpi-label"><i className="kpi-dot" aria-hidden="true" />进行中</span>
             <strong>{batches.filter((batch) => batch.state === "ACTIVE").length}</strong>
             <small>发现或派发中</small>
           </div>
           <div className={`batch-kpi-cell${completedBatchCount > 0 ? " metric-green" : " metric-zero"}`}>
-            <span className="batch-kpi-label">已完成</span>
+            <span className="batch-kpi-label"><i className="kpi-dot" aria-hidden="true" />已完成</span>
             <strong>{completedBatchCount}</strong>
             <small>所有候选已终结</small>
           </div>
           <div className={`batch-kpi-cell${failedBatchCount > 0 ? " metric-red" : " metric-zero"}`}>
-            <span className="batch-kpi-label">失败</span>
+            <span className="batch-kpi-label"><i className="kpi-dot" aria-hidden="true" />失败</span>
             <strong>{failedBatchCount}</strong>
             <small>批次失败或含失败候选</small>
           </div>

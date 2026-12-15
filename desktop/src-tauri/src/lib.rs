@@ -58,6 +58,11 @@ pub fn run() {
         context.set_default_window_icon(Some(tauri::include_image!("icons/128x128@2x.png")));
         context
     };
+    let _ = commands::settings::ensure_windows_notification_aumid(
+        &context.config().identifier,
+        "XArchive",
+        None,
+    );
     let state = match RuntimeState::try_initialize() {
         Ok(state) => state,
         Err(error) => {

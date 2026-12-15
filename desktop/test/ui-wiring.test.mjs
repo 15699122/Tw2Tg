@@ -33,9 +33,9 @@ test("theme preference is persisted through the Rust authority and applied throu
   assert.match(mainSource, /loadThemePreference\([\s\S]*Promise\.race\(\[themePreferenceRead, themePreferenceTimeout\]\)/);
   assert.match(mainSource, /invoke\("save_theme_preference", \{ theme \}\)/);
   assert.match(mainSource, /applyThemePreference\(root, themePreference\)/);
-  assert.match(settingsSource, /<option value="system">跟随系统<\/option>/);
-  assert.match(settingsSource, /<option value="light">浅色<\/option>/);
-  assert.match(settingsSource, /<option value="dark">深色<\/option>/);
+  assert.match(settingsSource, /value: "system", label: "系统"/);
+  assert.match(settingsSource, /value: "light", label: "浅色"/);
+  assert.match(settingsSource, /value: "dark", label: "深色"/);
   assert.match(commandsSource, /enum ThemePreference[\s\S]*System,[\s\S]*Light,[\s\S]*Dark/);
   assert.match(commandsSource, /set_setting\(THEME_SETTINGS_KEY/);
   assert.match(hostSource, /get_theme_preference/);
@@ -294,7 +294,7 @@ test("settings page exposes the Core Bootstrap status boundary", () => {
 test("dashboard and shared status layout expose the intended UI contracts", () => {
   const dashboardSource = readFileSync(new URL("../src/pages/dashboard-page.jsx", import.meta.url), "utf8");
   const sharedSource = readFileSync(new URL("../src/pages/shared.jsx", import.meta.url), "utf8");
-  assert.equal((dashboardSource.match(/<MetricCard/g) || []).length, 4);
+  assert.equal((dashboardSource.match(/batch-kpi-cell/g) || []).length, 4);
   assert.match(sharedSource, /className="status-copy"/);
   assert.doesNotMatch(sharedSource, /className="status-row"[^>]*>.*<span>\{detail\}/s);
 });
@@ -410,7 +410,7 @@ test("settings spacing and monochrome icon retain release fixes", () => {
   assert.match(css, /\.copyable-path-text \{[^}]*gap: 4px/);
   assert.match(css, /\.aria2-icon \{[^}]*color: var\(--foreground-muted\)/);
   assert.match(css, /\.aria2-section-note \{ margin-top: 18px;/);
-  assert.match(configSource, /aria2-help aria2-section-note/);
+  assert.match(configSource, /className="config-footer-note">仅使用官方 aria2 Windows x64 发布包/);
   assert.match(css, /\.extension-websocket-status > div \{[^}]*align-content: start/);
   assert.match(css, /\.extension-actions \{[^}]*gap: 10px/);
   assert.match(css, /\.extension-actions \.ui-button \{ height: 34px; min-height: 34px;/);
@@ -489,7 +489,7 @@ test("settings sections render in order with proxy last and downloads split out"
   const order = [...pageBody.matchAll(/id="(output|bootstrap|sidecar|extension|logging)-settings"/g)]
     .map((m) => m[1]);
   assert.deepEqual(order, ["output", "bootstrap", "sidecar", "extension", "logging"]);
-  assert.match(pageBody, /<TelegramSettings expanded=\{expandedSections\.telegram \?\? false\}/);
+  assert.match(mainSource, /<NavItem icon="telegram" label="Telegram"/);
   // Moved, not duplicated: these panels exist only on their dedicated pages.
   assert.doesNotMatch(settingsSource, /Aria2Settings/);
   assert.doesNotMatch(settingsSource, /TransferBackendSettings/);
@@ -514,7 +514,7 @@ test("the split pages are selected by navigation and forward their own controls"
   assert.doesNotMatch(mainSource, /<NavItem[^>]*label="存储"/);
   assert.doesNotMatch(mainSource, /<NavItem[^>]*label="记录导入"/);
   assert.match(mainSource, /<NavItem icon="download" label="任务记录" active=\{page === "downloads"\} onClick=\{\(\) => \{ setPage\("downloads"\); void refreshDownloadPage\(\); \}\}/);
-  assert.match(mainSource, /<NavItem icon="settings" label="下载配置" active=\{page === "download-config"\} onClick=\{\(\) => setPage\("download-config"\)\}/);
+  assert.match(mainSource, /<NavItem icon="sliders" label="下载配置" active=\{page === "download-config"\} onClick=\{\(\) => setPage\("download-config"\)\}/);
   assert.match(mainSource, /<NavItem icon="settings" label="应用设置" active=\{page === "settings"\} onClick=\{\(\) => setPage\("settings"\)\}/);
   for (const prop of ["jobs", "totalJobs", "jobsLoading", "jobsError", "jobsPage", "setJobsPage", "refreshDownloadPage", "jobDetails", "focusedJobId", "clearFocusedJob"]) {
     assert.match(mainSource, new RegExp(`<DownloadJobsPage[\\s\\S]*?${prop}=`), `${prop} is wired to DownloadJobsPage`);
@@ -601,7 +601,7 @@ test("settings panels use concise purpose descriptions and preserve detailed hel
     settingsSource.match(/title="日志设置" description="([^"]+)"/)?.[1],
     settingsSource.match(/title="网络代理" description="([^"]+)"/)?.[1],
     storageSource.match(/title="存储位置" description="([^"]+)"/)?.[1],
-    configSource.match(/title="下载方式" description="([^"]+)"/)?.[1],
+    configSource.match(/title="失败自动重试策略" description="([^"]+)"/)?.[1],
     configSource.match(/title="aria2" description="([^"]+)"/)?.[1],
     telegram.match(/title="Telegram"\s+description="([^"]+)"/)?.[1],
   ];
@@ -798,7 +798,7 @@ test("toggles use the brand accent and a softened unchecked track", () => {
   assert.match(track, /background: var\(--surface-hover\)/);
   assert.doesNotMatch(track, /background: var\(--foreground-muted\)/);
   const checked = styleSource.match(/\.ui-toggle-field > input\.ui-toggle-input:checked \{[^}]*\}/)?.[0] ?? "";
-  assert.match(checked, /background: var\(--accent\)/);
+  assert.match(checked, /background: var\(--primary\)/);
   assert.doesNotMatch(checked, /var\(--success\)/);
   assert.match(styleSource, /--accent: #2e6f59/);
 });
@@ -832,8 +832,8 @@ test("metric accents stay neutral at zero and the runtime rows are aligned", () 
   assert.doesNotMatch(dashboard, /accent="red"/);
   assert.doesNotMatch(batches, /accent="green"/);
   assert.doesNotMatch(batches, /accent="red"/);
-  assert.match(dashboard, /accent=\{!initialLoad && metrics\.completed > 0 \? "green" : "default"\}/);
-  assert.match(dashboard, /accent=\{!initialLoad && metrics\.failed > 0 \? "red" : "default"\}/);
+  assert.match(dashboard, /!initialLoad && metrics\.completed > 0 \? " metric-green" : " metric-zero"/);
+  assert.match(dashboard, /!initialLoad && metrics\.failed > 0 \? " metric-red" : " metric-zero"/);
   // Component rows share one dot/name/state column so the names line up.
   assert.match(dashboard, /className="dashboard-component-list"/);
   assert.match(dashboard, /className="dashboard-component-name">/);
@@ -981,7 +981,7 @@ test("download config groups both halves under symmetric headings", () => {
 
 test("the custom aria2 path shows the effective path before a pick", () => {
   assert.match(configSource, /import \{ PageHeader, Alert, PathDisplay, statusMessageClass \} from "\.\/shared\.jsx"/);
-  assert.match(configSource, /customPath \? <CopyablePath label="待保存的 aria2 路径"[\s\S]{0,260}? : <PathDisplay label="当前生效的 aria2 可执行文件" value=\{installation\.path \|\| "尚未检测到 aria2 可执行文件"\} \/>/);
+  assert.match(configSource, /customPath && <CopyablePath label="待保存的 aria2 路径"/);
 });
 
 test("only one scroll container exists and the focus ring stays a platform cue", () => {

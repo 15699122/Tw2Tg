@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 test("Telegram settings and job projection are mounted separately from archive state", () => {
   const settings = readFileSync(new URL("../src/pages/settings-page.jsx", import.meta.url), "utf8");
   const shared = readFileSync(new URL("../src/pages/shared.jsx", import.meta.url), "utf8");
-  assert.match(settings, /<TelegramSettings expanded=\{expandedSections\.telegram \?\? false\}/);
+  const telegramPage = readFileSync(new URL("../src/pages/telegram-page.jsx", import.meta.url), "utf8");
+  assert.match(telegramPage, /<TelegramSettings \/>/);
   // TelegramJobState was retired from the shared job row when task history moved
   // to the paginated Downloads page; the component file is preserved for the
   // Windows owner's TG-06 re-integration and must not be mounted from shared.jsx.

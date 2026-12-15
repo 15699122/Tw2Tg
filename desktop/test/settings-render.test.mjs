@@ -59,9 +59,10 @@ test("settings render with the system proxy summary and editable diagnosis URL",
   assert.match(mod.exports.manualValidHtml, /<button(?![^>]*disabled)[^>]*>保存代理设置/);
   assert.match(mod.exports.html, /Windows 系统代理/);
   assert.match(mod.exports.html, /id="theme-preference"/);
-  assert.match(mod.exports.html, /value="dark"/);
-  assert.match(mod.exports.html, /跟随系统/);
+  assert.match(mod.exports.html, /role="radiogroup"/);
+  assert.match(mod.exports.html, /系统/);
   assert.match(mod.exports.html, /浅色/);
+  assert.match(mod.exports.html, /深色/);
   assert.match(mod.exports.html, /output-settings/);
   assert.match(mod.exports.html, /导出 tweet.json/);
   assert.match(mod.exports.html, /已有任务与批次保留原有命名及 JSON\/TXT 语义/);

@@ -6,6 +6,7 @@
 //! Command names, argument shapes, serialized fields and error strings are the
 //! registered IPC contract and must not change here.
 
+use std::path::Path;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
@@ -945,6 +946,48 @@ pub(crate) fn read_notification_audio(path: String) -> Result<CustomAudioPayload
     })
 }
 
+#[cfg(windows)]
+pub(crate) fn ensure_windows_notification_aumid(
+    app_id: &str,
+    display_name: &str,
+    icon_path: Option<&Path>,
+) -> Result<(), String> {
+    let trimmed_id = app_id.trim();
+    if trimmed_id.is_empty() {
+        return Err("Windows 通知 AUMID 不能为空".to_owned());
+    }
+    let hkcu = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER);
+    let subkey = format!(r"Software\Classes\AppUserModelId\{trimmed_id}");
+    let (key, _) = hkcu
+        .create_subkey(&subkey)
+        .map_err(|error| format!("注册 Windows 通知 AUMID 失败：{error}"))?;
+    let name = if display_name.trim().is_empty() {
+        "XArchive"
+    } else {
+        display_name.trim()
+    };
+    key.set_value("DisplayName", &name)
+        .map_err(|error| format!("写入通知 DisplayName 失败：{error}"))?;
+    key.set_value("ShowInSettings", &1u32)
+        .map_err(|error| format!("写入通知 ShowInSettings 失败：{error}"))?;
+    if let Some(path) = icon_path.filter(|candidate| candidate.is_file()) {
+        let icon_uri = path.to_string_lossy();
+        key.set_value("IconUri", &icon_uri.as_ref())
+            .map_err(|error| format!("写入通知 IconUri 失败：{error}"))?;
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+pub(crate) fn ensure_windows_notification_aumid(
+    app_id: &str,
+    display_name: &str,
+    icon_path: Option<&Path>,
+) -> Result<(), String> {
+    let _ = (app_id, display_name, icon_path);
+    Ok(())
+}
+
 #[tauri::command]
 pub(crate) fn send_desktop_notification(
     app: tauri::AppHandle,
@@ -952,6 +995,7 @@ pub(crate) fn send_desktop_notification(
     body: String,
 ) -> Result<(), String> {
     use tauri_plugin_notification::NotificationExt;
+    let _ = ensure_windows_notification_aumid(&app.config().identifier, "XArchive", None);
     app.notification()
         .builder()
         .title(title)
@@ -1289,5 +1333,57 @@ mod transfer_choice_tests {
         assert_eq!(payload.data_base64, "UklGRg==");
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[cfg(test)]
+mod notification_aumid_tests {
+    #[cfg(windows)]
+    #[test]
+    fn ensure_windows_notification_aumid_registers_idempotently_and_cleans_up() {
+        use winreg::RegKey;
+        use winreg::enums::{HKEY_CURRENT_USER, KEY_READ};
+
+        assert!(super::ensure_windows_notification_aumid("   ", "XArchive", None).is_err());
+
+        let test_app_id = format!("com.tw2tg.xarchive.test.aumid.{}", std::process::id());
+        let subkey = format!(r"Software\Classes\AppUserModelId\{test_app_id}");
+        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+        let _ = hkcu.delete_subkey_all(&subkey);
+
+        let root = std::env::temp_dir().join(format!("xarchive-aumid-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("temp dir");
+        let icon_file = root.join("icon.png");
+        std::fs::write(&icon_file, b"PNG").expect("write icon");
+
+        super::ensure_windows_notification_aumid(&test_app_id, "XArchive", None)
+            .expect("first registration without icon");
+        super::ensure_windows_notification_aumid(&test_app_id, "XArchive", Some(&icon_file))
+            .expect("idempotent second registration with icon");
+
+        let opened = hkcu
+            .open_subkey_with_flags(&subkey, KEY_READ)
+            .expect("open registered AUMID subkey");
+        let display_name: String = opened.get_value("DisplayName").expect("DisplayName");
+        let show_in_settings: u32 = opened.get_value("ShowInSettings").expect("ShowInSettings");
+        let icon_uri: String = opened.get_value("IconUri").expect("IconUri");
+
+        assert_eq!(display_name, "XArchive");
+        assert_eq!(show_in_settings, 1);
+        assert_eq!(icon_uri, icon_file.to_string_lossy());
+
+        drop(opened);
+        let _ = hkcu.delete_subkey_all(&subkey);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn ensure_windows_notification_aumid_is_noop_on_non_windows() {
+        assert!(
+            super::ensure_windows_notification_aumid("com.tw2tg.xarchive", "XArchive", None)
+                .is_ok()
+        );
     }
 }

@@ -868,8 +868,8 @@
     },
     "desktop/src-tauri/src/commands/settings.rs": {
       "category": "rust-desktop",
-      "lines": 1293,
-      "sha256": "b4cf07f7aa57c1960033d40f656376b816c609a05d62aede05f9004408d5d1c6"
+      "lines": 1389,
+      "sha256": "786f37103efbd3260c33942aa3ca08b5182773bce480d415d3a17cf9581efdb4"
     },
     "desktop/src-tauri/src/commands/sidecar.rs": {
       "category": "rust-desktop",
@@ -1033,8 +1033,8 @@
     },
     "desktop/src-tauri/src/lib.rs": {
       "category": "rust-desktop",
-      "lines": 412,
-      "sha256": "efbfee001f7a8204c4e3c29cb23d07e3f826eeb70610ea8ba87d4180f8fdbe81"
+      "lines": 417,
+      "sha256": "8d2166537283e0d8e5e13d435081f41f2e3512f27fbd8918e41bbe52ba901674"
     },
     "desktop/src-tauri/src/logging.rs": {
       "category": "rust-desktop",
@@ -1298,13 +1298,13 @@
     },
     "desktop/src/components/connection-status.jsx": {
       "category": "frontend-source",
-      "lines": 44,
-      "sha256": "c0328ca988f5d500d2bcd599f03001c9b84dac59f02a48c9d6caae03a4ba0dcb"
+      "lines": 58,
+      "sha256": "e3e19d927af2a19bddfdc0b3634140f0883ffb631414f848b8b3b37a5307f71d"
     },
     "desktop/src/components/copyable-path.jsx": {
       "category": "frontend-source",
       "lines": 26,
-      "sha256": "282c040987f382cd931a5dd8474f0a88cd41eeefca5ae535fda1da72aa239357"
+      "sha256": "36477b0b2b2a7f29a4de344b5c74ce7122703b91d3d557d8a16c4401baac1b7d"
     },
     "desktop/src/components/error-boundary.jsx": {
       "category": "frontend-source",
@@ -1313,8 +1313,8 @@
     },
     "desktop/src/components/icon.jsx": {
       "category": "frontend-source",
-      "lines": 52,
-      "sha256": "7dfd45790823363469cbe2ccb7bb0f5f3267b433e274ec515774ada8ab7b00af"
+      "lines": 60,
+      "sha256": "1f439a2eff54fdf527f27eebc3076da8e52f23137fcef786cf5d59ec4e9af002"
     },
     "desktop/src/components/library-context-panel.jsx": {
       "category": "frontend-source",
@@ -1413,23 +1413,23 @@
     },
     "desktop/src/main.jsx": {
       "category": "frontend-source",
-      "lines": 630,
-      "sha256": "dd2ce8bc6da35d0a4f8c7b89187abcfd0ef163f4265e7c9060c32d47f88c6f8a"
+      "lines": 633,
+      "sha256": "ee8850ddba77ea22bc14bedea931664fa66467779b70d5605f2562504715e066"
     },
     "desktop/src/pages/batches-page.jsx": {
       "category": "frontend-source",
-      "lines": 741,
-      "sha256": "4d510ee4d0a4601954e9be10c397b7252462274d2051ca69293bf8c53372c129"
+      "lines": 774,
+      "sha256": "30b57dc7b9d9f00e232cd3c46db36fc5f4dfc31f434504b8eb2c56ff61ae47bd"
     },
     "desktop/src/pages/dashboard-page.jsx": {
       "category": "frontend-source",
       "lines": 17,
-      "sha256": "a9fc6b8308633d55422e551742090bded3108c71bd27d41652e3e80fcd1efc8c"
+      "sha256": "c5f530da92ffbf7c80123260f0e137b83008cef2cb6b949efd946cfdc8a502ce"
     },
     "desktop/src/pages/download-config-page.jsx": {
       "category": "frontend-source",
-      "lines": 169,
-      "sha256": "400d4c52881363f0e7900c4d59daf975596d84886b9fae3f146020f2d8ef1730"
+      "lines": 243,
+      "sha256": "fbdf15d21fa4fa0213837a6303d09309bcdff2d70ce71c9fd289b7c1274a21e5"
     },
     "desktop/src/pages/download-jobs-page.jsx": {
       "category": "frontend-source",
@@ -1453,18 +1453,23 @@
     },
     "desktop/src/pages/settings-page.jsx": {
       "category": "frontend-source",
-      "lines": 349,
-      "sha256": "21aff51495d4828a452928d13f6bf86c8f2bed04bb21171baf07ed10be9b68c4"
+      "lines": 457,
+      "sha256": "c0360ffd090fcdc09e6749873a7d14e0363b3ad3d2c9bf46c9bfa9d6d4c85119"
     },
     "desktop/src/pages/shared.jsx": {
       "category": "frontend-source",
       "lines": 24,
-      "sha256": "963cc423013d3f455d9a86558e08ee5b66d168eaec764b7cd86314e5a866569c"
+      "sha256": "50db846add72f9b658df2bff4e9755976bfbfa2f38bfa26433983103490381ff"
     },
     "desktop/src/pages/storage-page.jsx": {
       "category": "frontend-source",
       "lines": 20,
       "sha256": "8ece728c9a8d91691b158a4df13d262e85d679fdc5ce09dae0584bdc08bbe960"
+    },
+    "desktop/src/pages/telegram-page.jsx": {
+      "category": "frontend-source",
+      "lines": 17,
+      "sha256": "223e7280334b3dd592afd33a9f9372687c1870695bc10fd17b830ed62919762b"
     },
     "extension/options.js": {
       "category": "frontend-source",
