@@ -795,6 +795,71 @@ impl AutoRetryConfig {
     }
 }
 
+pub const MAX_CUSTOM_SOUND_BYTES: u64 = 10 * 1024 * 1024;
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default)]
+pub struct NotificationConfig {
+    pub sound_enabled: bool,
+    pub sound_source: String,
+    pub custom_sound_path: Option<String>,
+    pub sound_volume: u8,
+    pub desktop_toast_enabled: bool,
+    pub notify_on_complete: bool,
+    pub notify_on_attention: bool,
+    pub suppress_when_focused: bool,
+}
+
+impl Default for NotificationConfig {
+    fn default() -> Self {
+        Self {
+            sound_enabled: false,
+            sound_source: "builtin".to_owned(),
+            custom_sound_path: None,
+            sound_volume: 70,
+            desktop_toast_enabled: true,
+            notify_on_complete: true,
+            notify_on_attention: true,
+            suppress_when_focused: true,
+        }
+    }
+}
+
+impl NotificationConfig {
+    pub fn validate(&mut self) -> Result<(), String> {
+        let source = self.sound_source.trim().to_ascii_lowercase();
+        if source != "builtin" && source != "custom" {
+            return Err(format!(
+                "unsupported notification.sound_source '{}': expected 'builtin' or 'custom'",
+                self.sound_source
+            ));
+        }
+        self.sound_source = source;
+
+        if self.sound_volume > 100 {
+            return Err("notification.sound_volume must be between 0 and 100".to_owned());
+        }
+
+        if let Some(raw_path) = self.custom_sound_path.as_deref() {
+            let trimmed = raw_path.trim();
+            if trimmed.is_empty() {
+                self.custom_sound_path = None;
+            } else {
+                let lower = trimmed.to_ascii_lowercase();
+                if !(lower.ends_with(".wav") || lower.ends_with(".mp3") || lower.ends_with(".ogg"))
+                {
+                    return Err(
+                        "notification.custom_sound_path must end with .wav, .mp3, or .ogg"
+                            .to_owned(),
+                    );
+                }
+                self.custom_sound_path = Some(trimmed.to_owned());
+            }
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct AppConfig {
     #[serde(default = "default_schema_version")]
@@ -817,6 +882,8 @@ pub struct AppConfig {
     pub telegram: TelegramConfig,
     #[serde(default)]
     pub auto_retry: AutoRetryConfig,
+    #[serde(default)]
+    pub notification: NotificationConfig,
 }
 
 fn default_schema_version() -> u32 {
@@ -882,6 +949,7 @@ impl Default for AppConfig {
             extension: ExtensionConfig::default(),
             telegram: TelegramConfig::default(),
             auto_retry: AutoRetryConfig::default(),
+            notification: NotificationConfig::default(),
         }
     }
 }
@@ -918,6 +986,7 @@ impl AppConfig {
         self.network.validate()?;
         self.telegram.validate()?;
         self.auto_retry.validate()?;
+        self.notification.validate()?;
         Ok(())
     }
 
@@ -1007,5 +1076,52 @@ mod tests {
         let _ = std::fs::remove_dir_all(&paths.config_dir);
         assert_eq!(error, None, "the document must load cleanly");
         config
+    }
+
+    #[test]
+    fn notification_config_defaults_are_backward_compatible() {
+        let config = load_document("schema_version: 1\n");
+        assert_eq!(config.notification, NotificationConfig::default());
+        assert!(!config.notification.sound_enabled);
+        assert_eq!(config.notification.sound_source, "builtin");
+        assert_eq!(config.notification.custom_sound_path, None);
+        assert_eq!(config.notification.sound_volume, 70);
+        assert!(config.notification.desktop_toast_enabled);
+        assert!(config.notification.notify_on_complete);
+        assert!(config.notification.notify_on_attention);
+        assert!(config.notification.suppress_when_focused);
+    }
+
+    #[test]
+    fn notification_config_validates_source_volume_and_extension() {
+        let mut cfg = NotificationConfig {
+            sound_source: "custom".to_owned(),
+            custom_sound_path: Some("  C:/sounds/chime.MP3  ".to_owned()),
+            sound_volume: 85,
+            ..NotificationConfig::default()
+        };
+        assert!(cfg.validate().is_ok());
+        assert_eq!(
+            cfg.custom_sound_path.as_deref(),
+            Some("C:/sounds/chime.MP3")
+        );
+
+        let mut bad_source = NotificationConfig {
+            sound_source: "midi".to_owned(),
+            ..NotificationConfig::default()
+        };
+        assert!(bad_source.validate().is_err());
+
+        let mut bad_volume = NotificationConfig {
+            sound_volume: 101,
+            ..NotificationConfig::default()
+        };
+        assert!(bad_volume.validate().is_err());
+
+        let mut bad_ext = NotificationConfig {
+            custom_sound_path: Some("C:/sounds/alert.exe".to_owned()),
+            ..NotificationConfig::default()
+        };
+        assert!(bad_ext.validate().is_err());
     }
 }

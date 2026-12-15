@@ -16,7 +16,10 @@ use xarchive_storage::Database;
 use crate::RuntimeState;
 use crate::commands::app::{AppStatus, app_status};
 use crate::commands::open_batch_database;
-use crate::config::{LogLevel, MAX_LOG_MAX_FILES, MIN_LOG_MAX_FILES, ProxyMode};
+use crate::config::{
+    LogLevel, MAX_CUSTOM_SOUND_BYTES, MAX_LOG_MAX_FILES, MIN_LOG_MAX_FILES, NotificationConfig,
+    ProxyMode,
+};
 use crate::proxy::ProxyHttpClient;
 
 /// The proxy settings the Settings page reads and writes.
@@ -847,6 +850,116 @@ pub(crate) fn save_aria2_path(
     Ok(validated)
 }
 
+#[derive(Debug, Serialize)]
+pub(crate) struct CustomAudioPayload {
+    pub(crate) mime: String,
+    pub(crate) data_base64: String,
+}
+
+fn encode_base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((triple >> 18) & 0x3f) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3f) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[((triple >> 6) & 0x3f) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(triple & 0x3f) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
+
+#[tauri::command]
+pub(crate) fn get_notification_settings(
+    state: State<'_, Mutex<RuntimeState>>,
+) -> Result<NotificationConfig, String> {
+    let state = state
+        .lock()
+        .map_err(|_| "runtime state lock poisoned".to_owned())?;
+    Ok(state.config.notification.clone())
+}
+
+#[tauri::command]
+pub(crate) fn save_notification_settings(
+    state: State<'_, Mutex<RuntimeState>>,
+    mut settings: NotificationConfig,
+) -> Result<NotificationConfig, String> {
+    settings.validate()?;
+    let mut state = state
+        .lock()
+        .map_err(|_| "runtime state lock poisoned".to_owned())?;
+    state.config.notification = settings.clone();
+    let paths = crate::portable::PortablePaths::from_root(state.portable_root.clone());
+    state.config.save(&paths)?;
+    Ok(settings)
+}
+
+#[tauri::command]
+pub(crate) fn read_notification_audio(path: String) -> Result<CustomAudioPayload, String> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return Err("未指定自定义音频文件路径".to_owned());
+    }
+    let file_path = std::path::PathBuf::from(trimmed);
+    let ext = file_path
+        .extension()
+        .and_then(|value| value.to_str())
+        .map(|value| value.to_ascii_lowercase())
+        .unwrap_or_default();
+    let mime = match ext.as_str() {
+        "wav" => "audio/wav",
+        "mp3" => "audio/mpeg",
+        "ogg" => "audio/ogg",
+        _ => return Err("仅支持 .wav / .mp3 / .ogg 格式的本地音频文件".to_owned()),
+    };
+    let metadata = std::fs::metadata(&file_path)
+        .map_err(|_| format!("自定义音频文件不存在或无法读取：{trimmed}"))?;
+    if !metadata.is_file() {
+        return Err(format!("指定路径不是有效文件：{trimmed}"));
+    }
+    if metadata.len() == 0 {
+        return Err("自定义音频文件为空".to_owned());
+    }
+    if metadata.len() > MAX_CUSTOM_SOUND_BYTES {
+        return Err(format!(
+            "自定义音频文件过大（上限 {} MB）",
+            MAX_CUSTOM_SOUND_BYTES / (1024 * 1024)
+        ));
+    }
+    let bytes =
+        std::fs::read(&file_path).map_err(|error| format!("读取自定义音频文件失败：{error}"))?;
+    Ok(CustomAudioPayload {
+        mime: mime.to_owned(),
+        data_base64: encode_base64(&bytes),
+    })
+}
+
+#[tauri::command]
+pub(crate) fn send_desktop_notification(
+    app: tauri::AppHandle,
+    title: String,
+    body: String,
+) -> Result<(), String> {
+    use tauri_plugin_notification::NotificationExt;
+    app.notification()
+        .builder()
+        .title(title)
+        .body(body)
+        .show()
+        .map_err(|error| format!("发送系统通知失败：{error}"))
+}
+
 #[cfg(test)]
 mod output_settings_tests {
     use super::{ThemePreference, read_output_settings, validate_output_settings};
@@ -1144,5 +1257,37 @@ mod transfer_choice_tests {
         );
         drop(state);
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn encode_base64_matches_standard_vectors() {
+        assert_eq!(super::encode_base64(b""), "");
+        assert_eq!(super::encode_base64(b"f"), "Zg==");
+        assert_eq!(super::encode_base64(b"fo"), "Zm8=");
+        assert_eq!(super::encode_base64(b"foo"), "Zm9v");
+        assert_eq!(super::encode_base64(b"RIFF"), "UklGRg==");
+    }
+
+    #[test]
+    fn read_notification_audio_validates_extension_existence_and_payload() {
+        assert!(super::read_notification_audio("   ".to_owned()).is_err());
+        assert!(super::read_notification_audio("sound.txt".to_owned()).is_err());
+
+        let root = std::env::temp_dir().join(format!("xarchive-audio-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("temp dir");
+
+        let empty_wav = root.join("empty.wav");
+        std::fs::write(&empty_wav, b"").expect("write empty");
+        assert!(super::read_notification_audio(empty_wav.display().to_string()).is_err());
+
+        let valid_wav = root.join("chime.wav");
+        std::fs::write(&valid_wav, b"RIFF").expect("write wav");
+        let payload = super::read_notification_audio(valid_wav.display().to_string())
+            .expect("valid wav payload");
+        assert_eq!(payload.mime, "audio/wav");
+        assert_eq!(payload.data_base64, "UklGRg==");
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

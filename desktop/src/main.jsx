@@ -6,6 +6,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { applyThemePreference, loadThemePreference } from "./lib/theme.js";
 import { configurationExchangeApplyMessage, configurationExchangeCancelMessage } from "./lib/ui-state.js";
 import { open } from "@tauri-apps/plugin-dialog";
+import {
+  DEFAULT_NOTIFICATION_SETTINGS,
+  createCompletionNotifier,
+  playNotificationSound,
+  shouldSendDesktopToast,
+} from "./lib/notifications.js";
 import { Separator } from "./components/ui/separator";
 import Icon from "./components/icon.jsx";
 import ConnectionStatus, { ExtensionConnectionStatus } from "./components/connection-status.jsx";
@@ -40,7 +46,7 @@ initialThemePreference = applyThemePreference(document.documentElement, initialT
 initialThemeMessage = initialTheme.message;
 setStartupState("theme_preference_loaded");
 
-const initialStatus = { app_name: "XArchive", app_version: "0.4.1", sidecar: "not_configured", database: "loading", platform: "unknown", archive_root: "loading", gallery_dl_path: null, logs_root: "loading", database_error: null, sidecar_error: null, download_setup_required: false, logging_level: "info", max_log_files: 5 };
+const initialStatus = { app_name: "XArchive", app_version: "0.4.2", sidecar: "not_configured", database: "loading", platform: "unknown", archive_root: "loading", gallery_dl_path: null, logs_root: "loading", database_error: null, sidecar_error: null, download_setup_required: false, logging_level: "info", max_log_files: 5 };
 const initialAria2 = { found: false, version: null, path: null, source: null, error: null };
 const initialExtension = { files_ready: false, directory: "loading", browser_connection: "unknown", native_host: "unknown", message: "正在检测 Extension 文件。" };
 
@@ -98,6 +104,56 @@ function App() {
   const [updateDownloading, setUpdateDownloading] = useState(false);
   const [updateDownloaded, setUpdateDownloaded] = useState(null);
   const [updateMessage, setUpdateMessage] = useState("");
+  const [notificationSettings, setNotificationSettings] = useState(DEFAULT_NOTIFICATION_SETTINGS);
+  const [notificationBusy, setNotificationBusy] = useState(false);
+  const [notificationMessage, setNotificationMessage] = useState("");
+  const notificationSettingsRef = useRef(notificationSettings);
+  useEffect(() => {
+    notificationSettingsRef.current = notificationSettings;
+  }, [notificationSettings]);
+  const completionNotifierRef = useRef(null);
+  if (!completionNotifierRef.current) {
+    const dispatchNotification = ({ category, title, body }) => {
+      const cfg = notificationSettingsRef.current || DEFAULT_NOTIFICATION_SETTINGS;
+      if (category === "complete" && !cfg.notify_on_complete) return;
+      if (category === "attention" && !cfg.notify_on_attention) return;
+      if (cfg.sound_enabled) {
+        void playNotificationSound(cfg, {
+          invoke,
+          onFallback: (msg) => setNotificationMessage(msg),
+        }).catch(() => {});
+      }
+      const focused = typeof document !== "undefined" && typeof document.hasFocus === "function" && document.hasFocus();
+      if (shouldSendDesktopToast(cfg, focused)) {
+        void invoke("send_desktop_notification", { title, body }).catch(() => {});
+      }
+    };
+    completionNotifierRef.current = createCompletionNotifier({
+      debounceMs: 3000,
+      onFlush: (count) => {
+        dispatchNotification({
+          category: "complete",
+          title: "XArchive 归档完成",
+          body: `已完成 ${count} 条推文归档`,
+        });
+      },
+      onBatchComplete: (batch) => {
+        dispatchNotification({
+          category: "complete",
+          title: "XArchive 账号批次完成",
+          body: `账号 @${batch.username || batch.batch_id} 批次已完成`,
+        });
+      },
+      onAttention: ({ title, body }) => {
+        dispatchNotification({
+          category: "attention",
+          title,
+          body,
+        });
+      },
+    });
+  }
+  useEffect(() => () => completionNotifierRef.current?.dispose?.(), []);
   useEffect(() => {
     const root = document.documentElement;
     applyThemePreference(root, themePreference);
@@ -161,7 +217,7 @@ function App() {
 
   const setError = (key, label, reason) => setErrors((current) => ({ ...current, [key]: errorText(label, reason) })); const clearError = (key) => setErrors((current) => ({ ...current, [key]: "" }));
   const refreshStatus = () => { clearError("status"); return invoke("get_app_status").then((next) => { setStatus(next); setLoggingLevel(next.logging_level || "info"); setMaxLogFiles(next.max_log_files || 5); }).catch((reason) => setError("status", "系统状态加载失败", reason)); };
-  const refreshJobs = () => { clearError("jobs"); return Promise.all([invoke("list_jobs", { limit: 20 }), invoke("get_job_metrics")]).then(([nextJobs, nextMetrics]) => { setJobs(nextJobs); setMetrics(nextMetrics); }).catch((reason) => setError("jobs", "任务列表加载失败", reason)); };
+  const refreshJobs = () => { clearError("jobs"); return Promise.all([invoke("list_jobs", { limit: 20 }), invoke("get_job_metrics"), invoke("get_queue_pause_state").catch(() => null)]).then(([nextJobs, nextMetrics, pauseState]) => { setJobs(nextJobs); setMetrics(nextMetrics); completionNotifierRef.current?.observeJobs?.(nextJobs); if (pauseState) completionNotifierRef.current?.observeQueuePause?.(pauseState); }).catch((reason) => setError("jobs", "任务列表加载失败", reason)); };
   const refreshDownloadPage = (offset = downloadsPage * 20) => { setDownloadPageLoading(true); setDownloadPageError(""); return invoke("list_jobs_page", { request: { offset, limit: 20 } }).then((result) => { setDownloadPageData(result); return result; }).catch((reason) => { setDownloadPageError(`下载任务加载失败：${String(reason)}`); return null; }).finally(() => setDownloadPageLoading(false)); };
   const openDownloadJob = (jobId, summaryIndex = -1) => {
     setFocusedJobId(jobId);
@@ -189,10 +245,51 @@ function App() {
       }
     })();
   };
-  const loadBatches = (showLoading) => { if (showLoading) { setBatchesLoading(true); clearError("batches"); } return invoke("list_account_batches", { limit: 20 }).then(setBatches).catch((reason) => setBatchError(`账号批次加载失败：${String(reason)}`)).finally(() => { if (showLoading) setBatchesLoading(false); }); };
+  const loadBatches = (showLoading) => { if (showLoading) { setBatchesLoading(true); clearError("batches"); } return invoke("list_account_batches", { limit: 20 }).then((nextBatches) => { setBatches(nextBatches); completionNotifierRef.current?.observeBatches?.(nextBatches); }).catch((reason) => setBatchError(`账号批次加载失败：${String(reason)}`)).finally(() => { if (showLoading) setBatchesLoading(false); }); };
   const refreshBatches = () => loadBatches(true);
   const refreshBatchesInBackground = () => loadBatches(false);
   const refreshOutputSettings = () => invoke("get_metadata_output_settings").then(setOutputSettings).catch((reason) => setBatchError(`输出设置加载失败：${String(reason)}`));
+  const refreshNotificationSettings = () => invoke("get_notification_settings").then((cfg) => setNotificationSettings({ ...DEFAULT_NOTIFICATION_SETTINGS, ...(cfg || {}) })).catch(() => {});
+  const saveNotificationSettings = (next = notificationSettings) => {
+    setNotificationBusy(true);
+    setNotificationMessage("");
+    return invoke("save_notification_settings", { settings: next })
+      .then((saved) => {
+        setNotificationSettings({ ...DEFAULT_NOTIFICATION_SETTINGS, ...(saved || {}) });
+        setNotificationMessage("通知与提醒设置已保存。");
+      })
+      .catch((reason) => setNotificationMessage(`保存失败：${String(reason)}`))
+      .finally(() => setNotificationBusy(false));
+  };
+  const chooseNotificationAudio = () => open({ multiple: false, directory: false, filters: [{ name: "Audio", extensions: ["wav", "mp3", "ogg"] }] }).then((path) => {
+    if (typeof path !== "string") return;
+    setNotificationSettings((current) => ({ ...current, sound_source: "custom", custom_sound_path: path }));
+    setNotificationMessage("已选择自定义音频文件，点击保存生效。");
+  });
+  const testNotificationSound = async () => {
+    setNotificationMessage("");
+    try {
+      const res = await playNotificationSound(notificationSettings, {
+        invoke,
+        forcePlay: true,
+        onFallback: (msg) => setNotificationMessage(msg),
+      });
+      if (!res.fallbackMessage) {
+        setNotificationMessage(res.mode === "custom" ? "正在播放自定义提示音。" : "已播放内置提示音。");
+      }
+    } catch (reason) {
+      setNotificationMessage(`试听失败：${String(reason?.message || reason)}`);
+    }
+  };
+  const sendTestNotification = () => {
+    setNotificationMessage("");
+    invoke("send_desktop_notification", {
+      title: "XArchive 测试提醒",
+      body: "已完成 3 条推文归档（测试通知）",
+    })
+      .then(() => setNotificationMessage("已发送测试系统通知。"))
+      .catch((reason) => setNotificationMessage(`发送测试提醒失败：${String(reason)}`));
+  };
   const saveOutputSettings = () => { setOutputSettingsBusy(true); setOutputSettingsMessage(""); invoke("save_metadata_output_settings", { settings: outputSettings }).then((saved) => { setOutputSettings(saved); setOutputSettingsMessage("设置已保存；新任务将固定使用此快照。"); }).catch((reason) => setOutputSettingsMessage(`保存失败：${String(reason)}`)).finally(() => setOutputSettingsBusy(false)); };
   const refreshDownloaderSettings = () => invoke("get_downloader_argument_settings").then(setDownloaderSettings).catch((reason) => setDownloaderSettingsMessage(`参数设置加载失败：${String(reason)}`));
   const saveDownloaderSettings = () => { setDownloaderSettingsBusy(true); setDownloaderSettingsMessage(""); invoke("save_downloader_argument_settings", { settings: downloaderSettings }).then(setDownloaderSettings).then(() => setDownloaderSettingsMessage("参数已保存；新任务/批次将固定快照。")).catch((reason) => setDownloaderSettingsMessage(`保存失败：${String(reason)}`)).finally(() => setDownloaderSettingsBusy(false)); };
@@ -206,7 +303,7 @@ function App() {
   const loadCookiesFilePath = () => invoke("get_cookies_file_path").then((path) => setCookiesFilePath(path || "")).catch(() => setCookiesFilePath(""));
   useEffect(() => {
     emitFrontendEvent("initial_ipc_started");
-    Promise.allSettled([refreshStatus(), refreshJobs(), refreshDownloadPage(0), refreshAria2(), refreshExtension(), refreshBootstrap(), loadSidecarPath(), loadCookiesFilePath(), refreshBatches(), refreshProxy(), refreshOutputSettings(), refreshDownloaderSettings()])
+    Promise.allSettled([refreshStatus(), refreshJobs(), refreshDownloadPage(0), refreshAria2(), refreshExtension(), refreshBootstrap(), loadSidecarPath(), loadCookiesFilePath(), refreshBatches(), refreshProxy(), refreshOutputSettings(), refreshDownloaderSettings(), refreshNotificationSettings()])
       .finally(() => { setInitialLoad(false); emitFrontendEvent("initial_ipc_settled"); });
   }, []);
   useEffect(() => {
@@ -429,6 +526,14 @@ function App() {
               saveThemePreference={saveThemePreference}
               themeBusy={themeBusy}
               themeMessage={themeMessage}
+              notificationSettings={notificationSettings}
+              setNotificationSettings={setNotificationSettings}
+              notificationBusy={notificationBusy}
+              notificationMessage={notificationMessage}
+              saveNotificationSettings={saveNotificationSettings}
+              chooseNotificationAudio={chooseNotificationAudio}
+              testNotificationSound={testNotificationSound}
+              sendTestNotification={sendTestNotification}
               outputSettings={outputSettings}
               setOutputSettings={setOutputSettings}
               outputSettingsBusy={outputSettingsBusy}

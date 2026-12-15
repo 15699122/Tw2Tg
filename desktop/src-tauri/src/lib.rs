@@ -91,6 +91,7 @@ pub fn run() {
 
     builder
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(runtime_state)
         .invoke_handler(tauri::generate_handler![
             commands::telegram::get_telegram_task_state,
@@ -134,6 +135,10 @@ pub fn run() {
             commands::settings::save_theme_preference,
             commands::settings::get_downloader_argument_settings,
             commands::settings::save_downloader_argument_settings,
+            commands::settings::get_notification_settings,
+            commands::settings::save_notification_settings,
+            commands::settings::read_notification_audio,
+            commands::settings::send_desktop_notification,
             commands::app::get_runtime_health,
             commands::extension::get_extension_status,
             commands::batches::create_account_batch,

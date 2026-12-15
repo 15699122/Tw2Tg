@@ -1,11 +1,32 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-14, `v0.4.1-pre1` dual-platform CI PASS on `dev`)
+## Resume summary — authoritative cursor (2026-12-15, `v0.4.2-pre1` desktop notifications closure on `dev`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Windows Platform Owner (full-stack authorized on `dev` for non-`v0.5.0` closure, `v0.4.2-pre1` dual-platform CI, and clean-artifact verification).
+- Branch: **`dev`** (ahead of `main` @ `8a200cf3`).
+- Completed in `v0.4.2-pre1` (on top of `8a200cf3`):
+  - Integrated `.worktrees/feat-desktop-notifications` onto `dev` and removed the temporary worktree and local branch (preserving only `main` and `dev` locally).
+  - Desktop notifications & sound alerts:
+    - Added `tauri-plugin-notification = "2"` (cross-platform Windows/Linux) and `notification:default` capability in `desktop/src-tauri/capabilities/default.json` (shared with additive `wdio.json` and `debug-tools.json`).
+    - Added `NotificationConfig` in `desktop/src-tauri/src/config.rs` with backward-compatible defaults and validation (`sound_source`, `sound_volume`, `.wav`/`.mp3`/`.ogg` extension).
+    - Added `get_notification_settings`, `save_notification_settings`, `read_notification_audio`, and `send_desktop_notification` commands in `desktop/src-tauri/src/commands/settings.rs` with Rust unit tests.
+    - Added `desktop/src/lib/notifications.js`, `SettingsPage`「通知与提醒」panel, `bell` icon, and full trigger wiring in `desktop/src/main.jsx` (3s debounced tweet completion summary, account batch completion, 429 rate-limit queue pause alert, `AUTH_REQUIRED` / `FAILED` attention alerts, `suppress_when_focused`, and custom audio -> builtin Web Audio chime fallback) with Desktop JS unit tests (`desktop/test/notifications.test.mjs`).
+  - Version bumped to `0.4.2` across `Cargo.toml`, `desktop/src-tauri/tauri.conf.json`, `package.json`, `desktop/package.json`, `desktop/src/main.jsx`, and `Cargo.lock`; added `docs/release/notes/v0.4.2-pre1.md`, updated `docs/release/release-history.md`, and synced `scripts/architecture-baseline.json` (0 findings, 0 exceptions).
+- Next action: trigger `pre-release.yml` for `v0.4.2-pre1`, monitor Linux + Windows Release Build CI (including Independent Windows WDIO), download & verify `XArchive-v0.4.2-pre1-windows-x64-full.7z` and `XArchive-v0.4.2-pre1-extension.7z` (SHA-256, `package-manifest.json`, dual-binary port `9223` isolation), and leave the extracted test directory ready for `v0.4.2` live hardware testing.
+
+### Previous cursor (2026-12-14, `v0.4.1` GA release on `main`, `RELEASED`)
+
+- Owner: Windows Platform Owner (full-stack authorized for `v0.4.1` GA release).
+- Branch: **`main`** @ `8a200cf3` (aligned with `dev`).
+- Release notes: [`docs/release/notes/v0.4.1.md`](../release/notes/v0.4.1.md) (Simplified Chinese GA notes; explicitly excludes Authenticode signing, MSI/NSIS installers, and Linux desktop packages).
+- Pre-release verification chain: `v0.4.1-pre1` (Linux `49195358618`, Windows `49195975134`, clean-artifact & dual-binary port `9223` isolation PASS) + archive-root `Tweets/` index rebuild (`5b45a170`), topbar responsive wrap fix (`ce3d0e03`), and verified Dependabot upgrades (`5a33eee6`).
+
+### Previous cursor (2026-12-14, `v0.4.1-pre1` dual-platform CI PASS on `dev`)
 
 - Owner: Windows Platform Owner (full-stack authorized on `dev` @ `3dc58f51` for `v0.4.1-pre1` closure, branch cleanup, dual-platform CI, and clean-artifact verification).
 - Branch: **`dev`** (ahead of `main` @ `5caaf16a`).

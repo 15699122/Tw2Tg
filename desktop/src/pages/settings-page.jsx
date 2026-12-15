@@ -28,6 +28,8 @@ export default function SettingsPage({
   copyPath, copied, loggingLevel, setLoggingLevel, maxLogFiles, setMaxLogFiles,
   settingsBusy, settingsMessage, saveSettings, folderBusy, openFolder,
   themePreference = "system", saveThemePreference = () => {}, themeBusy = false, themeMessage = "",
+  notificationSettings = null, setNotificationSettings = () => {}, notificationBusy = false, notificationMessage = "",
+  saveNotificationSettings = () => {}, chooseNotificationAudio = () => {}, testNotificationSound = () => {}, sendTestNotification = () => {},
   outputSettings, setOutputSettings = () => {}, outputSettingsBusy = false, outputSettingsMessage = "", saveOutputSettings = () => {},
   recordsJson = "", importArchiveRoot = "", setRecordsJson = () => {}, setImportArchiveRoot = () => {},
   previewBusy = false, previewMessage = "", previewResult = null, acceptBusy = false, acceptMessage = "", acceptResult = null,
@@ -63,6 +65,56 @@ export default function SettingsPage({
                     )}
                   </div>
                 </div>
+              </div>
+            </div>
+          </SettingsSection>
+          <SettingsSection id="notification-settings" title="通知与提醒" description="配置归档完成提示音（内置/自定义音频）与桌面系统通知。" icon="bell" expanded={expandedSections.notification ?? false} onToggle={() => toggleSettingsSection("notification")}>
+            <div className="settings-section-content">
+              <div className="batch-form-options">
+                <Toggle checked={notificationSettings?.sound_enabled ?? false} disabled={notificationBusy} onCheckedChange={(value) => setNotificationSettings((current) => ({ ...current, sound_enabled: value }))}>启用完成提示音</Toggle>
+                <Toggle checked={notificationSettings?.desktop_toast_enabled ?? true} disabled={notificationBusy} onCheckedChange={(value) => setNotificationSettings((current) => ({ ...current, desktop_toast_enabled: value }))}>启用桌面系统通知</Toggle>
+                <Toggle checked={notificationSettings?.notify_on_complete ?? true} disabled={notificationBusy} onCheckedChange={(value) => setNotificationSettings((current) => ({ ...current, notify_on_complete: value }))}>归档完成时提醒</Toggle>
+                <Toggle checked={notificationSettings?.notify_on_attention ?? true} disabled={notificationBusy} onCheckedChange={(value) => setNotificationSettings((current) => ({ ...current, notify_on_attention: value }))}>限流/异常停止时提醒</Toggle>
+                <Toggle checked={notificationSettings?.suppress_when_focused ?? true} disabled={notificationBusy} onCheckedChange={(value) => setNotificationSettings((current) => ({ ...current, suppress_when_focused: value }))}>窗口在前台时静默桌面通知</Toggle>
+              </div>
+              <div className="settings-fields">
+                <div className="settings-field">
+                  <label htmlFor="notification-sound-source">提示音来源</label>
+                  <select id="notification-sound-source" value={notificationSettings?.sound_source || "builtin"} disabled={notificationBusy} onChange={(event) => setNotificationSettings((current) => ({ ...current, sound_source: event.target.value }))}>
+                    <option value="builtin">内置温和提示音（Web Audio）</option>
+                    <option value="custom">自定义本地音频（.wav / .mp3 / .ogg）</option>
+                  </select>
+                </div>
+                {notificationSettings?.sound_source === "custom" && (
+                  <div className="settings-field">
+                    <label>自定义音频文件</label>
+                    <div className="settings-field-inline">
+                      <code className="path-empty-text">{notificationSettings?.custom_sound_path || "未选择文件"}</code>
+                      <Button size="sm" variant="outline" disabled={notificationBusy} onClick={chooseNotificationAudio}>
+                        <Icon name="folder" size={14} />选择音频文件
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                <div className="settings-field">
+                  <label htmlFor="notification-sound-volume">提示音音量（{notificationSettings?.sound_volume ?? 70}%）</label>
+                  <input
+                    id="notification-sound-volume"
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={notificationSettings?.sound_volume ?? 70}
+                    disabled={notificationBusy}
+                    onChange={(event) => setNotificationSettings((current) => ({ ...current, sound_volume: Number(event.target.value) }))}
+                  />
+                </div>
+              </div>
+              <p className="settings-help">连续完成多条推文时会自动按 3 秒聚合为一条汇总通知，避免通知刷屏。若自定义音频缺失或解码失败，将自动降级为内置提示音。</p>
+              {notificationMessage && <p className={statusMessageClass(notificationMessage)} role="status">{notificationMessage}</p>}
+              <div className="button-row">
+                <Button size="sm" disabled={notificationBusy} onClick={() => saveNotificationSettings()}>{notificationBusy ? "保存中…" : "保存通知设置"}</Button>
+                <Button size="sm" variant="outline" disabled={notificationBusy} onClick={testNotificationSound}>试听提示音</Button>
+                <Button size="sm" variant="outline" disabled={notificationBusy} onClick={sendTestNotification}>发送测试提醒</Button>
               </div>
             </div>
           </SettingsSection>
