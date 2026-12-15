@@ -558,8 +558,8 @@
     },
     "crates/xarchive-telegram/src/formatting.rs": {
       "category": "rust-library",
-      "lines": 356,
-      "sha256": "986f2866ee2310c8d2157ec030d765b4c208790442fa5dad42a898f9b6417dbe"
+      "lines": 571,
+      "sha256": "1ef70c551a6ae18cda69be4da0f5cfd21c6a67d46034aa41be4000a8e571a1e5"
     },
     "crates/xarchive-telegram/src/lib.rs": {
       "category": "rust-library",
@@ -878,8 +878,8 @@
     },
     "desktop/src-tauri/src/commands/telegram.rs": {
       "category": "rust-desktop",
-      "lines": 671,
-      "sha256": "c9f45303d6723e2ed7870d55a443c91e105b57e913724b7bb0a26480f82155f4"
+      "lines": 704,
+      "sha256": "8f7467781e1ed8941ad2665f48ff8cf047639b5d3cf9ecf5515723684e11baa6"
     },
     "desktop/src-tauri/src/components.rs": {
       "category": "rust-desktop",
@@ -1173,8 +1173,8 @@
     },
     "desktop/src-tauri/src/telegram_send/intent_planning.rs": {
       "category": "rust-desktop",
-      "lines": 324,
-      "sha256": "d60f96bb8441976faf736a3153dcfcc239f32cf9d12962a90009abfec7f61b81"
+      "lines": 325,
+      "sha256": "c3759e6fe8a983a1d6abc3074f19946dd3c3bf31bd5f81bb141bd62ea7d919a7"
     },
     "desktop/src-tauri/src/telegram_send/payload.rs": {
       "category": "rust-desktop",
@@ -1193,8 +1193,8 @@
     },
     "desktop/src-tauri/src/telegram_send/tests_delivery.rs": {
       "category": "rust-desktop",
-      "lines": 969,
-      "sha256": "3998d8677088686b13b33a75477cc8c5e11da808b434128e5712fc25befcab0b"
+      "lines": 1204,
+      "sha256": "abb5dcad9ecd4c647e3240bbdc6db47cdb32ae83b35112692534a35ffc90f3ad"
     },
     "desktop/src-tauri/src/telegram_worker.rs": {
       "category": "rust-desktop",
@@ -1338,8 +1338,8 @@
     },
     "desktop/src/components/telegram-settings.jsx": {
       "category": "frontend-source",
-      "lines": 215,
-      "sha256": "862614b5e26de4223aa8000dd34a54835db34d4dc5b4142a3737ca64a7bfd4c4"
+      "lines": 216,
+      "sha256": "dc980b715ba320f55af3c697ba893946850510a94d4923ab542625425bb8dc46"
     },
     "desktop/src/components/ui/badge.jsx": {
       "category": "frontend-source",
@@ -1433,13 +1433,13 @@
     },
     "desktop/src/pages/download-jobs-page.jsx": {
       "category": "frontend-source",
-      "lines": 198,
-      "sha256": "ad71d6a11e33e798ef6b2d2bbab406fc6e4c6c4a58ca5191f5776825d6ff7c72"
+      "lines": 224,
+      "sha256": "bfd6fbb5cfc18691d52ae50b54476782ef8b15514dd08a6f0a6f7752b26070b3"
     },
     "desktop/src/pages/library-page.jsx": {
       "category": "frontend-source",
-      "lines": 813,
-      "sha256": "6f9749c5d38c2c61441ecaa069ef8729e00a9c68100119758e068f1863257147"
+      "lines": 825,
+      "sha256": "14bf404df1d032fdbaa31b31462f51ef37a2ed55ca743bc40f9891e6452f6e25"
     },
     "desktop/src/pages/logs-page.jsx": {
       "category": "frontend-source",
@@ -1458,8 +1458,8 @@
     },
     "desktop/src/pages/shared.jsx": {
       "category": "frontend-source",
-      "lines": 24,
-      "sha256": "50db846add72f9b658df2bff4e9755976bfbfa2f38bfa26433983103490381ff"
+      "lines": 36,
+      "sha256": "b168f3e4d8be3542b8e5a4e97e5c648cfb4fc19a969c69577eca77282a9b5bf4"
     },
     "desktop/src/pages/storage-page.jsx": {
       "category": "frontend-source",
@@ -1483,8 +1483,8 @@
     },
     "extension/src/background.js": {
       "category": "frontend-source",
-      "lines": 613,
-      "sha256": "e5336034b6d1140be1bbd625fb173a0a4ffabcaa371f435746cae30aabef4947"
+      "lines": 641,
+      "sha256": "a9994ee2e4e1e3665a9a226aabfaab6c72e8201cd3e4b1a424841244228f914d"
     },
     "extension/src/browser-pairing.js": {
       "category": "frontend-source",
@@ -1529,7 +1529,7 @@
     "extension/src/websocket-bridge.js": {
       "category": "frontend-source",
       "lines": 288,
-      "sha256": "5117e95eacf38559a1e44f98aff2cb723d480feb035fef9b99dc2043422fa6be"
+      "sha256": "55264417d634d27e761befadb784d03196a3e5d83ea4ac9bae72969ad8c1b606"
     },
     "extension/src/websocket-settings.js": {
       "category": "frontend-source",
@@ -1538,8 +1538,8 @@
     },
     "extension/tests/background.test.js": {
       "category": "frontend-source",
-      "lines": 414,
-      "sha256": "4a04b5516d613abe88efb27ae99630fb29d935e498b5e11d8beda35d9cde57e3"
+      "lines": 488,
+      "sha256": "654f91667ce2fc41f29e4873b34d4f74ef4399b6f68c70afc1a4face108592c0"
     },
     "extension/tests/browser-pairing.test.js": {
       "category": "frontend-source",

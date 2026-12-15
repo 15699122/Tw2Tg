@@ -516,28 +516,26 @@ pub(crate) struct ManualTelegramEnqueueResult {
     pub failed: u32,
 }
 
-fn enqueue_tweet_ids_for_telegram(
-    state: &mut RuntimeState,
+pub(crate) fn enqueue_manual_tweet_ids_into_outbox(
+    database: &Database,
+    download_root: &std::path::Path,
+    telegram: &crate::config::TelegramConfig,
     tweet_ids: &[String],
+    now: &str,
 ) -> Result<ManualTelegramEnqueueResult, String> {
-    if !state.config.telegram.enabled {
+    if !telegram.enabled {
         return Err("Telegram 推送未启用，请先在设置中启用 Telegram。".to_owned());
     }
-    let chat_id = state.config.telegram.chat_id.trim().to_owned();
+    let chat_id = telegram.chat_id.trim().to_owned();
     if chat_id.is_empty() {
         return Err("未配置目标 Telegram Chat ID。".to_owned());
     }
-    let database = state
-        .database
-        .as_ref()
-        .ok_or_else(|| "database unavailable".to_owned())?;
     let (_, bot_identity, _) = database
         .active_telegram_credential_generation()
         .map_err(|_| "Telegram 凭据查询失败".to_owned())?
         .ok_or_else(|| "未配置有效的 Telegram Bot 凭据。".to_owned())?;
 
     let mut result = ManualTelegramEnqueueResult::default();
-    let now = crate::clock::now_iso();
 
     for raw_id in tweet_ids {
         let tweet_id = raw_id.trim();
@@ -559,11 +557,17 @@ fn enqueue_tweet_ids_for_telegram(
             result.failed += 1;
             continue;
         };
-        let archive_dir_path = state.download_root.join(&detail.card.archive_directory);
-        let metadata: xarchive_core::ArchiveMetadata =
+        let archive_dir_path = download_root.join(&detail.card.archive_directory);
+        let merged_metadata: Option<xarchive_core::ArchiveMetadata> = database
+            .merged_metadata_json(tweet_id)
+            .ok()
+            .flatten()
+            .and_then(|raw| serde_json::from_str(&raw).ok());
+        let mut metadata: xarchive_core::ArchiveMetadata =
             std::fs::read_to_string(archive_dir_path.join("tweet.json"))
                 .ok()
                 .and_then(|raw| serde_json::from_str(&raw).ok())
+                .or_else(|| merged_metadata.clone())
                 .unwrap_or_else(|| xarchive_core::ArchiveMetadata {
                     schema_version: 1,
                     tweet_id: detail.card.tweet_id.clone(),
@@ -600,17 +604,27 @@ fn enqueue_tweet_ids_for_telegram(
                         })
                         .collect(),
                 });
+        if metadata
+            .created_at
+            .as_deref()
+            .is_none_or(|value| value.trim().is_empty())
+        {
+            metadata.created_at = merged_metadata
+                .and_then(|m| m.created_at)
+                .filter(|value| !value.trim().is_empty())
+                .or_else(|| detail.card.created_at.clone());
+        }
         let Ok(intent) = crate::telegram_send::ArchiveSendIntent::from_archive_metadata(
             row_id,
             detail.card.archive_directory.clone(),
             &metadata,
-            &state.config.telegram,
+            telegram,
             &bot_identity,
         ) else {
             result.failed += 1;
             continue;
         };
-        match crate::telegram_send::queue_archive_sends(database, &intent, &now) {
+        match crate::telegram_send::queue_archive_sends(database, &intent, now) {
             Ok(queued_ids) => {
                 if queued_ids.is_empty() {
                     result.skipped += 1;
@@ -624,6 +638,25 @@ fn enqueue_tweet_ids_for_telegram(
         }
     }
 
+    Ok(result)
+}
+
+fn enqueue_tweet_ids_for_telegram(
+    state: &mut RuntimeState,
+    tweet_ids: &[String],
+) -> Result<ManualTelegramEnqueueResult, String> {
+    let database = state
+        .database
+        .as_ref()
+        .ok_or_else(|| "database unavailable".to_owned())?;
+    let now = crate::clock::now_iso();
+    let result = enqueue_manual_tweet_ids_into_outbox(
+        database,
+        &state.download_root,
+        &state.config.telegram,
+        tweet_ids,
+        &now,
+    )?;
     if result.queued > 0 {
         let _ = state.restart_telegram_sender();
     }

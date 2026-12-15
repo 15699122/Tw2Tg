@@ -21,8 +21,107 @@ pub struct MetadataInput<'a> {
     pub url: &'a str,
     pub username: Option<&'a str>,
     pub display_name: Option<&'a str>,
+    pub created_at: Option<&'a str>,
     pub text: &'a str,
     pub tags: &'a [&'a str],
+}
+
+fn parse_two_digits(bytes: &[u8]) -> Option<u8> {
+    if bytes.len() == 2 && bytes[0].is_ascii_digit() && bytes[1].is_ascii_digit() {
+        Some((bytes[0] - b'0') * 10 + (bytes[1] - b'0'))
+    } else {
+        None
+    }
+}
+
+fn format_iso8601_created_at(trimmed: &str) -> Option<String> {
+    let bytes = trimmed.as_bytes();
+    if bytes.len() < 16 {
+        return None;
+    }
+    if !bytes[0..4].iter().all(u8::is_ascii_digit)
+        || bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || !matches!(bytes[10], b'T' | b't' | b' ')
+        || bytes[13] != b':'
+    {
+        return None;
+    }
+    let month = parse_two_digits(&bytes[5..7])?;
+    let day = parse_two_digits(&bytes[8..10])?;
+    let hour = parse_two_digits(&bytes[11..13])?;
+    let minute = parse_two_digits(&bytes[14..16])?;
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) || hour > 23 || minute > 59 {
+        return None;
+    }
+
+    let date = &trimmed[0..10];
+    let time = &trimmed[11..16];
+    let mut rest = &trimmed[16..];
+
+    if let Some(after_colon) = rest.strip_prefix(':') {
+        let sec_bytes = after_colon.as_bytes();
+        if sec_bytes.len() < 2 {
+            return None;
+        }
+        let second = parse_two_digits(&sec_bytes[..2])?;
+        if second > 60 {
+            return None;
+        }
+        rest = &after_colon[2..];
+        if let Some(after_dot) = rest.strip_prefix('.') {
+            let frac_len = after_dot.bytes().take_while(u8::is_ascii_digit).count();
+            if frac_len == 0 {
+                return None;
+            }
+            rest = &after_dot[frac_len..];
+        }
+    }
+
+    if rest.is_empty() {
+        return Some(format!("{date} {time}"));
+    }
+    if rest.eq_ignore_ascii_case("Z") {
+        return Some(format!("{date} {time} UTC"));
+    }
+
+    let rest_bytes = rest.as_bytes();
+    let sign = match rest_bytes.first().copied() {
+        Some(b'+') => '+',
+        Some(b'-') => '-',
+        _ => return None,
+    };
+    let tz = &rest[1..];
+    let tz_bytes = tz.as_bytes();
+    let (tz_hour, tz_min) = if tz_bytes.len() == 5 && tz_bytes[2] == b':' {
+        (
+            parse_two_digits(&tz_bytes[0..2])?,
+            parse_two_digits(&tz_bytes[3..5])?,
+        )
+    } else if tz_bytes.len() == 4 {
+        (
+            parse_two_digits(&tz_bytes[0..2])?,
+            parse_two_digits(&tz_bytes[2..4])?,
+        )
+    } else {
+        return None;
+    };
+    if tz_hour > 23 || tz_min > 59 {
+        return None;
+    }
+    if tz_hour == 0 && tz_min == 0 {
+        Some(format!("{date} {time} UTC"))
+    } else {
+        Some(format!("{date} {time} UTC{sign}{tz_hour:02}:{tz_min:02}"))
+    }
+}
+
+fn format_created_at(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(format_iso8601_created_at(trimmed).unwrap_or_else(|| trimmed.to_owned()))
 }
 
 pub fn format_metadata(input: &MetadataInput<'_>) -> String {
@@ -32,11 +131,13 @@ pub fn format_metadata(input: &MetadataInput<'_>) -> String {
         (None, Some(username)) => format!("@{username}"),
         (None, None) => "Unknown author".to_owned(),
     };
-    let mut output = format!(
-        "{author}\nhttps://x.com/i/status/{}\n\n{}",
-        input.tweet_id,
-        input.text.trim()
-    );
+    let mut output = format!("{author}\nhttps://x.com/i/status/{}", input.tweet_id);
+    if let Some(created_at) = input.created_at.and_then(format_created_at) {
+        output.push_str("\n发布时间：");
+        output.push_str(&created_at);
+    }
+    output.push_str("\n\n");
+    output.push_str(input.text.trim());
     if !input.tags.is_empty() {
         output.push_str("\n\n");
         output.push_str(
@@ -224,13 +325,127 @@ mod tests {
             url: "https://x.com/alice/status/123",
             username: Some("alice"),
             display_name: Some("Alice"),
+            created_at: None,
             text: "hello",
             tags: &["person", "launch"],
         };
         let text = format_metadata(&input);
         assert!(text.contains("Alice (@alice)"));
+        assert!(!text.contains("发布时间："));
         assert!(text.contains("#person #launch"));
         assert_eq!(split_text("你好世界", 2), vec!["你好", "世界"]);
+    }
+
+    #[test]
+    fn formats_created_at_variants_and_omits_blank_values() {
+        let base = MetadataInput {
+            tweet_id: "123456789",
+            url: "https://x.com/i/status/123456789",
+            username: Some("username"),
+            display_name: Some("Display Name"),
+            created_at: None,
+            text: "推文正文内容",
+            tags: &[],
+        };
+        assert_eq!(
+            format_metadata(&base),
+            "Display Name (@username)\nhttps://x.com/i/status/123456789\n\n推文正文内容"
+        );
+        assert_eq!(
+            format_metadata(&MetadataInput {
+                created_at: Some("   "),
+                ..base
+            }),
+            format_metadata(&base)
+        );
+
+        for utc_input in [
+            "2026-12-15T12:34:56Z",
+            "2026-12-15t12:34:56.789z",
+            "2026-12-15T12:34:56+00:00",
+            "2026-12-15T12:34Z",
+        ] {
+            assert_eq!(
+                format_metadata(&MetadataInput {
+                    created_at: Some(utc_input),
+                    ..base
+                }),
+                "Display Name (@username)\nhttps://x.com/i/status/123456789\n发布时间：2026-12-15 12:34 UTC\n\n推文正文内容",
+                "input={utc_input}"
+            );
+        }
+
+        assert_eq!(
+            format_metadata(&MetadataInput {
+                created_at: Some("2026-12-15T20:34:56+08:00"),
+                ..base
+            }),
+            "Display Name (@username)\nhttps://x.com/i/status/123456789\n发布时间：2026-12-15 20:34 UTC+08:00\n\n推文正文内容"
+        );
+        assert_eq!(
+            format_metadata(&MetadataInput {
+                created_at: Some("2026-12-15T07:34:56.123-0500"),
+                ..base
+            }),
+            "Display Name (@username)\nhttps://x.com/i/status/123456789\n发布时间：2026-12-15 07:34 UTC-05:00\n\n推文正文内容"
+        );
+        assert_eq!(
+            format_metadata(&MetadataInput {
+                created_at: Some("2026-12-15 12:34:56"),
+                ..base
+            }),
+            "Display Name (@username)\nhttps://x.com/i/status/123456789\n发布时间：2026-12-15 12:34\n\n推文正文内容"
+        );
+        assert_eq!(
+            format_metadata(&MetadataInput {
+                created_at: Some("  Mon Dec 15 12:34:56 +0000 2026  "),
+                ..base
+            }),
+            "Display Name (@username)\nhttps://x.com/i/status/123456789\n发布时间：Mon Dec 15 12:34:56 +0000 2026\n\n推文正文内容"
+        );
+        assert_eq!(
+            format_metadata(&MetadataInput {
+                created_at: Some("  2026年12月15日  "),
+                ..base
+            }),
+            "Display Name (@username)\nhttps://x.com/i/status/123456789\n发布时间：2026年12月15日\n\n推文正文内容"
+        );
+    }
+
+    #[test]
+    fn created_at_metadata_works_with_caption_merge_and_long_utf8_continuations() {
+        let short = format_metadata(&MetadataInput {
+            tweet_id: "999",
+            url: "https://x.com/i/status/999",
+            username: Some("alice"),
+            display_name: Some("Alice"),
+            created_at: Some("2026-12-15T12:34:56Z"),
+            text: "短图文配文内容",
+            tags: &["art"],
+        });
+        assert!(short.chars().count() <= crate::TELEGRAM_CAPTION_LIMIT);
+        assert!(short.contains("发布时间：2026-12-15 12:34 UTC"));
+
+        let long_body = "中文长文🌟".repeat(1200);
+        let long_formatted = format_metadata(&MetadataInput {
+            tweet_id: "999",
+            url: "https://x.com/i/status/999",
+            username: Some("alice"),
+            display_name: Some("Alice"),
+            created_at: Some("2026-12-15T12:34:56Z"),
+            text: &long_body,
+            tags: &[],
+        });
+        assert!(long_formatted.chars().count() > TELEGRAM_TEXT_LIMIT);
+        let chunks = split_for_telegram(&long_formatted);
+        assert!(chunks.len() >= 2);
+        assert!(chunks[0].contains("发布时间：2026-12-15 12:34 UTC"));
+        assert!(
+            chunks
+                .iter()
+                .all(|c| c.chars().count() <= TELEGRAM_TEXT_LIMIT)
+        );
+        assert_eq!(chunks.concat(), long_formatted);
     }
 
     fn photo_item(index: usize) -> MediaGroupItem {

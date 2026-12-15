@@ -124,6 +124,7 @@ impl ArchiveSendIntent {
             url: &metadata.url,
             username: metadata.author.username.as_deref(),
             display_name: metadata.author.display_name.as_deref(),
+            created_at: metadata.created_at.as_deref(),
             text: &metadata.text,
             tags: &[],
         });

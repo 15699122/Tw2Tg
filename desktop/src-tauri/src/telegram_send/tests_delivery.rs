@@ -967,3 +967,238 @@ fn a_media_plan_without_a_resolvable_payload_needs_a_new_plan() {
         rows[0].last_error_message
     );
 }
+
+#[test]
+fn auto_archive_intent_and_manual_backfill_include_created_at_in_metadata_text() {
+    let metadata = xarchive_core::ArchiveMetadata {
+        schema_version: 1,
+        tweet_id: "987654321".into(),
+        url: "https://x.com/alice/status/987654321".into(),
+        tweet_type: "post".into(),
+        author: xarchive_core::ArchiveAuthor {
+            user_id: None,
+            username: Some("alice".into()),
+            display_name: Some("Alice".into()),
+        },
+        created_at: Some("2026-12-15T12:34:56Z".into()),
+        text: "自动归档正文".into(),
+        archived_at: "2026-12-15T12:40:00Z".into(),
+        reply_to: None,
+        quoted_tweet: None,
+        media: vec![xarchive_core::ArchiveMedia {
+            index: 1,
+            media_id: None,
+            media_type: "photo".into(),
+            file: "media/0.jpg".into(),
+            mime_type: Some("image/jpeg".into()),
+            size_bytes: 3,
+            sha256: "b".repeat(64),
+        }],
+    };
+    let intent = ArchiveSendIntent::from_archive_metadata(
+        1,
+        "Tweets/987654321".into(),
+        &metadata,
+        &configured(),
+        "telegram-bot:42",
+    )
+    .expect("auto intent");
+    let intent_text = intent.metadata_text.as_deref().expect("metadata text");
+    assert!(
+        intent_text.contains("发布时间：2026-12-15 12:34 UTC"),
+        "auto intent should contain formatted created_at: {intent_text}"
+    );
+    let entries = archive_plan_entries(&intent, "2026-12-15T12:40:01Z").expect("plan entries");
+    assert_eq!(entries.len(), 1, "short metadata merges into photo caption");
+    assert!(
+        entries[0]
+            .payload_json
+            .contains("发布时间：2026-12-15 12:34 UTC"),
+        "merged caption payload should contain created_at: {}",
+        entries[0].payload_json
+    );
+
+    let root = std::env::temp_dir().join(format!("tg-manual-created-at-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let database = Database::open_in_memory().expect("database");
+    let generation = database
+        .prepare_telegram_credential_generation(
+            "telegram-bot:42",
+            "secret/ref",
+            "2026-12-15T12:00:00Z",
+        )
+        .expect("prepare credential");
+    database
+        .activate_telegram_credential_with_resume(
+            generation,
+            None,
+            "automatic",
+            "2026-12-15T12:00:01Z",
+        )
+        .expect("activate credential");
+
+    // Case 1: manual backfill reads created_at from tweet.json.
+    let tweet_json_row = database
+        .insert_tweet(
+            "111111",
+            "https://x.com/alice/status/111111",
+            "post",
+            "archived",
+            "2026-12-15T12:40:00Z",
+        )
+        .expect("tweet 1");
+    let dir_one = "Tweets/alice/111111";
+    std::fs::create_dir_all(root.join(dir_one)).expect("dir 1");
+    let meta_one = xarchive_core::ArchiveMetadata {
+        schema_version: 1,
+        tweet_id: "111111".into(),
+        url: "https://x.com/alice/status/111111".into(),
+        tweet_type: "post".into(),
+        author: xarchive_core::ArchiveAuthor {
+            user_id: None,
+            username: Some("alice".into()),
+            display_name: Some("Alice".into()),
+        },
+        created_at: Some("2026-12-15T12:34:56Z".into()),
+        text: "来自 tweet.json".into(),
+        archived_at: "2026-12-15T12:40:00Z".into(),
+        reply_to: None,
+        quoted_tweet: None,
+        media: Vec::new(),
+    };
+    std::fs::write(
+        root.join(dir_one).join("tweet.json"),
+        serde_json::to_string(&meta_one).expect("serialize meta_one"),
+    )
+    .expect("write tweet.json");
+    database
+        .update_tweet_metadata(tweet_json_row, &meta_one, dir_one)
+        .expect("update meta 1");
+
+    // Case 2: manual backfill falls back to tweets.created_at when tweet.json is absent.
+    let db_fallback_row = database
+        .insert_tweet(
+            "222222",
+            "https://x.com/bob/status/222222",
+            "post",
+            "archived",
+            "2026-12-15T12:41:00Z",
+        )
+        .expect("tweet 2");
+    let dir_two = "Tweets/bob/222222";
+    let meta_two = xarchive_core::ArchiveMetadata {
+        schema_version: 1,
+        tweet_id: "222222".into(),
+        url: "https://x.com/bob/status/222222".into(),
+        tweet_type: "post".into(),
+        author: xarchive_core::ArchiveAuthor {
+            user_id: None,
+            username: Some("bob".into()),
+            display_name: Some("Bob".into()),
+        },
+        created_at: Some("2026-12-15T20:34:56+08:00".into()),
+        text: "来自数据库回退".into(),
+        archived_at: "2026-12-15T12:41:00Z".into(),
+        reply_to: None,
+        quoted_tweet: None,
+        media: Vec::new(),
+    };
+    database
+        .update_tweet_metadata(db_fallback_row, &meta_two, dir_two)
+        .expect("update meta 2");
+
+    // Case 3: tweet.json exists with created_at = null, falling back to tweets.created_at.
+    let partial_json_row = database
+        .insert_tweet(
+            "333333",
+            "https://x.com/carol/status/333333",
+            "post",
+            "archived",
+            "2026-12-15T12:42:00Z",
+        )
+        .expect("tweet 3");
+    let dir_three = "Tweets/carol/333333";
+    std::fs::create_dir_all(root.join(dir_three)).expect("dir 3");
+    let meta_three_db = xarchive_core::ArchiveMetadata {
+        schema_version: 1,
+        tweet_id: "333333".into(),
+        url: "https://x.com/carol/status/333333".into(),
+        tweet_type: "post".into(),
+        author: xarchive_core::ArchiveAuthor {
+            user_id: None,
+            username: Some("carol".into()),
+            display_name: Some("Carol".into()),
+        },
+        created_at: Some("2026-12-15T07:34:56-05:00".into()),
+        text: "tweet.json 缺 created_at 时回退 DB".into(),
+        archived_at: "2026-12-15T12:42:00Z".into(),
+        reply_to: None,
+        quoted_tweet: None,
+        media: Vec::new(),
+    };
+    let mut meta_three_file = meta_three_db.clone();
+    meta_three_file.created_at = None;
+    std::fs::write(
+        root.join(dir_three).join("tweet.json"),
+        serde_json::to_string(&meta_three_file).expect("serialize meta_three"),
+    )
+    .expect("write partial tweet.json");
+    database
+        .update_tweet_metadata(partial_json_row, &meta_three_db, dir_three)
+        .expect("update meta 3");
+
+    let enqueue_result = crate::commands::telegram::enqueue_manual_tweet_ids_into_outbox(
+        &database,
+        &root,
+        &configured(),
+        &[
+            "111111".to_owned(),
+            "222222".to_owned(),
+            "333333".to_owned(),
+        ],
+        "2026-12-15T12:45:00Z",
+    )
+    .expect("manual enqueue");
+    assert_eq!(enqueue_result.queued, 3);
+    assert_eq!(enqueue_result.failed, 0);
+
+    let rows_one = database
+        .list_outbox_for_tweet("telegram-bot:42", tweet_json_row)
+        .expect("outbox 1");
+    assert_eq!(rows_one.len(), 1);
+    assert!(
+        rows_one[0]
+            .payload_json
+            .as_deref()
+            .is_some_and(|payload| payload.contains("发布时间：2026-12-15 12:34 UTC")),
+        "manual enqueue from tweet.json should include created_at: {:?}",
+        rows_one[0].payload_json
+    );
+
+    let rows_two = database
+        .list_outbox_for_tweet("telegram-bot:42", db_fallback_row)
+        .expect("outbox 2");
+    assert_eq!(rows_two.len(), 1);
+    assert!(
+        rows_two[0]
+            .payload_json
+            .as_deref()
+            .is_some_and(|payload| payload.contains("发布时间：2026-12-15 20:34 UTC+08:00")),
+        "manual enqueue fallback from DB should include created_at: {:?}",
+        rows_two[0].payload_json
+    );
+
+    let rows_three = database
+        .list_outbox_for_tweet("telegram-bot:42", partial_json_row)
+        .expect("outbox 3");
+    assert_eq!(rows_three.len(), 1);
+    assert!(
+        rows_three[0]
+            .payload_json
+            .as_deref()
+            .is_some_and(|payload| payload.contains("发布时间：2026-12-15 07:34 UTC-05:00")),
+        "manual enqueue should fall back to DB created_at when tweet.json lacks it: {:?}",
+        rows_three[0].payload_json
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
