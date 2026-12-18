@@ -1,23 +1,23 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-15, `v0.4.2-pre1` desktop notifications closure on `dev`)
+## Resume summary — authoritative cursor (2026-12-18, `v0.4.2` GA release on `main`, `RELEASED`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Windows Platform Owner (full-stack authorized on `dev` for non-`v0.5.0` closure, `v0.4.2-pre1` dual-platform CI, and clean-artifact verification).
-- Branch: **`dev`** (ahead of `main` @ `8a200cf3`).
-- Completed in `v0.4.2-pre1` (on top of `8a200cf3`):
-  - Integrated `.worktrees/feat-desktop-notifications` onto `dev` and removed the temporary worktree and local branch (preserving only `main` and `dev` locally).
-  - Desktop notifications & sound alerts:
-    - Added `tauri-plugin-notification = "2"` (cross-platform Windows/Linux) and `notification:default` capability in `desktop/src-tauri/capabilities/default.json` (shared with additive `wdio.json` and `debug-tools.json`).
-    - Added `NotificationConfig` in `desktop/src-tauri/src/config.rs` with backward-compatible defaults and validation (`sound_source`, `sound_volume`, `.wav`/`.mp3`/`.ogg` extension).
-    - Added `get_notification_settings`, `save_notification_settings`, `read_notification_audio`, and `send_desktop_notification` commands in `desktop/src-tauri/src/commands/settings.rs` with Rust unit tests.
-    - Added `desktop/src/lib/notifications.js`, `SettingsPage`「通知与提醒」panel, `bell` icon, and full trigger wiring in `desktop/src/main.jsx` (3s debounced tweet completion summary, account batch completion, 429 rate-limit queue pause alert, `AUTH_REQUIRED` / `FAILED` attention alerts, `suppress_when_focused`, and custom audio -> builtin Web Audio chime fallback) with Desktop JS unit tests (`desktop/test/notifications.test.mjs`).
-  - Version bumped to `0.4.2` across `Cargo.toml`, `desktop/src-tauri/tauri.conf.json`, `package.json`, `desktop/package.json`, `desktop/src/main.jsx`, and `Cargo.lock`; added `docs/release/notes/v0.4.2-pre1.md`, updated `docs/release/release-history.md`, and synced `scripts/architecture-baseline.json` (0 findings, 0 exceptions).
-- Next action: trigger `pre-release.yml` for `v0.4.2-pre1`, monitor Linux + Windows Release Build CI (including Independent Windows WDIO), download & verify `XArchive-v0.4.2-pre1-windows-x64-full.7z` and `XArchive-v0.4.2-pre1-extension.7z` (SHA-256, `package-manifest.json`, dual-binary port `9223` isolation), and leave the extracted test directory ready for `v0.4.2` live hardware testing.
+- Owner: Windows Platform Owner (authorized to complete `v0.4.2-pre2`/`pre3` dual-platform CI, clean-artifact verification, fast-forward merge to `main`, and `v0.4.2` GA release).
+- Branch: **`main`** (fast-forwarded from `dev`; `v0.4.2` tag pushed to trigger `.github/workflows/windows-release.yml`).
+- Release notes: [`docs/release/notes/v0.4.2.md`](../release/notes/v0.4.2.md) (Simplified Chinese GA notes; explicitly excludes Authenticode signing, MSI/NSIS installers, and Linux desktop packages).
+- Pre-release verification chain:
+  - `v0.4.2-pre1` (`9828769c`, desktop notifications & sound alerts);
+  - `v0.4.2-pre2` (`d178bf8f`, Linux `pre-release.yml` Run `50236633442` PASS; Windows `windows-release.yml` Run `50237386436` failed on hardcoded `python314.dll` check);
+  - `v0.4.2-pre3` (`4e433eda`, Linux `pre-release.yml` Run `50241128445` PASS, Windows `windows-release.yml` Run `50241853524` PASS including `Independent Windows WDIO`);
+  - Clean CI artifact verification (`validation-artifacts/v0.4.2-pre3/`): `package-manifest.json` (`desktop` & `desktop_debug`), port `9223` isolation (`xarchive-desktop.exe` `0` / `xarchive-desktop_debug.exe` `1`), Python 3.15 `_internal/python315.dll` & `xarchive-downloader.exe` v2 `ready` handshake PASS.
+- Next action: monitor `windows-release.yml` triggered by `v0.4.2` tag and verify GitHub Release `v0.4.2` (`isPrerelease: false`, `isDraft: false`, 5 assets).
+
+### Previous cursor (2026-12-15, `v0.4.2-pre1` desktop notifications closure on `dev`)
 
 ### Previous cursor (2026-12-14, `v0.4.1` GA release on `main`, `RELEASED`)
 
