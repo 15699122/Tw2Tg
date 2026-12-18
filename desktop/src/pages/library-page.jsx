@@ -356,7 +356,7 @@ export default function LibraryPage() {
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
 
   return (
-    <div className="library-page">
+    <>
       <PageHeader
         eyebrow="XARCHIVE / LIBRARY"
         title="归档库"
@@ -446,6 +446,7 @@ export default function LibraryPage() {
         }
       />
 
+      <div className="library-page">
       <Card className="library-filter-card">
         <CardContent className="library-filter-body">
           <form onSubmit={handleSearch} className="library-filter-form">
@@ -820,6 +821,7 @@ export default function LibraryPage() {
         onIndexChange={(nextIndex) => setLightbox((prev) => (prev ? { ...prev, index: nextIndex } : null))}
         onClose={() => setLightbox(null)}
       />
-    </div>
+      </div>
+    </>
   );
 }

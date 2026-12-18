@@ -15,11 +15,23 @@ function readClearedDisplayAt() {
   }
 }
 
+const STATUS_FILTER_OPTIONS = [
+  { key: "all", label: "全部", metricKey: "total" },
+  { key: "active", label: "进行中", metricKey: "active" },
+  { key: "completed", label: "已完成", metricKey: "completed" },
+  { key: "failed", label: "失败", metricKey: "failed" },
+];
+
+const TERMINAL_STATES = new Set(["COMPLETE", "FAILED", "CANCELLED", "INTERRUPTED", "AUTH_REQUIRED"]);
+const RETRYABLE_STATES = new Set(["FAILED", "CANCELLED", "INTERRUPTED", "AUTH_REQUIRED"]);
+
 /// 归档任务记录页：按添加时间倒序展示任务与下载结果。
-/// 支持两种清空模式：默认仅清空当前 GUI 面板显示（保留数据库记录），或弹出警告确认后永久删除历史下载记录。
+/// 支持状态分类筛选、失败原因直显与展开详情、失败任务手动重试，以及两种清空模式。
 export default function DownloadJobsPage({
-  jobs = [], totalJobs = 0, jobsLoading = false, jobsError = "", jobsPage = 0,
-  setJobsPage = () => {}, refreshDownloadPage = () => {}, jobDetails = {}, focusedJobId = "", clearFocusedJob = () => {},
+  jobs = [], totalJobs = 0, metrics = null, statusFilter = "all", setStatusFilter = () => {},
+  jobsLoading = false, jobsError = "", jobsPage = 0,
+  setJobsPage = () => {}, refreshDownloadPage = () => {}, jobDetails = {}, loadJobDetail = () => {},
+  focusedJobId = "", clearFocusedJob = () => {},
 }) {
   const [clearedDisplayAt, setClearedDisplayAt] = useState(readClearedDisplayAt);
   const [confirmPermanentClear, setConfirmPermanentClear] = useState(false);
@@ -27,10 +39,19 @@ export default function DownloadJobsPage({
   const [clearFeedback, setClearFeedback] = useState("");
   const [clearError, setClearError] = useState("");
   const [queuePause, setQueuePause] = useState(null);
+  const [expandedJobId, setExpandedJobId] = useState("");
+  const [retryingJobId, setRetryingJobId] = useState("");
 
   useEffect(() => {
     invoke("get_queue_pause_state").then((res) => { if (res) setQueuePause(res); }).catch(() => {});
   }, [jobs]);
+
+  useEffect(() => {
+    if (focusedJobId) {
+      setExpandedJobId(focusedJobId);
+      loadJobDetail(focusedJobId);
+    }
+  }, [focusedJobId]);
 
   const handleResumeQueue = async () => {
     try {
@@ -42,17 +63,44 @@ export default function DownloadJobsPage({
     }
   };
 
-  const TERMINAL_STATES = new Set(["COMPLETE", "FAILED", "CANCELLED", "INTERRUPTED", "AUTH_REQUIRED"]);
-
   const handleMarkOrphanInterrupted = async (jobId) => {
     setClearError("");
     try {
       await invoke("mark_orphan_job_interrupted", { jobId });
       await refreshDownloadPage();
-      setClearFeedback(`已将滞留任务 ${jobId} 标记为中断，可继续清理。`);
+      setClearFeedback(`已将滞留任务 ${jobId} 标记为中断，可继续清理或重试。`);
     } catch (error) {
       setClearError(`标记中断失败：${String(error)}`);
     }
+  };
+
+  const handleRetryJob = async (job) => {
+    setRetryingJobId(job.job_id);
+    setClearError("");
+    setClearFeedback("");
+    try {
+      const result = await invoke("retry_executor_job", { jobId: job.job_id });
+      await refreshDownloadPage();
+      if (result?.created) {
+        setClearFeedback(`已为 Tweet ${job.tweet_id} 提交重试任务（${result.job_id}）。`);
+      } else {
+        setClearFeedback(`Tweet ${job.tweet_id} 已有进行中的任务（${result?.job_id || job.job_id}）。`);
+      }
+    } catch (error) {
+      setClearError(`重试任务失败：${String(error)}`);
+    } finally {
+      setRetryingJobId("");
+    }
+  };
+
+  const toggleExpandJob = (jobId) => {
+    if (expandedJobId === jobId) {
+      setExpandedJobId("");
+      if (focusedJobId === jobId) clearFocusedJob();
+      return;
+    }
+    setExpandedJobId(jobId);
+    loadJobDetail(jobId);
   };
 
   const visibleJobs = clearedDisplayAt
@@ -162,8 +210,27 @@ export default function DownloadJobsPage({
     )}
     <section id="download-task-history" className="jobs-panel downloads-history" aria-label="所有下载任务" aria-labelledby="download-task-history-title">
       <header className="section-header downloads-history-toolbar">
-        <div>
+        <div className="downloads-history-filters">
           <h2 id="download-task-history-title" className="sr-only">任务记录</h2>
+          <div className="batch-preset-group" role="tablist" aria-label="任务状态分类">
+            {STATUS_FILTER_OPTIONS.map((option) => {
+              const active = statusFilter === option.key;
+              const count = metrics?.[option.metricKey];
+              return (
+                <button
+                  key={option.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={`batch-preset-btn${active ? " is-active" : ""}`}
+                  onClick={() => setStatusFilter(option.key)}
+                >
+                  {option.label}
+                  {typeof count === "number" ? ` (${count})` : ""}
+                </button>
+              );
+            })}
+          </div>
           <p className="downloads-history-summary">{clearedDisplayAt ? `按添加时间倒序 · 显示 ${visibleJobs.length} 条（已隐藏较早历史）` : `按添加时间倒序 · 显示 ${visibleJobs.length} / 共 ${totalJobs} 条`}</p>
         </div>
         <div className="downloads-history-actions">
@@ -190,10 +257,22 @@ export default function DownloadJobsPage({
           const duration = detail?.task_finished_at && detail?.download_started_at ? `${Math.max(0, (new Date(detail.task_finished_at) - new Date(detail.download_started_at)) / 1000).toFixed(1)}s` : null;
           const finishedAt = detail?.download_finished_at ? formatTime(detail.download_finished_at) : null;
           const typeLabel = tweetTypeLabels[job.tweet_type] || job.tweet_type || "推文";
-          return <li key={job.job_id} id={`job-detail-${job.job_id}`} className="download-job-entry">
+          const errorSummary = job.last_error_code
+            ? `${job.last_error_code}${job.last_error_message ? `：${job.last_error_message}` : ""}`
+            : (job.last_error_message || "");
+          const isExpanded = expandedJobId === job.job_id || focusedJobId === job.job_id;
+          const canRetry = RETRYABLE_STATES.has(job.state);
+          return <li key={job.job_id} id={`job-detail-${job.job_id}`} className={`download-job-entry${isExpanded ? " is-expanded" : ""}`}>
             <div className="download-job-summary">
-              <strong>Tweet <span className="job-tweet-id">{job.tweet_id}</span></strong>
-              <small title={`${job.job_id} · ${typeLabel}`}>{typeLabel}</small>
+              <div className="download-job-summary-main">
+                <div className="download-job-title-line">
+                  <strong>Tweet <span className="job-tweet-id">{job.tweet_id}</span></strong>
+                  <small title={`${job.job_id} · ${typeLabel}`}>{typeLabel}</small>
+                </div>
+                {errorSummary && (
+                  <small className="job-error download-job-error-preview" title={errorSummary}>{errorSummary}</small>
+                )}
+              </div>
             </div>
             <dl className="download-job-facts">
               <div><dt>添加时间</dt><dd>{formatTime(job.created_at)}</dd></div>
@@ -207,12 +286,46 @@ export default function DownloadJobsPage({
                   标记为中断
                 </Button>
               )}
+              {canRetry && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={retryingJobId === job.job_id}
+                  onClick={() => handleRetryJob(job)}
+                >
+                  <Icon name="refresh" size={13} />
+                  {retryingJobId === job.job_id ? "重试中…" : "重试"}
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="download-job-detail-toggle"
+                aria-expanded={isExpanded}
+                onClick={() => toggleExpandJob(job.job_id)}
+              >
+                {isExpanded ? "收起" : "详情"}
+              </Button>
               <Badge variant={job.state === "COMPLETE" ? "success" : job.state === "FAILED" ? "destructive" : job.state === "DOWNLOADING" ? "warning" : "secondary"}><i className="status-pulse" aria-hidden="true" />{statusLabels[job.state] || job.state}</Badge>
             </div>
-            {focusedJobId === job.job_id && (
+            {isExpanded && (
               <div className="download-job-focused-detail">
-                <p className="settings-message" role="status">已从最近任务定位 · 下载方式：{detail?.backend || "历史数据未记录"} · 已下载：{detail?.downloaded_bytes == null ? "未记录" : `${detail.downloaded_bytes} B`} · 下载阶段用时：{detail?.download_duration_ms == null ? "未记录" : `${(detail.download_duration_ms / 1000).toFixed(1)} 秒`}{job.last_error_code ? ` · ${job.last_error_code}` : ""}</p>
-                <Button variant="ghost" size="sm" onClick={clearFocusedJob}>收起详情</Button>
+                <div className="download-job-detail-body">
+                  {errorSummary && (
+                    <p className="settings-message-error download-job-error-full" role="alert">
+                      <strong>失败原因：</strong>{errorSummary}
+                    </p>
+                  )}
+                  <p className="settings-message" role="status">
+                    任务 ID：<code className="mono-inline">{job.job_id}</code>
+                    {" · "}下载方式：{detail?.backend || "历史数据未记录"}
+                    {" · "}已下载：{detail?.downloaded_bytes == null ? "未记录" : `${detail.downloaded_bytes} B`}
+                    {" · "}下载阶段用时：{detail?.download_duration_ms == null ? "未记录" : `${(detail.download_duration_ms / 1000).toFixed(1)} 秒`}
+                  </p>
+                </div>
+                <Button variant="ghost" size="sm" onClick={() => toggleExpandJob(job.job_id)}>收起详情</Button>
               </div>
             )}
           </li>;

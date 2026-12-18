@@ -691,3 +691,49 @@ impl FileIdCacheStore for Database {
         Ok(removed as u64)
     }
 }
+
+impl Database {
+    /// List archived tweets whose local media has not yet been marked purged and
+    /// for which every non-cancelled Telegram outbox entry in the given scope is
+    /// durably `SENT` with a non-empty `telegram_message_id`.
+    pub fn list_confirmed_unpurged_telegram_tweet_rows(
+        &self,
+        bot_identity: Option<&str>,
+        chat_id: Option<&str>,
+    ) -> Result<Vec<(i64, String, String)>, crate::StorageError> {
+        let mut scope_sql = String::new();
+        let mut params: Vec<rusqlite::types::Value> = Vec::new();
+        if let Some(bot) = bot_identity.map(str::trim).filter(|v| !v.is_empty()) {
+            scope_sql.push_str(" AND o.bot_identity = ?");
+            params.push(rusqlite::types::Value::Text(bot.to_owned()));
+        }
+        if let Some(chat) = chat_id.map(str::trim).filter(|v| !v.is_empty()) {
+            scope_sql.push_str(" AND o.chat_id = ?");
+            params.push(rusqlite::types::Value::Text(chat.to_owned()));
+        }
+        let sql = format!(
+            "SELECT o.tweet_id, o.bot_identity, o.chat_id
+             FROM telegram_outbox o
+             JOIN tweets t ON t.id = o.tweet_id
+             WHERE o.tweet_id IS NOT NULL
+               AND o.state != 'CANCELLED'
+               AND t.local_media_purged_at IS NULL
+               AND t.archived_at IS NOT NULL{scope_sql}
+             GROUP BY o.tweet_id, o.bot_identity, o.chat_id
+             HAVING COUNT(*) > 0
+                AND COUNT(*) = SUM(CASE WHEN o.state = 'SENT' AND o.telegram_message_id IS NOT NULL AND o.telegram_message_id != '' THEN 1 ELSE 0 END)
+             ORDER BY o.tweet_id ASC"
+        );
+        let mut stmt = self.connection.prepare(&sql)?;
+        let rows = stmt
+            .query_map(rusqlite::params_from_iter(params.iter()), |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+}

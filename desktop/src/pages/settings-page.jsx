@@ -326,7 +326,7 @@ export default function SettingsPage({
           </SettingsSection>
           <ProxySettings settings={proxySettings} mode={proxyMode} value={proxyValue} setValue={setProxyValue} setMode={setProxyMode} busy={proxyBusy} message={proxyMessage} onSave={saveProxy} onInspect={inspectProxy} route={proxyRoute} system={proxySystem} diagnoseUrl={proxyDiagnoseUrl}
               setDiagnoseUrl={setProxyDiagnoseUrl} expanded={expandedSections.proxy ?? false} onToggle={() => toggleSettingsSection("proxy")} />
-          <SettingsSection id="update-settings" title="应用更新" description="检测 GitHub Releases 新版本并下载便携更新包。" icon="refresh">
+          <SettingsSection id="update-settings" title="应用更新" description="检测 GitHub Releases 新版本并下载便携更新包。" icon="refresh" expanded={expandedSections.update ?? false} onToggle={() => toggleSettingsSection("update")}>
             <div className="settings-section-content update-settings-content">
               <div className="sidecar-status-bar">
                 <div className="sidecar-status-indicator">

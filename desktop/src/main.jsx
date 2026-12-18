@@ -60,6 +60,7 @@ function App() {
   const [themeMessage, setThemeMessage] = useState(initialThemeMessage);
   const [themeBusy, setThemeBusy] = useState(false);
   const [downloadsPage, setDownloadsPage] = useState(0);
+  const [jobsStatusFilter, setJobsStatusFilter] = useState("all");
   const [focusedJobId, setFocusedJobId] = useState("");
   const [expandedSettings, setExpandedSettings] = useState({});
   const [pendingSettingsFocus, setPendingSettingsFocus] = useState("");
@@ -220,8 +221,33 @@ function App() {
   const setError = (key, label, reason) => setErrors((current) => ({ ...current, [key]: errorText(label, reason) })); const clearError = (key) => setErrors((current) => ({ ...current, [key]: "" }));
   const refreshStatus = () => { clearError("status"); return invoke("get_app_status").then((next) => { setStatus(next); setLoggingLevel(next.logging_level || "info"); setMaxLogFiles(next.max_log_files || 5); }).catch((reason) => setError("status", "系统状态加载失败", reason)); };
   const refreshJobs = () => { clearError("jobs"); return Promise.all([invoke("list_jobs", { limit: 20 }), invoke("get_job_metrics"), invoke("get_queue_pause_state").catch(() => null)]).then(([nextJobs, nextMetrics, pauseState]) => { setJobs(nextJobs); setMetrics(nextMetrics); completionNotifierRef.current?.observeJobs?.(nextJobs); if (pauseState) completionNotifierRef.current?.observeQueuePause?.(pauseState); }).catch((reason) => setError("jobs", "任务列表加载失败", reason)); };
-  const refreshDownloadPage = (offset = downloadsPage * 20) => { setDownloadPageLoading(true); setDownloadPageError(""); return invoke("list_jobs_page", { request: { offset, limit: 20 } }).then((result) => { setDownloadPageData(result); return result; }).catch((reason) => { setDownloadPageError(`下载任务加载失败：${String(reason)}`); return null; }).finally(() => setDownloadPageLoading(false)); };
+  const refreshDownloadPage = (offset = downloadsPage * 20, statusFilter = jobsStatusFilter) => {
+    setDownloadPageLoading(true);
+    setDownloadPageError("");
+    const filterParam = statusFilter && statusFilter !== "all" ? statusFilter : null;
+    return invoke("list_jobs_page", { request: { offset, limit: 20, status_filter: filterParam } })
+      .then((result) => { setDownloadPageData(result); return result; })
+      .catch((reason) => { setDownloadPageError(`下载任务加载失败：${String(reason)}`); return null; })
+      .finally(() => setDownloadPageLoading(false));
+  };
+  const openJobsWithFilter = (statusFilter = "all") => {
+    setJobsStatusFilter(statusFilter);
+    setDownloadsPage(0);
+    setFocusedJobId("");
+    setPage("downloads");
+    void refreshDownloadPage(0, statusFilter);
+    void refreshJobs();
+  };
+  const loadJobDetail = (jobId) => {
+    if (!jobId) return;
+    void invoke("get_job_download_metrics", { jobId })
+      .then((detail) => {
+        setJobDetails((current) => ({ ...current, [jobId]: detail || {} }));
+      })
+      .catch(() => {});
+  };
   const openDownloadJob = (jobId, summaryIndex = -1) => {
+    setJobsStatusFilter("all");
     setFocusedJobId(jobId);
     setPage("downloads");
     setDownloadPageError("");
@@ -233,7 +259,7 @@ function App() {
           return;
         }
         const page = Math.floor(historyIndex / 20);
-        const result = await invoke("list_jobs_page", { request: { offset: page * 20, limit: 20 } });
+        const result = await invoke("list_jobs_page", { request: { offset: page * 20, limit: 20, status_filter: null } });
         setDownloadsPage(page);
         setDownloadPageData(result);
         if (!result.jobs.some((job) => job.job_id === jobId)) {
@@ -241,7 +267,7 @@ function App() {
           return;
         }
         const detail = await invoke("get_job_download_metrics", { jobId });
-        setJobDetails((current) => ({ ...current, [jobId]: detail }));
+        setJobDetails((current) => ({ ...current, [jobId]: detail || {} }));
       } catch (reason) {
         setDownloadPageError(`任务详情加载失败：${String(reason)}`);
       }
@@ -442,7 +468,8 @@ function App() {
               setupBusy={setupBusy}
               refreshAll={refreshAll}
               refreshJobs={refreshJobs}
-              onShowAllJobs={() => { setDownloadsPage(0); setPage("downloads"); void refreshDownloadPage(0); }}
+              onShowAllJobs={() => openJobsWithFilter("all")}
+              onFilterJobs={openJobsWithFilter}
               openDownloadJob={openDownloadJob}
               extension={extension}
               bootstrap={bootstrap}
@@ -478,12 +505,21 @@ function App() {
             <DownloadJobsPage
               jobs={downloadPageData.jobs}
               totalJobs={downloadPageData.total}
+              metrics={metrics}
+              statusFilter={jobsStatusFilter}
+              setStatusFilter={(nextFilter) => {
+                setJobsStatusFilter(nextFilter);
+                setDownloadsPage(0);
+                setFocusedJobId("");
+                void refreshDownloadPage(0, nextFilter);
+              }}
               jobsLoading={downloadPageLoading}
               jobsError={downloadPageError}
               jobsPage={downloadsPage}
-              setJobsPage={(next) => { setDownloadsPage(next); void refreshDownloadPage(next * 20); }}
-              refreshDownloadPage={() => refreshDownloadPage()}
+              setJobsPage={(next) => { setDownloadsPage(next); void refreshDownloadPage(next * 20, jobsStatusFilter); }}
+              refreshDownloadPage={() => { void refreshJobs(); return refreshDownloadPage(downloadsPage * 20, jobsStatusFilter); }}
               jobDetails={jobDetails}
+              loadJobDetail={loadJobDetail}
               focusedJobId={focusedJobId}
               clearFocusedJob={() => setFocusedJobId("")}
             />

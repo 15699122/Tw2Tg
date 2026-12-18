@@ -164,13 +164,33 @@ impl Database {
     }
 
     pub fn list_jobs_page(&self, offset: u32, limit: u32) -> Result<PagedJobs, StorageError> {
+        self.list_jobs_page_filtered(offset, limit, None)
+    }
+
+    pub fn list_jobs_page_filtered(
+        &self,
+        offset: u32,
+        limit: u32,
+        status_filter: Option<&str>,
+    ) -> Result<PagedJobs, StorageError> {
         let limit = i64::from(limit.clamp(1, 100));
         let offset = i64::from(offset);
+        let where_clause = match status_filter.map(str::trim).filter(|v| !v.is_empty()) {
+            None | Some("all") => "",
+            Some("active") => {
+                " WHERE jobs.state IN ('QUEUED','VALIDATING','METADATA_READY','TG_METADATA_SENDING','TG_METADATA_SENT','DOWNLOADING','DOWNLOADED','TG_MEDIA_UPLOADING')"
+            }
+            Some("completed") => " WHERE jobs.state = 'COMPLETE'",
+            Some("failed") => " WHERE jobs.state = 'FAILED'",
+            Some("stopped") => " WHERE jobs.state IN ('CANCELLED','INTERRUPTED')",
+            Some(other) => return Err(StorageError::InvalidState(other.to_owned())),
+        };
+        let count_sql = format!("SELECT COUNT(*) FROM jobs{where_clause}");
         let total: i64 = self
             .connection
-            .query_row("SELECT COUNT(*) FROM jobs", [], |row| row.get(0))?;
+            .query_row(&count_sql, [], |row| row.get(0))?;
         let mut statement = self.connection.prepare(&format!(
-            "SELECT {JOB_SUMMARY_COLUMNS} FROM jobs JOIN tweets ON tweets.id = jobs.tweet_id ORDER BY jobs.created_at DESC, jobs.id DESC LIMIT ?1 OFFSET ?2"
+            "SELECT {JOB_SUMMARY_COLUMNS} FROM jobs JOIN tweets ON tweets.id = jobs.tweet_id{where_clause} ORDER BY jobs.created_at DESC, jobs.id DESC LIMIT ?1 OFFSET ?2"
         ))?;
         let rows = statement.query_map(params![limit, offset], job_summary_from_row)?;
         Ok(PagedJobs {

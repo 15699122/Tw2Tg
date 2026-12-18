@@ -51,9 +51,8 @@ fn job_response(snapshot: JobSnapshot) -> ExecutorJobResponse {
 /// handle. The command returns the initial Job snapshot immediately; the
 /// executor opens its own persistence/resource context for long-running
 /// SQLite, FileStore, Sidecar and ArchiveService I/O.
-#[tauri::command]
-pub(crate) fn submit_executor_job(
-    state: State<'_, Mutex<RuntimeState>>,
+fn submit_executor_job_inner(
+    state: &State<'_, Mutex<RuntimeState>>,
     request: ArchiveTweetRequest,
 ) -> Result<ExecutorSubmitResponse, String> {
     let (service, database_path, use_aria2, tool_compatibility) = {
@@ -169,6 +168,57 @@ pub(crate) fn submit_executor_job(
         state: result.job.state.as_str().to_owned(),
         created: true,
     })
+}
+
+#[tauri::command]
+pub(crate) fn submit_executor_job(
+    state: State<'_, Mutex<RuntimeState>>,
+    request: ArchiveTweetRequest,
+) -> Result<ExecutorSubmitResponse, String> {
+    submit_executor_job_inner(&state, request)
+}
+
+#[tauri::command]
+pub(crate) fn retry_executor_job(
+    state: State<'_, Mutex<RuntimeState>>,
+    job_id: String,
+) -> Result<ExecutorSubmitResponse, String> {
+    if job_id.trim().is_empty() || job_id.len() > 200 {
+        return Err("invalid job id".to_owned());
+    }
+    let database_path = {
+        let guard = state
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        if guard.download_setup_required {
+            return Err("download directory setup is required before archiving".to_owned());
+        }
+        guard.executor.database_path().to_owned()
+    };
+    let database = Database::open(&database_path).map_err(|error| error.to_string())?;
+    let summary = database
+        .job_summary(&job_id)
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| "未找到对应的任务记录".to_owned())?;
+    if !matches!(
+        summary.state,
+        xarchive_core::JobState::Failed
+            | xarchive_core::JobState::Cancelled
+            | xarchive_core::JobState::Interrupted
+    ) {
+        return Err(format!(
+            "仅支持重试失败、已取消或已中断的任务（当前状态：{}）",
+            summary.state.as_str()
+        ));
+    }
+    let (schema_version, _old_request_id, request_json) = database
+        .archive_job_request(&job_id)
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| "该历史任务缺少原始请求参数，无法自动重试".to_owned())?;
+    let decoded = crate::execution_spec::decode_execution_spec(schema_version, &request_json)
+        .map_err(|error| error.to_string())?;
+    drop(database);
+    submit_executor_job_inner(&state, decoded.request)
 }
 
 #[tauri::command]

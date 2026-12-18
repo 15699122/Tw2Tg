@@ -4,8 +4,17 @@ import { invoke } from "@tauri-apps/api/core";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import Icon from "./icon.jsx";
 import { telegramSettingsInput } from "../lib/telegram-state.js";
 import { statusMessageClass } from "../lib/ui-state.js";
+
+function formatBytes(bytes) {
+  const value = Number(bytes || 0);
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+  if (value < 1024 * 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(value / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
 
 export default function TelegramSettings() {
   const [projection, setProjection] = useState(null);
@@ -13,11 +22,53 @@ export default function TelegramSettings() {
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [purgePreview, setPurgePreview] = useState(null);
+  const [purgeScanning, setPurgeScanning] = useState(false);
+  const [purgeBusy, setPurgeBusy] = useState(false);
+  const [purgeMessage, setPurgeMessage] = useState("");
   async function refresh() {
     const value = await invoke("get_telegram_settings");
     setProjection(value); setSettings(value.settings);
   }
-  useEffect(() => { refresh().catch(() => setMessage("Telegram 状态不可用")); }, []);
+  async function refreshPurgePreview() {
+    setPurgeScanning(true);
+    try {
+      const preview = await invoke("inspect_confirmed_telegram_local_media");
+      setPurgePreview(preview);
+    } catch {
+      setPurgePreview(null);
+    } finally {
+      setPurgeScanning(false);
+    }
+  }
+  useEffect(() => {
+    refresh().catch(() => setMessage("Telegram 状态不可用"));
+    refreshPurgePreview();
+  }, []);
+  async function handleManualPurge() {
+    if (!purgePreview || purgePreview.existing_files === 0) return;
+    const confirmed = await ask(
+      `确认清理 ${purgePreview.eligible_tweets} 条已确认发送至 Telegram 的推文的 ${purgePreview.existing_files} 个本地媒体文件（约 ${formatBytes(purgePreview.reclaimable_bytes)}）？此操作仅删除经 Bot API 确认发送成功的本地媒体文件，数据库记录、标签与 Telegram 消息链接会保留，且不可撤销。`,
+    );
+    if (!confirmed) return;
+    setPurgeBusy(true);
+    setPurgeMessage("");
+    try {
+      const result = await invoke("purge_confirmed_telegram_local_media");
+      if (result.deleted_files > 0) {
+        setPurgeMessage(
+          `已清理 ${result.purged_tweets} 条推文的 ${result.deleted_files} 个本地媒体文件，释放 ${formatBytes(result.freed_bytes)}。`,
+        );
+      } else {
+        setPurgeMessage("没有需要清理的本地媒体文件。");
+      }
+      await refreshPurgePreview();
+    } catch (error) {
+      setPurgeMessage(`手动清理失败：${String(error)}`);
+    } finally {
+      setPurgeBusy(false);
+    }
+  }
   async function action(command, args = {}) {
     setBusy(true); setMessage("");
     try { const result = await invoke(command, args); setMessage(typeof result === "string" ? result : "操作完成"); }
@@ -209,6 +260,46 @@ export default function TelegramSettings() {
               </div>
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      <Card className="telegram-card">
+        <CardHeader className="telegram-card-header">
+          <CardTitle>手动清理已推送本地文件</CardTitle>
+          <CardDescription>仅在确认对应推文的所有 Telegram 发送项均已收到 Bot API 成功回执后，才允许清理下载目录中的本地媒体文件。</CardDescription>
+        </CardHeader>
+        <CardContent className="telegram-card-content">
+          <div className="sidecar-status-bar">
+            <div className="sidecar-status-indicator">
+              <i className={`dot ${purgePreview && purgePreview.existing_files > 0 ? "dot-online" : "dot-muted"}`} aria-hidden="true" />
+              <strong>
+                {purgeScanning
+                  ? "正在扫描可清理文件…"
+                  : purgePreview && purgePreview.existing_files > 0
+                    ? `可清理 ${purgePreview.eligible_tweets} 条推文 / ${purgePreview.existing_files} 个文件（约 ${formatBytes(purgePreview.reclaimable_bytes)}）`
+                    : "当前没有可清理的已推送本地文件"}
+              </strong>
+              <span>仅删除下载目录内对应的本地媒体文件，保留数据库记录、标签与 Telegram 消息链接</span>
+            </div>
+          </div>
+          {purgeMessage && <p role="status" className={statusMessageClass(purgeMessage)}>{purgeMessage}</p>}
+          <div className="config-card-footer">
+            <span className="config-footer-note">清理前会逐条校验 Telegram 发送确认状态与下载目录路径边界。</span>
+            <div className="config-footer-actions">
+              <Button size="sm" variant="outline" disabled={busy || purgeBusy || purgeScanning} onClick={refreshPurgePreview}>
+                <Icon name="refresh" size={14} />
+                {purgeScanning ? "扫描中…" : "重新扫描"}
+              </Button>
+              <Button
+                size="sm"
+                variant="destructive"
+                disabled={busy || purgeBusy || purgeScanning || !purgePreview || purgePreview.existing_files === 0}
+                onClick={handleManualPurge}
+              >
+                {purgeBusy ? "清理中…" : "手动清理本地文件"}
+              </Button>
+            </div>
+          </div>
         </CardContent>
       </Card>
     </div>

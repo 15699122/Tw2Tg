@@ -4,8 +4,9 @@ import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { Toggle } from "./ui/toggle.jsx";
 import CopyablePath from "./copyable-path.jsx";
+import Icon from "./icon.jsx";
 import SettingsSection from "./settings-section.jsx";
-import { Alert, statusMessageClass } from "../pages/shared.jsx";
+import { Alert, formatTime, statusMessageClass } from "../pages/shared.jsx";
 
 function formatBytes(bytes) {
   const value = Number(bytes || 0);
@@ -157,13 +158,19 @@ export default function ArchiveMigrationCard({
       <div className="settings-section-content">
         <div className="migration-status-header">
           <div className="migration-status-meta">
-            <Badge variant={badge.variant}>{loading ? "检测中…" : badge.label}</Badge>
+            <Badge variant={badge.variant}>
+              <i className="status-pulse" aria-hidden="true" />
+              {loading ? "检测中…" : badge.label}
+            </Badge>
             {summary?.exported_at && (
-              <span className="settings-help mono-text">上次保存：{summary.exported_at}</span>
+              <span className="settings-help settings-help-compact" title={summary.exported_at}>
+                上次保存：{formatTime(summary.exported_at)}
+              </span>
             )}
           </div>
-          <Button size="sm" variant="ghost" disabled={loading} onClick={refreshInspection}>
-            刷新状态
+          <Button size="sm" variant="outline" disabled={loading} onClick={refreshInspection}>
+            <Icon name="refresh" size={14} />
+            {loading ? "检测中…" : "刷新状态"}
           </Button>
         </div>
 
@@ -180,57 +187,62 @@ export default function ArchiveMigrationCard({
           <div className="migration-kpi-grid">
             <div className="migration-kpi-item">
               <span>归档推文</span>
-              <strong className="mono-text">{summary.tweet_count}</strong>
+              <strong>{summary.tweet_count}</strong>
             </div>
             <div className="migration-kpi-item">
               <span>标签 / 规则</span>
-              <strong className="mono-text">
+              <strong>
                 {summary.tag_count} / {summary.auto_tag_rule_count}
               </strong>
             </div>
             <div className="migration-kpi-item">
               <span>Telegram 已发</span>
-              <strong className="mono-text">{summary.telegram_delivery_count}</strong>
+              <strong>{summary.telegram_delivery_count}</strong>
             </div>
             <div className="migration-kpi-item">
               <span>快照体积</span>
-              <strong className="mono-text">{formatBytes(summary.size_bytes)}</strong>
+              <strong>{formatBytes(summary.size_bytes)}</strong>
             </div>
           </div>
         )}
 
-        <div className="notification-toggle-row">
-          <div className="notification-toggle-copy">
-            <strong>自动同步快照到下载目录</strong>
-            <span>关键配置保存、标签规则更新及应用正常退出时自动增量更新迁移快照。</span>
+        <div className="notification-toggle-list">
+          <div className="notification-toggle-row">
+            <div className="notification-toggle-copy">
+              <strong>自动同步快照到下载目录</strong>
+              <small>关键配置保存、标签规则更新及应用正常退出时自动增量更新迁移快照。</small>
+            </div>
+            <Toggle
+              checked={inspection?.auto_sync_enabled ?? true}
+              disabled={autoSyncBusy || loading}
+              onCheckedChange={handleAutoSyncChange}
+              aria-label="自动同步快照到下载目录"
+            />
           </div>
-          <Toggle
-            checked={inspection?.auto_sync_enabled ?? true}
-            disabled={autoSyncBusy || loading}
-            onCheckedChange={handleAutoSyncChange}
-            aria-label="自动同步快照到下载目录"
-          />
-        </div>
-
-        <div className="button-row">
-          <Button size="sm" disabled={saving || importing} onClick={handleSave}>
-            {saving ? "保存中…" : "立即保存到下载目录"}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={importing || saving || !summary}
-            onClick={handleImport}
-          >
-            {importing ? "导入中…" : "从下载目录导入"}
-          </Button>
         </div>
 
         {inspection?.status === "invalid" && inspection?.error && (
           <Alert message={`快照校验失败：${inspection.error}`} />
         )}
         {error && <Alert message={error} />}
-        {message && <p className={statusMessageClass(message)}>{message}</p>}
+        {message && <p className={statusMessageClass(message)} role="status">{message}</p>}
+
+        <div className="config-card-footer">
+          <span className="config-footer-note">快照仅包含脱敏后的配置与归档索引，不包含凭据。</span>
+          <div className="config-footer-actions">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={importing || saving || !summary}
+              onClick={handleImport}
+            >
+              {importing ? "导入中…" : "从下载目录导入"}
+            </Button>
+            <Button size="sm" disabled={saving || importing} onClick={handleSave}>
+              {saving ? "保存中…" : "立即保存到下载目录"}
+            </Button>
+          </div>
+        </div>
       </div>
     </SettingsSection>
   );

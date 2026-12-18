@@ -703,3 +703,200 @@ pub(crate) fn enqueue_unsent_telegram_sends(
         .map_err(|error| error.to_string())?;
     enqueue_tweet_ids_for_telegram(&mut guard, &ids)
 }
+
+#[derive(Debug, Clone, Serialize, Default)]
+pub(crate) struct ManualLocalMediaPurgePreview {
+    pub eligible_tweets: u64,
+    pub existing_files: u64,
+    pub reclaimable_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Default)]
+pub(crate) struct ManualLocalMediaPurgeResult {
+    pub purged_tweets: u64,
+    pub deleted_files: u64,
+    pub freed_bytes: u64,
+    pub skipped_tweets: u64,
+}
+
+fn is_safe_archive_relative_path(path: &std::path::Path) -> bool {
+    !path.as_os_str().is_empty()
+        && !path.is_absolute()
+        && !path.components().any(|component| {
+            matches!(
+                component,
+                std::path::Component::ParentDir
+                    | std::path::Component::RootDir
+                    | std::path::Component::Prefix(_)
+            )
+        })
+}
+
+fn resolve_telegram_cleanup_scope(
+    state: &RuntimeState,
+    database: &xarchive_storage::Database,
+) -> Result<(Option<String>, Option<String>), String> {
+    let chat_id = state.config.telegram.chat_id.trim();
+    let chat_scope = if chat_id.is_empty() {
+        None
+    } else {
+        Some(chat_id.to_owned())
+    };
+    let bot_identity = database
+        .active_telegram_credential_generation()
+        .map_err(|_| "Telegram 凭据查询失败".to_owned())?
+        .map(|(_, identity, _)| identity);
+    Ok((bot_identity, chat_scope))
+}
+
+#[tauri::command]
+pub(crate) fn inspect_confirmed_telegram_local_media(
+    state: State<'_, Mutex<RuntimeState>>,
+) -> Result<ManualLocalMediaPurgePreview, String> {
+    let guard = state.lock().map_err(|_| "runtime unavailable".to_owned())?;
+    let database = guard
+        .database
+        .as_ref()
+        .ok_or_else(|| "database unavailable".to_owned())?;
+    let Ok(canonical_root) = std::fs::canonicalize(&guard.download_root) else {
+        return Ok(ManualLocalMediaPurgePreview::default());
+    };
+    let (bot_identity, chat_scope) = resolve_telegram_cleanup_scope(&guard, database)?;
+    let candidates = database
+        .list_confirmed_unpurged_telegram_tweet_rows(bot_identity.as_deref(), chat_scope.as_deref())
+        .map_err(|error| error.to_string())?;
+    let mut seen_tweets = std::collections::HashSet::new();
+    let mut preview = ManualLocalMediaPurgePreview::default();
+    for (tweet_row_id, row_bot, row_chat) in candidates {
+        if !seen_tweets.insert(tweet_row_id) {
+            continue;
+        }
+        let Ok(true) =
+            database.all_outbox_entries_confirmed_for_tweet(&row_bot, &row_chat, tweet_row_id)
+        else {
+            continue;
+        };
+        let Ok((_archive_dir, media_rel_paths)) =
+            database.list_media_paths_for_tweet_row(tweet_row_id)
+        else {
+            continue;
+        };
+        let mut tweet_files = 0u64;
+        let mut tweet_bytes = 0u64;
+        for rel_path in &media_rel_paths {
+            let rel = std::path::Path::new(rel_path.trim());
+            if !is_safe_archive_relative_path(rel) {
+                continue;
+            }
+            let candidate = guard.download_root.join(rel);
+            if !candidate.exists() {
+                continue;
+            }
+            if let Ok(canonical_file) = std::fs::canonicalize(&candidate)
+                && canonical_file.starts_with(&canonical_root)
+                && canonical_file.is_file()
+            {
+                tweet_files += 1;
+                if let Ok(meta) = std::fs::metadata(&canonical_file) {
+                    tweet_bytes = tweet_bytes.saturating_add(meta.len());
+                }
+            }
+        }
+        if tweet_files > 0 {
+            preview.eligible_tweets += 1;
+            preview.existing_files += tweet_files;
+            preview.reclaimable_bytes = preview.reclaimable_bytes.saturating_add(tweet_bytes);
+        }
+    }
+    Ok(preview)
+}
+
+#[tauri::command]
+pub(crate) fn purge_confirmed_telegram_local_media(
+    state: State<'_, Mutex<RuntimeState>>,
+) -> Result<ManualLocalMediaPurgeResult, String> {
+    let guard = state.lock().map_err(|_| "runtime unavailable".to_owned())?;
+    let database = guard
+        .database
+        .as_ref()
+        .ok_or_else(|| "database unavailable".to_owned())?;
+    let canonical_root = std::fs::canonicalize(&guard.download_root)
+        .map_err(|_| "下载目录不可用或不存在".to_owned())?;
+    let (bot_identity, chat_scope) = resolve_telegram_cleanup_scope(&guard, database)?;
+    let candidates = database
+        .list_confirmed_unpurged_telegram_tweet_rows(bot_identity.as_deref(), chat_scope.as_deref())
+        .map_err(|error| error.to_string())?;
+    let now = crate::clock::now_iso();
+    let mut seen_tweets = std::collections::HashSet::new();
+    let mut result = ManualLocalMediaPurgeResult::default();
+    for (tweet_row_id, row_bot, row_chat) in candidates {
+        if !seen_tweets.insert(tweet_row_id) {
+            continue;
+        }
+        let Ok(true) =
+            database.all_outbox_entries_confirmed_for_tweet(&row_bot, &row_chat, tweet_row_id)
+        else {
+            result.skipped_tweets += 1;
+            continue;
+        };
+        let Ok((archive_dir, media_rel_paths)) =
+            database.list_media_paths_for_tweet_row(tweet_row_id)
+        else {
+            result.skipped_tweets += 1;
+            continue;
+        };
+        let mut removed_for_tweet = 0u64;
+        let mut freed_for_tweet = 0u64;
+        for rel_path in &media_rel_paths {
+            let rel = std::path::Path::new(rel_path.trim());
+            if !is_safe_archive_relative_path(rel) {
+                continue;
+            }
+            let candidate = guard.download_root.join(rel);
+            if !candidate.exists() {
+                continue;
+            }
+            if let Ok(canonical_file) = std::fs::canonicalize(&candidate)
+                && canonical_file.starts_with(&canonical_root)
+                && canonical_file.is_file()
+            {
+                let file_len = std::fs::metadata(&canonical_file)
+                    .map(|meta| meta.len())
+                    .unwrap_or(0);
+                if std::fs::remove_file(&canonical_file).is_ok() {
+                    removed_for_tweet += 1;
+                    freed_for_tweet = freed_for_tweet.saturating_add(file_len);
+                }
+            }
+        }
+        if let Some(dir_str) = archive_dir
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            let rel_dir = std::path::Path::new(dir_str);
+            if is_safe_archive_relative_path(rel_dir)
+                && let Ok(mut current) = std::fs::canonicalize(guard.download_root.join(rel_dir))
+            {
+                while current.starts_with(&canonical_root) && current != canonical_root {
+                    if std::fs::remove_dir(&current).is_err() {
+                        break;
+                    }
+                    let Some(parent) = current.parent() else {
+                        break;
+                    };
+                    current = parent.to_path_buf();
+                }
+            }
+        }
+        if removed_for_tweet > 0 {
+            let _ = database.mark_tweet_local_media_purged(tweet_row_id, &now);
+            result.purged_tweets += 1;
+            result.deleted_files += removed_for_tweet;
+            result.freed_bytes = result.freed_bytes.saturating_add(freed_for_tweet);
+        } else {
+            result.skipped_tweets += 1;
+        }
+    }
+    Ok(result)
+}

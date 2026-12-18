@@ -18,6 +18,8 @@ use crate::RuntimeState;
 pub(crate) struct ListJobsPageRequest {
     pub offset: u32,
     pub limit: u32,
+    #[serde(default)]
+    pub status_filter: Option<String>,
 }
 
 pub(crate) fn redact_job_errors(jobs: &mut [xarchive_storage::JobSummary], secrets: &[String]) {
@@ -59,9 +61,18 @@ pub(crate) fn list_jobs_page(
         .lock()
         .map_err(|_| "runtime state lock poisoned".to_owned())?;
     let mut page = match state.database.as_ref() {
-        Some(database) => database.list_jobs_page(request.offset, request.limit),
-        None => Database::open(state.executor.database_path())
-            .and_then(|db| db.list_jobs_page(request.offset, request.limit)),
+        Some(database) => database.list_jobs_page_filtered(
+            request.offset,
+            request.limit,
+            request.status_filter.as_deref(),
+        ),
+        None => Database::open(state.executor.database_path()).and_then(|db| {
+            db.list_jobs_page_filtered(
+                request.offset,
+                request.limit,
+                request.status_filter.as_deref(),
+            )
+        }),
     }
     .map_err(|error| error.to_string())?;
     redact_job_errors(&mut page.jobs, &state.config.log_secrets());

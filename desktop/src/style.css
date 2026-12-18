@@ -581,12 +581,13 @@ input::placeholder, textarea::placeholder { font-family: "Segoe UI", "Microsoft 
 .library-lightbox-media { max-width: 100%; max-height: calc(92vh - 80px); object-fit: contain; }
 .library-lightbox-missing { padding: 24px; color: var(--danger); font-size: 13px; }
 .telegram-page-stack { display: grid; gap: 16px; }
+.telegram-card { overflow: hidden; }
 .telegram-status-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
 .telegram-status-strip > span { padding: 14px 18px; }
 .telegram-status-strip > span + span { border-left: 1px solid var(--border); }
 .telegram-card-header { padding: 16px 20px; border-bottom: 1px solid var(--border); }
-.telegram-card-content { padding: 18px 20px 0; display: grid; gap: 14px; }
-.telegram-card-content > .sidecar-status-bar:last-child { margin-bottom: 18px; }
+.telegram-card-content { padding: 18px 20px; display: grid; gap: 14px; }
+.telegram-card-content .config-card-footer { margin: 4px -20px -18px; }
 .telegram-endpoint-row { display: grid; grid-template-columns: 4fr 8fr; gap: 14px; }
 .telegram-form-section { display: grid; gap: 14px; margin-top: 14px; transition: opacity 150ms ease; }
 .telegram-form-section.is-dimmed, .notification-toggle-row.is-dimmed { opacity: 0.5; }
@@ -603,26 +604,36 @@ input::placeholder, textarea::placeholder { font-family: "Segoe UI", "Microsoft 
 .job-row-clickable:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .job-row-chevron { color: var(--foreground-muted); font-size: 16px; line-height: 1; padding-left: 2px; opacity: 0.65; transition: transform 120ms ease, opacity 120ms ease; }
 .job-row-clickable:hover .job-row-chevron { opacity: 1; transform: translateX(2px); }
+.batch-kpi-button { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; transition: background-color 140ms ease; }
+.batch-kpi-button:hover { background: var(--surface-subtle); }
+.batch-kpi-button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .downloads-history { margin-top: 16px; padding: 16px 20px; }
 .downloads-history-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.downloads-history-filters { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .downloads-history-summary { margin: 0; color: var(--foreground-muted); font-size: 12.5px; }
 .downloads-history-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.download-jobs-header { display: grid; grid-template-columns: minmax(190px, 1.5fr) 120px 120px 76px 96px minmax(92px, auto); align-items: center; gap: 12px; padding: 8px 10px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--surface-subtle); color: var(--foreground-muted); font-size: 11.5px; font-weight: 500; }
+.download-jobs-header { display: grid; grid-template-columns: minmax(210px, 1.6fr) 116px 116px 68px 88px minmax(168px, auto); align-items: center; gap: 12px; padding: 8px 10px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--surface-subtle); color: var(--foreground-muted); font-size: 11.5px; font-weight: 500; }
 .download-jobs-header-status { text-align: right; }
-.download-jobs-table .download-job-entry { display: grid; grid-template-columns: minmax(190px, 1.5fr) 120px 120px 76px 96px minmax(92px, auto); align-items: center; gap: 12px; padding: 10px 10px; border-top: 0; border-bottom: 1px solid var(--border); }
+.download-jobs-table .download-job-entry { display: grid; grid-template-columns: minmax(210px, 1.6fr) 116px 116px 68px 88px minmax(168px, auto); align-items: center; gap: 12px; padding: 10px 10px; border-top: 0; border-bottom: 1px solid var(--border); }
 .download-jobs-table .download-job-entry:last-child { border-bottom: 0; }
 .download-jobs-table .download-job-entry:hover { background: var(--surface-subtle); }
-.download-jobs-table .download-job-summary { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.download-jobs-table .download-job-summary { display: flex; align-items: flex-start; min-width: 0; }
+.download-job-summary-main { display: grid; gap: 3px; min-width: 0; width: 100%; }
+.download-job-title-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .download-jobs-table .download-job-summary strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .download-jobs-table .download-job-summary small { margin-top: 0; font-family: inherit; font-size: 11.5px; color: var(--foreground-muted); white-space: nowrap; flex: none; }
+.download-jobs-table .download-job-summary small.download-job-error-preview { color: var(--danger); font: 11px/1.4 var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .download-jobs-table .download-job-facts { display: contents; }
 .download-jobs-table .download-job-facts > div { min-width: 0; }
 .download-jobs-table .download-job-facts dt { display: none; }
 .download-jobs-table .download-job-facts dd { margin: 0; font-size: 12px; color: var(--foreground-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .download-jobs-table .download-job-facts dd.fact-empty { color: var(--foreground-muted); opacity: 0.45; }
-.download-job-status-cell { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-.download-job-focused-detail { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 4px; }
-.download-job-focused-detail .settings-message { margin: 0; flex: 1; }
+.download-job-status-cell { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.download-job-detail-toggle { padding-inline: 8px; color: var(--foreground-secondary); }
+.download-job-focused-detail { grid-column: 1 / -1; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-subtle); }
+.download-job-detail-body { display: grid; gap: 8px; min-width: 0; flex: 1; }
+.download-job-error-full { margin: 0; overflow-wrap: anywhere; font-family: var(--font-mono); }
+.download-job-focused-detail .settings-message { margin: 0; flex: 1; color: var(--foreground-secondary); }
 @media (max-width: 900px) {
   .download-jobs-header { display: none; }
   .download-jobs-table .download-job-entry { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 12px 6px; }
@@ -639,10 +650,13 @@ input::placeholder, textarea::placeholder { font-family: "Segoe UI", "Microsoft 
 .migration-banner-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .migration-status-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .migration-status-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.migration-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.migration-kpi-item { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-subtle); }
-.migration-kpi-item span { font-size: 11px; color: var(--foreground-muted); }
-.migration-kpi-item strong { font-size: 14px; font-variant-numeric: tabular-nums; color: var(--foreground); }
+.migration-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: var(--surface-subtle); }
+.migration-kpi-item { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; }
+.migration-kpi-item + .migration-kpi-item { border-left: 1px solid var(--border); }
+.migration-kpi-item span { font-size: 11.5px; color: var(--foreground-muted); font-weight: 500; }
+.migration-kpi-item strong { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--foreground); line-height: 1.2; }
 @media (max-width: 720px) {
   .migration-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .migration-kpi-item:nth-child(3) { border-left: 0; border-top: 1px solid var(--border); }
+  .migration-kpi-item:nth-child(4) { border-top: 1px solid var(--border); }
 }

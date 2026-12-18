@@ -552,12 +552,13 @@ test("download history pagination and dashboard summary navigation are wired", (
   assert.match(jobsSource, /disabled=\{jobsLoading \|\| jobsPage <= 0\}/);
   assert.match(jobsSource, /setJobsPage\(jobsPage - 1\)/);
   assert.match(jobsSource, /setJobsPage\(jobsPage \+ 1\)/);
-  assert.match(mainSource, /invoke\("list_jobs_page", \{ request: \{ offset, limit: 20 \} \}\)/);
-  assert.match(mainSource, /setJobsPage=\{\(next\) => \{ setDownloadsPage\(next\); void refreshDownloadPage\(next \* 20\); \}\}/);
-  assert.match(mainSource, /onShowAllJobs=\{\(\) => \{ setDownloadsPage\(0\); setPage\("downloads"\); void refreshDownloadPage\(0\); \}\}/);
+  assert.match(mainSource, /invoke\("list_jobs_page", \{ request: \{ offset, limit: 20, status_filter: filterParam \} \}\)/);
+  assert.match(mainSource, /setJobsPage=\{\(next\) => \{ setDownloadsPage\(next\); void refreshDownloadPage\(next \* 20, jobsStatusFilter\); \}\}/);
+  assert.match(mainSource, /onShowAllJobs=\{\(\) => openJobsWithFilter\("all"\)\}/);
+  assert.match(mainSource, /onFilterJobs=\{openJobsWithFilter\}/);
   assert.match(mainSource, /openDownloadJob=\{openDownloadJob\}/);
   assert.match(mainSource, /invoke\("get_job_download_metrics", \{ jobId \}\)/);
-  assert.match(mainSource, /setDownloadsPage\(0\);\s*setPage\("downloads"\)/);
+  assert.match(mainSource, /setDownloadsPage\(0\);[\s\S]*?setPage\("downloads"\)/);
   assert.match(sharedSource, /onOpen\(job\.job_id, index\)/);
   assert.match(mainSource, /invoke\("get_job_history_index", \{ jobId \}\)/);
   assert.match(mainSource, /Math\.floor\(historyIndex \/ 20\)/);
@@ -568,8 +569,11 @@ test("download history pagination and dashboard summary navigation are wired", (
   assert.match(commandSource, /pub\(crate\) fn get_job_history_index[\s\S]*?database\.job_history_index\(&job_id\)/);
   assert.match(storageSource, /pub fn job_history_index\(&self, job_id: &str\)/);
   assert.match(tauriSource, /get_job_history_index,/);
-  assert.match(jobsSource, /className="download-job-entry"/);
+  assert.match(jobsSource, /download-job-entry/);
   assert.match(jobsSource, /className="download-job-facts"/);
+  assert.match(jobsSource, /retry_executor_job/);
+  assert.match(jobsSource, /role="tablist"/);
+  assert.match(jobsSource, /download-job-error-preview/);
 });
 
 test("download history pagination keeps the displayed page within the current result range", () => {

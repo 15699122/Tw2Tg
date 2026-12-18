@@ -318,8 +318,8 @@
     },
     "crates/xarchive-storage/src/database/jobs/queries.rs": {
       "category": "rust-library",
-      "lines": 271,
-      "sha256": "70d5a842a5e771e1a37ab7577dfb1a0e85bd509e5e85daad43d398f37afd1c4b"
+      "lines": 291,
+      "sha256": "eb26f81adaf27ee803f2e0810cd27be8160c46761af8132fa23c5adb7c22d47a"
     },
     "crates/xarchive-storage/src/database/jobs/tests.rs": {
       "category": "rust-library",
@@ -348,8 +348,8 @@
     },
     "crates/xarchive-storage/src/database/telegram_outbox.rs": {
       "category": "rust-library",
-      "lines": 693,
-      "sha256": "a2c6d971a36897fde4427c0f69eb90a9bbd7a30ffd87d9b727c384571812e7c3"
+      "lines": 739,
+      "sha256": "e8a481f575b45f448d5904bc274394f051d2ea03034c74bdc9736d5e27e8c612"
     },
     "crates/xarchive-storage/src/database/tweets.rs": {
       "category": "rust-library",
@@ -813,8 +813,8 @@
     },
     "desktop/src-tauri/src/commands/executor.rs": {
       "category": "rust-desktop",
-      "lines": 240,
-      "sha256": "d7b3072afa81137d6f9518df53d03ed598dc40eec9cae1d8f2c7863d8ff66c19"
+      "lines": 290,
+      "sha256": "97af68f3fce573721e083bcbbb7ea155cdd97052439bb41ddbc7fe7c54011ba6"
     },
     "desktop/src-tauri/src/commands/extension.rs": {
       "category": "rust-desktop",
@@ -823,8 +823,8 @@
     },
     "desktop/src-tauri/src/commands/jobs.rs": {
       "category": "rust-desktop",
-      "lines": 162,
-      "sha256": "4b8ea1fb5984a44c2be2e780394933d6783e40ba4e4000945abb419f3e922550"
+      "lines": 173,
+      "sha256": "5544967ab55b0306f266a7bd6fdea5efe610e81ae1f940a274e2680c150f5c12"
     },
     "desktop/src-tauri/src/commands/library.rs": {
       "category": "rust-desktop",
@@ -893,8 +893,8 @@
     },
     "desktop/src-tauri/src/commands/telegram.rs": {
       "category": "rust-desktop",
-      "lines": 705,
-      "sha256": "ae17773e95e082dbe0766fb91e6bdaf1f21baf09811e1e6c71eaccfdeb5f45a6"
+      "lines": 902,
+      "sha256": "31df5b4e61b70b276b563d167e7f581b8875fa2fe721523c95aaf84a2e795e6b"
     },
     "desktop/src-tauri/src/components.rs": {
       "category": "rust-desktop",
@@ -1048,8 +1048,8 @@
     },
     "desktop/src-tauri/src/lib.rs": {
       "category": "rust-desktop",
-      "lines": 433,
-      "sha256": "aee476fbf6081862174ad55fbaedd86d4607273deefcf46132d3e77f76d8e7f8"
+      "lines": 436,
+      "sha256": "f4f93e1d181042cd580a450c263ac6f9d5938f6d410842f70f3745d710181263"
     },
     "desktop/src-tauri/src/logging.rs": {
       "category": "rust-desktop",
@@ -1308,8 +1308,8 @@
     },
     "desktop/src/components/archive-migration-card.jsx": {
       "category": "frontend-source",
-      "lines": 237,
-      "sha256": "980a8b10926f3056cd260fb428fc216ed7f0bcc7e6a0da6a3015018bc72b7f1f"
+      "lines": 249,
+      "sha256": "6eefb70b3de19b065200ddffa735571b43e25faec75b230e042b4d21776327de"
     },
     "desktop/src/components/auto-tag-rules-panel.jsx": {
       "category": "frontend-source",
@@ -1358,8 +1358,8 @@
     },
     "desktop/src/components/telegram-settings.jsx": {
       "category": "frontend-source",
-      "lines": 216,
-      "sha256": "dc980b715ba320f55af3c697ba893946850510a94d4923ab542625425bb8dc46"
+      "lines": 307,
+      "sha256": "23df5e57e2b5de964f55f658fde2fd77e661a3a738a0f9e6139b84b4a77927df"
     },
     "desktop/src/components/ui/badge.jsx": {
       "category": "frontend-source",
@@ -1433,8 +1433,8 @@
     },
     "desktop/src/main.jsx": {
       "category": "frontend-source",
-      "lines": 664,
-      "sha256": "07267d4f96aca221289616c5d3baee5c6eb373cb6c1c545f1328060a2f158c31"
+      "lines": 700,
+      "sha256": "bcbd027a762dadabab971468bba1536d5cce6a919de2b82dd64fe7a5fed5cfae"
     },
     "desktop/src/pages/batches-page.jsx": {
       "category": "frontend-source",
@@ -1444,7 +1444,7 @@
     "desktop/src/pages/dashboard-page.jsx": {
       "category": "frontend-source",
       "lines": 17,
-      "sha256": "202176ac9f6492a42551d14ac50e07ba86c1ac9aadb7ecd8a7488e573d7c8339"
+      "sha256": "bbdc1bfef3c3d5b792d477b88e716c344f896cc330a482a47d8501e37fab6320"
     },
     "desktop/src/pages/download-config-page.jsx": {
       "category": "frontend-source",
@@ -1453,13 +1453,13 @@
     },
     "desktop/src/pages/download-jobs-page.jsx": {
       "category": "frontend-source",
-      "lines": 224,
-      "sha256": "bfd6fbb5cfc18691d52ae50b54476782ef8b15514dd08a6f0a6f7752b26070b3"
+      "lines": 337,
+      "sha256": "f895f533718b30fc49bee52ab83ce90dc6519d8f848f0eb947e26290be45131f"
     },
     "desktop/src/pages/library-page.jsx": {
       "category": "frontend-source",
-      "lines": 825,
-      "sha256": "14bf404df1d032fdbaa31b31462f51ef37a2ed55ca743bc40f9891e6452f6e25"
+      "lines": 827,
+      "sha256": "7aa6f2120fc14cba698606e84a93683796c8232e5a30def2bb7dbac0aa4ca3dc"
     },
     "desktop/src/pages/logs-page.jsx": {
       "category": "frontend-source",
@@ -1474,7 +1474,7 @@
     "desktop/src/pages/settings-page.jsx": {
       "category": "frontend-source",
       "lines": 465,
-      "sha256": "59f0b08a9fa2a05db6a7f217b02873e525ffca40cbb2687dc28e2fe50da0e271"
+      "sha256": "8b6376dab2b2c6e3fc368dc0ae0e4150e72adaa95b06b81c27f630aa0e843036"
     },
     "desktop/src/pages/shared.jsx": {
       "category": "frontend-source",
