@@ -887,3 +887,66 @@ fn attempt_driver_drops_a_lost_claim_without_sending_or_writing() {
     );
     assert!(store.writes().is_empty(), "no transition may be written");
 }
+
+#[test]
+fn read_timeout_is_classified_as_unknown_and_never_auto_retried() {
+    let failure = classify_send_failure(&TelegramError::ReadTimeout, RequestProgress::Sent);
+    assert_eq!(failure, SendFailure::Unknown);
+    let decision = decide_outbox_transition(&failure, 0);
+    assert_eq!(
+        decision,
+        OutboxDecision::Unknown(UNKNOWN_REASON_RESPONSE_LOST)
+    );
+
+    // Even if progress wasn't explicitly Sent, ReadTimeout itself means request was on the wire.
+    assert_eq!(
+        classify_send_failure(&TelegramError::ReadTimeout, RequestProgress::Partial),
+        SendFailure::Unknown
+    );
+}
+
+#[test]
+fn telegram_response_unpacks_media_group_largest_photo_and_file_unique_id() {
+    let response = TelegramResponse {
+        ok: true,
+        error_code: None,
+        description: None,
+        parameters: None,
+        result: Some(serde_json::json!([
+            {
+                "message_id": 501,
+                "media_group_id": "mg-100",
+                "photo": [
+                    { "file_id": "small-id", "file_unique_id": "small-uniq", "width": 90, "height": 90 },
+                    { "file_id": "large-id", "file_unique_id": "large-uniq", "width": 1280, "height": 720 }
+                ]
+            },
+            {
+                "message_id": 502,
+                "media_group_id": "mg-100",
+                "video": { "file_id": "vid-id", "file_unique_id": "vid-uniq" }
+            },
+            {
+                "message_id": 503,
+                "media_group_id": "mg-100",
+                "animation": { "file_id": "gif-id", "file_unique_id": "gif-uniq" }
+            }
+        ])),
+    };
+
+    let msgs = response.result_delivered_messages();
+    assert_eq!(msgs.len(), 3);
+    assert_eq!(msgs[0].message_id, 501);
+    assert_eq!(msgs[0].media_group_id.as_deref(), Some("mg-100"));
+    assert_eq!(msgs[0].upload_mode, "photo");
+    assert_eq!(msgs[0].file_id.as_deref(), Some("large-id"));
+    assert_eq!(msgs[0].file_unique_id.as_deref(), Some("large-uniq"));
+
+    assert_eq!(msgs[1].message_id, 502);
+    assert_eq!(msgs[1].upload_mode, "video");
+    assert_eq!(msgs[1].file_unique_id.as_deref(), Some("vid-uniq"));
+
+    assert_eq!(msgs[2].message_id, 503);
+    assert_eq!(msgs[2].upload_mode, "animation");
+    assert_eq!(msgs[2].file_unique_id.as_deref(), Some("gif-uniq"));
+}

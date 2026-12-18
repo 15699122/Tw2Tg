@@ -138,8 +138,9 @@ fn validate_key(key: &str) -> Result<(), SecretStoreError> {
 
 pub use crate::contract::{
     BotToken, EndpointMode, MediaGroupItem, SendMediaGroupRequest, SendMessageRequest,
-    SendPhotoRequest, SendVideoRequest, TELEGRAM_CLOUD_API_BASE, TelegramEndpoint, TelegramError,
-    TelegramRequest, TelegramResponse, TelegramTransport, verify_bot_identity,
+    SendPhotoRequest, SendVideoRequest, TELEGRAM_CLOUD_API_BASE, TelegramDeliveredMessage,
+    TelegramEndpoint, TelegramError, TelegramRequest, TelegramResponse, TelegramTransport,
+    verify_bot_identity,
 };
 
 pub use crate::delivery::{
@@ -151,6 +152,9 @@ pub use crate::formatting::{
     MediaGroupSend, MediaKind, MetadataInput, UploadMode, classify_media, format_metadata,
     media_groups, media_send_plan, split_for_telegram, split_text, stable_upload_file_name,
 };
+
+/// Caption template version recorded in `tg_deliveries.caption_template_ver`.
+pub const CAPTION_TEMPLATE_VERSION: &str = "v0.5.0-created_at";
 
 /// The Bot API requires an album to hold between 2 and 10 items, so a group of
 /// exactly one item is not a valid album and must be sent as a single item.

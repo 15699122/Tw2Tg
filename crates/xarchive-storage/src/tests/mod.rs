@@ -11,6 +11,8 @@ mod database_telegram;
 mod library_context;
 mod telegram_credentials;
 mod telegram_outbox;
+mod v050_ledger_and_migration;
+mod v050_reconcile_engine;
 
 use super::*;
 use rusqlite::params;

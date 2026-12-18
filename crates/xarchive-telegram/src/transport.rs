@@ -231,7 +231,11 @@ impl TelegramTransport for ReqwestTelegramTransport {
 /// the request; any other failure happened after it was handed to the wire,
 /// so the caller must treat the outcome as unknown (plan TG-04).
 fn map_control_send_error(error: reqwest::Error) -> TelegramError {
-    if error.is_connect() || error.is_request() {
+    if error.is_connect() {
+        TelegramError::Transport("connection failed".to_owned())
+    } else if error.is_timeout() {
+        TelegramError::ReadTimeout
+    } else if error.is_request() {
         TelegramError::Transport("connection failed".to_owned())
     } else {
         TelegramError::ResponseLost

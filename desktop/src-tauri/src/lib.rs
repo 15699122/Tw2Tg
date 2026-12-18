@@ -14,6 +14,7 @@ mod platform;
 mod portable;
 mod production;
 mod proxy;
+mod reconcile_watcher;
 mod runtime;
 mod runtime_cookies;
 #[cfg(windows)]
@@ -81,7 +82,9 @@ pub fn run() {
     {
         state.telegram_sender_error = Some(error);
     }
+    let initial_watch_config = state.config.reconcile_watch.clone();
     let runtime_state = Mutex::new(state);
+    let reconcile_watcher = reconcile_watcher::ReconcileWatcher::new(initial_watch_config);
     let builder = tauri::Builder::default();
 
     #[cfg(feature = "debug-tools")]
@@ -98,6 +101,13 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .manage(runtime_state)
+        .manage(reconcile_watcher)
+        .setup(|app| {
+            use tauri::Manager;
+            let watcher = app.state::<reconcile_watcher::ReconcileWatcher>();
+            watcher.start_if_enabled(app.handle().clone());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::telegram::get_telegram_task_state,
             commands::telegram::get_telegram_job_state,
@@ -116,6 +126,17 @@ pub fn run() {
             commands::telegram::enqueue_unsent_telegram_sends,
             commands::telegram::inspect_confirmed_telegram_local_media,
             commands::telegram::purge_confirmed_telegram_local_media,
+            commands::reconcile::reconcile_from_desktop_json,
+            commands::reconcile::list_reconcile_runs,
+            commands::reconcile::list_reconcile_issues,
+            commands::reconcile::update_reconcile_issue_resolution,
+            commands::reconcile::export_reconcile_report,
+            commands::reconcile::get_reconcile_retry_plan,
+            commands::reconcile_actions::enqueue_reconcile_retry_jobs,
+            commands::reconcile_actions::get_reconcile_overview,
+            commands::reconcile_actions::get_reconcile_watch_status,
+            commands::reconcile_actions::update_reconcile_watch_config,
+            commands::reconcile_actions::scan_reconcile_watch_dir_now,
             commands::app::get_app_status,
             commands::app::check_for_updates,
             commands::app::download_verified_update,
@@ -228,6 +249,10 @@ pub fn run() {
         .run(|app_handle, event| {
             if matches!(event, tauri::RunEvent::Exit) {
                 use tauri::Manager;
+                if let Some(watcher) = app_handle.try_state::<reconcile_watcher::ReconcileWatcher>()
+                {
+                    watcher.stop_thread();
+                }
                 if let Some(state_mutex) = app_handle.try_state::<Mutex<RuntimeState>>()
                     && let Ok(mut state) = state_mutex.lock()
                 {

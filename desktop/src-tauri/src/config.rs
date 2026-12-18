@@ -884,6 +884,8 @@ pub struct AppConfig {
     pub auto_retry: AutoRetryConfig,
     #[serde(default)]
     pub notification: NotificationConfig,
+    #[serde(default)]
+    pub reconcile_watch: crate::reconcile_watcher::ReconcileWatchConfig,
 }
 
 fn default_schema_version() -> u32 {
@@ -950,6 +952,7 @@ impl Default for AppConfig {
             telegram: TelegramConfig::default(),
             auto_retry: AutoRetryConfig::default(),
             notification: NotificationConfig::default(),
+            reconcile_watch: crate::reconcile_watcher::ReconcileWatchConfig::default(),
         }
     }
 }
@@ -987,6 +990,7 @@ impl AppConfig {
         self.telegram.validate()?;
         self.auto_retry.validate()?;
         self.notification.validate()?;
+        self.reconcile_watch.validate()?;
         Ok(())
     }
 

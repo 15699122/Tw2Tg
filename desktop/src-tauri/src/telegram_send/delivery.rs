@@ -285,10 +285,17 @@ fn confirm_cached_send(
         )
     })?;
     let file_ids = response.result_file_ids();
+    let delivered_messages = response.result_delivered_messages();
     Ok(SendAttemptSuccess {
         telegram_message_id,
-        results_json: (!file_ids.is_empty())
-            .then(|| serde_json::json!({ "file_ids": file_ids }).to_string()),
+        results_json: (!file_ids.is_empty() || !delivered_messages.is_empty()).then(|| {
+            serde_json::json!({
+                "message_ids": response.result_message_ids(),
+                "file_ids": file_ids,
+                "messages": delivered_messages,
+            })
+            .to_string()
+        }),
     })
 }
 

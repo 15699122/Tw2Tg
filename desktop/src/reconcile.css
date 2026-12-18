@@ -1,0 +1,290 @@
+/* Scoped styles for Tw2TG v0.5.0 Reconcile health-check page */
+.reconcile-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.reconcile-page-stack { display: flex; flex-direction: column; gap: 16px; max-width: 1180px; }
+
+.reconcile-info-banner,
+.reconcile-warn-banner,
+.reconcile-detect-banner,
+.reconcile-preview-banner,
+.reconcile-notice-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  background: var(--surface);
+}
+.reconcile-info-banner {
+  justify-content: flex-start;
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  color: var(--foreground-secondary);
+}
+.reconcile-warn-banner,
+.reconcile-preview-banner {
+  border-color: color-mix(in srgb, var(--warning) 40%, var(--border));
+  background: var(--warning-surface);
+  color: var(--foreground);
+}
+.reconcile-detect-banner {
+  border-color: color-mix(in srgb, var(--success) 38%, var(--border));
+  background: color-mix(in srgb, var(--success) 6%, var(--surface));
+}
+.reconcile-notice-banner {
+  border-color: color-mix(in srgb, var(--success) 35%, var(--border));
+  background: var(--success-surface);
+  color: var(--success);
+}
+.reconcile-banner-copy { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; flex: 1; }
+.reconcile-banner-copy code { font: 11.5px/1.4 var(--font-mono); overflow-wrap: anywhere; }
+.reconcile-banner-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.reconcile-detect-err { color: var(--danger); font-size: 12px; }
+
+.reconcile-top-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 12px; align-items: start; }
+.reconcile-panel-body { display: flex; flex-direction: column; gap: 14px; }
+.reconcile-panel-body select,
+.reconcile-panel-body input[type="text"],
+.reconcile-panel-body input[type="date"] {
+  width: 100%;
+  min-height: 36px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  padding: 6px 10px;
+  color: var(--foreground);
+  background: var(--surface);
+  font-size: 12.5px;
+}
+
+.reconcile-dropzone {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.reconcile-dropzone-active {
+  border-color: var(--accent);
+  background: var(--accent-surface);
+}
+.reconcile-dropzone-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--foreground-muted);
+  background: var(--surface);
+}
+.reconcile-dropzone-copy { min-width: 0; flex: 1; display: grid; gap: 3px; }
+.reconcile-dropzone-copy strong { font-size: 13px; font-weight: 600; color: var(--foreground); }
+.reconcile-dropzone-copy code {
+  font: 11.5px/1.4 var(--font-mono);
+  color: var(--foreground-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reconcile-options-row { display: grid; grid-template-columns: minmax(180px, 240px) 1fr; gap: 12px; align-items: end; }
+.reconcile-toggle-slot { padding-bottom: 6px; }
+.reconcile-partial-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface-subtle);
+}
+.reconcile-date-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.reconcile-hint { margin: 0; color: var(--foreground-muted); font-size: 12px; line-height: 1.5; }
+.reconcile-hint code { font: 11px/1.4 var(--font-mono); overflow-wrap: anywhere; }
+.reconcile-run-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.reconcile-advanced-body { display: flex; flex-direction: column; gap: 10px; }
+.reconcile-guide-steps { margin: 10px 0 0; padding-left: 20px; color: var(--foreground-secondary); font-size: 12px; line-height: 1.7; }
+
+.reconcile-summary-section { display: flex; flex-direction: column; gap: 12px; }
+.reconcile-kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.reconcile-kpi-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.reconcile-kpi-btn .metric-card { min-height: 104px; padding: 14px 16px; transition: border-color .15s ease; }
+.reconcile-kpi-btn:hover .metric-card { border-color: var(--border-strong); }
+.reconcile-kpi-btn-active .metric-card { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.metric-warning strong { color: var(--warning); }
+
+.reconcile-meta-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--foreground-secondary);
+}
+.reconcile-meta-stats { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.reconcile-run-picker { display: inline-flex; align-items: center; gap: 8px; }
+.reconcile-run-picker label { font-size: 12px; font-weight: 600; color: var(--foreground-muted); }
+.reconcile-run-picker select {
+  min-height: 32px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  padding: 4px 10px;
+  color: var(--foreground);
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.reconcile-issues-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.reconcile-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.reconcile-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--foreground-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.reconcile-tab:hover { background: var(--surface-hover); color: var(--foreground); }
+.reconcile-tab-active {
+  border-color: var(--accent);
+  background: var(--accent-surface);
+  color: var(--accent);
+  font-weight: 600;
+}
+.reconcile-tab-count {
+  font: 600 11px/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.reconcile-issues-body { display: flex; flex-direction: column; gap: 12px; }
+.reconcile-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.reconcile-toolbar-filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1 1 320px; }
+.reconcile-inline-label { font-size: 12px; font-weight: 600; color: var(--foreground-secondary); }
+.reconcile-toolbar-filters select {
+  min-height: 34px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  padding: 4px 10px;
+  color: var(--foreground);
+  background: var(--surface);
+  font-size: 12px;
+}
+.reconcile-search-box { max-width: 300px; min-width: 180px; }
+.reconcile-search-box input {
+  width: 100%;
+  min-height: 34px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  padding: 5px 10px 5px 30px;
+  color: var(--foreground);
+  background: var(--surface);
+  font-size: 12.5px;
+}
+.reconcile-batch-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+.reconcile-confirm-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 8px;
+  background: var(--accent-surface);
+}
+.reconcile-confirm-copy { flex: 1; min-width: 240px; font-size: 12.5px; line-height: 1.5; }
+.reconcile-confirm-copy p { margin: 4px 0 0; color: var(--foreground-secondary); }
+.reconcile-confirm-warn { color: var(--warning) !important; font-weight: 500; }
+.reconcile-confirm-actions { display: flex; align-items: center; gap: 8px; }
+
+.reconcile-select-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--foreground-secondary);
+}
+.reconcile-check-label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.reconcile-pagination { display: inline-flex; align-items: center; gap: 8px; }
+
+.reconcile-issue-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.reconcile-issue-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.reconcile-issue-row:last-child { border-bottom: 0; }
+.reconcile-issue-check { padding-top: 4px; }
+.reconcile-issue-main { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.reconcile-issue-title-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.reconcile-issue-detail {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--foreground-secondary);
+}
+.reconcile-issue-detail code { font: 11.5px/1.4 var(--font-mono); overflow-wrap: anywhere; }
+.reconcile-dup-extra code { color: var(--danger); }
+.reconcile-path-code { color: var(--foreground-muted); }
+.reconcile-excerpt {
+  width: 100%;
+  margin: 2px 0 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  color: var(--foreground-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.reconcile-issue-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+@media (max-width: 1000px) {
+  .reconcile-top-grid { grid-template-columns: 1fr; }
+  .reconcile-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .reconcile-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reconcile-options-row { grid-template-columns: 1fr; }
+  .reconcile-issue-row { grid-template-columns: 24px minmax(0, 1fr); }
+  .reconcile-issue-actions { grid-column: 2; justify-content: flex-start; }
+}

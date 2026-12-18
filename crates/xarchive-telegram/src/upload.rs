@@ -633,12 +633,14 @@ where
             RequestProgress::Sent,
         )
     })?;
+    let delivered_messages = response.result_delivered_messages();
     Ok(SendAttemptSuccess {
         telegram_message_id,
         results_json: Some(
             serde_json::json!({
                 "message_ids": message_ids,
                 "file_ids": response.result_file_ids(),
+                "messages": delivered_messages,
             })
             .to_string(),
         ),
@@ -769,11 +771,13 @@ async fn read_bounded_upload_response(
         return Err(TelegramError::ResponseTooLarge);
     }
     let mut body: Vec<u8> = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| TelegramError::Transport("upload response read failed".to_owned()))?
-    {
+    while let Some(chunk) = response.chunk().await.map_err(|error| {
+        if error.is_timeout() {
+            TelegramError::ReadTimeout
+        } else {
+            TelegramError::ResponseLost
+        }
+    })? {
         if body.len() as u64 + chunk.len() as u64 > TELEGRAM_MAX_RESPONSE_BYTES {
             return Err(TelegramError::ResponseTooLarge);
         }
@@ -1014,13 +1018,15 @@ impl ReqwestTelegramTransport {
             )
         })?;
         let file_ids = response.result_file_ids();
-        let results_json = if file_ids.is_empty() {
+        let delivered_messages = response.result_delivered_messages();
+        let results_json = if file_ids.is_empty() && delivered_messages.is_empty() {
             None
         } else {
             Some(
                 serde_json::json!({
                     "message_ids": response.result_message_ids(),
                     "file_ids": file_ids,
+                    "messages": delivered_messages,
                 })
                 .to_string(),
             )

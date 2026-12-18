@@ -85,6 +85,7 @@ pub fn classify_send_failure(error: &TelegramError, progress: RequestProgress) -
             after_send: progress == RequestProgress::Sent,
         },
         TelegramError::ResponseLost
+        | TelegramError::ReadTimeout
         | TelegramError::UploadServerTimeout
         | TelegramError::ResponseTooLarge => SendFailure::Unknown,
         TelegramError::UploadDeadlineExceeded => match progress {

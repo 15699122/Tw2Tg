@@ -9,10 +9,44 @@ use serde::{Deserialize, Serialize};
 
 /// Hidden subdirectory inside `<archive_root>` holding the migration snapshot.
 pub const ARCHIVE_MIGRATION_DIR: &str = ".xarchive-migration";
-/// Snapshot filename inside [`ARCHIVE_MIGRATION_DIR`].
+/// Snapshot payload filename inside [`ARCHIVE_MIGRATION_DIR`].
 pub const ARCHIVE_MIGRATION_FILE: &str = "xarchive-state.v1.json";
-/// Current schema version for [`MigrationSnapshotEnvelope`].
-pub const ARCHIVE_MIGRATION_SCHEMA_VERSION: u32 = 1;
+/// Standalone manifest filename inside [`ARCHIVE_MIGRATION_DIR`].
+pub const ARCHIVE_MIGRATION_MANIFEST_FILE: &str = "manifest.json";
+/// Legacy v0.4.x schema version.
+pub const ARCHIVE_MIGRATION_SCHEMA_VERSION_V1: u32 = 1;
+/// Current schema version for [`MigrationSnapshotEnvelope`] (v0.5.0).
+pub const ARCHIVE_MIGRATION_SCHEMA_VERSION: u32 = 2;
+/// Minimum compatible application version for `schema_version: 2` snapshots.
+pub const ARCHIVE_MIGRATION_MIN_COMPATIBLE_APP: &str = "0.5.0";
+
+/// Tables included in a `schema_version: 2` migration snapshot.
+pub const MIGRATION_V2_INCLUDED_TABLES: &[&str] = &[
+    "users",
+    "user_names",
+    "tweets",
+    "media",
+    "tags",
+    "tweet_tags",
+    "auto_tag_rules",
+    "telegram_outbox",
+    "settings_meta",
+    "media_assets",
+    "tg_deliveries",
+    "reconcile_runs",
+];
+
+/// Sensitive credential fields and file patterns explicitly excluded from every
+/// portable migration snapshot.
+pub const MIGRATION_EXCLUDED_SECRETS: &[&str] = &[
+    "bot_token",
+    "api_hash",
+    "mtproto_session",
+    "*.session",
+    "cookies",
+    "proxy_auth",
+    "aria2_rpc_secret",
+];
 
 /// Non-sensitive `settings_meta` keys permitted in a portable migration snapshot.
 pub const ALLOWED_MIGRATION_SETTING_KEYS: &[&str] = &[
@@ -26,7 +60,20 @@ pub const ALLOWED_MIGRATION_SETTING_KEYS: &[&str] = &[
 /// Returns `true` if a `settings_meta` key is explicitly allowlisted as
 /// non-sensitive and safe to include in a migration snapshot.
 pub fn is_allowed_migration_setting_key(key: &str) -> bool {
-    ALLOWED_MIGRATION_SETTING_KEYS.contains(&key)
+    !is_forbidden_migration_secret(key) && ALLOWED_MIGRATION_SETTING_KEYS.contains(&key)
+}
+
+/// Returns `true` if a key or filename matches any sensitive secret pattern
+/// (`bot_token`, `api_hash`, `mtproto_session`, `*.session`, cookies, etc.)
+/// that must never be persisted into a migration snapshot.
+pub fn is_forbidden_migration_secret(key_or_name: &str) -> bool {
+    let lower = key_or_name.trim().to_ascii_lowercase();
+    lower.ends_with(".session")
+        || lower.contains("bot_token")
+        || lower.contains("api_hash")
+        || lower.contains("mtproto_session")
+        || lower.contains("rpc_secret")
+        || lower.contains("cookies")
 }
 
 /// Strip embedded userinfo credentials and query parameters from a proxy URL
@@ -71,15 +118,66 @@ pub fn sanitize_proxy_for_migration(raw: Option<&str>) -> Option<String> {
     }
 }
 
-/// Top-level versioned envelope stored in `<archive_root>/.xarchive-migration/xarchive-state.v1.json`.
+fn default_legacy_schema_version() -> u32 {
+    ARCHIVE_MIGRATION_SCHEMA_VERSION_V1
+}
+
+/// Standalone manifest written to `<archive_root>/.xarchive-migration/manifest.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct MigrationSnapshotEnvelope {
+pub struct MigrationManifest {
+    #[serde(default = "default_legacy_schema_version")]
     pub schema_version: u32,
+    #[serde(default)]
+    pub min_compatible_app: String,
     pub app_version: String,
     pub exported_at: String,
+    #[serde(default)]
+    pub root_path_normalized: bool,
+    #[serde(default)]
+    pub included_tables: Vec<String>,
+    #[serde(default)]
+    pub excluded_secrets: Vec<String>,
+    pub snapshot_id: String,
+    pub content_sha256: String,
+}
+
+/// Top-level versioned envelope stored in `<archive_root>/.xarchive-migration/xarchive-state.v1.json`.
+///
+/// Legacy v0.4.x snapshots may omit `schema_version` (defaults to `1`) and the
+/// v0.5.0 manifest metadata fields.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MigrationSnapshotEnvelope {
+    #[serde(default = "default_legacy_schema_version")]
+    pub schema_version: u32,
+    #[serde(default)]
+    pub min_compatible_app: String,
+    pub app_version: String,
+    pub exported_at: String,
+    #[serde(default)]
+    pub root_path_normalized: bool,
+    #[serde(default)]
+    pub included_tables: Vec<String>,
+    #[serde(default)]
+    pub excluded_secrets: Vec<String>,
     pub snapshot_id: String,
     pub content_sha256: String,
     pub payload: MigrationPayload,
+}
+
+impl MigrationSnapshotEnvelope {
+    pub fn to_manifest(&self) -> MigrationManifest {
+        MigrationManifest {
+            schema_version: self.schema_version,
+            min_compatible_app: self.min_compatible_app.clone(),
+            app_version: self.app_version.clone(),
+            exported_at: self.exported_at.clone(),
+            root_path_normalized: self.root_path_normalized,
+            included_tables: self.included_tables.clone(),
+            excluded_secrets: self.excluded_secrets.clone(),
+            snapshot_id: self.snapshot_id.clone(),
+            content_sha256: self.content_sha256.clone(),
+        }
+    }
 }
 
 /// Complete, strictly non-sensitive portable state of an XArchive instance.
@@ -93,6 +191,15 @@ pub struct MigrationPayload {
     pub auto_tag_rules: Vec<MigrationAutoTagRuleRecord>,
     pub known_accounts: Vec<MigrationKnownAccountRecord>,
     pub telegram_deliveries: Vec<MigrationTelegramDeliveryRecord>,
+    /// v0.5.0 local media assets ledger (`media_assets`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub media_assets: Vec<MigrationMediaAssetRecord>,
+    /// v0.5.0 Telegram delivery ledger (`tg_deliveries`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tg_deliveries: Vec<MigrationTgDeliveryRecord>,
+    /// v0.5.0 reconciliation run history (`reconcile_runs`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reconcile_runs: Vec<MigrationReconcileRunRecord>,
 }
 
 /// All non-sensitive application configuration preserved across upgrades.
@@ -247,6 +354,57 @@ pub struct MigrationTelegramDeliveryRecord {
     pub telegram_message_id: Option<String>,
     pub results_json: Option<String>,
     pub sent_at: String,
+}
+
+/// Portable `media_assets` record (`schema_version >= 2`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MigrationMediaAssetRecord {
+    pub tweet_id: String,
+    pub media_index: i64,
+    pub media_type: String,
+    pub source_url: Option<String>,
+    pub local_rel_path: Option<String>,
+    pub file_size: Option<i64>,
+    pub sha256: Option<String>,
+    pub width: Option<i64>,
+    pub height: Option<i64>,
+    pub duration_ms: Option<i64>,
+    pub local_state: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// Portable `tg_deliveries` record (`schema_version >= 2`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MigrationTgDeliveryRecord {
+    pub tweet_id: String,
+    /// `media_assets.media_index` (resolved to local `media_asset_id` on import).
+    pub media_index: Option<i64>,
+    pub chat_id: String,
+    pub message_id: i64,
+    pub media_group_id: Option<String>,
+    pub group_chunk_index: i64,
+    pub is_caption_carrier: bool,
+    pub upload_mode: String,
+    pub file_unique_id: Option<String>,
+    pub caption_template_ver: Option<String>,
+    pub delivery_state: String,
+    pub source: String,
+    pub sent_at: String,
+    pub last_verified_at: Option<String>,
+}
+
+/// Portable `reconcile_runs` record (`schema_version >= 2`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MigrationReconcileRunRecord {
+    pub chat_id: String,
+    pub provider_type: String,
+    pub source_label: Option<String>,
+    pub missing_count: i64,
+    pub partial_count: i64,
+    pub duplicate_count: i64,
+    pub orphan_count: i64,
+    pub created_at: String,
 }
 
 #[cfg(test)]

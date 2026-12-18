@@ -140,6 +140,21 @@ pub fn verify_bot_identity(
     Ok(format!("telegram-bot:{}", id.expect("validated id")))
 }
 
+/// Per-message metadata unpacked from a confirmed Bot API response (`Message`
+/// or `Message[]` from `sendMediaGroup`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TelegramDeliveredMessage {
+    pub message_id: i64,
+    #[serde(default)]
+    pub media_group_id: Option<String>,
+    #[serde(default)]
+    pub file_id: Option<String>,
+    #[serde(default)]
+    pub file_unique_id: Option<String>,
+    /// `'photo' | 'video' | 'document' | 'animation' | 'text'`
+    pub upload_mode: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TelegramResponse {
     pub ok: bool,
@@ -182,23 +197,87 @@ impl TelegramResponse {
 
     /// Attached file ids in the success result, in Telegram's order.
     ///
-    /// Reads `photo.file_id`, `video.file_id` or `document.file_id` from each
-    /// returned message, so single media sends and album results share one
-    /// extraction path (TG-02: extract message/media/album results instead of
-    /// only checking the HTTP status).
+    /// Reads `photo` (largest size), `video`, `animation`, or `document`
+    /// `file_id` from each returned message.
     pub fn result_file_ids(&self) -> Vec<String> {
+        self.result_delivered_messages()
+            .into_iter()
+            .filter_map(|msg| msg.file_id)
+            .collect()
+    }
+
+    /// Unpack every confirmed Bot API `Message` in order (single object or
+    /// `sendMediaGroup` array), extracting `message_id`, `media_group_id`,
+    /// `upload_mode`, `file_id`, and `file_unique_id` (using the largest photo
+    /// variant when `photo` is an array).
+    pub fn result_delivered_messages(&self) -> Vec<TelegramDeliveredMessage> {
         self.result_items()
             .into_iter()
             .filter_map(|item| {
-                ["photo", "video", "document"].into_iter().find_map(|key| {
-                    item.get(key)
-                        .and_then(|media| {
-                            media
-                                .get("file_id")
-                                .or_else(|| media.as_array()?.first()?.get("file_id"))
-                        })
-                        .and_then(serde_json::Value::as_str)
-                        .map(str::to_owned)
+                let message_id = item.get("message_id").and_then(serde_json::Value::as_i64)?;
+                let media_group_id = item
+                    .get("media_group_id")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_owned);
+
+                let (upload_mode, file_id, file_unique_id) = if let Some(photo) = item.get("photo")
+                {
+                    let best = photo.as_array().and_then(|arr| arr.last()).unwrap_or(photo);
+                    (
+                        "photo".to_owned(),
+                        best.get("file_id")
+                            .and_then(serde_json::Value::as_str)
+                            .map(str::to_owned),
+                        best.get("file_unique_id")
+                            .and_then(serde_json::Value::as_str)
+                            .map(str::to_owned),
+                    )
+                } else if let Some(video) = item.get("video") {
+                    (
+                        "video".to_owned(),
+                        video
+                            .get("file_id")
+                            .and_then(serde_json::Value::as_str)
+                            .map(str::to_owned),
+                        video
+                            .get("file_unique_id")
+                            .and_then(serde_json::Value::as_str)
+                            .map(str::to_owned),
+                    )
+                } else if let Some(animation) = item.get("animation") {
+                    (
+                        "animation".to_owned(),
+                        animation
+                            .get("file_id")
+                            .and_then(serde_json::Value::as_str)
+                            .map(str::to_owned),
+                        animation
+                            .get("file_unique_id")
+                            .and_then(serde_json::Value::as_str)
+                            .map(str::to_owned),
+                    )
+                } else if let Some(document) = item.get("document") {
+                    (
+                        "document".to_owned(),
+                        document
+                            .get("file_id")
+                            .and_then(serde_json::Value::as_str)
+                            .map(str::to_owned),
+                        document
+                            .get("file_unique_id")
+                            .and_then(serde_json::Value::as_str)
+                            .map(str::to_owned),
+                    )
+                } else {
+                    ("text".to_owned(), None, None)
+                };
+
+                Some(TelegramDeliveredMessage {
+                    message_id,
+                    media_group_id,
+                    file_id,
+                    file_unique_id,
+                    upload_mode,
                 })
             })
             .collect()
@@ -248,6 +327,9 @@ pub enum TelegramError {
     /// so the outcome is unknown and the send must not be retried blindly
     /// (plan TG-04: "request may have been accepted but the response was lost").
     ResponseLost,
+    /// The request was sent on the wire but timed out waiting for the HTTP
+    /// response body. Must never trigger an unconditional automatic re-send.
+    ReadTimeout,
     Transport(String),
     Api {
         code: i64,
@@ -295,6 +377,9 @@ impl std::fmt::Display for TelegramError {
             }
             Self::ResponseLost => formatter.write_str(
                 "Telegram request was sent but the response was lost or unreadable",
+            ),
+            Self::ReadTimeout => formatter.write_str(
+                "Telegram response read timed out after request was sent; manual verification required before retry",
             ),
             Self::Transport(message) => write!(formatter, "Telegram transport error: {message}"),
             Self::Api {

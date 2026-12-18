@@ -26,6 +26,7 @@ use crate::config::TelegramConfig;
 mod credentials;
 mod delivery;
 mod intent_planning;
+mod ledger_bridge;
 mod payload;
 mod runner;
 

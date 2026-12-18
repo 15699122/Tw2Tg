@@ -381,7 +381,7 @@ pub(crate) fn import_snapshot_into_state(
     let database = open_state_database(state)?;
     let now = crate::clock::now_iso();
     let report = database
-        .import_migration_snapshot(&envelope, &now)
+        .import_migration_snapshot_with_archive_root(&envelope, archive_root, &now)
         .map_err(|error| format!("导入迁移快照失败：{error}"))?;
 
     if !report.already_imported {

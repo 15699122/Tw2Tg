@@ -3,6 +3,7 @@
 mod job;
 mod migration;
 mod proxy;
+mod reconcile;
 mod record_exchange;
 mod redaction;
 mod reliability;
@@ -11,17 +12,29 @@ mod tags;
 pub use job::{JobEvent, JobState, JobStateError, is_active_state, is_terminal_state};
 pub use migration::{
     ALLOWED_MIGRATION_SETTING_KEYS, ARCHIVE_MIGRATION_DIR, ARCHIVE_MIGRATION_FILE,
-    ARCHIVE_MIGRATION_SCHEMA_VERSION, MigrationAutoTagRuleRecord, MigrationKnownAccountRecord,
+    ARCHIVE_MIGRATION_MANIFEST_FILE, ARCHIVE_MIGRATION_MIN_COMPATIBLE_APP,
+    ARCHIVE_MIGRATION_SCHEMA_VERSION, ARCHIVE_MIGRATION_SCHEMA_VERSION_V1,
+    MIGRATION_EXCLUDED_SECRETS, MIGRATION_V2_INCLUDED_TABLES, MigrationAutoTagRuleRecord,
+    MigrationKnownAccountRecord, MigrationManifest, MigrationMediaAssetRecord,
     MigrationMediaRecord, MigrationNetworkTimeouts, MigrationPayload, MigrationProxySettings,
-    MigrationSettingEntry, MigrationSettings, MigrationSnapshotEnvelope, MigrationTagRecord,
-    MigrationTelegramDeliveryRecord, MigrationTelegramSettings, MigrationTweetRecord,
+    MigrationReconcileRunRecord, MigrationSettingEntry, MigrationSettings,
+    MigrationSnapshotEnvelope, MigrationTagRecord, MigrationTelegramDeliveryRecord,
+    MigrationTelegramSettings, MigrationTgDeliveryRecord, MigrationTweetRecord,
     MigrationUserNameRecord, MigrationUserRecord, is_allowed_migration_setting_key,
-    sanitize_proxy_for_migration,
+    is_forbidden_migration_secret, sanitize_proxy_for_migration,
 };
 pub use proxy::{
     ChildEnvironment, PROXY_ENVIRONMENT_KEYS, ProxyBypass, ProxyCandidate, ProxyDecision,
     ProxyMode, ProxyRequirement, ProxyResolution, ProxySource, child_proxy_environment,
     is_proxy_environment_key, proxy_requirement,
+};
+pub use reconcile::{
+    ISSUE_RESOLUTION_IGNORED, ISSUE_RESOLUTION_OPEN, ISSUE_RESOLUTION_QUEUED_RETRY,
+    ISSUE_RESOLUTION_RESOLVED, ISSUE_TYPE_DUPLICATE, ISSUE_TYPE_MISSING, ISSUE_TYPE_MISSING_LOCAL,
+    ISSUE_TYPE_ORPHAN_REMOTE, ISSUE_TYPE_PARTIAL_ALBUM, PROVIDER_TYPE_DESKTOP_RESULT_JSON,
+    PROVIDER_TYPE_MTPROTO_TAKEOUT, ReconcileError, ReconcileIssueItem, ReconcileOptions,
+    ReconcileReport, ReconcileRetryCandidate, ReconcileScope, RemoteChannelMessage,
+    RemoteChannelProvider, RemoteChannelSnapshot,
 };
 pub use record_exchange::{
     ARCHIVE_RECORDS_KIND, ArchiveRecord, ArchiveRecordsDocument, DOWNLOAD_RECORDS_KIND,

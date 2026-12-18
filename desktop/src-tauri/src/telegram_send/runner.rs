@@ -29,6 +29,9 @@ use crate::clock;
 use crate::config::TelegramConfig;
 
 use super::delivery::{evict_rejected_files, execute_payload, store_confirmed_files};
+use super::ledger_bridge::{
+    IdempotentPayloadAction, prepare_idempotent_payload, record_confirmed_tg_deliveries,
+};
 use super::{reconcile_archived_send_intents, recover_expired_claims, resolve_archived_payload};
 
 /// Bounded batch: one run must not starve the application when a large backlog
@@ -246,13 +249,38 @@ where
         summary.claimed += 1;
         let key = entry.idempotency_key.clone();
         let attempt = entry.attempt_count.saturating_sub(1);
-        let payload = if entry.payload_schema_version.is_some() {
-            entry_payload(&entry).and_then(|payload| match payload {
-                SendPayload::Media { .. } => resolve(&entry),
-                payload => Some(payload),
-            })
+        let raw_payload = if entry.payload_schema_version.is_some() {
+            entry_payload(&entry)
         } else {
             None
+        };
+        let resolved_payload = raw_payload.as_ref().and_then(|payload| match payload {
+            SendPayload::Media { .. } => resolve(&entry),
+            payload => Some(payload.clone()),
+        });
+
+        let (payload, matched_asset_ids, group_chunk_index) = match prepare_idempotent_payload(
+            database,
+            &entry,
+            raw_payload.as_ref(),
+            resolved_payload,
+        ) {
+            IdempotentPayloadAction::AlreadyDelivered {
+                existing_message_id,
+            } => {
+                let confirmed_at = current_time();
+                database
+                    .record_outbox_sent(&claim_token, &existing_message_id, None, &confirmed_at)
+                    .map_err(|error| error.to_string())?;
+                on_progress(&key, UploadStage::Confirmed);
+                summary.sent += 1;
+                continue;
+            }
+            IdempotentPayloadAction::Send {
+                payload,
+                matched_asset_ids,
+                group_chunk_index,
+            } => (payload, matched_asset_ids, group_chunk_index),
         };
 
         // The transport progress callback must be `Send + 'static`, so stages
@@ -303,6 +331,16 @@ where
                         database,
                         bot_identity,
                         &payload,
+                        &success,
+                        &confirmed_at,
+                    )?;
+                    record_confirmed_tg_deliveries(
+                        database,
+                        &entry,
+                        raw_payload.as_ref(),
+                        &payload,
+                        &matched_asset_ids,
+                        group_chunk_index,
                         &success,
                         &confirmed_at,
                     )?;

@@ -10,6 +10,10 @@ use rusqlite::Connection;
 use std::path::Path;
 
 use crate::StorageError;
+use crate::migrations::{
+    TARGET_USER_VERSION, V050_MIGRATION_VERSION, apply_v050_upgrade_in_tx,
+    backup_v04_database_before_upgrade, read_user_version,
+};
 
 pub(crate) const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_initial.sql"),
@@ -34,17 +38,19 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0020_record_exchange_ledger.sql"),
     include_str!("../migrations/0021_auto_tag_rules.sql"),
     include_str!("../migrations/0022_local_media_purged_at.sql"),
+    include_str!("../migrations/0023_v050_ledger_and_reconcile.sql"),
 ];
 
 /// Open a database file and bring it up to the current schema version.
 pub(crate) fn open(path: impl AsRef<Path>) -> Result<Connection, StorageError> {
+    let path = path.as_ref();
     let connection = Connection::open(path)?;
-    prepare(connection)
+    prepare_with_path(connection, Some(path))
 }
 
 /// Open an in-memory database for tests and ephemeral callers.
 pub(crate) fn open_in_memory() -> Result<Connection, StorageError> {
-    prepare(Connection::open_in_memory()?)
+    prepare_with_path(Connection::open_in_memory()?, None)
 }
 
 /// Apply the connection pragmas and every migration this build knows about.
@@ -52,7 +58,15 @@ pub(crate) fn open_in_memory() -> Result<Connection, StorageError> {
 /// Each migration runs in its own transaction and records its version, so a
 /// reopen skips the versions already applied and a failed migration leaves the
 /// database at the last applied version rather than a partial one.
+#[allow(dead_code)]
 pub(crate) fn prepare(connection: Connection) -> Result<Connection, StorageError> {
+    prepare_with_path(connection, None)
+}
+
+fn prepare_with_path(
+    connection: Connection,
+    db_path: Option<&Path>,
+) -> Result<Connection, StorageError> {
     connection.execute_batch(
         "PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;",
     )?;
@@ -64,18 +78,40 @@ pub(crate) fn prepare(connection: Connection) -> Result<Connection, StorageError
         [],
         |row| row.get(0),
     )?;
+    let current_user_version = read_user_version(&connection)?;
+
+    if let Some(path) = db_path {
+        backup_v04_database_before_upgrade(
+            path,
+            &connection,
+            current_version,
+            current_user_version,
+        )?;
+    }
+
     for (index, migration) in MIGRATIONS.iter().enumerate() {
         let version = (index + 1) as i64;
         if current_version >= version {
             continue;
         }
         let transaction = connection.unchecked_transaction()?;
-        transaction.execute_batch(migration)?;
+        if version == V050_MIGRATION_VERSION {
+            apply_v050_upgrade_in_tx(&transaction, migration)?;
+        } else {
+            transaction.execute_batch(migration)?;
+        }
         transaction.execute(
             "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
             [version],
         )?;
         transaction.commit()?;
     }
+
+    if read_user_version(&connection)? < TARGET_USER_VERSION {
+        let transaction = connection.unchecked_transaction()?;
+        transaction.execute_batch(&format!("PRAGMA user_version = {TARGET_USER_VERSION};"))?;
+        transaction.commit()?;
+    }
+
     Ok(connection)
 }
