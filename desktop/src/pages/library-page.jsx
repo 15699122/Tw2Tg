@@ -5,6 +5,7 @@ import { Button } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import { DatePicker } from "../components/ui/date-picker.jsx";
 import AutoTagRulesPanel from "../components/auto-tag-rules-panel.jsx";
+import LibraryStorageCard from "../components/library-storage-card.jsx";
 import Icon from "../components/icon.jsx";
 import LibraryContextPanel from "../components/library-context-panel.jsx";
 import LibraryLightbox, { isImageMedia } from "../components/library-lightbox.jsx";
@@ -59,6 +60,7 @@ export default function LibraryPage() {
   const [actionMessage, setActionMessage] = useState("");
   const [availableTags, setAvailableTags] = useState([]);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [storageOpen, setStorageOpen] = useState(false);
   const [rules, setRules] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
   const [batchTagInput, setBatchTagInput] = useState("");
@@ -436,6 +438,13 @@ export default function LibraryPage() {
                 >
                   <span>{rebuilding ? "扫描重建中…" : "扫描重建索引"}</span>
                 </button>
+                <button
+                  type="button"
+                  className="library-tools-item"
+                  onClick={() => setStorageOpen((prev) => !prev)}
+                >
+                  <span>空间统计与瘦身</span>
+                </button>
               </div>
             </details>
             <Button type="button" size="sm" variant="outline" onClick={() => refreshCurrent(true)} disabled={loading}>
@@ -597,6 +606,14 @@ export default function LibraryPage() {
           onRefresh={(reloadLibrary = false) => refreshCurrent(reloadLibrary)}
           onMessage={setActionMessage}
           onClose={() => setRulesOpen(false)}
+        />
+      )}
+
+      {storageOpen && (
+        <LibraryStorageCard
+          onRefreshLibrary={(reloadLibrary = true) => refreshCurrent(reloadLibrary)}
+          onMessage={setActionMessage}
+          onClose={() => setStorageOpen(false)}
         />
       )}
 

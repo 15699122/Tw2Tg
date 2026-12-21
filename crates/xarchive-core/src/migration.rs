@@ -331,6 +331,10 @@ pub struct MigrationAutoTagRuleRecord {
     pub tag: String,
     pub enabled: bool,
     pub created_at: String,
+    #[serde(default)]
+    pub target_chat_id: Option<String>,
+    #[serde(default)]
+    pub message_thread_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

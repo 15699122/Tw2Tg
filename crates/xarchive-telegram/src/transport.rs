@@ -35,6 +35,7 @@ pub const TELEGRAM_MAX_RESPONSE_BYTES: u64 = 1024 * 1024;
 pub struct ReqwestTelegramTransport {
     client: reqwest::blocking::Client,
     endpoint: String,
+    endpoint_mode: EndpointMode,
     pub(crate) disable_proxy: bool,
     /// May carry credentials: never formatted, logged or persisted. The
     /// derived-from-nothing `Debug` below reports presence only.
@@ -43,9 +44,13 @@ pub struct ReqwestTelegramTransport {
 
 impl std::fmt::Debug for ReqwestTelegramTransport {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let redacted_endpoint = xarchive_core::redact_query_secrets(
+            &xarchive_core::redact_url_credentials(&self.endpoint),
+        );
         formatter
             .debug_struct("ReqwestTelegramTransport")
-            .field("endpoint", &self.endpoint)
+            .field("endpoint", &redacted_endpoint)
+            .field("endpoint_mode", &self.endpoint_mode)
             .field("proxy", &self.proxy.as_ref().map(|_| "[REDACTED]"))
             .field("disable_proxy", &self.disable_proxy)
             .finish()
@@ -60,7 +65,13 @@ impl ReqwestTelegramTransport {
     pub fn with_endpoint(endpoint: impl Into<String>) -> Result<Self, TelegramError> {
         let endpoint = normalize_endpoint(endpoint.into());
         validate_endpoint(&endpoint, false)?;
-        Self::build(endpoint, false, std::time::Duration::from_secs(30), None)
+        Self::build(
+            endpoint,
+            EndpointMode::Cloud,
+            false,
+            std::time::Duration::from_secs(30),
+            None,
+        )
     }
 
     /// Build a transport with the unified network timeout and proxy (P2-A).
@@ -75,7 +86,7 @@ impl ReqwestTelegramTransport {
     ) -> Result<Self, TelegramError> {
         let endpoint = normalize_endpoint(endpoint.into());
         validate_endpoint(&endpoint, false)?;
-        Self::build(endpoint, disable_proxy, timeout, None)
+        Self::build(endpoint, EndpointMode::Cloud, disable_proxy, timeout, None)
     }
 
     /// Build a transport that routes through an explicit proxy.
@@ -90,14 +101,20 @@ impl ReqwestTelegramTransport {
     ) -> Result<Self, TelegramError> {
         let endpoint = normalize_endpoint(endpoint.into());
         validate_endpoint(&endpoint, false)?;
-        Self::build(endpoint, false, timeout, proxy)
+        Self::build(endpoint, EndpointMode::Cloud, false, timeout, proxy)
     }
 
     #[doc(hidden)]
     pub fn with_test_endpoint(endpoint: impl Into<String>) -> Result<Self, TelegramError> {
         let endpoint = normalize_endpoint(endpoint.into());
         validate_endpoint(&endpoint, true)?;
-        Self::build(endpoint, true, std::time::Duration::from_secs(30), None)
+        Self::build(
+            endpoint,
+            EndpointMode::Local,
+            true,
+            std::time::Duration::from_secs(30),
+            None,
+        )
     }
 
     /// Build a transport from the validated endpoint contract (TG-01).
@@ -114,13 +131,34 @@ impl ReqwestTelegramTransport {
         timeout: std::time::Duration,
         proxy: Option<String>,
     ) -> Result<Self, TelegramError> {
-        let disable_proxy = endpoint.mode() == EndpointMode::Local;
+        let endpoint_mode = endpoint.mode();
+        let disable_proxy = endpoint_mode == EndpointMode::Local;
         let proxy = if disable_proxy { None } else { proxy };
-        Self::build(endpoint.base().to_owned(), disable_proxy, timeout, proxy)
+        Self::build(
+            endpoint.base().to_owned(),
+            endpoint_mode,
+            disable_proxy,
+            timeout,
+            proxy,
+        )
+    }
+
+    /// Active Bot API endpoint mode for this transport.
+    pub fn endpoint_mode(&self) -> EndpointMode {
+        self.endpoint_mode
+    }
+
+    /// Effective per-file upload ceiling in bytes for this transport's mode.
+    pub fn max_upload_bytes(&self) -> u64 {
+        match self.endpoint_mode {
+            EndpointMode::Cloud => crate::TELEGRAM_CLOUD_UPLOAD_MAX_BYTES,
+            EndpointMode::Local => crate::TELEGRAM_LOCAL_UPLOAD_MAX_BYTES,
+        }
     }
 
     fn build(
         endpoint: String,
+        endpoint_mode: EndpointMode,
         disable_proxy: bool,
         timeout: std::time::Duration,
         proxy: Option<String>,
@@ -148,6 +186,7 @@ impl ReqwestTelegramTransport {
         Ok(Self {
             client,
             endpoint,
+            endpoint_mode,
             disable_proxy,
             proxy,
         })
@@ -317,6 +356,33 @@ pub(crate) fn request_payload(
                 }
             }
             Ok(("sendMediaGroup", payload))
+        }
+        TelegramRequest::EditMessageCaption(request) => {
+            validate_chat_id(&request.chat_id)?;
+            if request.message_id <= 0 {
+                return Err(TelegramError::InvalidUploadRequest(
+                    "message_id must be positive".to_owned(),
+                ));
+            }
+            Ok((
+                "editMessageCaption",
+                serde_json::to_value(request).map_err(json_error)?,
+            ))
+        }
+        TelegramRequest::EditMessageText(request) => {
+            validate_chat_id(&request.chat_id)?;
+            if request.message_id <= 0 {
+                return Err(TelegramError::InvalidUploadRequest(
+                    "message_id must be positive".to_owned(),
+                ));
+            }
+            if request.text.is_empty() {
+                return Err(TelegramError::EmptyText);
+            }
+            Ok((
+                "editMessageText",
+                serde_json::to_value(request).map_err(json_error)?,
+            ))
         }
     }
 }

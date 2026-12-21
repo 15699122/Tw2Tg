@@ -260,10 +260,20 @@ impl PendingArchivePublication {
             {
                 Ok(Some((_, bot, _))) => {
                     let normalized_directory = normalize_archive_directory(&self.final_directory);
-                    match crate::telegram_send::ArchiveSendIntent::from_archive_metadata(
+                    let (resolved_tags, resolved_route) = self
+                        .service
+                        .database
+                        .resolve_tags_and_route_for_archive_metadata(
+                            self.tweet_row_id,
+                            &preview.metadata,
+                        )
+                        .unwrap_or_default();
+                    match crate::telegram_send::ArchiveSendIntent::from_archive_metadata_with_tags_and_route(
                         self.tweet_row_id,
                         normalized_directory,
                         &preview.metadata,
+                        &resolved_tags,
+                        resolved_route.as_ref(),
                         &self.telegram,
                         &bot,
                     ) {
@@ -838,10 +848,15 @@ pub(crate) fn capture_completed_intent(
         now,
     )
     .ok()?;
-    crate::telegram_send::ArchiveSendIntent::from_archive_metadata(
+    let (resolved_tags, resolved_route) = database
+        .resolve_tags_and_route_for_archive_metadata(tweet_row_id, &metadata)
+        .unwrap_or_default();
+    crate::telegram_send::ArchiveSendIntent::from_archive_metadata_with_tags_and_route(
         tweet_row_id,
         directory.to_str()?.to_owned(),
         &metadata,
+        &resolved_tags,
+        resolved_route.as_ref(),
         config,
         &bot,
     )

@@ -549,6 +549,25 @@ impl FileStore {
         self.safe_child(relative.as_ref())
     }
 
+    /// Resolve a relative archive media path under `archive_root` without
+    /// following symlinks or Windows reparse points. Returns `Ok(None)` if the
+    /// path escapes the archive root or is invalid.
+    pub fn resolve_archive_file_within(&self, relative: &Path) -> Result<PathBuf, StorageError> {
+        let resolved = Self::resolve_within(&self.archive_root, relative)?;
+        match fs::symlink_metadata(&resolved) {
+            Ok(metadata) if metadata.is_file() && !is_reparse_point(&metadata) => {
+                let canonical_root = fs::canonicalize(&self.archive_root)?;
+                let canonical_file = fs::canonicalize(&resolved)?;
+                if !canonical_file.starts_with(&canonical_root) {
+                    return Err(StorageError::InvalidPath);
+                }
+                Ok(canonical_file)
+            }
+            Ok(_) => Err(StorageError::InvalidPath),
+            Err(error) => Err(StorageError::Io(error)),
+        }
+    }
+
     /// Resolve a relative path under `root` and refuse any intermediate link.
     ///
     /// Lexical checks alone are not enough: an intermediate directory can be a

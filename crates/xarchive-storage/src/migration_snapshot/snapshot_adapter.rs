@@ -349,14 +349,16 @@ impl Database {
         // 4. Merge auto-tag rules.
         for rule in &envelope.payload.auto_tag_rules {
             let inserted = tx.execute(
-                "INSERT OR IGNORE INTO auto_tag_rules (kind, pattern, tag, enabled, created_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                "INSERT OR IGNORE INTO auto_tag_rules (kind, pattern, tag, enabled, created_at, target_chat_id, message_thread_id)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                 params![
                     rule.kind,
                     rule.pattern,
                     rule.tag,
                     if rule.enabled { 1 } else { 0 },
                     rule.created_at,
+                    rule.target_chat_id,
+                    rule.message_thread_id,
                 ],
             )?;
             if inserted > 0 {

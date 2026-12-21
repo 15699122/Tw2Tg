@@ -25,7 +25,23 @@ test("library page wires context, multi-tag filters, batch tag edits, and rules 
   assert.match(libraryPage, /tags:\s*nextSelectedTags\.length\s*\?\s*nextSelectedTags\s*:\s*null/);
   assert.match(libraryPage, /<LibraryContextPanel/);
   assert.match(libraryPage, /<AutoTagRulesPanel/);
+  assert.match(libraryPage, /<LibraryStorageCard/);
   assert.match(libraryPage, /<LibraryLightbox/);
+});
+
+test("library storage card wires stats, preview, and confirmed purge commands", () => {
+  const storageCard = readFileSync(new URL("../src/components/library-storage-card.jsx", import.meta.url), "utf8");
+  const backend = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
+  for (const cmd of [
+    "get_library_storage_stats",
+    "preview_library_purge",
+    "execute_library_purge",
+  ]) {
+    assert.ok(storageCard.includes(`"${cmd}"`), `library-storage-card.jsx missing ${cmd}`);
+    assert.ok(backend.includes(`commands::library::${cmd}`), `lib.rs missing ${cmd}`);
+  }
+  assert.match(storageCard, /await ask\(/);
+  assert.match(storageCard, /useState\(30\)/);
 });
 
 test("context panel renders thread ancestors, replies, quoted tweet navigation, and inline tags", () => {

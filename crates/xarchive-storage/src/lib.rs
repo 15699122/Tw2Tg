@@ -54,7 +54,9 @@ pub use asset_scanner::{
     normalize_rel_path_str, rebuild_media_assets, refresh_media_assets_local_state,
     resolve_asset_path,
 };
-pub use database::auto_tags::{AutoTagApplyReport, AutoTagRule, TagCount};
+pub use database::auto_tags::{
+    AutoTagApplyReport, AutoTagRule, TagCount, TelegramCaptionSyncTarget, TelegramRouteTarget,
+};
 pub use database::batches::{
     AccountBatchSummary, BatchCandidateRecord, BatchCounts, BatchNamingMode, BatchOutputSettings,
     CreateAccountBatch, NewBatchCandidate,
@@ -68,8 +70,8 @@ pub use database::ledger::{
 };
 pub use database::library::{
     ArchivedLibraryCard, ArchivedLibraryDetail, ArchivedLibraryFilter, ArchivedLibraryMediaItem,
-    ArchivedLibraryPage, ArchivedQuotedRef, ArchivedTweetContext, KnownBatchAccount,
-    TelegramLibraryFilter,
+    ArchivedLibraryPage, ArchivedQuotedRef, ArchivedTweetContext, AuthorStorageStat,
+    KnownBatchAccount, LibraryStorageStats, PurgeCandidateTweet, TelegramLibraryFilter,
 };
 pub use error::StorageError;
 pub use file_store::FileStore;

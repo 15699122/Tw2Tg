@@ -315,3 +315,138 @@ fn archive_commit_auto_tags_new_tweets() {
     fx.db.auto_tag_after_commit(row, "now");
     assert_eq!(fx.db.list_tweet_tags(row).unwrap(), ["greeting"]);
 }
+
+#[test]
+fn auto_tag_rule_routing_migration_and_arbitration() {
+    use rusqlite::Connection;
+    use xarchive_core::{ArchiveAuthor, ArchiveMedia, ArchiveMetadata};
+
+    // Old DB compatibility: apply 0001..=0023 with a pre-existing rule, then upgrade via prepare().
+    let conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch(
+        "PRAGMA foreign_keys = ON;
+         CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);",
+    )
+    .unwrap();
+    for (idx, sql) in crate::connection::MIGRATIONS.iter().take(23).enumerate() {
+        let ver = (idx + 1) as i64;
+        conn.execute_batch(sql).unwrap();
+        conn.execute(
+            "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, '2026-12-01T00:00:00Z')",
+            [ver],
+        )
+        .unwrap();
+    }
+    conn.execute(
+        "INSERT INTO auto_tag_rules (kind, pattern, tag, enabled, created_at) VALUES ('username', 'legacy', 'leg', 1, '2026-12-01T00:00:00Z')",
+        [],
+    )
+    .unwrap();
+    let prepared = crate::connection::prepare(conn).unwrap();
+    let db = Database {
+        connection: prepared,
+    };
+    let rules = db.list_auto_tag_rules().unwrap();
+    assert_eq!(rules.len(), 1);
+    assert_eq!(rules[0].target_chat_id, None);
+    assert_eq!(rules[0].message_thread_id, None);
+
+    // Validation boundaries.
+    assert!(
+        db.add_auto_tag_rule_with_route("username", "bad1", "t", Some("not valid"), None, "now")
+            .is_err()
+    );
+    assert!(
+        db.add_auto_tag_rule_with_route("username", "bad2", "t", Some("plain_no_at"), None, "now")
+            .is_err()
+    );
+    assert!(
+        db.add_auto_tag_rule_with_route("username", "bad3", "t", Some("-100123"), Some(0), "now")
+            .is_err()
+    );
+    assert!(
+        db.add_auto_tag_rule_with_route("username", "bad4", "t", Some("-100123"), Some(-5), "now")
+            .is_err()
+    );
+    let blank_normalized = db
+        .add_auto_tag_rule_with_route("username", "blank", "blank", Some("   "), None, "now")
+        .unwrap();
+    assert_eq!(blank_normalized.target_chat_id, None);
+
+    // Specificity arbitration: username > text_regex > text_contains > media_type, tie-break id ASC.
+    let r_media = db
+        .add_auto_tag_rule_with_route("media_type", "photo", "pics", Some("@media_ch"), Some(1), "now")
+        .unwrap();
+    let r_contains = db
+        .add_auto_tag_rule_with_route("text_contains", "launch", "lc", Some("-1002"), Some(2), "now")
+        .unwrap();
+    let r_regex_1 = db
+        .add_auto_tag_rule_with_route("text_regex", r"launch\s+2026", "rx1", Some("-1003"), Some(3), "now")
+        .unwrap();
+    let _r_regex_2 = db
+        .add_auto_tag_rule_with_route("text_regex", r"launch", "rx2", Some("-1004"), Some(4), "now")
+        .unwrap();
+    let r_user = db
+        .add_auto_tag_rule_with_route("username", "@alice", "ali", Some("-1005"), None, "now")
+        .unwrap();
+    let _r_tag_only = db
+        .add_auto_tag_rule("username", "@alice", "ali-extra", "now")
+        .unwrap();
+
+    let meta = ArchiveMetadata {
+        schema_version: 1,
+        tweet_id: "900".into(),
+        url: "https://x.com/alice/status/900".into(),
+        tweet_type: "post".into(),
+        author: ArchiveAuthor {
+            user_id: Some("100".into()),
+            username: Some("alice".into()),
+            display_name: Some("Alice".into()),
+        },
+        text: "Big launch 2026 today".into(),
+        created_at: None,
+        archived_at: "2026-12-10T00:00:00Z".into(),
+        reply_to: None,
+        quoted_tweet: None,
+        media: vec![ArchiveMedia {
+            index: 0,
+            media_id: None,
+            media_type: "photo".into(),
+            file: "media/0.jpg".into(),
+            mime_type: Some("image/jpeg".into()),
+            size_bytes: 10,
+            sha256: "abc".into(),
+        }],
+    };
+
+    let (tags, route) = db
+        .resolve_tags_and_route_for_archive_metadata(0, &meta)
+        .unwrap();
+    assert_eq!(tags, vec!["pics", "lc", "rx1", "rx2", "ali", "ali-extra"]);
+    let winning = route.expect("winning route");
+    assert_eq!(winning.rule_id, r_user.id);
+    assert_eq!(winning.target_chat_id.as_deref(), Some("-1005"));
+    assert_eq!(winning.message_thread_id, None);
+
+    // Disable username rule -> regex wins, tie-broken by id ASC (r_regex_1 over r_regex_2).
+    db.set_auto_tag_rule_enabled(r_user.id, false).unwrap();
+    let (_, route) = db
+        .resolve_tags_and_route_for_archive_metadata(0, &meta)
+        .unwrap();
+    assert_eq!(route.unwrap().rule_id, r_regex_1.id);
+
+    // Disable both regex rules -> text_contains wins over media_type.
+    db.set_auto_tag_rule_enabled(r_regex_1.id, false).unwrap();
+    db.set_auto_tag_rule_enabled(_r_regex_2.id, false).unwrap();
+    let (_, route) = db
+        .resolve_tags_and_route_for_archive_metadata(0, &meta)
+        .unwrap();
+    assert_eq!(route.unwrap().rule_id, r_contains.id);
+
+    // Disable text_contains -> media_type wins.
+    db.set_auto_tag_rule_enabled(r_contains.id, false).unwrap();
+    let (_, route) = db
+        .resolve_tags_and_route_for_archive_metadata(0, &meta)
+        .unwrap();
+    assert_eq!(route.unwrap().rule_id, r_media.id);
+}

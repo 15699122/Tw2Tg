@@ -948,5 +948,84 @@ fn outbox_entry(
         .expect("entry")
 }
 
+#[test]
+fn archive_intent_route_inheritance_does_not_leak_default_topic() {
+    use xarchive_core::{ArchiveAuthor, ArchiveMetadata};
+    use xarchive_storage::TelegramRouteTarget;
+
+    let mut cfg = configured();
+    cfg.chat_id = "-100777".to_owned();
+    cfg.message_thread_id = Some(42);
+    let metadata = ArchiveMetadata {
+        schema_version: 1,
+        tweet_id: "123".into(),
+        url: "https://x.com/alice/status/123".into(),
+        tweet_type: "post".into(),
+        author: ArchiveAuthor {
+            user_id: Some("1".into()),
+            username: Some("alice".into()),
+            display_name: Some("Alice".into()),
+        },
+        text: "hello".into(),
+        created_at: None,
+        archived_at: "2026-12-10T00:00:00Z".into(),
+        reply_to: None,
+        quoted_tweet: None,
+        media: Vec::new(),
+    };
+
+    // No route -> uses default chat_id and default message_thread_id.
+    let default_intent = ArchiveSendIntent::from_archive_metadata_with_tags_and_route(
+        1,
+        "alice/123".into(),
+        &metadata,
+        &[],
+        None,
+        &cfg,
+        "bot-1",
+    )
+    .expect("default intent");
+    assert_eq!(default_intent.chat_id, "-100777");
+    assert_eq!(default_intent.message_thread_id, Some(42));
+
+    // Only target_chat_id -> clears message_thread_id (does NOT leak 42).
+    let chat_only = TelegramRouteTarget {
+        target_chat_id: Some("-100999".into()),
+        message_thread_id: None,
+        rule_id: 1,
+    };
+    let chat_only_intent = ArchiveSendIntent::from_archive_metadata_with_tags_and_route(
+        1,
+        "alice/123".into(),
+        &metadata,
+        &[],
+        Some(&chat_only),
+        &cfg,
+        "bot-1",
+    )
+    .expect("chat-only intent");
+    assert_eq!(chat_only_intent.chat_id, "-100999");
+    assert_eq!(chat_only_intent.message_thread_id, None);
+
+    // Only message_thread_id -> inherits default chat_id.
+    let topic_only = TelegramRouteTarget {
+        target_chat_id: None,
+        message_thread_id: Some(99),
+        rule_id: 2,
+    };
+    let topic_only_intent = ArchiveSendIntent::from_archive_metadata_with_tags_and_route(
+        1,
+        "alice/123".into(),
+        &metadata,
+        &[],
+        Some(&topic_only),
+        &cfg,
+        "bot-1",
+    )
+    .expect("topic-only intent");
+    assert_eq!(topic_only_intent.chat_id, "-100777");
+    assert_eq!(topic_only_intent.message_thread_id, Some(99));
+}
+
 #[path = "tests_delivery.rs"]
 mod delivery_tests;

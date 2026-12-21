@@ -104,6 +104,7 @@ pub fn classify_send_failure(error: &TelegramError, progress: RequestProgress) -
         // Input-side faults need correction before another attempt.
         TelegramError::FileUnreadable(_)
         | TelegramError::FileChanged(_)
+        | TelegramError::FileTooLarge { .. }
         | TelegramError::InvalidUploadRequest(_) => SendFailure::MediaCorrection,
         // Everything else is transport-level: before (or without) a complete
         // request it retries with bounded backoff; once the full request was

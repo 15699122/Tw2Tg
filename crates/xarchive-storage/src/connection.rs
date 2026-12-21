@@ -39,6 +39,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0021_auto_tag_rules.sql"),
     include_str!("../migrations/0022_local_media_purged_at.sql"),
     include_str!("../migrations/0023_v050_ledger_and_reconcile.sql"),
+    include_str!("../migrations/0024_auto_tag_rule_routing.sql"),
+    include_str!("../migrations/0025_tweets_fts5.sql"),
 ];
 
 /// Open a database file and bring it up to the current schema version.
@@ -98,6 +100,10 @@ fn prepare_with_path(
         if version == V050_MIGRATION_VERSION {
             apply_v050_upgrade_in_tx(&transaction, migration)?;
         } else {
+            if version == 25 {
+                ensure_column_exists(&transaction, "tweets", "reply_to_tweet_id", "TEXT")?;
+                ensure_column_exists(&transaction, "tweets", "quoted_tweet_id", "TEXT")?;
+            }
             transaction.execute_batch(migration)?;
         }
         transaction.execute(
@@ -114,4 +120,23 @@ fn prepare_with_path(
     }
 
     Ok(connection)
+}
+
+fn ensure_column_exists(
+    transaction: &rusqlite::Transaction<'_>,
+    table: &str,
+    column: &str,
+    sql_type: &str,
+) -> Result<(), StorageError> {
+    let mut stmt = transaction.prepare(&format!("PRAGMA table_info({table})"))?;
+    let exists = stmt
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<Result<Vec<_>, _>>()?
+        .iter()
+        .any(|name| name == column);
+    drop(stmt);
+    if !exists {
+        transaction.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {sql_type};"))?;
+    }
+    Ok(())
 }

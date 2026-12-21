@@ -79,6 +79,53 @@ impl ArchiveSendIntent {
         config: &TelegramConfig,
         bot_identity: &str,
     ) -> Result<Self, String> {
+        Self::from_archive_metadata_with_tags(
+            tweet_row_id,
+            archive_directory,
+            metadata,
+            &[],
+            config,
+            bot_identity,
+        )
+    }
+
+    /// Map trusted archive facts together with resolved tweet/author tags.
+    pub fn from_archive_metadata_with_tags(
+        tweet_row_id: i64,
+        archive_directory: String,
+        metadata: &xarchive_core::ArchiveMetadata,
+        tags: &[String],
+        config: &TelegramConfig,
+        bot_identity: &str,
+    ) -> Result<Self, String> {
+        Self::from_archive_metadata_with_tags_and_route(
+            tweet_row_id,
+            archive_directory,
+            metadata,
+            tags,
+            None,
+            config,
+            bot_identity,
+        )
+    }
+
+    /// Map trusted archive facts together with resolved tags and an optional
+    /// per-rule Telegram route override.
+    ///
+    /// Inheritance semantics:
+    /// - If `route` specifies only `message_thread_id`, inherit `config.chat_id`.
+    /// - If `route` specifies only `target_chat_id`, set `message_thread_id` to
+    ///   `None` so the default topic ID never leaks into another chat.
+    /// - If `route` is `None`, use `config.chat_id` and `config.message_thread_id`.
+    pub fn from_archive_metadata_with_tags_and_route(
+        tweet_row_id: i64,
+        archive_directory: String,
+        metadata: &xarchive_core::ArchiveMetadata,
+        tags: &[String],
+        route: Option<&xarchive_storage::TelegramRouteTarget>,
+        config: &TelegramConfig,
+        bot_identity: &str,
+    ) -> Result<Self, String> {
         let archive_directory = archive_directory.replace('\\', "/");
         let directory = std::path::Path::new(&archive_directory);
         if !safe_relative_path(directory) {
@@ -119,6 +166,7 @@ impl ArchiveSendIntent {
                 size_bytes: Some(item.size_bytes),
             });
         }
+        let tag_refs: Vec<&str> = tags.iter().map(String::as_str).collect();
         let text = xarchive_telegram::format_metadata(&xarchive_telegram::MetadataInput {
             tweet_id: &metadata.tweet_id,
             url: &metadata.url,
@@ -126,16 +174,30 @@ impl ArchiveSendIntent {
             display_name: metadata.author.display_name.as_deref(),
             created_at: metadata.created_at.as_deref(),
             text: &metadata.text,
-            tags: &[],
+            tags: &tag_refs,
         });
-        Self::from_verified_config(
+        let mut intent = Self::from_verified_config(
             tweet_row_id,
             archive_directory,
             Some(text),
             media,
             config,
             bot_identity,
-        )
+        )?;
+        if let Some(route) = route {
+            if let Some(target_chat_id) = route
+                .target_chat_id
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+            {
+                intent.chat_id = target_chat_id.to_owned();
+                intent.message_thread_id = route.message_thread_id;
+            } else if route.message_thread_id.is_some() {
+                intent.message_thread_id = route.message_thread_id;
+            }
+        }
+        Ok(intent)
     }
 
     /// Capture immutable, non-secret queue facts after the caller has verified

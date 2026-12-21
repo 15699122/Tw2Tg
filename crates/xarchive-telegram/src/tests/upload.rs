@@ -266,6 +266,123 @@ fn parse_multipart_request(request: &[u8]) -> Result<ParsedMultipartRequest, Str
 /// Serves exactly one request and answers with a 200 JSON response of
 /// `body`. `claimed_length` overrides the announced `Content-Length`
 /// (which may exceed the real body) so the size bound can be tested.
+#[test]
+fn endpoint_mode_upload_limits_and_debug_redaction() {
+    use crate::{
+        OutboxDecision, SendFailure, TELEGRAM_CLOUD_UPLOAD_MAX_BYTES,
+        TELEGRAM_LOCAL_UPLOAD_MAX_BYTES, classify_send_failure, decide_outbox_transition,
+    };
+
+    let cloud = ReqwestTelegramTransport::with_api_endpoint(
+        TelegramEndpoint::cloud(),
+        Duration::from_secs(10),
+        None,
+    )
+    .expect("cloud transport");
+    assert_eq!(cloud.endpoint_mode(), EndpointMode::Cloud);
+    assert_eq!(cloud.max_upload_bytes(), TELEGRAM_CLOUD_UPLOAD_MAX_BYTES);
+
+    let local = ReqwestTelegramTransport::with_api_endpoint(
+        TelegramEndpoint::parse(EndpointMode::Local, "http://127.0.0.1:8081")
+            .expect("local endpoint"),
+        Duration::from_secs(10),
+        None,
+    )
+    .expect("local transport");
+    assert_eq!(local.endpoint_mode(), EndpointMode::Local);
+    assert_eq!(local.max_upload_bytes(), TELEGRAM_LOCAL_UPLOAD_MAX_BYTES);
+
+    let err = TelegramError::FileTooLarge {
+        file_name: "big.mp4".to_owned(),
+        size_bytes: TELEGRAM_CLOUD_UPLOAD_MAX_BYTES + 1,
+        max_bytes: TELEGRAM_CLOUD_UPLOAD_MAX_BYTES,
+        endpoint_mode: EndpointMode::Cloud,
+    };
+    let failure = classify_send_failure(&err, RequestProgress::NotSent);
+    assert_eq!(failure, SendFailure::MediaCorrection);
+    assert_eq!(
+        decide_outbox_transition(&failure, 0),
+        OutboxDecision::NeedsMediaCorrection
+    );
+
+    let debug_text = format!("{cloud:?}");
+    assert!(debug_text.contains("endpoint_mode: Cloud"));
+    assert!(!debug_text.contains("password"));
+}
+
+#[test]
+fn cloud_transport_rejects_oversized_single_and_album_files_before_network() {
+    use crate::TELEGRAM_CLOUD_UPLOAD_MAX_BYTES;
+
+    let path = temp_upload_file("oversized", b"");
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .open(&path)
+        .expect("open sparse file");
+    file.set_len(TELEGRAM_CLOUD_UPLOAD_MAX_BYTES + 1)
+        .expect("set sparse length");
+    drop(file);
+
+    let transport = ReqwestTelegramTransport::with_api_endpoint(
+        TelegramEndpoint::cloud(),
+        Duration::from_secs(5),
+        None,
+    )
+    .expect("cloud transport");
+    let token = BotToken::new("1234:TEST").expect("token");
+    let cancellation = CancellationToken::new();
+
+    let mut request = sample_upload_request();
+    request.file_path = path.clone();
+    request.expected_size = None;
+    let err = block_on(transport.send_upload_attempt(
+        &token,
+        &request,
+        &UploadTimeouts::default(),
+        &cancellation,
+        |_| {},
+    ))
+    .expect_err("oversized single upload must be rejected");
+    assert_eq!(err.progress, RequestProgress::NotSent);
+    assert!(matches!(
+        err.error,
+        TelegramError::FileTooLarge {
+            endpoint_mode: EndpointMode::Cloud,
+            ..
+        }
+    ));
+
+    let items = vec![
+        AlbumItemUpload::CachedFileId {
+            media_kind: MediaKind::Photo,
+            file_id: "cached-1".to_owned(),
+            caption: None,
+        },
+        AlbumItemUpload::File(Box::new(request)),
+    ];
+    let err = block_on(send_media_group_attempt(
+        &transport,
+        &token,
+        "-100",
+        None,
+        &items,
+        &UploadTimeouts::default(),
+        &cancellation,
+        |_| {},
+    ))
+    .expect_err("oversized album file must be rejected");
+    assert_eq!(err.progress, RequestProgress::NotSent);
+    assert!(matches!(
+        err.error,
+        TelegramError::FileTooLarge {
+            endpoint_mode: EndpointMode::Cloud,
+            ..
+        }
+    ));
+
+    let _ = std::fs::remove_file(path);
+}
+
 fn upload_http_server(
     claimed_length: Option<u64>,
     body: Vec<u8>,

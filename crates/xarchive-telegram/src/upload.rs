@@ -489,6 +489,18 @@ where
                     ));
                 }
                 let size = metadata.len();
+                let max_bytes = transport.max_upload_bytes();
+                if size > max_bytes {
+                    return Err(SendAttemptError::new(
+                        TelegramError::FileTooLarge {
+                            file_name: request.file_name.clone(),
+                            size_bytes: size,
+                            max_bytes,
+                            endpoint_mode: transport.endpoint_mode(),
+                        },
+                        RequestProgress::NotSent,
+                    ));
+                }
                 if let Some(expected_size) = request.expected_size
                     && expected_size != size
                 {
@@ -882,6 +894,15 @@ impl ReqwestTelegramTransport {
             )));
         }
         let total_bytes = metadata.len();
+        let max_bytes = self.max_upload_bytes();
+        if total_bytes > max_bytes {
+            return Err(TelegramError::FileTooLarge {
+                file_name: request.file_name.clone(),
+                size_bytes: total_bytes,
+                max_bytes,
+                endpoint_mode: self.endpoint_mode(),
+            });
+        }
         if let Some(expected_size) = request.expected_size
             && expected_size != total_bytes
         {

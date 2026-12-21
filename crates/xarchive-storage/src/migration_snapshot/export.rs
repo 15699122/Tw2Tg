@@ -231,7 +231,7 @@ impl Database {
         // Export auto-tag rules.
         let auto_tag_rules = {
             let mut stmt = self.connection.prepare(
-                "SELECT kind, pattern, tag, enabled, created_at
+                "SELECT kind, pattern, tag, enabled, created_at, target_chat_id, message_thread_id
                  FROM auto_tag_rules ORDER BY id ASC",
             )?;
             stmt.query_map([], |row| {
@@ -241,6 +241,8 @@ impl Database {
                     tag: row.get(2)?,
                     enabled: row.get::<_, i64>(3)? != 0,
                     created_at: row.get(4)?,
+                    target_chat_id: row.get(5)?,
+                    message_thread_id: row.get(6)?,
                 })
             })?
             .collect::<Result<Vec<_>, _>>()?

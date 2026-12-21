@@ -15,10 +15,39 @@ function formatKindLabel(kind) {
   return RULE_KINDS.find((item) => item.key === kind)?.label || kind;
 }
 
+function validateRouteInput(chatIdRaw, threadIdRaw) {
+  const chatId = chatIdRaw.trim();
+  if (chatId) {
+    if (chatId.length > 128 || /[\s\u0000-\u001f\u007f]/.test(chatId)) {
+      return { ok: false, error: "目标 Chat ID 长度不得超过 128 且不能包含空白或控制字符。" };
+    }
+    const isNumeric = /^-?\d+$/.test(chatId);
+    const isUsername = /^@[A-Za-z0-9_]+$/.test(chatId);
+    if (!isNumeric && !isUsername) {
+      return { ok: false, error: "目标 Chat ID 须为数字 ID 或 @username。" };
+    }
+  }
+  const threadText = threadIdRaw.trim();
+  let threadId = null;
+  if (threadText) {
+    if (!/^\d+$/.test(threadText) || Number(threadText) <= 0) {
+      return { ok: false, error: "Topic ID 须为正整数。" };
+    }
+    threadId = Number(threadText);
+  }
+  return {
+    ok: true,
+    targetChatId: chatId || null,
+    messageThreadId: threadId,
+  };
+}
+
 export default function AutoTagRulesPanel({ rules, onRefresh, onMessage, onClose }) {
   const [kind, setKind] = useState("username");
   const [pattern, setPattern] = useState("");
   const [tag, setTag] = useState("");
+  const [targetChatId, setTargetChatId] = useState("");
+  const [messageThreadId, setMessageThreadId] = useState("");
   const [busy, setBusy] = useState(false);
   const [previewCount, setPreviewCount] = useState(null);
 
@@ -27,12 +56,25 @@ export default function AutoTagRulesPanel({ rules, onRefresh, onMessage, onClose
   const handleAdd = async (event) => {
     event.preventDefault();
     if (!pattern.trim() || !tag.trim()) return;
+    const route = validateRouteInput(targetChatId, messageThreadId);
+    if (!route.ok) {
+      onMessage(`新增规则失败：${route.error}`);
+      return;
+    }
     setBusy(true);
     setPreviewCount(null);
     try {
-      await invoke("add_auto_tag_rule", { kind, pattern: pattern.trim(), tag: tag.trim() });
+      await invoke("add_auto_tag_rule", {
+        kind,
+        pattern: pattern.trim(),
+        tag: tag.trim(),
+        targetChatId: route.targetChatId,
+        messageThreadId: route.messageThreadId,
+      });
       setPattern("");
       setTag("");
+      setTargetChatId("");
+      setMessageThreadId("");
       await onRefresh();
       onMessage("已新增自动标签规则。");
     } catch (reason) {
@@ -148,6 +190,23 @@ export default function AutoTagRulesPanel({ rules, onRefresh, onMessage, onClose
             placeholder="附加标签名"
             className="library-input"
           />
+          <input
+            type="text"
+            value={targetChatId}
+            onChange={(event) => setTargetChatId(event.target.value)}
+            placeholder="路由 Chat ID（可选）"
+            className="library-input mono-input"
+            aria-label="路由 Chat ID"
+          />
+          <input
+            type="text"
+            inputMode="numeric"
+            value={messageThreadId}
+            onChange={(event) => setMessageThreadId(event.target.value.replace(/[^\d]/g, ""))}
+            placeholder="Topic ID（可选）"
+            className="library-input mono-input"
+            aria-label="路由 Topic ID"
+          />
           <Button type="button" size="sm" variant="outline" onClick={handlePreview} disabled={busy || !pattern.trim()}>
             预览命中
           </Button>
@@ -172,6 +231,12 @@ export default function AutoTagRulesPanel({ rules, onRefresh, onMessage, onClose
                   <code className="mono-inline">{rule.pattern}</code>
                   <span className="library-rule-arrow">→</span>
                   <Badge variant="secondary">#{rule.tag}</Badge>
+                  {(rule.target_chat_id || rule.message_thread_id) && (
+                    <Badge variant="outline">
+                      路由: {rule.target_chat_id || "默认频道"}
+                      {rule.message_thread_id ? ` / #${rule.message_thread_id}` : ""}
+                    </Badge>
+                  )}
                 </div>
                 <div className="library-inline-actions">
                   <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => handleToggle(rule)}>

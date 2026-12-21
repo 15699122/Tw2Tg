@@ -235,3 +235,34 @@ fn telegram_configuration_never_carries_the_bot_token() {
     assert!(!payload.contains("123:secret"));
     assert!(payload.contains("\"bot_token_present\":true"));
 }
+
+#[test]
+fn telegram_api_base_alias_empty_fallback_limits_and_redaction() {
+    let from_alias: TelegramConfig =
+        serde_yaml::from_str("api_base_url: \"   \"\nendpoint_mode: cloud\n").expect("alias");
+    assert_eq!(from_alias.api_base, "https://api.telegram.org");
+    assert_eq!(
+        from_alias.settings(false).max_upload_bytes,
+        xarchive_telegram::TELEGRAM_CLOUD_UPLOAD_MAX_BYTES
+    );
+
+    let local = TelegramConfig {
+        endpoint_mode: EndpointMode::Local,
+        api_base: "http://127.0.0.1:8081".to_owned(),
+        ..TelegramConfig::default()
+    };
+    assert_eq!(
+        local.settings(false).max_upload_bytes,
+        xarchive_telegram::TELEGRAM_LOCAL_UPLOAD_MAX_BYTES
+    );
+
+    let bad = TelegramConfig {
+        endpoint_mode: EndpointMode::Cloud,
+        api_base: "https://alice:s3cret@api.telegram.org/?token=xyz".to_owned(),
+        ..TelegramConfig::default()
+    };
+    let err = bad.endpoint().expect_err("malformed endpoint");
+    assert!(!err.contains("s3cret"));
+    assert!(!err.contains("token=xyz"));
+    assert!(err.contains("[REDACTED]"));
+}

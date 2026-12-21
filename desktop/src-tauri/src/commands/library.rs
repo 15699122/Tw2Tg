@@ -6,7 +6,7 @@ use tauri::State;
 use xarchive_storage::{
     ArchiveCompleteness, ArchiveCompletenessOptions, ArchivedLibraryCard, ArchivedLibraryDetail,
     ArchivedLibraryFilter, ArchivedLibraryMediaItem, CompletenessIssue, FileStore,
-    KnownBatchAccount, TelegramLibraryFilter, evaluate_archive_completeness,
+    KnownBatchAccount, LibraryStorageStats, TelegramLibraryFilter, evaluate_archive_completeness,
 };
 
 use crate::RuntimeState;
@@ -655,6 +655,208 @@ pub(crate) fn rebuild_library_index_at(
     Ok(report)
 }
 
+#[derive(Debug, Clone, Default, Serialize)]
+pub(crate) struct LibraryPurgePreview {
+    pub min_age_days: u32,
+    pub cutoff_iso: String,
+    pub eligible_tweets: u64,
+    pub existing_files: u64,
+    pub reclaimable_bytes: u64,
+    pub skipped_unsafe_paths: u64,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub(crate) struct LibraryPurgeResult {
+    pub min_age_days: u32,
+    pub purged_tweets: u64,
+    pub deleted_files: u64,
+    pub freed_bytes: u64,
+    pub skipped_tweets: u64,
+    pub skipped_unsafe_paths: u64,
+}
+
+fn compute_purge_cutoff_iso(min_age_days: u32, now_iso: &str) -> Result<String, String> {
+    let now_epoch = crate::clock::parse_epoch_seconds(now_iso)
+        .ok_or_else(|| format!("invalid system timestamp: {now_iso}"))?;
+    let seconds = i64::from(min_age_days).saturating_mul(86_400);
+    Ok(crate::clock::format_epoch_seconds(
+        now_epoch.saturating_sub(seconds),
+    ))
+}
+
+fn resolve_candidate_media_path(
+    files: &FileStore,
+    archive_dir: &str,
+    rel_path: &str,
+) -> Option<PathBuf> {
+    let trimmed = rel_path.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let rel = Path::new(trimmed);
+    if let Ok(resolved) = files.resolve_archive_file_within(rel) {
+        return Some(resolved);
+    }
+    // Some records store `media_path` relative to `archive_directory` rather
+    // than `archive_root`; fall back to joining `archive_directory` while still
+    // enforcing `FileStore::resolve_archive_file_within`.
+    let joined = Path::new(archive_dir.trim()).join(rel);
+    files.resolve_archive_file_within(&joined).ok()
+}
+
+pub(crate) fn preview_library_purge_at(
+    database: &xarchive_storage::Database,
+    archive_root: &Path,
+    min_age_days: u32,
+    cutoff_iso: &str,
+) -> Result<LibraryPurgePreview, String> {
+    let files = FileStore::new(archive_root).map_err(|error| error.to_string())?;
+    let candidates = database
+        .list_purgeable_confirmed_tweets(cutoff_iso)
+        .map_err(|error| error.to_string())?;
+    let mut preview = LibraryPurgePreview {
+        min_age_days,
+        cutoff_iso: cutoff_iso.to_owned(),
+        ..LibraryPurgePreview::default()
+    };
+    for candidate in candidates {
+        let mut tweet_files = 0_u64;
+        let mut tweet_bytes = 0_u64;
+        for rel_path in &candidate.media_relative_paths {
+            let trimmed = rel_path.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            if let Some(canonical_file) =
+                resolve_candidate_media_path(&files, &candidate.archive_directory, trimmed)
+            {
+                if let Ok(meta) = std::fs::metadata(&canonical_file) {
+                    tweet_files += 1;
+                    tweet_bytes = tweet_bytes.saturating_add(meta.len());
+                }
+            } else {
+                let raw = archive_root.join(trimmed);
+                let joined = archive_root.join(candidate.archive_directory.trim()).join(trimmed);
+                if raw.exists() || joined.exists() || trimmed.contains("..") {
+                    preview.skipped_unsafe_paths += 1;
+                }
+            }
+        }
+        if tweet_files > 0 {
+            preview.eligible_tweets += 1;
+            preview.existing_files += tweet_files;
+            preview.reclaimable_bytes = preview.reclaimable_bytes.saturating_add(tweet_bytes);
+        }
+    }
+    Ok(preview)
+}
+
+pub(crate) fn execute_library_purge_at(
+    database: &xarchive_storage::Database,
+    archive_root: &Path,
+    min_age_days: u32,
+    cutoff_iso: &str,
+    now_iso: &str,
+) -> Result<LibraryPurgeResult, String> {
+    let files = FileStore::new(archive_root).map_err(|error| error.to_string())?;
+    let candidates = database
+        .list_purgeable_confirmed_tweets(cutoff_iso)
+        .map_err(|error| error.to_string())?;
+    let mut result = LibraryPurgeResult {
+        min_age_days,
+        ..LibraryPurgeResult::default()
+    };
+    for candidate in candidates {
+        let mut deleted_for_tweet = 0_u64;
+        let mut freed_for_tweet = 0_u64;
+        for rel_path in &candidate.media_relative_paths {
+            let trimmed = rel_path.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            match resolve_candidate_media_path(&files, &candidate.archive_directory, trimmed) {
+                Some(canonical_file) => {
+                    let size = std::fs::metadata(&canonical_file)
+                        .map(|meta| meta.len())
+                        .unwrap_or(0);
+                    if std::fs::remove_file(&canonical_file).is_ok() {
+                        deleted_for_tweet += 1;
+                        freed_for_tweet = freed_for_tweet.saturating_add(size);
+                    }
+                }
+                None => {
+                    let raw = archive_root.join(trimmed);
+                    let joined = archive_root.join(candidate.archive_directory.trim()).join(trimmed);
+                    if raw.exists() || joined.exists() || trimmed.contains("..") {
+                        result.skipped_unsafe_paths += 1;
+                    }
+                }
+            }
+        }
+        if deleted_for_tweet > 0 {
+            // Strictly match `telegram_send::runner::purge_confirmed_tweet_local_media`:
+            // only mark `tweets.local_media_purged_at`; never alter `media_assets.local_state`
+            // or delete non-empty directories containing thumbnails/metadata.
+            let _ = database.mark_tweet_local_media_purged(candidate.tweet_row_id, now_iso);
+            result.purged_tweets += 1;
+            result.deleted_files += deleted_for_tweet;
+            result.freed_bytes = result.freed_bytes.saturating_add(freed_for_tweet);
+        } else {
+            result.skipped_tweets += 1;
+        }
+    }
+    Ok(result)
+}
+
+#[tauri::command]
+pub(crate) fn get_library_storage_stats(
+    state: State<'_, Mutex<RuntimeState>>,
+) -> Result<LibraryStorageStats, String> {
+    let database = {
+        let guard = state
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        open_batch_database(&guard)?
+    };
+    database
+        .library_storage_stats()
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub(crate) fn preview_library_purge(
+    min_age_days: Option<u32>,
+    state: State<'_, Mutex<RuntimeState>>,
+) -> Result<LibraryPurgePreview, String> {
+    let days = min_age_days.unwrap_or(30);
+    let now = crate::clock::now_iso();
+    let cutoff = compute_purge_cutoff_iso(days, &now)?;
+    let (archive_root, database) = {
+        let guard = state
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        (guard.download_root.clone(), open_batch_database(&guard)?)
+    };
+    preview_library_purge_at(&database, &archive_root, days, &cutoff)
+}
+
+#[tauri::command]
+pub(crate) fn execute_library_purge(
+    min_age_days: Option<u32>,
+    state: State<'_, Mutex<RuntimeState>>,
+) -> Result<LibraryPurgeResult, String> {
+    let days = min_age_days.unwrap_or(30);
+    let now = crate::clock::now_iso();
+    let cutoff = compute_purge_cutoff_iso(days, &now)?;
+    let (archive_root, database) = {
+        let guard = state
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        (guard.download_root.clone(), open_batch_database(&guard)?)
+    };
+    execute_library_purge_at(&database, &archive_root, days, &cutoff, &now)
+}
+
 #[tauri::command]
 pub(crate) fn rebuild_library_index_from_archive(
     state: State<'_, Mutex<RuntimeState>>,
@@ -795,6 +997,110 @@ mod tests {
         assert_eq!(second.imported, 0);
         assert_eq!(second.skipped, 1);
         assert_eq!(second.failed, 0);
+
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn library_purge_blocks_traversal_keeps_thumbnails_and_is_idempotent() {
+        let root = std::env::temp_dir().join(format!(
+            "xarchive-lib-purge-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let archive_root = root.join("archive");
+        let tweet_dir = archive_root.join("alice/501");
+        std::fs::create_dir_all(&tweet_dir).unwrap();
+        let outside_secret = root.join("outside.jpg");
+        std::fs::write(&outside_secret, b"keep-outside").unwrap();
+        let orig_media = tweet_dir.join("01.jpg");
+        std::fs::write(&orig_media, b"original-bytes").unwrap();
+        let thumb_file = tweet_dir.join("01_thumb.jpg");
+        std::fs::write(&thumb_file, b"thumb").unwrap();
+        let tweet_json = tweet_dir.join("tweet.json");
+        std::fs::write(&tweet_json, b"{}").unwrap();
+
+        let db = xarchive_storage::Database::open_in_memory().unwrap();
+        let user = db
+            .upsert_user("1", Some("alice"), Some("Alice"), "now")
+            .unwrap();
+        let row = db
+            .insert_tweet_for_user(
+                "501",
+                "https://x.com/alice/status/501",
+                "post",
+                "purge test",
+                Some(user),
+                "2026-10-01T00:00:00Z",
+            )
+            .unwrap();
+        db.execute_batch(&format!(
+            "UPDATE tweets SET archive_directory = 'alice/501', archived_at = '2026-10-01T00:00:00Z' WHERE id = {row};
+             INSERT INTO media (tweet_id, media_index, media_type, relative_path, size_bytes, created_at, updated_at)
+             VALUES ({row}, 1, 'photo', 'alice/501/01.jpg', 14, 'now', 'now'),
+                    ({row}, 2, 'photo', '../outside.jpg', 12, 'now', 'now');
+             INSERT INTO media_assets (tweet_id, media_index, media_type, local_rel_path, local_state, created_at, updated_at)
+             VALUES ('501', 1, 'photo', 'alice/501/01.jpg', 'present', 'now', 'now');
+             INSERT INTO tg_deliveries (tweet_id, media_asset_id, chat_id, message_id, upload_mode, delivery_state, source, sent_at)
+             VALUES ('501', 1, '-1001', 77, 'photo', 'active', 'bot_push', '2026-10-02T00:00:00Z');"
+        ))
+        .unwrap();
+
+        let preview = super::preview_library_purge_at(
+            &db,
+            &archive_root,
+            30,
+            "2026-11-21T00:00:00Z",
+        )
+        .unwrap();
+        assert_eq!(preview.eligible_tweets, 1);
+        assert_eq!(preview.existing_files, 1);
+        assert_eq!(preview.reclaimable_bytes, 14);
+        assert_eq!(preview.skipped_unsafe_paths, 1);
+        assert!(orig_media.exists(), "dry-run must not delete files");
+
+        let exec = super::execute_library_purge_at(
+            &db,
+            &archive_root,
+            30,
+            "2026-11-21T00:00:00Z",
+            "2026-12-21T00:00:00Z",
+        )
+        .unwrap();
+        assert_eq!(exec.purged_tweets, 1);
+        assert_eq!(exec.deleted_files, 1);
+        assert_eq!(exec.freed_bytes, 14);
+        assert_eq!(exec.skipped_unsafe_paths, 1);
+        assert!(!orig_media.exists(), "original media deleted");
+        assert!(outside_secret.exists(), "outside path must never be deleted");
+        assert!(thumb_file.exists(), "thumbnail must be preserved");
+        assert!(tweet_json.exists(), "metadata file must be preserved");
+
+        // Strictly matches runner.rs: local_media_purged_at updated, media_assets.local_state unchanged.
+        let detail = db.get_archived_tweet_detail("501").unwrap().unwrap();
+        assert_eq!(
+            detail.card.local_media_purged_at.as_deref(),
+            Some("2026-12-21T00:00:00Z")
+        );
+        let asset = db.list_media_assets_for_tweet("501").unwrap();
+        assert_eq!(asset[0].local_state, "present");
+
+        // Idempotent second run.
+        let second = super::execute_library_purge_at(
+            &db,
+            &archive_root,
+            30,
+            "2026-11-21T00:00:00Z",
+            "2026-12-21T00:01:00Z",
+        )
+        .unwrap();
+        assert_eq!(second.purged_tweets, 0);
+        assert_eq!(second.deleted_files, 0);
+        assert_eq!(second.freed_bytes, 0);
 
         let _ = std::fs::remove_dir_all(root);
     }

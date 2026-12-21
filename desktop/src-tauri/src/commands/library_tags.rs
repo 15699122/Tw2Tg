@@ -92,10 +92,19 @@ pub(crate) fn add_auto_tag_rule(
     kind: String,
     pattern: String,
     tag: String,
+    target_chat_id: Option<String>,
+    message_thread_id: Option<i64>,
     state: State<'_, Mutex<RuntimeState>>,
 ) -> Result<AutoTagRule, String> {
     let rule = database(&state)?
-        .add_auto_tag_rule(&kind, &pattern, &tag, &now_iso())
+        .add_auto_tag_rule_with_route(
+            &kind,
+            &pattern,
+            &tag,
+            target_chat_id.as_deref(),
+            message_thread_id,
+            &now_iso(),
+        )
         .map_err(|error| error.to_string())?;
     if let Ok(mut guard) = state.lock() {
         crate::commands::migration::maybe_auto_save_migration_snapshot(&mut guard, false);
