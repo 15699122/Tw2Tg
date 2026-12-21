@@ -20,7 +20,9 @@ impl ArchiveService {
         match self.database.archive_recovery_contract(job_id)? {
             #[allow(deprecated)]
             Some(version) if version == ArchiveRecoveryContract::InternalV1.version() => {
-                self.recover_internal_archive(job_id, tweet_row_id, final_directory)
+                Err(StorageError::InvalidState(
+                    "InternalV1 recovery requires a Workflow permit".into(),
+                ))
             }
             Some(version) if version == ArchiveRecoveryContract::InternalRenameV2.version() => {
                 self.recover_internal_rename_v2(job_id, tweet_row_id, final_directory, "recovered")
@@ -28,115 +30,10 @@ impl ArchiveService {
             Some(_) => Err(StorageError::InvalidState(
                 "unsupported archive recovery contract version".into(),
             )),
-            None => {
-                let staging = self.files.staging_dir(job_id)?;
-                let metadata: ArchiveMetadata =
-                    serde_json::from_slice(&fs::read(staging.join("tweet.json"))?)?;
-                self.complete_local_archive(job_id, tweet_row_id, &metadata, final_directory)
-            }
+            None => Err(StorageError::InvalidState(
+                "archive recovery requires an explicit recovery contract".into(),
+            )),
         }
-    }
-
-    /// Legacy migration-only InternalV1 entry point. It fails closed; production
-    /// recovery must pass through Workflow authorization.
-    pub fn recover_internal_archive(
-        &mut self,
-        _job_id: &str,
-        _tweet_row_id: i64,
-        _final_directory: &Path,
-    ) -> Result<PathBuf, StorageError> {
-        Err(StorageError::InvalidState(
-            "InternalV1 recovery requires a Workflow permit".into(),
-        ))
-    }
-
-    /// Replay an InternalV1 PREPARED journal against its immutable `attempt-N`
-    /// staging tree. The permit-consuming entry point below is the production
-    /// authorization boundary.
-    #[deprecated(note = "use replay_prepared_internal_v1 with a Workflow permit")]
-    pub fn recover_internal_archive_attempt(
-        &mut self,
-        job_id: &str,
-        tweet_row_id: i64,
-        final_directory: &Path,
-    ) -> Result<PathBuf, StorageError> {
-        let manifest = self.database.verify_archive_recovery_manifest(job_id)?;
-        let journal = self
-            .database
-            .archive_recovery_journal(job_id)?
-            .ok_or_else(|| {
-                StorageError::InvalidState("internal recovery journal missing".into())
-            })?;
-        if manifest.attempt_count == 0
-            || manifest.tweet_row_id != tweet_row_id
-            || manifest.archive_directory != final_directory.to_string_lossy().replace('\\', "/")
-            || self.database.archive_attempt(job_id)? != manifest.attempt_count
-            || self.database.archive_recovery_contract(job_id)?
-                != Some(ArchiveRecoveryContract::InternalV1.version())
-            || journal.phase != ArchiveRecoveryPhase::Prepared
-            || self
-                .files
-                .recovery_directory_exists(job_id, Path::new("_staging").join(job_id))?
-        {
-            return Err(StorageError::InvalidMetadata(
-                "attempt recovery identity does not match the live journal".into(),
-            ));
-        }
-        let destination = self.files.archive_path(final_directory)?;
-        let staging_exists = self
-            .files
-            .recovery_attempt_directory_exists(job_id, manifest.attempt_count)?;
-        let legacy_staging_exists = self.files.recovery_directory_exists(job_id, "_staging")?;
-        let final_exists = self
-            .files
-            .recovery_directory_exists(job_id, final_directory)?;
-        if staging_exists {
-            if legacy_staging_exists || final_exists {
-                return Err(StorageError::InvalidState(
-                    "ambiguous attempt-scoped InternalV1 recovery directories".into(),
-                ));
-            }
-            return Err(StorageError::InvalidState(
-                "attempt-scoped InternalV1 replay requires a Workflow permit".into(),
-            ));
-        }
-        if legacy_staging_exists == final_exists {
-            return Err(StorageError::InvalidState(
-                "ambiguous legacy InternalV1 recovery directories".into(),
-            ));
-        }
-        let directory = if legacy_staging_exists {
-            self.files.staging_dir(job_id)?
-        } else {
-            destination.clone()
-        };
-        // Replay persisted renames before verifying the manifest, so a crash
-        // during publishing converges to the final media paths. The plan is an
-        // auxiliary fact outside the strict V1 manifest; its absence means no
-        // renames were ever planned for this attempt.
-        if legacy_staging_exists {
-            let plan_path = directory.join(RENAME_PLAN_FILE);
-            if plan_path.is_file() {
-                let pending: Vec<PendingRename> = serde_json::from_slice(&fs::read(&plan_path)?)?;
-                self.apply_pending_renames(&directory, &pending, None)?;
-            }
-        }
-        let result = if legacy_staging_exists {
-            self.files.commit_staging(job_id, final_directory)?
-        } else {
-            destination
-        };
-        self.database
-            .recover_internal_v1_rows_and_commit_manifest(&manifest, "recovered")?;
-        if manifest.telegram_tweet_row_id.is_some() {
-            let _ = self.database.transition_telegram_archive_intent(
-                tweet_row_id,
-                "PREPARED",
-                "ARCHIVED",
-                "recovered",
-            )?;
-        }
-        Ok(result)
     }
 
     /// Validate a COMMITTED InternalV1 journal and its final tree without

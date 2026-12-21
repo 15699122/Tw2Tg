@@ -1,0 +1,107 @@
+name: Pack 7z Archive
+description: Locate 7-Zip, create a 7z archive, optionally verify integrity and exact entry list, and report SHA-256 and size.
+
+inputs:
+  archive-path:
+    description: "Destination path for the .7z archive"
+    required: true
+  source-paths:
+    description: "Newline-separated list of source paths to archive"
+    required: true
+  compression-level:
+    description: "7-Zip compression level (0-9)"
+    required: false
+    default: "9"
+  test-integrity:
+    description: "Whether to run 7z integrity test (7z t) after creation"
+    required: false
+    default: "true"
+  expected-entries:
+    description: "Optional newline-separated exact list of archive entries to enforce"
+    required: false
+    default: ""
+
+outputs:
+  archive-path:
+    description: "Created archive path"
+    value: ${{ steps.pack.outputs.archive-path }}
+  sha256:
+    description: "Lowercase SHA-256 hex digest of the created archive"
+    value: ${{ steps.pack.outputs.sha256 }}
+  size:
+    description: "Byte size of the created archive"
+    value: ${{ steps.pack.outputs.size }}
+
+runs:
+  using: composite
+  steps:
+    - name: Create and verify 7z archive
+      id: pack
+      shell: pwsh
+      env:
+        ARCHIVE_PATH: ${{ inputs.archive-path }}
+        SOURCE_PATHS: ${{ inputs.source-paths }}
+        COMPRESSION_LEVEL: ${{ inputs.compression-level }}
+        TEST_INTEGRITY: ${{ inputs.test-integrity }}
+        EXPECTED_ENTRIES: ${{ inputs.expected-entries }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $archive = $env:ARCHIVE_PATH
+        $sources = @($env:SOURCE_PATHS -split "\r?\n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
+        if ($sources.Count -eq 0) {
+          throw "No source paths provided to pack-7z"
+        }
+
+        $sevenZip = Get-Command 7z -ErrorAction SilentlyContinue
+        if ($null -eq $sevenZip) {
+          $sevenZipPath = Join-Path ${env:ProgramFiles} "7-Zip\7z.exe"
+          if (-not (Test-Path $sevenZipPath)) {
+            throw "7-Zip executable was not found"
+          }
+          $sevenZip = $sevenZipPath
+        } else {
+          $sevenZip = $sevenZip.Source
+        }
+
+        Remove-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue
+        & $sevenZip a -t7z "-mx=$env:COMPRESSION_LEVEL" $archive @sources
+        if ($LASTEXITCODE -ne 0) {
+          throw "7-Zip archive creation failed with exit code $LASTEXITCODE"
+        }
+
+        if ($env:TEST_INTEGRITY -eq 'true') {
+          & $sevenZip t $archive | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            throw "7-Zip archive integrity test failed with exit code $LASTEXITCODE"
+          }
+        }
+
+        $expectedEntries = @($env:EXPECTED_ENTRIES -split "\r?\n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
+        if ($expectedEntries.Count -gt 0) {
+          $listing = & $sevenZip l -slt $archive
+          if ($LASTEXITCODE -ne 0) {
+            throw "7-Zip archive listing failed with exit code $LASTEXITCODE"
+          }
+          $entries = @(
+            $listing |
+              Select-String '^Path = (.+)$' |
+              ForEach-Object { $_.Matches[0].Groups[1].Value } |
+              Where-Object { $_ -ne $archive }
+          )
+          if ($entries.Count -ne $expectedEntries.Count) {
+            $entries | ForEach-Object { Write-Host "Unexpected archive entry: $_" }
+            throw "7z archive entry count mismatch: expected $($expectedEntries.Count), got $($entries.Count)"
+          }
+          foreach ($expected in $expectedEntries) {
+            if (-not ($entries -ccontains $expected)) {
+              $entries | ForEach-Object { Write-Host "Unexpected archive entry: $_" }
+              throw "7z archive is missing expected entry: $expected"
+            }
+          }
+        }
+
+        $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+        $size = (Get-Item -LiteralPath $archive).Length
+        "archive-path=$archive" >> $env:GITHUB_OUTPUT
+        "sha256=$hash" >> $env:GITHUB_OUTPUT
+        "size=$size" >> $env:GITHUB_OUTPUT

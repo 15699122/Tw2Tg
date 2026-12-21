@@ -7,91 +7,15 @@
 use super::*;
 
 impl ArchiveService {
-    /// Convert a Sidecar result into trusted local metadata and commit it.
-    ///
-    /// Sidecar-reported paths and sizes are treated as untrusted hints. Rust
-    /// resolves each path below the job staging directory, reads the actual
-    /// file size, and computes the SHA-256 before writing the database record.
-    pub fn complete_sidecar_archive(
-        &mut self,
-        request: SidecarArchiveRequest<'_>,
-    ) -> Result<PathBuf, StorageError> {
-        self.complete_sidecar_archive_with_failpoint(request, None)
-    }
-
-    pub fn complete_sidecar_archive_with_failpoint(
-        &mut self,
-        request: SidecarArchiveRequest<'_>,
-        failpoint: Option<ArchiveRecoveryFailpoint>,
-    ) -> Result<PathBuf, StorageError> {
-        if let Some(failpoint) = failpoint {
-            return Err(StorageError::InvalidState(format!(
-                "archive failpoint {failpoint:?} is only implemented on the v2 publish path"
-            )));
-        }
-        let preview = self.preview_sidecar_archive(
-            request.job_id,
-            request.expected_tweet_id,
-            request.metadata,
-            request.files,
-            request.archived_at,
-            request.output_settings,
-        )?;
-        let archive_metadata = preview.metadata;
-        if self.database.archive_recovery_contract(request.job_id)?
-            == Some(ArchiveRecoveryContract::InternalRenameV2.version())
-        {
-            return Err(StorageError::InvalidState(
-                "v2 archives must remain fail-closed until lifecycle and file fencing are wired"
-                    .into(),
-            ));
-        }
-        let staging = self.files.staging_dir(request.job_id)?;
-        // Stage portable metadata before recording intent so its contents and
-        // the files to be renamed are fixed before the recovery marker commits.
-        fs::write(
-            staging.join("tweet.json"),
-            serde_json::to_vec_pretty(&archive_metadata)?,
-        )?;
-        let author = archive_metadata
-            .author
-            .display_name
-            .as_deref()
-            .unwrap_or("");
-        let username = archive_metadata.author.username.as_deref().unwrap_or("");
-        fs::write(
-            staging.join("tweet.txt"),
-            format!("{author}\n@{username}\n\n{}\n", archive_metadata.text),
-        )?;
-        if let Some(intent) = request.telegram_intent {
-            self.database.prepare_telegram_archive_intent(intent)?;
-        }
-        let destination = self.complete_local_archive(
-            request.job_id,
-            request.tweet_row_id,
-            &archive_metadata,
-            request.final_directory,
-        )?;
-        if request.telegram_intent.is_some() {
-            self.database.transition_telegram_archive_intent(
-                request.tweet_row_id,
-                "PREPARED",
-                "ARCHIVED",
-                request.archived_at,
-            )?;
-        }
-        Ok(destination)
-    }
-
     /// Publish Sidecar output from the exact durable attempt authorized by the
-    /// live runner. Unlike `complete_sidecar_archive`, this path never reads or
-    /// writes the legacy Job-scoped staging tree.
+    /// live runner. This path never reads or writes the legacy Job-scoped
+    /// staging tree.
     ///
     /// The rename plan is persisted into the attempt staging tree before any
     /// media file is renamed, so crash replay can converge the on-disk tree to
     /// the manifest's final media paths. The durable PREPARED journal is written
     /// before the renames execute; a crash after PREPARED but before or during
-    /// renames is recovered by [`Self::recover_internal_archive_attempt`].
+    /// renames is recovered by [`Self::replay_prepared_internal_v1`].
     /// Production entry point for runner-authorized InternalV1 publication.
     /// The permit remains borrowed through the full durable finalization.
     pub fn publish_internal_v1_attempt(

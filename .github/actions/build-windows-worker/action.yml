@@ -1,0 +1,88 @@
+name: Build Windows Worker
+description: Install pinned PyInstaller, build the isolated Windows sidecar worker executable, include Python license, and run smoke checks.
+
+inputs:
+  pyinstaller-version:
+    description: "Pinned PyInstaller version"
+    required: false
+    default: "6.22.3"
+  spec-path:
+    description: "Path to PyInstaller spec file"
+    required: false
+    default: 'sidecar\pyinstaller\xarchive-downloader.spec'
+  dist-path:
+    description: "PyInstaller dist output directory"
+    required: false
+    default: 'sidecar\dist'
+  work-path:
+    description: "PyInstaller work directory"
+    required: false
+    default: 'sidecar\build'
+  worker-exe:
+    description: "Expected built worker executable path"
+    required: false
+    default: 'sidecar\dist\xarchive-downloader\xarchive-downloader.exe'
+  python-runtime-dll:
+    description: "Expected Python runtime DLL inside _internal"
+    required: false
+    default: "python315.dll"
+  include-license-script:
+    description: "Script that embeds the Python runtime licence into the dist directory"
+    required: false
+    default: 'sidecar\pyinstaller\include_python_license.py'
+
+runs:
+  using: composite
+  steps:
+    - name: Install worker and build tool
+      shell: pwsh
+      env:
+        PYINSTALLER_VERSION: ${{ inputs.pyinstaller-version }}
+      run: |
+        python -m pip install --upgrade pip
+        if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed with exit code $LASTEXITCODE" }
+        python -m pip install -e sidecar
+        if ($LASTEXITCODE -ne 0) { throw "worker installation failed with exit code $LASTEXITCODE" }
+        # ENG-16: pin the build tool so repeated workflow runs produce a
+        # comparable artifact. Update the pin deliberately, not implicitly.
+        python -m pip install "pyinstaller==$env:PYINSTALLER_VERSION"
+        if ($LASTEXITCODE -ne 0) { throw "PyInstaller installation failed with exit code $LASTEXITCODE" }
+
+    - name: Build isolated PyInstaller worker
+      shell: pwsh
+      env:
+        SPEC_PATH: ${{ inputs.spec-path }}
+        DIST_PATH: ${{ inputs.dist-path }}
+        WORK_PATH: ${{ inputs.work-path }}
+        INCLUDE_LICENSE_SCRIPT: ${{ inputs.include-license-script }}
+      run: |
+        Remove-Item $env:WORK_PATH,$env:DIST_PATH -Recurse -Force -ErrorAction SilentlyContinue
+        # Avoid collecting DLLs from unrelated tools earlier on the runner PATH.
+        $workerPython = (Get-Command python -CommandType Application | Select-Object -First 1).Source
+        $env:PATH = "$(Split-Path $workerPython);$env:SystemRoot\System32;$env:SystemRoot"
+        & $workerPython -m PyInstaller --noconfirm --clean `
+          --distpath $env:DIST_PATH `
+          --workpath $env:WORK_PATH `
+          $env:SPEC_PATH
+        if ($LASTEXITCODE -ne 0) { throw "worker build failed with exit code $LASTEXITCODE" }
+
+        & $workerPython $env:INCLUDE_LICENSE_SCRIPT sidecar\dist\xarchive-downloader
+        if ($LASTEXITCODE -ne 0) { throw "Python runtime licence inclusion failed with exit code $LASTEXITCODE" }
+
+    - name: Verify worker artifact
+      shell: pwsh
+      env:
+        WORKER_EXE: ${{ inputs.worker-exe }}
+        PYTHON_RUNTIME_DLL: ${{ inputs.python-runtime-dll }}
+      run: |
+        $worker = $env:WORKER_EXE
+        if (-not (Test-Path $worker)) {
+          throw "Expected worker artifact was not generated: $worker"
+        }
+        $pythonRuntime = Join-Path (Split-Path $worker) "_internal\$env:PYTHON_RUNTIME_DLL"
+        if (-not (Test-Path $pythonRuntime)) {
+          throw "Expected PyInstaller runtime dependency was not generated: $pythonRuntime"
+        }
+        Get-FileHash $worker -Algorithm SHA256 | Format-List
+        & $worker --help
+        if ($LASTEXITCODE -ne 0) { throw "Worker executable smoke check failed with exit code $LASTEXITCODE" }

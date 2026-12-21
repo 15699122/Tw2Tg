@@ -51,47 +51,53 @@ test('release build and validation cannot publish; publication depends on succes
 });
 
 test('release and worker artifact workflows use the same pinned PyInstaller', async () => {
-  const readWorkflow = async name => YAML.parse(await readFile(new URL(`../../.github/workflows/${name}`, import.meta.url), 'utf8'));
-  const release = await readWorkflow('windows-release.yml');
-  const worker = await readWorkflow('windows-worker-artifact.yml');
-  const version = steps => {
-    const installs = steps.flatMap(step => [...(step.run ?? '').matchAll(/python\s+-m\s+pip\s+install\s+["']?pyinstaller([^\s"']*)/gi)]);
-    assert.equal(installs.length, 1, 'expected exactly one PyInstaller installation');
-    assert.match(installs[0][1], /^==\d+\.\d+\.\d+$/, 'PyInstaller must be pinned');
-    return installs[0][1];
-  };
-  assert.equal(version(release.jobs['build-windows'].steps), version(worker.jobs['build-worker'].steps));
+  const readYaml = async rel => YAML.parse(await readFile(new URL(`../../${rel}`, import.meta.url), 'utf8'));
+  const release = await readYaml('.github/workflows/windows-release.yml');
+  const worker = await readYaml('.github/workflows/windows-worker-artifact.yml');
+  const action = await readYaml('.github/actions/build-windows-worker/action.yml');
+  const releaseStep = release.jobs['build-windows'].steps.find(s => s.name === 'Build Windows worker');
+  const workerStep = worker.jobs['build-worker'].steps.find(s => s.name === 'Build Windows worker');
+  assert.equal(releaseStep?.uses, './.github/actions/build-windows-worker');
+  assert.equal(workerStep?.uses, './.github/actions/build-windows-worker');
+  const releaseVersion = releaseStep.with?.['pyinstaller-version'] ?? action.inputs['pyinstaller-version'].default;
+  const workerVersion = workerStep.with?.['pyinstaller-version'] ?? action.inputs['pyinstaller-version'].default;
+  assert.match(releaseVersion, /^\d+\.\d+\.\d+$/, 'PyInstaller must be pinned');
+  assert.equal(releaseVersion, workerVersion);
+  const installs = action.runs.steps.flatMap(step => [...(step.run ?? '').matchAll(/python\s+-m\s+pip\s+install\s+["']?pyinstaller([^\s"']*)/gi)]);
+  assert.equal(installs.length, 1, 'expected exactly one PyInstaller installation');
+  assert.equal(installs[0][1], '==$env:PYINSTALLER_VERSION');
 });
 
 test('both Windows worker builds restrict inherited PATH', async () => {
   const release = YAML.parse(await readFile(new URL('../../.github/workflows/windows-release.yml', import.meta.url), 'utf8'));
   const worker = YAML.parse(await readFile(new URL('../../.github/workflows/windows-worker-artifact.yml', import.meta.url), 'utf8'));
-  for (const [job, name] of [[release.jobs['build-windows'], 'Build Windows worker'], [worker.jobs['build-worker'], 'Build worker']]) {
-    const run = job.steps.find(step => step.name === name)?.run ?? '';
-    assert.match(run, /Get-Command python -CommandType Application \| Select-Object -First 1/);
-    assert.match(run, /\$env:PATH\s*=\s*"\$\(Split-Path \$workerPython\);\$env:SystemRoot\\System32;\$env:SystemRoot"/);
-    assert.match(run, /& \$workerPython -m PyInstaller/);
-  }
+  const action = YAML.parse(await readFile(new URL('../../.github/actions/build-windows-worker/action.yml', import.meta.url), 'utf8'));
+  assert.equal(release.jobs['build-windows'].steps.find(step => step.name === 'Build Windows worker')?.uses, './.github/actions/build-windows-worker');
+  assert.equal(worker.jobs['build-worker'].steps.find(step => step.name === 'Build Windows worker')?.uses, './.github/actions/build-windows-worker');
+  const run = action.runs.steps.find(step => step.name === 'Build isolated PyInstaller worker')?.run ?? '';
+  assert.match(run, /Get-Command python -CommandType Application \| Select-Object -First 1/);
+  assert.match(run, /\$env:PATH\s*=\s*"\$\(Split-Path \$workerPython\);\$env:SystemRoot\\System32;\$env:SystemRoot"/);
+  assert.match(run, /& \$workerPython -m PyInstaller/);
 });
 
 test('Windows worker workflows stop on installation or build failures', async () => {
-  const release = YAML.parse(await readFile(new URL('../../.github/workflows/windows-release.yml', import.meta.url), 'utf8'));
-  const worker = YAML.parse(await readFile(new URL('../../.github/workflows/windows-worker-artifact.yml', import.meta.url), 'utf8'));
-  const releaseStep = release.jobs['build-windows'].steps.find(step => step.name === 'Build Windows worker').run;
-  const workerSteps = worker.jobs['build-worker'].steps;
-  const installs = workerSteps.find(step => step.name === 'Install worker and build tool').run;
-  const build = workerSteps.find(step => step.name === 'Build worker').run;
+  const action = YAML.parse(await readFile(new URL('../../.github/actions/build-windows-worker/action.yml', import.meta.url), 'utf8'));
+  const steps = action.runs.steps;
+  const installs = steps.find(step => step.name === 'Install worker and build tool').run;
+  const build = steps.find(step => step.name === 'Build isolated PyInstaller worker').run;
+  const verify = steps.find(step => step.name === 'Verify worker artifact').run;
   const checked = (script, command) => {
     const index = script.indexOf(command);
     assert.notEqual(index, -1, `missing ${command}`);
     const next = script.slice(index).split('\n').slice(1).find(line => line.trim() && !line.trim().startsWith('#'));
     assert.match(next ?? '', /if \(\$LASTEXITCODE -ne 0\) \{ throw /);
   };
-  for (const script of [releaseStep, installs]) {
-    for (const command of ['python -m pip install --upgrade pip', 'python -m pip install -e sidecar', 'python -m pip install "pyinstaller==6.22.3"']) checked(script, command);
+  for (const command of ['python -m pip install --upgrade pip', 'python -m pip install -e sidecar', 'python -m pip install "pyinstaller==$env:PYINSTALLER_VERSION"']) {
+    checked(installs, command);
   }
-  for (const script of [releaseStep, build]) checked(script, 'sidecar\\pyinstaller\\xarchive-downloader.spec');
-  for (const script of [releaseStep, build]) checked(script, 'sidecar\\pyinstaller\\include_python_license.py sidecar\\dist\\xarchive-downloader');
+  checked(build, '$env:SPEC_PATH');
+  checked(build, '$env:INCLUDE_LICENSE_SCRIPT sidecar\\dist\\xarchive-downloader');
+  checked(verify, '& $worker --help');
 });
 
 test('aria2 companion files are copied byte-for-byte only after all required inputs exist', async () => {

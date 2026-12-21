@@ -366,7 +366,7 @@ fn legacy_recovery_refuses_linked_intent_without_mutation() {
     let mut service = crate::ArchiveService::new(database, files);
     assert!(
         service
-            .recover_internal_archive("job-1", tweet_row_id, Path::new("Tweets/123"))
+            .recover_staging_archive("job-1", tweet_row_id, Path::new("Tweets/123"))
             .is_err(),
         "legacy recovery must not bypass Workflow authorization"
     );
@@ -570,7 +570,7 @@ fn post_rename_database_conflict_rolls_back_entire_recovery_transaction() {
     let mut service = crate::ArchiveService::new(database, files);
     assert!(
         service
-            .recover_internal_archive("job-1", tweet_row_id, Path::new("Tweets/123"))
+            .recover_staging_archive("job-1", tweet_row_id, Path::new("Tweets/123"))
             .is_err()
     );
     assert_eq!(
@@ -632,7 +632,7 @@ fn legacy_internal_recovery_refuses_without_mutating_attempt() {
     let mut service = ArchiveService::new(database, files);
     assert!(
         service
-            .recover_internal_archive("job-1", tweet_row_id, Path::new("Tweets/123"))
+            .recover_staging_archive("job-1", tweet_row_id, Path::new("Tweets/123"))
             .is_err()
     );
     assert_eq!(

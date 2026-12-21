@@ -1,0 +1,103 @@
+name: Verify Release Checksums
+description: Verify release manifest identity, asset inventory, byte sizes, SHA-256 digests, and SHA256SUMS entries.
+
+inputs:
+  assets-dir:
+    description: "Directory containing release asset files"
+    required: true
+  release-tag:
+    description: "Expected release tag (e.g. v0.2.1-pre1)"
+    required: true
+  expected-source-sha:
+    description: "Expected source commit SHA recorded in the manifest"
+    required: true
+  manifest-path:
+    description: "Path to release manifest JSON file"
+    required: true
+  sha256sums-path:
+    description: "Path to SHA256SUMS file"
+    required: true
+  expected-asset-count:
+    description: "Expected number of product assets in the manifest"
+    required: false
+    default: "5"
+  expected-total-files:
+    description: "If > 0, assert exact total file count in assets-dir (e.g. 7 during publish)"
+    required: false
+    default: "0"
+  enforce-tag-prefix:
+    description: "Whether every asset filename must start with XArchive-<release-tag>-"
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Verify release manifest and SHA256SUMS
+      shell: pwsh
+      env:
+        ASSETS_DIR: ${{ inputs.assets-dir }}
+        RELEASE_TAG: ${{ inputs.release-tag }}
+        EXPECTED_SOURCE_SHA: ${{ inputs.expected-source-sha }}
+        MANIFEST_PATH: ${{ inputs.manifest-path }}
+        SHA256SUMS_PATH: ${{ inputs.sha256sums-path }}
+        EXPECTED_ASSET_COUNT: ${{ inputs.expected-asset-count }}
+        EXPECTED_TOTAL_FILES: ${{ inputs.expected-total-files }}
+        ENFORCE_TAG_PREFIX: ${{ inputs.enforce-tag-prefix }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $expectedAssetCount = [int]$env:EXPECTED_ASSET_COUNT
+        $expectedTotalFiles = [int]$env:EXPECTED_TOTAL_FILES
+
+        foreach ($metadata in @($env:MANIFEST_PATH, $env:SHA256SUMS_PATH)) {
+          if (-not (Test-Path -LiteralPath $metadata -PathType Leaf) -or (Get-Item -LiteralPath $metadata).Length -le 0) {
+            throw "Missing release metadata: $metadata"
+          }
+        }
+
+        $manifest = Get-Content -LiteralPath $env:MANIFEST_PATH -Raw | ConvertFrom-Json
+        if ($manifest.source_sha -ne $env:EXPECTED_SOURCE_SHA) {
+          throw "Manifest source SHA mismatch"
+        }
+        if ($manifest.assets.Count -ne $expectedAssetCount) {
+          throw "Incomplete release manifest"
+        }
+
+        $seen = @{}
+        foreach ($entry in $manifest.assets) {
+          $name = [string]$entry.name
+          if ([string]::IsNullOrWhiteSpace($name) -or $name -ne [IO.Path]::GetFileName($name) -or $seen.ContainsKey($name)) {
+            throw "Invalid publication asset name"
+          }
+          if ($env:ENFORCE_TAG_PREFIX -eq 'true' -and $name -notlike "XArchive-$env:RELEASE_TAG-*") {
+            throw "Invalid publication asset name"
+          }
+          $seen[$name] = $true
+
+          $assetPath = Join-Path $env:ASSETS_DIR $name
+          if (-not (Test-Path -LiteralPath $assetPath -PathType Leaf)) {
+            throw "Missing release asset: $assetPath"
+          }
+          $file = Get-Item -LiteralPath $assetPath
+          if ($file.Length -le 0) {
+            throw "Empty release asset: $assetPath"
+          }
+          $actualHash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+          if ($entry.size_bytes -ne $file.Length -or $entry.sha256 -ne $actualHash) {
+            throw "Release asset/manifest mismatch: $assetPath"
+          }
+        }
+
+        $sums = Get-Content -LiteralPath $env:SHA256SUMS_PATH -Raw
+        foreach ($entry in $manifest.assets) {
+          if (-not $sums.Contains("$($entry.sha256.ToLowerInvariant())  $($entry.name)")) {
+            throw "SHA256SUMS mismatch: $($entry.name)"
+          }
+        }
+
+        if ($expectedTotalFiles -gt 0) {
+          $actualTotal = @(Get-ChildItem -LiteralPath $env:ASSETS_DIR -File).Count
+          if ($actualTotal -ne $expectedTotalFiles) {
+            throw "Unexpected publication inventory"
+          }
+        }

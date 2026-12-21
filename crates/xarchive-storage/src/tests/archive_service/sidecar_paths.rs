@@ -3,7 +3,7 @@
 use super::*;
 
 #[test]
-fn recovers_staging_archive_from_persisted_metadata() {
+fn recovers_staging_archive_fails_closed_without_contract() {
     let root = temp_root();
     let mut database = Database::open_in_memory().expect("database");
     let tweet_row_id = database
@@ -16,7 +16,15 @@ fn recovers_staging_archive_from_persisted_metadata() {
         )
         .expect("tweet");
     database
-        .create_archive_job("recovery-job", tweet_row_id, "now")
+        .create_archive_job_with_optional_recovery_contract(
+            "recovery-job",
+            tweet_row_id,
+            1,
+            "request-recovery-1",
+            "{}",
+            None,
+            "now",
+        )
         .expect("job");
     for state in [
         JobState::Validating,
@@ -55,18 +63,20 @@ fn recovers_staging_archive_from_persisted_metadata() {
     fs::write(staging.join("tweet.txt"), "recovered\n").expect("text");
 
     let mut service = ArchiveService::new(database, files);
-    let destination = service
+    let error = service
         .recover_staging_archive(
             "recovery-job",
             tweet_row_id,
             Path::new("archives/recovery-1"),
         )
-        .expect("recover");
-    assert!(destination.join("tweet.json").is_file());
-    assert_eq!(
-        service.database.job_state("recovery-job").expect("state"),
-        JobState::Downloaded
+        .expect_err("contractless staging recovery must fail closed");
+    assert!(
+        error
+            .to_string()
+            .contains("explicit recovery contract")
     );
+    assert!(staging.join("tweet.json").is_file());
+    assert!(!root.join("archives/recovery-1").exists());
     let _ = fs::remove_dir_all(root);
 }
 
@@ -197,15 +207,37 @@ fn builds_archive_metadata_with_author_and_relationship_fields() {
 #[test]
 fn completes_archive_directly_from_sidecar_result() {
     let root = temp_root();
-    let database = Database::open_in_memory().expect("database");
+    let mut database = Database::open_in_memory().expect("database");
     let tweet_row_id = database
         .insert_tweet("123", "https://x.com/alice/status/123", "post", "", "now")
         .expect("tweet");
     database
-        .create_archive_job("job-1", tweet_row_id, "now")
+        .create_archive_job_with_optional_recovery_contract(
+            "job-1",
+            tweet_row_id,
+            1,
+            "request-job-1",
+            "{}",
+            Some(ArchiveRecoveryContract::InternalV1),
+            "now",
+        )
         .expect("job");
+    let attempt = database
+        .begin_archive_attempt("job-1", "now")
+        .expect("attempt");
+    for state in [
+        JobState::Validating,
+        JobState::MetadataReady,
+        JobState::Downloading,
+    ] {
+        database
+            .transition_job("job-1", state, "now")
+            .expect("active state");
+    }
     let files = FileStore::new(&root).expect("files");
-    let staging = files.staging_dir("job-1").expect("staging");
+    let staging = files
+        .create_attempt_staging_dir("job-1", attempt)
+        .expect("attempt staging");
     fs::write(staging.join("01.jpg"), b"actual media").expect("media");
     let raw = serde_json::json!({
         "tweet_id": "123",
@@ -223,8 +255,9 @@ fn completes_archive_directly_from_sidecar_result() {
     }];
     let mut service = ArchiveService::new(database, files);
     let preview = service
-        .preview_sidecar_archive(
+        .preview_sidecar_archive_attempt(
             "job-1",
+            attempt,
             "123",
             &raw,
             &sidecar_files,
@@ -239,18 +272,22 @@ fn completes_archive_directly_from_sidecar_result() {
     assert_eq!(preview.metadata.media[0].file, "123_01.jpg");
     assert_eq!(preview.renames, [("01.jpg".into(), "123_01.jpg".into())]);
     let destination = service
-        .complete_sidecar_archive(SidecarArchiveRequest {
-            job_id: "job-1",
-            tweet_row_id,
-            expected_tweet_id: "123",
-            metadata: &raw,
-            files: &sidecar_files,
-            final_directory: Path::new("Users/alice/2026/09/123"),
-            archived_at: "2026-09-08T00:01:00Z",
-            telegram_intent: None,
-            output_settings: &BatchOutputSettings::default(),
-            metadata_exports: None,
-        })
+        .complete_sidecar_archive_attempt_for_test(
+            SidecarArchiveRequest {
+                job_id: "job-1",
+                tweet_row_id,
+                expected_tweet_id: "123",
+                metadata: &raw,
+                files: &sidecar_files,
+                final_directory: Path::new("Tweets/123"),
+                archived_at: "2026-09-08T00:01:00Z",
+                telegram_intent: None,
+                output_settings: &BatchOutputSettings::default(),
+                metadata_exports: None,
+            },
+            attempt,
+            None,
+        )
         .expect("sidecar archive");
     assert!(destination.join("01.jpg").is_file());
     assert!(destination.join("tweet.json").is_file());

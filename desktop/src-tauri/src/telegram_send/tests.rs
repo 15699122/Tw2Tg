@@ -143,22 +143,52 @@ fn journal_restart_sends_once_and_api_failure_preserves_local_archive() {
             &config,
         )
         .unwrap();
-        let mut service = xarchive_storage::ArchiveService::new(database, files);
-        service
-            .complete_sidecar_archive(xarchive_storage::SidecarArchiveRequest {
-                job_id: "chain-job",
-                tweet_row_id: tweet,
-                expected_tweet_id: "123456",
-                metadata: &raw,
-                files: &[],
-                final_directory: std::path::Path::new("Tweets/123456"),
-                archived_at: "2026-10-04T00:00:00Z",
-                telegram_intent: Some(&intent),
-                output_settings: &xarchive_storage::BatchOutputSettings::default(),
-                metadata_exports: None,
-            })
+        let archive_dir = root.join("archive/Tweets/123456");
+        std::fs::create_dir_all(&archive_dir).unwrap();
+        let metadata = xarchive_core::ArchiveMetadata {
+            schema_version: 1,
+            tweet_id: "123456".into(),
+            url: "https://x.com/a/status/123456".into(),
+            tweet_type: "post".into(),
+            author: xarchive_core::ArchiveAuthor {
+                user_id: None,
+                username: None,
+                display_name: None,
+            },
+            created_at: None,
+            text: "hello".into(),
+            media: Vec::new(),
+            archived_at: "2026-10-04T00:00:00Z".into(),
+            reply_to: None,
+            quoted_tweet: None,
+        };
+        std::fs::write(
+            archive_dir.join("tweet.json"),
+            serde_json::to_vec_pretty(&metadata).unwrap(),
+        )
+        .unwrap();
+        std::fs::write(archive_dir.join("tweet.txt"), "hello\n").unwrap();
+        let mut database = database;
+        database.prepare_telegram_archive_intent(&intent).unwrap();
+        for state in [
+            xarchive_core::JobState::Validating,
+            xarchive_core::JobState::MetadataReady,
+            xarchive_core::JobState::Downloading,
+            xarchive_core::JobState::Downloaded,
+        ] {
+            database
+                .transition_job("chain-job", state, "2026-10-04T00:00:00Z")
+                .unwrap();
+        }
+        database
+            .transition_telegram_archive_intent(
+                tweet,
+                "PREPARED",
+                "ARCHIVED",
+                "2026-10-04T00:00:00Z",
+            )
             .unwrap();
-        drop(service);
+        drop(database);
         let database = Database::open(&path).unwrap();
         let files = FileStore::new(root.join("archive")).unwrap();
         let body = if failure {

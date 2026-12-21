@@ -103,19 +103,6 @@ fn attempt_archive_preview_binds_metadata_to_transfer_relative_path_and_hash() {
         preview.metadata.media[0].sha256,
         FileStore::sha256(attempt.join("media/01.jpg")).expect("transfer hash")
     );
-    assert!(
-        service
-            .preview_sidecar_archive(
-                "job-transfer",
-                "123",
-                &raw,
-                &sidecar_files,
-                "2026-10-14T00:00:00Z",
-                &BatchOutputSettings::default(),
-            )
-            .is_err(),
-        "legacy Job staging must not resolve an attempt-relative transfer path"
-    );
     let _ = fs::remove_dir_all(root);
 }
 

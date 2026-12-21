@@ -420,7 +420,7 @@ fn recovery_rejects_missing_or_corrupt_internal_manifest_and_changed_media() {
         let mut service = crate::ArchiveService::new(database, files);
         assert!(
             service
-                .recover_internal_archive("job-1", tweet_row_id, Path::new("Tweets/123"))
+                .recover_staging_archive("job-1", tweet_row_id, Path::new("Tweets/123"))
                 .is_err(),
             "damage kind should fail: {damage}"
         );

@@ -80,25 +80,18 @@ jobs:
           # `v0.2.1` -> release (info logs).
           "XARCHIVE_RELEASE_TAG=$env:RELEASE_TAG" >> $env:GITHUB_ENV
 
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Set up toolchain
+        uses: ./.github/actions/setup-toolchain
         with:
-          node-version: 24
-          cache: npm
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
+          setup-node: "true"
+          node-version: "24"
+          node-cache: npm
+          run-npm-ci: "true"
+          setup-python: "true"
           python-version: "3.15"
-
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
-        with:
-          toolchain: stable-x86_64-pc-windows-msvc
-
-      - name: Install frontend dependencies
-        shell: pwsh
-        run: npm ci
+          setup-rust: "true"
+          rust-toolchain: stable-x86_64-pc-windows-msvc
+          rust-cache: "true"
 
       - name: Check Rust workspace
         shell: pwsh
@@ -136,31 +129,7 @@ jobs:
           if (-not (Test-Path $hostBinary)) { throw "Expected Native Host artifact was not generated: $hostBinary" }
 
       - name: Build Windows worker
-        shell: pwsh
-        run: |
-          python -m pip install --upgrade pip
-          if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed with exit code $LASTEXITCODE" }
-          python -m pip install -e sidecar
-          if ($LASTEXITCODE -ne 0) { throw "worker installation failed with exit code $LASTEXITCODE" }
-          python -m pip install "pyinstaller==6.22.3"
-          if ($LASTEXITCODE -ne 0) { throw "PyInstaller installation failed with exit code $LASTEXITCODE" }
-          Remove-Item sidecar\build,sidecar\dist -Recurse -Force -ErrorAction SilentlyContinue
-          # Avoid collecting DLLs from unrelated tools earlier on the runner PATH.
-          $workerPython = (Get-Command python -CommandType Application | Select-Object -First 1).Source
-          $env:PATH = "$(Split-Path $workerPython);$env:SystemRoot\System32;$env:SystemRoot"
-          & $workerPython -m PyInstaller --noconfirm --clean `
-            --distpath sidecar\dist `
-            --workpath sidecar\build `
-            sidecar\pyinstaller\xarchive-downloader.spec
-          if ($LASTEXITCODE -ne 0) { throw "worker build failed with exit code $LASTEXITCODE" }
-          & $workerPython sidecar\pyinstaller\include_python_license.py sidecar\dist\xarchive-downloader
-          if ($LASTEXITCODE -ne 0) { throw "Python runtime licence inclusion failed with exit code $LASTEXITCODE" }
-          $worker = "sidecar\dist\xarchive-downloader\xarchive-downloader.exe"
-          if (-not (Test-Path $worker)) { throw "Expected worker artifact was not generated: $worker" }
-          $runtime = Join-Path (Split-Path $worker) "_internal\python315.dll"
-          if (-not (Test-Path $runtime)) { throw "Expected worker runtime was not generated: $runtime" }
-          & $worker --help
-          if ($LASTEXITCODE -ne 0) { throw "Worker smoke check failed with exit code $LASTEXITCODE" }
+        uses: ./.github/actions/build-windows-worker
 
       - name: Download official external dependencies
         shell: pwsh
@@ -264,58 +233,35 @@ jobs:
           retention-days: 30
 
       - name: Create application-only 7z archive
-        id: archive
+        id: archive_stage
         shell: pwsh
         run: |
           $exe = [System.IO.Path]::GetFullPath("${{ steps.collect.outputs.asset }}")
           $debugExe = [System.IO.Path]::GetFullPath("${{ steps.collect.outputs.debug_asset }}")
           $archive = Join-Path $env:GITHUB_WORKSPACE "XArchive-$env:RELEASE_TAG-windows-x64.7z"
           $staging = Join-Path $env:RUNNER_TEMP "xarchive-7z-content"
-          $stagedExe = Join-Path $staging "xarchive-desktop.exe"
-          $stagedDebugExe = Join-Path $staging "xarchive-desktop_debug.exe"
-
           Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Path $staging | Out-Null
-          Copy-Item $exe $stagedExe -Force
-          Copy-Item $debugExe $stagedDebugExe -Force
-
-          $sevenZip = Get-Command 7z -ErrorAction SilentlyContinue
-          if ($null -eq $sevenZip) {
-            $sevenZipPath = Join-Path ${env:ProgramFiles} "7-Zip\7z.exe"
-            if (-not (Test-Path $sevenZipPath)) {
-              throw "7-Zip executable was not found"
-            }
-            $sevenZip = $sevenZipPath
-          } else {
-            $sevenZip = $sevenZip.Source
-          }
-
-          Remove-Item $archive -Force -ErrorAction SilentlyContinue
-          & $sevenZip a -t7z -mx=9 $archive (Join-Path $staging "xarchive-desktop.exe") (Join-Path $staging "xarchive-desktop_debug.exe")
-          if ($LASTEXITCODE -ne 0) {
-            throw "7-Zip archive creation failed with exit code $LASTEXITCODE"
-          }
-
-          $listing = & $sevenZip l -slt $archive
-          if ($LASTEXITCODE -ne 0) {
-            throw "7-Zip archive listing failed with exit code $LASTEXITCODE"
-          }
-
-          $entries = @(
-            $listing |
-              Select-String '^Path = (.+)$' |
-              ForEach-Object { $_.Matches[0].Groups[1].Value } |
-              Where-Object { $_ -ne $archive }
-          )
-          if ($entries.Count -ne 2 -or -not ($entries -ccontains "xarchive-desktop.exe") -or -not ($entries -ccontains "xarchive-desktop_debug.exe")) {
-            $entries | ForEach-Object { Write-Host "Unexpected archive entry: $_" }
-            throw "7z archive must contain exactly xarchive-desktop.exe and xarchive-desktop_debug.exe"
-          }
-
+          Copy-Item $exe (Join-Path $staging "xarchive-desktop.exe") -Force
+          Copy-Item $debugExe (Join-Path $staging "xarchive-desktop_debug.exe") -Force
           "archive=$archive" >> $env:GITHUB_OUTPUT
+          "exe=$(Join-Path $staging 'xarchive-desktop.exe')" >> $env:GITHUB_OUTPUT
+          "debug_exe=$(Join-Path $staging 'xarchive-desktop_debug.exe')" >> $env:GITHUB_OUTPUT
+
+      - name: Pack application-only 7z archive
+        id: archive
+        uses: ./.github/actions/pack-7z
+        with:
+          archive-path: ${{ steps.archive_stage.outputs.archive }}
+          source-paths: |
+            ${{ steps.archive_stage.outputs.exe }}
+            ${{ steps.archive_stage.outputs.debug_exe }}
+          expected-entries: |
+            xarchive-desktop.exe
+            xarchive-desktop_debug.exe
 
       - name: Create repository dependencies archive
-        id: repository_dependencies
+        id: repository_dependencies_stage
         shell: pwsh
         run: |
           $root = Join-Path $env:RUNNER_TEMP "xarchive-repository-dependencies"
@@ -343,18 +289,18 @@ jobs:
           } | ConvertTo-Json -Depth 4
           $manifest | Out-File (Join-Path $root "package-manifest.json") -Encoding utf8
           $archive = Join-Path $env:GITHUB_WORKSPACE "XArchive-$env:RELEASE_TAG-windows-x64-repository-dependencies.7z"
-          $sevenZip = Get-Command 7z -ErrorAction SilentlyContinue
-          if ($null -eq $sevenZip) {
-            $sevenZipPath = Join-Path ${env:ProgramFiles} "7-Zip\7z.exe"
-            if (-not (Test-Path $sevenZipPath)) { throw "7-Zip executable was not found" }
-            $sevenZip = $sevenZipPath
-          } else { $sevenZip = $sevenZip.Source }
-          & $sevenZip a -t7z -mx=9 $archive (Join-Path $root "*")
-          if ($LASTEXITCODE -ne 0) { throw "Repository dependency archive creation failed" }
           "archive=$archive" >> $env:GITHUB_OUTPUT
+          "source=$(Join-Path $root '*')" >> $env:GITHUB_OUTPUT
+
+      - name: Pack repository dependencies archive
+        id: repository_dependencies
+        uses: ./.github/actions/pack-7z
+        with:
+          archive-path: ${{ steps.repository_dependencies_stage.outputs.archive }}
+          source-paths: ${{ steps.repository_dependencies_stage.outputs.source }}
 
       - name: Create full bundle 7z archive
-        id: full_bundle
+        id: full_bundle_stage
         shell: pwsh
         run: |
           $root = Join-Path $env:RUNNER_TEMP "xarchive-full-bundle"
@@ -401,18 +347,18 @@ jobs:
           } | ConvertTo-Json -Depth 6
           $manifest | Out-File (Join-Path $root "package-manifest.json") -Encoding utf8
           $archive = Join-Path $env:GITHUB_WORKSPACE "XArchive-$env:RELEASE_TAG-windows-x64-full.7z"
-          $sevenZip = Get-Command 7z -ErrorAction SilentlyContinue
-          if ($null -eq $sevenZip) {
-            $sevenZipPath = Join-Path ${env:ProgramFiles} "7-Zip\7z.exe"
-            if (-not (Test-Path $sevenZipPath)) { throw "7-Zip executable was not found" }
-            $sevenZip = $sevenZipPath
-          } else { $sevenZip = $sevenZip.Source }
-          & $sevenZip a -t7z -mx=9 $archive (Join-Path $root "*")
-          if ($LASTEXITCODE -ne 0) { throw "Full bundle archive creation failed" }
           "archive=$archive" >> $env:GITHUB_OUTPUT
+          "source=$(Join-Path $root '*')" >> $env:GITHUB_OUTPUT
 
-      - name: Create Extension 7z package
-        id: extension_package
+      - name: Pack full bundle 7z archive
+        id: full_bundle
+        uses: ./.github/actions/pack-7z
+        with:
+          archive-path: ${{ steps.full_bundle_stage.outputs.archive }}
+          source-paths: ${{ steps.full_bundle_stage.outputs.source }}
+
+      - name: Stage Extension 7z package
+        id: extension_package_stage
         shell: pwsh
         run: |
           $extensionRoot = Join-Path $env:GITHUB_WORKSPACE "extension"
@@ -431,6 +377,25 @@ jobs:
             Copy-Item (Join-Path $extensionRoot $file) $target -Force
           }
 
+          $archive = Join-Path $env:GITHUB_WORKSPACE "XArchive-$env:RELEASE_TAG-extension.7z"
+          "archive=$archive" >> $env:GITHUB_OUTPUT
+          "source=$(Join-Path $staging '*')" >> $env:GITHUB_OUTPUT
+          "plan_path=$planPath" >> $env:GITHUB_OUTPUT
+          "extension_root=$extensionRoot" >> $env:GITHUB_OUTPUT
+
+      - name: Pack Extension 7z package
+        id: extension_package
+        uses: ./.github/actions/pack-7z
+        with:
+          archive-path: ${{ steps.extension_package_stage.outputs.archive }}
+          source-paths: ${{ steps.extension_package_stage.outputs.source }}
+
+      - name: Create Extension 7z package
+        shell: pwsh
+        run: |
+          $archive = "${{ steps.extension_package.outputs.archive-path }}"
+          $planPath = "${{ steps.extension_package_stage.outputs.plan_path }}"
+          $extensionRoot = "${{ steps.extension_package_stage.outputs.extension_root }}"
           $sevenZip = Get-Command 7z -ErrorAction SilentlyContinue
           if ($null -eq $sevenZip) {
             $sevenZipPath = Join-Path ${env:ProgramFiles} "7-Zip\7z.exe"
@@ -441,11 +406,6 @@ jobs:
           # v0.2.0 ships every archive as a real 7z container, including the
           # Extension package; `Expand-Archive` cannot read a 7z archive, so the
           # verification extract below must use the same 7z tool.
-          $archive = Join-Path $env:GITHUB_WORKSPACE "XArchive-$env:RELEASE_TAG-extension.7z"
-          Remove-Item $archive -Force -ErrorAction SilentlyContinue
-          & $sevenZip a -t7z -mx=9 $archive (Join-Path $staging "*")
-          if ($LASTEXITCODE -ne 0) { throw "Extension 7z creation failed" }
-
           $verifyRoot = Join-Path $env:RUNNER_TEMP "xarchive-extension-verify"
           Remove-Item $verifyRoot -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Path $verifyRoot -Force | Out-Null
@@ -453,13 +413,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Extension 7z extraction failed" }
           node (Join-Path $env:GITHUB_WORKSPACE "desktop\scripts\extension-package.mjs") verify --extension-dir $verifyRoot --metadata $planPath --source-dir $extensionRoot
           if ($LASTEXITCODE -ne 0) { throw "Extension 7z inventory verification failed" }
-
-          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
-          $size = (Get-Item $archive).Length
-          Write-Host "Extension 7z: $archive ($size bytes, sha256 $hash)"
-          "archive=$archive" >> $env:GITHUB_OUTPUT
-          "sha256=$hash" >> $env:GITHUB_OUTPUT
-          "size=$size" >> $env:GITHUB_OUTPUT
+          Write-Host "Extension 7z: $archive (${{ steps.extension_package.outputs.size }} bytes, sha256 ${{ steps.extension_package.outputs.sha256 }})"
 
       - name: Create and verify release manifest
         id: release_manifest
@@ -471,10 +425,10 @@ jobs:
           node (Join-Path $env:GITHUB_WORKSPACE "desktop\scripts\release-manifest-cli.mjs") `
             --tag $env:RELEASE_TAG `
             --executable "${{ steps.collect.outputs.asset }}" `
-            --archive "${{ steps.archive.outputs.archive }}" `
-            --repository-dependencies "${{ steps.repository_dependencies.outputs.archive }}" `
-            --full "${{ steps.full_bundle.outputs.archive }}" `
-            --extension "${{ steps.extension_package.outputs.archive }}" `
+            --archive "${{ steps.archive.outputs.archive-path }}" `
+            --repository-dependencies "${{ steps.repository_dependencies.outputs.archive-path }}" `
+            --full "${{ steps.full_bundle.outputs.archive-path }}" `
+            --extension "${{ steps.extension_package.outputs.archive-path }}" `
             --source-sha $sourceSha `
             --extension-id $env:XARCHIVE_EXTENSION_ID `
             --output $manifestPath `
@@ -495,36 +449,36 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: XArchive-${{ env.RELEASE_TAG }}-windows-x64-7z
-          path: ${{ steps.archive.outputs.archive }}
+          path: ${{ steps.archive.outputs.archive-path }}
           if-no-files-found: error
           retention-days: 30
 
       - name: Upload repository dependency artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: XArchive-${{ env.RELEASE_TAG }}-windows-x64-repository-dependencies
-          path: ${{ steps.repository_dependencies.outputs.archive }}
+          path: ${{ steps.repository_dependencies.outputs.archive-path }}
           if-no-files-found: error
           retention-days: 30
 
       - name: Upload full bundle artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: XArchive-${{ env.RELEASE_TAG }}-windows-x64-full
-          path: ${{ steps.full_bundle.outputs.archive }}
+          path: ${{ steps.full_bundle.outputs.archive-path }}
           if-no-files-found: error
           retention-days: 30
 
       - name: Upload Extension 7z artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: XArchive-${{ env.RELEASE_TAG }}-extension
-          path: ${{ steps.extension_package.outputs.archive }}
+          path: ${{ steps.extension_package.outputs.archive-path }}
           if-no-files-found: error
           retention-days: 30
 
       - name: Upload release manifest artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: XArchive-${{ env.RELEASE_TAG }}-release-metadata
           path: |
@@ -534,36 +488,16 @@ jobs:
           retention-days: 30
 
       - name: Verify complete release assets before upload
-        shell: pwsh
-        run: |
-          $manifest = Get-Content "${{ steps.release_manifest.outputs.manifest }}" -Raw | ConvertFrom-Json
-          if ($manifest.source_sha -ne "${{ steps.executable_digest.outputs.commit }}") { throw "Manifest source SHA mismatch" }
-          $assets = @(
-            "${{ steps.collect.outputs.asset }}",
-            "${{ steps.archive.outputs.archive }}",
-            "${{ steps.repository_dependencies.outputs.archive }}",
-            "${{ steps.full_bundle.outputs.archive }}",
-            "${{ steps.extension_package.outputs.archive }}"
-          )
-          if ($manifest.assets.Count -ne $assets.Count) { throw "Incomplete release manifest" }
-          foreach ($asset in $assets) {
-            if (-not (Test-Path -LiteralPath $asset -PathType Leaf)) { throw "Missing release asset: $asset" }
-            $file = Get-Item -LiteralPath $asset
-            if ($file.Length -le 0) { throw "Empty release asset: $asset" }
-            $entry = @($manifest.assets | Where-Object { $_.name -eq $file.Name })
-            if ($entry.Count -ne 1 -or $entry[0].size_bytes -ne $file.Length -or
-                $entry[0].sha256 -ne (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash) {
-              throw "Release asset/manifest mismatch: $asset"
-            }
-          }
-          foreach ($metadata in @("${{ steps.release_manifest.outputs.manifest }}", "${{ steps.release_manifest.outputs.sha256sums }}")) {
-            if (-not (Test-Path -LiteralPath $metadata -PathType Leaf) -or (Get-Item -LiteralPath $metadata).Length -le 0) { throw "Missing release metadata: $metadata" }
-          }
-          $sums = Get-Content "${{ steps.release_manifest.outputs.sha256sums }}" -Raw
-          foreach ($entry in $manifest.assets) {
-            if (-not $sums.Contains("$($entry.sha256.ToLowerInvariant())  $($entry.name)")) { throw "SHA256SUMS mismatch: $($entry.name)" }
-          }
-          Write-Host "Asset integrity PASS; WDIO is independently reported, not a release readiness PASS."
+        uses: ./.github/actions/verify-release-checksums
+        with:
+          assets-dir: ${{ github.workspace }}
+          release-tag: ${{ env.RELEASE_TAG }}
+          expected-source-sha: ${{ steps.executable_digest.outputs.commit }}
+          manifest-path: ${{ steps.release_manifest.outputs.manifest }}
+          sha256sums-path: ${{ steps.release_manifest.outputs.sha256sums }}
+          expected-asset-count: "5"
+          expected-total-files: "0"
+          enforce-tag-prefix: "true"
 
       - name: Stage verified publication inventory
         shell: pwsh
@@ -572,10 +506,10 @@ jobs:
           New-Item -ItemType Directory -Path $root -ErrorAction Stop | Out-Null
           $sources = @(
             "${{ steps.collect.outputs.asset }}",
-            "${{ steps.archive.outputs.archive }}",
-            "${{ steps.repository_dependencies.outputs.archive }}",
-            "${{ steps.full_bundle.outputs.archive }}",
-            "${{ steps.extension_package.outputs.archive }}",
+            "${{ steps.archive.outputs.archive-path }}",
+            "${{ steps.repository_dependencies.outputs.archive-path }}",
+            "${{ steps.full_bundle.outputs.archive-path }}",
+            "${{ steps.extension_package.outputs.archive-path }}",
             "${{ steps.release_manifest.outputs.manifest }}",
             "${{ steps.release_manifest.outputs.sha256sums }}"
           )
@@ -615,26 +549,23 @@ jobs:
         with:
           name: release-publication-${{ github.run_id }}
           path: ${{ runner.temp }}/release-assets
-      - name: Verify publication identity and all digests
+      - name: Verify publication source and tag identity
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $tagSha = (git rev-list -n 1 $env:RELEASE_TAG).Trim()
           if ($LASTEXITCODE -ne 0 -or $tagSha -ne $env:RELEASE_SOURCE -or $tagSha -ne (git rev-parse HEAD).Trim()) { throw 'Publication source/tag mismatch' }
-          $root = Join-Path $env:RUNNER_TEMP 'release-assets'
-          $manifest = Get-Content (Join-Path $root "XArchive-$env:RELEASE_TAG-release-manifest.json") -Raw | ConvertFrom-Json
-          if ($manifest.source_sha -ne $env:RELEASE_SOURCE -or $manifest.assets.Count -ne 5) { throw 'Publication manifest identity mismatch' }
-          $seen = @{}
-          foreach ($entry in $manifest.assets) {
-            $name = [string]$entry.name
-            if ($name -ne [IO.Path]::GetFileName($name) -or $name -notlike "XArchive-$env:RELEASE_TAG-*" -or $seen.ContainsKey($name)) { throw 'Invalid publication asset name' }
-            $seen[$name] = $true
-            $file = Get-Item -LiteralPath (Join-Path $root $name)
-            if ($file.Length -le 0 -or $file.Length -ne $entry.size_bytes -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne $entry.sha256) { throw "Publication digest/size mismatch: $name" }
-          }
-          $sums = Get-Content (Join-Path $root "SHA256SUMS-$env:RELEASE_TAG.txt") -Raw
-          foreach ($entry in $manifest.assets) { if (-not $sums.Contains("$($entry.sha256.ToLowerInvariant())  $($entry.name)")) { throw 'Publication sums mismatch' } }
-          if (@(Get-ChildItem -LiteralPath $root -File).Count -ne 7) { throw 'Unexpected publication inventory' }
+      - name: Verify publication identity and all digests
+        uses: ./.github/actions/verify-release-checksums
+        with:
+          assets-dir: ${{ runner.temp }}\release-assets
+          release-tag: ${{ env.RELEASE_TAG }}
+          expected-source-sha: ${{ env.RELEASE_SOURCE }}
+          manifest-path: ${{ runner.temp }}\release-assets\XArchive-${{ env.RELEASE_TAG }}-release-manifest.json
+          sha256sums-path: ${{ runner.temp }}\release-assets\SHA256SUMS-${{ env.RELEASE_TAG }}.txt
+          expected-asset-count: "5"
+          expected-total-files: "7"
+          enforce-tag-prefix: "true"
       - name: Publish without overwriting existing assets
         if: github.event_name == 'push' || inputs.upload == true
         shell: pwsh
@@ -717,20 +648,16 @@ jobs:
           $identity | ConvertTo-Json | Out-File (Join-Path $env:READINESS_DIAGNOSTICS 'identity.json') -Encoding utf8
           "WDIO_APP_BINARY=$exe" >> $env:GITHUB_ENV
 
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Set up toolchain for WDIO (no product rebuild)
+        uses: ./.github/actions/setup-toolchain
         with:
-          node-version: 24
-          cache: npm
-
-      - name: Install WDIO dependencies (no product rebuild)
-        shell: pwsh
-        run: npm ci
-
-      - name: Set up Rust for driver installation
-        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
-        with:
-          toolchain: stable-x86_64-pc-windows-msvc
+          setup-node: "true"
+          node-version: "24"
+          node-cache: npm
+          run-npm-ci: "true"
+          setup-rust: "true"
+          rust-toolchain: stable-x86_64-pc-windows-msvc
+          rust-cache: "false"
 
       - name: Record Windows validation environment
         if: always()
@@ -1053,7 +980,7 @@ jobs:
       - name: Upload independent WDIO diagnostics
         id: diagnostics_upload
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: XArchive-${{ env.RELEASE_TAG }}-wdio-diagnostics-${{ github.run_id }}
           path: ${{ runner.temp }}\xarchive-release-readiness

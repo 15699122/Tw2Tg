@@ -82,49 +82,71 @@ fn staging_job_id_with_iso_timestamp_is_resolvable() {
 #[test]
 fn completes_local_archive_and_writes_portable_metadata() {
     let root = temp_root();
-    let database = Database::open_in_memory().expect("database");
+    let mut database = Database::open_in_memory().expect("database");
     let tweet_row_id = database
         .insert_tweet("1", "https://x.com/a/status/1", "post", "", "now")
         .expect("tweet");
     database
-        .create_archive_job("job-1", tweet_row_id, "now")
-        .expect("job");
-    let files = FileStore::new(&root).expect("files");
-    let staging = files.staging_dir("job-1").expect("staging");
-    fs::write(staging.join("01.jpg"), b"image").expect("media");
-    let media = xarchive_core::ArchiveMedia {
-        index: 1,
-        media_id: Some("media-1".into()),
-        media_type: "photo".into(),
-        file: "01.jpg".into(),
-        mime_type: Some("image/jpeg".into()),
-        size_bytes: 5,
-        sha256: FileStore::sha256(staging.join("01.jpg")).expect("hash"),
-    };
-    let metadata = ArchiveMetadata {
-        schema_version: 1,
-        tweet_id: "1".into(),
-        url: "https://x.com/a/status/1".into(),
-        tweet_type: "post".into(),
-        author: xarchive_core::ArchiveAuthor {
-            user_id: Some("user-1".into()),
-            username: Some("alice".into()),
-            display_name: Some("Alice".into()),
-        },
-        created_at: Some("2026-09-08T00:00:00Z".into()),
-        text: "hello".into(),
-        media: vec![media],
-        archived_at: "2026-09-08T00:01:00Z".into(),
-        reply_to: None,
-        quoted_tweet: None,
-    };
-    let mut service = ArchiveService::new(database, files);
-    let destination = service
-        .complete_local_archive(
+        .create_archive_job_with_optional_recovery_contract(
             "job-1",
             tweet_row_id,
-            &metadata,
-            Path::new("Users/alice/2026/09/1"),
+            1,
+            "request-local-1",
+            "{}",
+            Some(ArchiveRecoveryContract::InternalV1),
+            "now",
+        )
+        .expect("job");
+    let attempt = database
+        .begin_archive_attempt("job-1", "now")
+        .expect("attempt");
+    for state in [
+        JobState::Validating,
+        JobState::MetadataReady,
+        JobState::Downloading,
+    ] {
+        database
+            .transition_job("job-1", state, "now")
+            .expect("active state");
+    }
+    let files = FileStore::new(&root).expect("files");
+    let staging = files
+        .create_attempt_staging_dir("job-1", attempt)
+        .expect("attempt staging");
+    fs::write(staging.join("01.jpg"), b"image").expect("media");
+    let raw = serde_json::json!({
+        "tweet_id": "1",
+        "tweet_url": "https://x.com/a/status/1",
+        "user_id": "user-1",
+        "username": "alice",
+        "display_name": "Alice",
+        "created_at": "2026-09-08T00:00:00Z",
+        "text": "hello",
+        "media": [{"id": "media-1", "type": "photo"}]
+    });
+    let sidecar_files = vec![xarchive_protocol::DownloadFile {
+        relative_path: "01.jpg".into(),
+        size_bytes: 5,
+        media_type: "photo".into(),
+        mime_type: Some("image/jpeg".into()),
+    }];
+    let mut service = ArchiveService::new(database, files);
+    let destination = service
+        .complete_sidecar_archive_attempt_for_test(
+            SidecarArchiveRequest {
+                job_id: "job-1",
+                tweet_row_id,
+                expected_tweet_id: "1",
+                metadata: &raw,
+                files: &sidecar_files,
+                final_directory: Path::new("Tweets/1"),
+                archived_at: "2026-09-08T00:01:00Z",
+                telegram_intent: None,
+                output_settings: &BatchOutputSettings::default(),
+                metadata_exports: None,
+            },
+            attempt,
+            None,
         )
         .expect("archive");
     assert!(destination.join("tweet.json").is_file());

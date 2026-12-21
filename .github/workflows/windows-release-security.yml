@@ -6,6 +6,7 @@ on:
     branches: ["codex/**"]
     paths:
       - .github/workflows/windows-release*.yml
+      - .github/actions/**
       - desktop/scripts/windows-external-assets.json
       - desktop/scripts/verify-windows-external-asset.mjs
       - desktop/test/windows-release-security.test.mjs

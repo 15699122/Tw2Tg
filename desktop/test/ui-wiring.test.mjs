@@ -24,7 +24,7 @@ test("frontend bootstrap reports startup stages and uncaught failures", () => {
 });
 
 test("theme preference is persisted through the Rust authority and applied through shared tokens", () => {
-  const commandsSource = readFileSync(new URL("../src-tauri/src/commands/settings.rs", import.meta.url), "utf8");
+  const commandsSource = readFileSync(new URL("../src-tauri/src/commands/settings/appearance.rs", import.meta.url), "utf8");
   const hostSource = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
   const themeLoad = mainSource.indexOf('invoke("get_theme_preference")');
   const reactMount = mainSource.indexOf("createRoot(document.getElementById(\"root\"))");
@@ -120,9 +120,14 @@ test("release asset integrity gates upload, while independent WDIO consumes this
   const [_, validate] = releaseWorkflowSource.split(/^  validate-wdio:\s*$/m);
   assert.ok(buildJob && publishJob, "build and publication must remain separate jobs");
   assert.ok(validate);
+  const verifyChecksumsActionSource = readFileSync(new URL("../../.github/actions/verify-release-checksums/action.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(buildJob, /Verify complete release assets before upload/);
-  assert.match(buildJob, /Release asset\/manifest mismatch/);
-  assert.match(buildJob, /SHA256SUMS mismatch/);
+  assert.match(buildJob, /uses: \.\/\.github\/actions\/verify-release-checksums/);
+  assert.match(verifyChecksumsActionSource, /Release asset\/manifest mismatch/);
+  assert.match(verifyChecksumsActionSource, /SHA256SUMS mismatch/);
+  assert.match(verifyChecksumsActionSource, /Manifest source SHA mismatch/);
+  assert.match(verifyChecksumsActionSource, /Incomplete release manifest/);
+  assert.match(verifyChecksumsActionSource, /Unexpected publication inventory/);
   assert.ok(buildJob.indexOf("Verify complete release assets before upload") < buildJob.indexOf("Stage verified publication inventory"));
   assert.match(releaseWorkflowSource, /^permissions:\n  contents: read/m);
   assert.doesNotMatch(buildJob, /gh release (create|upload)/);

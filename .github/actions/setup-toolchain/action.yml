@@ -1,0 +1,95 @@
+name: Setup Toolchain
+description: Initialize Node.js, Python, and/or Rust toolchains with SHA-pinned actions and caching.
+
+inputs:
+  setup-node:
+    description: "Whether to set up Node.js"
+    required: false
+    default: "true"
+  node-version:
+    description: "Node.js version to install"
+    required: false
+    default: "24"
+  node-cache:
+    description: "Cache manager for actions/setup-node (empty to disable)"
+    required: false
+    default: "npm"
+  run-npm-ci:
+    description: "Whether to run npm ci after setting up Node.js"
+    required: false
+    default: "false"
+  setup-python:
+    description: "Whether to set up Python"
+    required: false
+    default: "false"
+  python-version:
+    description: "Python version to install"
+    required: false
+    default: "3.15"
+  python-cache:
+    description: "Cache manager for actions/setup-python (empty to disable)"
+    required: false
+    default: "pip"
+  python-cache-dependency-path:
+    description: "Dependency file path used for Python pip cache key"
+    required: false
+    default: "sidecar/pyproject.toml"
+  setup-rust:
+    description: "Whether to set up Rust toolchain"
+    required: false
+    default: "false"
+  rust-toolchain:
+    description: "Rust toolchain spec"
+    required: false
+    default: "stable-x86_64-pc-windows-msvc"
+  rust-components:
+    description: "Comma-separated Rust components (e.g. rustfmt, clippy)"
+    required: false
+    default: ""
+  rust-cache:
+    description: "Whether to cache Cargo registry, git db, and target directory"
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js
+      if: inputs.setup-node == 'true'
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: ${{ inputs.node-cache }}
+
+    - name: Install Node dependencies
+      if: inputs.setup-node == 'true' && inputs.run-npm-ci == 'true'
+      shell: bash
+      run: npm ci
+
+    - name: Set up Python
+      if: inputs.setup-python == 'true'
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ inputs.python-version }}
+        cache: ${{ inputs.python-cache }}
+        cache-dependency-path: ${{ inputs.python-cache != '' && inputs.python-cache-dependency-path || '' }}
+
+    - name: Set up Rust
+      if: inputs.setup-rust == 'true'
+      uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+      with:
+        toolchain: ${{ inputs.rust-toolchain }}
+        components: ${{ inputs.rust-components }}
+
+    - name: Cache Cargo dependencies and target
+      if: inputs.setup-rust == 'true' && inputs.rust-cache == 'true'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+          target
+        key: ${{ runner.os }}-cargo-${{ inputs.rust-toolchain }}-${{ hashFiles('**/Cargo.lock') }}
+        restore-keys: |
+          ${{ runner.os }}-cargo-${{ inputs.rust-toolchain }}-

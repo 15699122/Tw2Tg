@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use xarchive_core::{ArchiveMetadata, JobState};
+use xarchive_core::ArchiveMetadata;
 
 use crate::{
     ArchiveRecoveryContract, ArchiveRecoveryManifest, ArchiveRecoveryManifestV2,
@@ -76,7 +76,7 @@ pub enum ArchiveRecoveryFailpoint {
 // public surface and the module path are unchanged; each file owns one outcome.
 mod internal_v1_publication;
 mod internal_v1_recovery;
-mod legacy_completion;
+mod preview;
 mod telegram_intent;
 mod v2_rename;
 

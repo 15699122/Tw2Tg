@@ -36,22 +36,17 @@ jobs:
           fetch-depth: 0
           ref: ${{ inputs.source_ref }}
 
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
+      - name: Set up toolchain
+        uses: ./.github/actions/setup-toolchain
         with:
-          toolchain: stable
-          components: rustfmt, clippy
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
+          setup-node: "true"
+          node-version: "24"
+          node-cache: npm
+          setup-python: "true"
           python-version: "3.15"
+          setup-rust: "true"
+          rust-toolchain: stable
+          rust-components: rustfmt, clippy
 
       - name: Install Linux system dependencies
         run: |
