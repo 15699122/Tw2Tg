@@ -7,7 +7,7 @@ const settingsSource = readFileSync(new URL("../src/pages/settings-page.jsx", im
 const jobsSource = readFileSync(new URL("../src/pages/download-jobs-page.jsx", import.meta.url), "utf8");
 const configSource = readFileSync(new URL("../src/pages/download-config-page.jsx", import.meta.url), "utf8");
 const storageSource = readFileSync(new URL("../src/pages/storage-page.jsx", import.meta.url), "utf8");
-const uiStateSource = readFileSync(new URL("../src/lib/ui-state.js", import.meta.url), "utf8");
+const uiStateSource = readFileSync(new URL("../src/lib/ui-state.ts", import.meta.url), "utf8");
 const bootstrapSource = readFileSync(new URL("../src/bootstrap.js", import.meta.url), "utf8");
 const indexSource = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const styleSource = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
@@ -597,7 +597,7 @@ test("settings sections use accessible disclosure buttons and preserve service n
 });
 
 test("settings panels use concise purpose descriptions and preserve detailed help", () => {
-  const telegram = readFileSync(new URL("../src/components/telegram-settings.jsx", import.meta.url), "utf8");
+  const telegram = readFileSync(new URL("../src/components/telegram-settings.tsx", import.meta.url), "utf8");
   const descriptions = [
     settingsSource.match(/title="Core Bootstrap" description="([^"]+)"/)?.[1],
     settingsSource.match(/title="Sidecar 配置" description=\{<>(.*?)<\/>\}/)?.[1],
@@ -651,7 +651,7 @@ test("Extension uses a puzzle icon distinct from the network proxy globe", () =>
 });
 
 test("Telegram settings follow shared form styling and preserve their dedicated icon", () => {
-  const telegram = readFileSync(new URL("../src/components/telegram-settings.jsx", import.meta.url), "utf8");
+  const telegram = readFileSync(new URL("../src/components/telegram-settings.tsx", import.meta.url), "utf8");
   const icons = readFileSync(new URL("../src/components/icon.jsx", import.meta.url), "utf8");
   assert.match(telegram, /className="telegram-page-stack"/);
   assert.match(icons, /telegram:/);
@@ -799,7 +799,7 @@ test("disabled and destructive buttons are visually distinct", () => {
   }
   assert.match(styleSource, /\.ui-button-destructive \{[^}]*color: var\(--danger\)/);
   // The token existed in the Button map but had no styling at all.
-  const telegram = readFileSync(new URL("../src/components/telegram-settings.jsx", import.meta.url), "utf8");
+  const telegram = readFileSync(new URL("../src/components/telegram-settings.tsx", import.meta.url), "utf8");
   assert.match(telegram, /variant="destructive"[\s\S]{0,160}?>删除凭据</);
 });
 
@@ -872,7 +872,7 @@ test("record import uses cards, mono paths and a secondary export hierarchy", ()
 });
 
 test("status messages classify failures instead of always rendering green", async () => {
-  const { statusMessageClass } = await import("../src/lib/ui-state.js");
+  const { statusMessageClass } = await import("../src/lib/ui-state.ts");
   assert.equal(statusMessageClass("已保存"), "settings-message");
   for (const failure of ["参数设置加载失败：…", "保存失败：…", "连接超时", "冲突，未提交", "回滚：2 条失败", "操作未完成"]) {
     assert.equal(statusMessageClass(failure), "settings-message settings-message-error", failure);
@@ -902,7 +902,7 @@ test("Bootstrap and Telegram statuses carry semantic framing", () => {
   const base = styleSource.match(/\.dependency-status \{[^}]*\}/)?.[0] ?? "";
   assert.match(base, /border: 1px solid var\(--border\)/);
   assert.match(styleSource, /\.dependency-status\.dependency-missing \{[^}]*border-style: dashed/);
-  const telegram = readFileSync(new URL("../src/components/telegram-settings.jsx", import.meta.url), "utf8");
+  const telegram = readFileSync(new URL("../src/components/telegram-settings.tsx", import.meta.url), "utf8");
   assert.match(telegram, /data-tone=\{projection\.provider_available \? "ok" : "warn"\}/);
   assert.match(telegram, /className="service-dot"/);
   assert.match(styleSource, /\.telegram-service-status span\[data-tone="ok"\] strong \{ color: var\(--success\)/);
@@ -1095,7 +1095,7 @@ test("archive migration card and auto-import banner are wired across settings, s
 
   assert.match(migrationCardSource, /title="下载目录完整迁移"/);
   assert.match(migrationCardSource, /invoke\("inspect_archive_migration_snapshot"/);
-  assert.match(migrationCardSource, /invoke\("save_archive_migration_snapshot"\)/);
+  assert.match(migrationCardSource, /invoke\("save_archive_migration_snapshot"/);
   assert.match(migrationCardSource, /invoke\("import_archive_migration_snapshot"/);
   assert.match(migrationCardSource, /invoke\("set_archive_migration_auto_sync"/);
   assert.match(migrationCardSource, /立即保存到下载目录/);

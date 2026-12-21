@@ -27,7 +27,7 @@ use crate::proxy::ProxyHttpClient;
 ///
 /// The stored value is never returned. `proxy` comes back empty unless the user
 /// is editing it, so the frontend can never read back a stored credential.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ts_rs::TS)]
 pub struct NetworkSettings {
     pub proxy_mode: String,
     /// Empty when nothing is stored, or when a value is stored but not in
@@ -41,14 +41,14 @@ pub struct NetworkSettings {
     pub system_proxy_supported: bool,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ts_rs::TS)]
 pub struct NetworkSettingsInput {
     pub proxy_mode: String,
     #[serde(default)]
     pub proxy: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ts_rs::TS)]
 pub struct ProxyDiagnostic {
     pub mode: String,
     pub url: String,
@@ -68,7 +68,7 @@ pub struct ProxyDiagnostic {
 }
 
 /// The display-safe system proxy configuration.
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, ts_rs::TS)]
 pub struct ProxySystemSummary {
     /// Which resolver backs `System` mode.
     pub backend: String,
@@ -87,6 +87,7 @@ pub struct ProxySystemSummary {
     /// The OS proxy bypass list.
     pub system_bypass: Option<String>,
     /// The resolver configuration revision; a change invalidates cached routes.
+    #[ts(type = "number")]
     pub generation: u64,
     /// Whether a child process (gallery-dl, aria2) can follow the current
     /// policy on its own, or the caller must route each request itself.
@@ -104,7 +105,7 @@ pub struct ApplicationSettingsInput {
     pub max_log_files: usize,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum ThemePreference {
     System,

@@ -1,5 +1,5 @@
 import Icon from "./icon.jsx";
-import { displayFileName } from "../lib/ui-state.js";
+import { displayFileName } from "../lib/ui-state.ts";
 
 export default function CopyablePath({ label, value, copied, onCopy, showIcon = true }) {
   const shortName = displayFileName(value);

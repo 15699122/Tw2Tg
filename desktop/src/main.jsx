@@ -4,7 +4,7 @@ import { acceptedRecordSelection, recordImportErrorMessage } from "./lib/record-
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { applyThemePreference, loadThemePreference } from "./lib/theme.js";
-import { configurationExchangeApplyMessage, configurationExchangeCancelMessage } from "./lib/ui-state.js";
+import { configurationExchangeApplyMessage, configurationExchangeCancelMessage } from "./lib/ui-state.ts";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
@@ -174,15 +174,16 @@ function App() {
   const [exchangeBusy, setExchangeBusy] = useState(false);
   const [exchangeMessage, setExchangeMessage] = useState("");
   const [exchangePreview, setExchangePreview] = useState(null);
+  const [exchangeIncludeSecrets, setExchangeIncludeSecrets] = useState(false);
   // Each apply attempt carries an id. A cancel acknowledgement may arrive after
   // the apply already finished, and it must not overwrite the terminal result
   // ("applied" / "cancelled, nothing written" / "failed") with "cancel
   // requested". Only the attempt that is still current may update the message.
   const exchangeAttempt = useRef(0);
   const exchangeSettled = useRef(false);
-  const exportExchange = () => { setExchangeBusy(true); setExchangeMessage(""); invoke("export_configuration_exchange").then((raw) => { setExchangeDocument(raw); setExchangePreview(null); setExchangeMessage("已导出当前配置；目标机器粘贴后可预览并应用。"); }).catch((reason) => setExchangeMessage(`导出失败：${String(reason)}`)).finally(() => setExchangeBusy(false)); };
-  const previewExchange = () => { setExchangeBusy(true); setExchangeMessage(""); invoke("preview_configuration_exchange", { document: exchangeDocument }).then((preview) => { setExchangePreview(preview); setExchangeMessage("预览完成；应用前不会修改本机配置。"); }).catch((reason) => { setExchangePreview(null); setExchangeMessage(`预览失败：${String(reason)}`); }).finally(() => setExchangeBusy(false)); };
-  const applyExchange = () => { if (!exchangePreview) return; const attempt = exchangeAttempt.current + 1; exchangeAttempt.current = attempt; exchangeSettled.current = false; setExchangeBusy(true); setExchangeMessage("等待写入…"); invoke("apply_configuration_exchange", { document: exchangeDocument, expectedRevision: exchangePreview.revision }).then((result) => { if (exchangeAttempt.current !== attempt) return; exchangeSettled.current = true; setExchangePreview(null); setExchangeMessage(result.restart_required ? "配置已写入；部分设置需要重启应用后生效。" : "配置已写入并生效。"); }).catch((reason) => { if (exchangeAttempt.current !== attempt) return; exchangeSettled.current = true; setExchangeMessage(configurationExchangeApplyMessage(reason)); }).finally(() => { if (exchangeAttempt.current === attempt) setExchangeBusy(false); }); };
+  const exportExchange = () => { setExchangeBusy(true); setExchangeMessage(""); invoke("export_configuration_exchange", { includeSecrets: exchangeIncludeSecrets }).then((raw) => { setExchangeDocument(raw); setExchangePreview(null); setExchangeMessage(exchangeIncludeSecrets ? "已导出当前配置（含 Telegram Bot Token 明文，请妥善保管）；目标机器粘贴后可预览并应用。" : "已导出当前配置；目标机器粘贴后可预览并应用。"); }).catch((reason) => setExchangeMessage(`导出失败：${String(reason)}`)).finally(() => setExchangeBusy(false)); };
+  const previewExchange = () => { setExchangeBusy(true); setExchangeMessage(""); invoke("preview_configuration_exchange", { document: exchangeDocument }).then((preview) => { setExchangePreview(preview); setExchangeMessage(preview.has_telegram_bot_token ? "预览完成（检测到 Telegram Bot Token）；勾选下方开关后应用可同步写入系统凭据库。" : "预览完成；应用前不会修改本机配置。"); }).catch((reason) => { setExchangePreview(null); setExchangeMessage(`预览失败：${String(reason)}`); }).finally(() => setExchangeBusy(false)); };
+  const applyExchange = () => { if (!exchangePreview) return; const attempt = exchangeAttempt.current + 1; exchangeAttempt.current = attempt; exchangeSettled.current = false; setExchangeBusy(true); setExchangeMessage("等待写入…"); invoke("apply_configuration_exchange", { document: exchangeDocument, expectedRevision: exchangePreview.revision, importSecrets: exchangeIncludeSecrets }).then((result) => { if (exchangeAttempt.current !== attempt) return; exchangeSettled.current = true; setExchangePreview(null); if (result.telegram_token_note) { setExchangeMessage(result.telegram_token_note); } else if (result.telegram_token_imported) { setExchangeMessage(result.restart_required ? "配置已写入并激活 Bot Token；部分设置需要重启应用后生效。" : "配置已写入并同步激活 Telegram Bot Token。"); } else { setExchangeMessage(result.restart_required ? "配置已写入；部分设置需要重启应用后生效。" : "配置已写入并生效。"); } }).catch((reason) => { if (exchangeAttempt.current !== attempt) return; exchangeSettled.current = true; setExchangeMessage(configurationExchangeApplyMessage(reason)); }).finally(() => { if (exchangeAttempt.current === attempt) setExchangeBusy(false); }); };
   const cancelExchange = () => { const attempt = exchangeAttempt.current; invoke("cancel_configuration_exchange").then(() => { const message = configurationExchangeCancelMessage({ attempt, currentAttempt: exchangeAttempt.current, settled: exchangeSettled.current }); if (message) setExchangeMessage(message); }).catch((reason) => setExchangeMessage(`取消失败：${String(reason)}`)); };
 
   const previewImport = () => { setPreviewBusy(true); setPreviewMessage(""); setPreviewResult(null); setAcceptResult(null); invoke("preview_record_import", { recordsJson, archiveRoot }).then((result) => { setPreviewResult(result); setPreviewMessage(`预览完成：${result.entries.length} 条记录，${result.entries.filter((e) => e.verdict === "accept").length} 条可接受。`); }).catch((reason) => { setPreviewResult(null); setPreviewMessage(`预览失败：${String(reason)}`); }).finally(() => setPreviewBusy(false)); };
@@ -556,6 +557,8 @@ function App() {
               exchangeBusy={exchangeBusy}
               exchangeMessage={exchangeMessage}
               exchangePreview={exchangePreview}
+              exchangeIncludeSecrets={exchangeIncludeSecrets}
+              setExchangeIncludeSecrets={setExchangeIncludeSecrets}
               exportExchange={exportExchange}
               previewExchange={previewExchange}
               applyExchange={applyExchange}

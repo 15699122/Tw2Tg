@@ -15,7 +15,7 @@ pub struct Aria2Release {
     pub sha256: &'static str,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub struct Aria2Installation {
     pub found: bool,
     pub version: Option<String>,

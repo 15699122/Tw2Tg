@@ -5,7 +5,7 @@ import { acceptedRecordSelection, recordImportErrorMessage } from "../src/lib/re
 import {
   configurationExchangeApplyMessage,
   configurationExchangeCancelMessage,
-} from "../src/lib/ui-state.js";
+} from "../src/lib/ui-state.ts";
 
 test("mixed preview verdicts preserve original record indices", () => {
   const entries = ["preserve", "accept", "preserve", "accept"]

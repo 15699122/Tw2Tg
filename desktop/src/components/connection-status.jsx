@@ -1,4 +1,4 @@
-import { extensionSidebarState } from "../lib/ui-state.js";
+import { extensionSidebarState } from "../lib/ui-state.ts";
 
 export default function ConnectionStatus({ label, ready, loading, onClick, offlineTone = "error", offlineText = "未连接" }) {
   const tone = ready ? "dot-online" : loading ? "dot-muted" : `dot-${offlineTone}`;

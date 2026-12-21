@@ -13,7 +13,7 @@ pub const DEFAULT_LOG_MAX_FILES: usize = 5;
 pub const MIN_LOG_MAX_FILES: usize = 1;
 pub const MAX_LOG_MAX_FILES: usize = 100;
 
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "lowercase")]
 pub enum LogLevel {
     Error,
@@ -450,7 +450,7 @@ pub const TELEGRAM_BOT_TOKEN_KEY: &str = "telegram.bot_token";
 ///
 /// It is only valid for the exact endpoint it was verified against, so any
 /// endpoint, bot or configuration change invalidates it.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, ts_rs::TS)]
 pub struct VerifiedTelegramCapability {
     pub endpoint_mode: EndpointMode,
     pub api_base: String,
@@ -458,13 +458,14 @@ pub struct VerifiedTelegramCapability {
     pub server_version: Option<String>,
     /// Server-reported upload ceiling in bytes: a capability ceiling, never a
     /// per-media-type guarantee.
+    #[ts(type = "number | null")]
     pub max_upload_bytes: Option<u64>,
 }
 
 /// Planned authorization policy for pending plans after a verified same-bot
 /// rotation. Runtime credential activation/resume behavior is not wired yet.
 /// This does not enable Telegram or authorize retrying unknown outcomes.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "snake_case")]
 pub enum CredentialRotationResumePolicy {
     #[default]
@@ -476,7 +477,7 @@ pub enum CredentialRotationResumePolicy {
 ///
 /// There is deliberately no token field: the bot token lives in the
 /// `SecretStore` and the UI only ever sees a presence flag.
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, ts_rs::TS)]
 pub struct TelegramConfig {
     /// Durable safety latch: only the migration command may clear it.
     #[serde(default)]
@@ -486,11 +487,16 @@ pub struct TelegramConfig {
     pub enabled: bool,
     #[serde(default)]
     pub endpoint_mode: EndpointMode,
-    #[serde(default = "default_telegram_api_base")]
+    #[serde(
+        default = "default_telegram_api_base",
+        alias = "api_base_url",
+        deserialize_with = "deserialize_telegram_api_base"
+    )]
     pub api_base: String,
     #[serde(default)]
     pub chat_id: String,
     #[serde(default)]
+    #[ts(type = "number | null")]
     pub message_thread_id: Option<i64>,
     #[serde(default)]
     pub auto_send_on_archive: bool,
@@ -502,8 +508,10 @@ pub struct TelegramConfig {
     #[serde(default)]
     pub upload_mode: UploadMode,
     #[serde(default = "default_telegram_connect_timeout_seconds")]
+    #[ts(type = "number")]
     pub connect_timeout_seconds: u64,
     #[serde(default = "default_telegram_upload_processing_timeout_seconds")]
+    #[ts(type = "number")]
     pub upload_processing_timeout_seconds: u64,
     #[serde(default)]
     pub capability: Option<VerifiedTelegramCapability>,
@@ -511,19 +519,21 @@ pub struct TelegramConfig {
     /// value they were queued under so an edit cannot silently redirect them
     /// (plan TG-06).
     #[serde(default = "default_telegram_revision")]
+    #[ts(type = "number")]
     pub revision: i64,
 }
 
 /// Frontend-facing Telegram settings (plan TG-06): a presence flag instead of
 /// the token, so no surface can read the secret back.
 #[allow(dead_code)] // Serialized by the Telegram settings command (Batch B).
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, ts_rs::TS)]
 pub struct TelegramSettings {
     pub migration_pending: bool,
     pub enabled: bool,
     pub endpoint_mode: EndpointMode,
     pub api_base: String,
     pub chat_id: String,
+    #[ts(type = "number | null")]
     pub message_thread_id: Option<i64>,
     pub auto_send_on_archive: bool,
     pub delete_local_files_after_confirmed: bool,
@@ -531,13 +541,38 @@ pub struct TelegramSettings {
     pub upload_mode: UploadMode,
     pub bot_token_present: bool,
     pub capability_verified: bool,
+    #[ts(type = "number")]
     pub connect_timeout_seconds: u64,
+    #[ts(type = "number")]
     pub upload_processing_timeout_seconds: u64,
+    #[ts(type = "number")]
+    pub max_upload_bytes: u64,
+    #[ts(type = "number")]
     pub revision: i64,
 }
 
 fn default_telegram_api_base() -> String {
     TELEGRAM_CLOUD_API_BASE.to_owned()
+}
+
+fn deserialize_telegram_api_base<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = String::deserialize(deserializer)?;
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        Ok(default_telegram_api_base())
+    } else {
+        Ok(trimmed.to_owned())
+    }
+}
+
+pub fn telegram_max_upload_bytes(mode: EndpointMode) -> u64 {
+    match mode {
+        EndpointMode::Cloud => xarchive_telegram::TELEGRAM_CLOUD_UPLOAD_MAX_BYTES,
+        EndpointMode::Local => xarchive_telegram::TELEGRAM_LOCAL_UPLOAD_MAX_BYTES,
+    }
 }
 
 fn default_telegram_connect_timeout_seconds() -> u64 {
@@ -578,8 +613,17 @@ impl TelegramConfig {
     /// The validated endpoint contract. Cloud requires HTTPS; `local` requires
     /// an explicit loopback HTTP address with a port (plan TG-01).
     pub fn endpoint(&self) -> Result<TelegramEndpoint, String> {
-        TelegramEndpoint::parse(self.endpoint_mode, &self.api_base)
-            .map_err(|error| format!("telegram.api_base: {error}"))
+        let base = if self.api_base.trim().is_empty() {
+            TELEGRAM_CLOUD_API_BASE
+        } else {
+            self.api_base.as_str()
+        };
+        TelegramEndpoint::parse(self.endpoint_mode, base).map_err(|error| {
+            let redacted = xarchive_core::redact_query_secrets(
+                &xarchive_core::redact_url_credentials(base),
+            );
+            format!("telegram.api_base ({redacted}): {error}")
+        })
     }
 
     /// Whether a verified capability record still applies to this endpoint.
@@ -677,6 +721,7 @@ impl TelegramConfig {
             capability_verified: self.capability_matches(),
             connect_timeout_seconds: self.connect_timeout_seconds,
             upload_processing_timeout_seconds: self.upload_processing_timeout_seconds,
+            max_upload_bytes: telegram_max_upload_bytes(self.endpoint_mode),
             revision: self.revision,
         }
     }

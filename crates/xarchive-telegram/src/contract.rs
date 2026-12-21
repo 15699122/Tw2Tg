@@ -94,6 +94,20 @@ pub struct SendMediaGroupRequest {
     pub media: Vec<MediaGroupItem>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct EditMessageCaptionRequest {
+    pub chat_id: String,
+    pub message_id: i64,
+    pub caption: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct EditMessageTextRequest {
+    pub chat_id: String,
+    pub message_id: i64,
+    pub text: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TelegramRequest {
     GetMe,
@@ -105,6 +119,8 @@ pub enum TelegramRequest {
     Photo(SendPhotoRequest),
     Video(SendVideoRequest),
     MediaGroup(SendMediaGroupRequest),
+    EditMessageCaption(EditMessageCaptionRequest),
+    EditMessageText(EditMessageTextRequest),
 }
 
 pub trait TelegramTransport {
@@ -319,6 +335,13 @@ pub enum TelegramError {
     FileUnreadable(String),
     /// The media file no longer matches the size it was planned with.
     FileChanged(String),
+    /// The media file exceeds the upload ceiling for the active Bot API endpoint mode.
+    FileTooLarge {
+        file_name: String,
+        size_bytes: u64,
+        max_bytes: u64,
+        endpoint_mode: EndpointMode,
+    },
     /// A Telegram response exceeded the size bound.
     ResponseTooLarge,
     /// The upload request carries an invalid file name, MIME type or timeout.
@@ -338,6 +361,34 @@ pub enum TelegramError {
         /// usage limits. Retained verbatim so retry policy can read them.
         parameters: Option<serde_json::Value>,
     },
+}
+
+impl TelegramError {
+    pub fn is_message_not_modified(&self) -> bool {
+        matches!(
+            self,
+            Self::Api {
+                code: 400,
+                description,
+                ..
+            } if description.to_ascii_lowercase().contains("message is not modified")
+        )
+    }
+
+    pub fn retry_after_seconds(&self) -> Option<u64> {
+        let Self::Api {
+            code: 429,
+            parameters: Some(params),
+            ..
+        } = self
+        else {
+            return None;
+        };
+        params
+            .get("retry_after")
+            .and_then(serde_json::Value::as_u64)
+            .filter(|secs| *secs > 0)
+    }
 }
 
 impl std::fmt::Display for TelegramError {
@@ -369,6 +420,16 @@ impl std::fmt::Display for TelegramError {
             Self::FileChanged(reason) => {
                 write!(formatter, "media file changed since it was planned: {reason}")
             }
+            Self::FileTooLarge {
+                file_name,
+                size_bytes,
+                max_bytes,
+                endpoint_mode,
+            } => write!(
+                formatter,
+                "media file {file_name} ({size_bytes} bytes) exceeds {} endpoint upload limit ({max_bytes} bytes)",
+                endpoint_mode.as_str()
+            ),
             Self::ResponseTooLarge => {
                 formatter.write_str("Telegram response exceeded the configured size bound")
             }
@@ -402,7 +463,7 @@ pub const TELEGRAM_CLOUD_API_BASE: &str = "https://api.telegram.org";
 ///
 /// `Local` exists so an operator-run official `telegram-bot-api --local`
 /// server can be used without weakening the cloud HTTPS requirement.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "lowercase")]
 pub enum EndpointMode {
     /// The public cloud Bot API over HTTPS.

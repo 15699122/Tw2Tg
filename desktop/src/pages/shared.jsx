@@ -9,7 +9,7 @@ export function PageHeader({ eyebrow, title, description, action }) { return <><
 export function Alert({ message }) { return <div className="widget-error" role="alert"><span>{message}</span></div>; }
 // Re-exported so pages keep one import site; the classifier itself belongs with
 // the other pure UI state helpers.
-export { statusMessageClass } from "../lib/ui-state.js";
+export { statusMessageClass } from "../lib/ui-state.ts";
 export function MetricCard({ label, value, detail, icon, accent = "default" }) {
   const isZero = value === 0 || value === "0";
   return <Card className={`metric-card metric-${accent}${isZero ? " metric-zero" : ""}`}><div className="metric-top"><span>{label}</span><span className="metric-icon"><Icon name={icon} size={15} /></span></div><strong>{value}</strong><small>{detail}</small></Card>;

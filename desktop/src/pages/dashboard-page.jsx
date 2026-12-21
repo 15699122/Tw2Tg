@@ -3,7 +3,7 @@ import { Button } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import Icon from "../components/icon.jsx";
 import { PageHeader, Alert, JobRow, EmptyJobs, LoadingJobs } from "./shared.jsx";
-import { extensionSidebarState } from "../lib/ui-state.js";
+import { extensionSidebarState } from "../lib/ui-state.ts";
 
 export default function DashboardPage({ status, jobs, errors, initialLoad, metrics, databaseReady, sidecarReady, setupBusy, refreshAll, refreshJobs, completeSetup, setPage, openSettingsSection = () => {}, runSidecar, busy, onShowAllJobs = () => {}, onFilterJobs = () => {}, openDownloadJob = () => {}, extension, bootstrap, aria2 }) {
   const extensionState = extensionSidebarState({

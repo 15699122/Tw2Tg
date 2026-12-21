@@ -6,7 +6,7 @@ import Icon from "../components/icon.jsx";
 import CopyablePath from "../components/copyable-path.jsx";
 import SettingsSection from "../components/settings-section.jsx";
 import { Badge } from "../components/ui/badge";
-import { aria2StatusText } from "../lib/ui-state.js";
+import { aria2StatusText } from "../lib/ui-state.ts";
 import { PageHeader, Alert, PathDisplay, statusMessageClass } from "./shared.jsx";
 
 /// 下载配置页：aria2-only 媒体传输说明与 aria2 下载引擎管理。
@@ -19,6 +19,7 @@ export default function DownloadConfigPage({
   errors = {}, copyPath = () => {}, copied = "", expandedSections = {}, toggleSettingsSection = () => {},
   downloaderSettings, setDownloaderSettings, downloaderSettingsBusy, downloaderSettingsMessage, saveDownloaderSettings,
   exchangeDocument = "", setExchangeDocument = () => {}, exchangeBusy = false, exchangeMessage = "", exchangePreview = null,
+  exchangeIncludeSecrets = false, setExchangeIncludeSecrets = () => {},
   exportExchange = () => {}, previewExchange = () => {}, applyExchange = () => {}, cancelExchange = () => {},
 }) {
   return <>
@@ -63,12 +64,21 @@ export default function DownloadConfigPage({
           </div>
           <textarea id="configuration-exchange-document" rows={8} value={exchangeDocument} disabled={exchangeBusy} onChange={(event) => { setExchangeDocument(event.target.value); }} placeholder="粘贴目标机器导出的配置文档，或先导出本机配置" />
         </div>
+        <div className="notification-toggle-list">
+          <div className="notification-toggle-row">
+            <div className="notification-toggle-copy">
+              <strong>导出 / 导入时包含敏感凭据（Telegram Bot Token）</strong>
+              <small><span className="telegram-risk-label">高风险：</span>勾选后导出的配置文档将含明文 Bot Token，请勿公开分享；导入时将自动校验并写入系统凭据库。</small>
+            </div>
+            <Toggle checked={exchangeIncludeSecrets} disabled={exchangeBusy} onCheckedChange={setExchangeIncludeSecrets} aria-label="包含敏感凭据" />
+          </div>
+        </div>
         <p className="settings-help settings-help-compact">归档目录、工具路径与传输后端等核心项导入后需重启生效。</p>
         <details className="config-rules-details">
           <summary>查看导入规则与字段范围</summary>
-          <p className="settings-help config-rules-body">导出仅包含归档目录、<code>sidecar</code> / <code>gallery-dl</code> / <code>aria2</code> 可执行文件路径、传输后端与日志级别/数量。路径以目标机器为准校验：目录须已存在，可执行文件须为常规文件；不匹配的项保留目标机器原值。应用时会先关闭新任务准入并等待队列排空，再原子写入。</p>
+          <p className="settings-help config-rules-body">导出仅包含归档目录、<code>sidecar</code> / <code>gallery-dl</code> / <code>aria2</code> 可执行文件路径、传输后端与日志级别/数量（勾选上方开关时额外包含 Telegram Bot Token）。路径以目标机器为准校验：目录须已存在，可执行文件须为常规文件；不匹配的项保留目标机器原值。应用时会先关闭新任务准入并等待队列排空，再原子写入。</p>
         </details>
-        {exchangePreview && <p className="settings-message" role="status">预览修订：<code>{exchangePreview.revision}</code>{exchangePreview.restart_required ? "；需重启生效" : ""}{exchangePreview.preserved?.length ? `；保留 ${exchangePreview.preserved.length} 项` : ""}</p>}
+        {exchangePreview && <p className="settings-message" role="status">预览修订：<code>{exchangePreview.revision}</code>{exchangePreview.has_telegram_bot_token ? "；含 Telegram Bot Token" : ""}{exchangePreview.restart_required ? "；需重启生效" : ""}{exchangePreview.preserved?.length ? `；保留 ${exchangePreview.preserved.length} 项` : ""}</p>}
         {exchangeMessage && <p className={statusMessageClass(exchangeMessage)} role="status">{exchangeMessage}</p>}
         <div className="config-card-footer">
           <Button size="sm" variant="outline" disabled={exchangeBusy} onClick={exportExchange}>导出本机配置</Button>

@@ -1,4 +1,47 @@
-export function displayFileName(fullPath) {
+import type {
+  Aria2Installation,
+  NetworkSettings,
+  ProxySystemSummary,
+} from "../types/generated/index.ts";
+
+export type UiTone = "muted" | "online" | "warning" | "error";
+
+export interface ExtensionSidebarInput {
+  filesReady: boolean;
+  browserConnection?: string | null;
+  nativeHost?: string | null;
+  initialLoad: boolean;
+  checking?: boolean;
+}
+
+export interface ExtensionSidebarState {
+  tone: UiTone;
+  text: string;
+}
+
+export interface ConfigurationExchangeCancelInput {
+  attempt: number;
+  currentAttempt: number;
+  settled: boolean;
+}
+
+export interface ProxyModeOption {
+  value: "system" | "direct" | "manual";
+  label: string;
+  detail: string;
+}
+
+export interface ProxyStatusResult {
+  tone: UiTone;
+  text: string;
+}
+
+export interface SummaryRow {
+  label: string;
+  value: string;
+}
+
+export function displayFileName(fullPath?: string | null): string {
   if (!fullPath) {
     return "未检测到路径";
   }
@@ -12,15 +55,15 @@ export function displayFileName(fullPath) {
  * success color. Pages used to test for one literal substring each, so
  * "超时" or "冲突" still rendered green.
  */
-export function statusMessageClass(message) {
+export function statusMessageClass(message?: string | null): string {
   const text = String(message ?? "");
   return /(失败|错误|未完成|不可用|超时|冲突|无法|取消|回滚|拒绝)/.test(text)
     ? "settings-message settings-message-error"
     : "settings-message";
 }
 
-export function extensionConnectionLabel(connection) {
-  const labels = {
+export function extensionConnectionLabel(connection?: string | null): string {
+  const labels: Record<string, string> = {
     connected: "浏览器已连接",
     disconnected: "未连接",
     not_loaded: "未连接",
@@ -28,10 +71,16 @@ export function extensionConnectionLabel(connection) {
     unknown: "状态未知",
     error: "检测失败",
   };
-  return labels[connection] || "状态未知";
+  return (connection && labels[connection]) || "状态未知";
 }
 
-export function extensionSidebarState({ filesReady, browserConnection, nativeHost, initialLoad, checking = false }) {
+export function extensionSidebarState({
+  filesReady,
+  browserConnection,
+  nativeHost,
+  initialLoad,
+  checking = false,
+}: ExtensionSidebarInput): ExtensionSidebarState {
   if (initialLoad) {
     return { tone: "muted", text: "检测中…" };
   }
@@ -56,7 +105,7 @@ export function extensionSidebarState({ filesReady, browserConnection, nativeHos
   return { tone: "error", text: "未连接" };
 }
 
-export function aria2StatusText(installation) {
+export function aria2StatusText(installation?: Partial<Aria2Installation> | null): string {
   if (!installation) {
     return "当前程序未找到 aria2c";
   }
@@ -78,7 +127,7 @@ export function aria2StatusText(installation) {
  * revision mismatch. This function exists so that distinction is testable
  * without a running Tauri window.
  */
-export function configurationExchangeApplyMessage(reason) {
+export function configurationExchangeApplyMessage(reason?: unknown): string {
   const text = String(reason ?? "");
   if (text.includes("cancelled")) {
     return "已取消等待；本机配置未改动。";
@@ -99,14 +148,18 @@ export function configurationExchangeApplyMessage(reason) {
  * newer attempt replaced this one, the acknowledgement must not overwrite the
  * terminal result — the only trustworthy outcome is the apply's own reply.
  */
-export function configurationExchangeCancelMessage({ attempt, currentAttempt, settled }) {
+export function configurationExchangeCancelMessage({
+  attempt,
+  currentAttempt,
+  settled,
+}: ConfigurationExchangeCancelInput): string {
   if (attempt !== currentAttempt || settled) {
     return "";
   }
   return "已请求取消；若写入尚未开始，本机配置不会被改动。";
 }
 
-export const PROXY_MODES = [
+export const PROXY_MODES: ProxyModeOption[] = [
   { value: "system", label: "跟随系统", detail: "使用操作系统或环境中的代理设置。" },
   { value: "direct", label: "直连", detail: "始终不使用代理，并清除继承的代理环境变量。" },
   { value: "manual", label: "手动", detail: "使用下方填写的代理地址。" },
@@ -118,10 +171,10 @@ export const PROXY_MODES = [
  * An unknown mode falls back to `system` instead of rendering an empty row, so
  * a configuration written by a newer build still produces a usable control.
  */
-export function proxyModeOption(value) {
+export function proxyModeOption(value?: string | null): ProxyModeOption {
   return (
     PROXY_MODES.find((mode) => mode.value === value) ||
-    PROXY_MODES.find((mode) => mode.value === "system")
+    PROXY_MODES[0]
   );
 }
 
@@ -132,7 +185,9 @@ export function proxyModeOption(value) {
  * "已配置" for a value that the selected mode ignores would tell the user their
  * proxy is protecting traffic when it is not.
  */
-export function proxyStatusText(settings) {
+export function proxyStatusText(
+  settings?: Partial<NetworkSettings> | null,
+): ProxyStatusResult | string {
   if (!settings || !settings.proxy_mode) {
     return "尚未读取代理设置。";
   }
@@ -161,7 +216,7 @@ export function proxyStatusText(settings) {
  * The UI must not promise per-URL PAC results the resolver has not computed, so
  * the note comes from the backend rather than being hard-coded here.
  */
-export function proxyCoverageText(settings) {
+export function proxyCoverageText(settings?: Partial<NetworkSettings> | null): string {
   if (!settings || !settings.system_proxy_note) {
     return "";
   }
@@ -179,7 +234,7 @@ export function proxyCoverageText(settings) {
  * The backend reports which resolver it actually uses, because the environment
  * and the operating system look the same in the UI but are different policies.
  */
-export function proxyBackendLabel(backend) {
+export function proxyBackendLabel(backend?: string | null): string {
   if (backend === "windows-os") {
     return "Windows 系统代理（静态 / PAC / WPAD）";
   }
@@ -195,8 +250,8 @@ export function proxyBackendLabel(backend) {
  * "unsupported" is not the same as "disabled": the first means this build cannot
  * evaluate PAC at all, the second means the OS has it turned off.
  */
-export function proxyPacStateText(state) {
-  const labels = {
+export function proxyPacStateText(state?: string | null): string {
+  const labels: Record<string, string> = {
     available: "已加载 PAC 脚本",
     disabled: "系统已关闭 PAC",
     unconfigured: "未配置 PAC",
@@ -218,8 +273,8 @@ export function proxyPacStateText(state) {
  * gallery-dl and aria2 cannot evaluate a PAC/WPAD policy, so archiving is
  * refused rather than silently bypassing it.
  */
-export function proxyChildCoverageText(coverage) {
-  const labels = {
+export function proxyChildCoverageText(coverage?: string | null): string {
+  const labels: Record<string, string> = {
     "inherits-environment": "aria2 与 gallery-dl 会自行继承系统代理环境。",
     "requires-caller-routing":
       "当前 PAC/WPAD 策略按目标主机返回不同路线，aria2 与 gallery-dl 只能读取一次代理设置，因此无法遵循；归档会被拒绝而不会静默直连。请改用手动或直连模式。",
@@ -237,11 +292,11 @@ export function proxyChildCoverageText(coverage) {
  * Returns an empty list rather than placeholders so a field the platform cannot
  * report is simply absent instead of shown as "off".
  */
-export function systemProxyRows(system) {
+export function systemProxyRows(system?: Partial<ProxySystemSummary> | null): SummaryRow[] {
   if (!system) {
     return [];
   }
-  const rows = [{ label: "解析来源", value: proxyBackendLabel(system.backend) }];
+  const rows: SummaryRow[] = [{ label: "解析来源", value: proxyBackendLabel(system.backend) }];
   if (system.auto_detect) {
     rows.push({ label: "自动发现", value: "已开启（WPAD）" });
   }
@@ -273,7 +328,7 @@ export function systemProxyRows(system) {
  * The backend validates again; this exists so the user sees the problem without
  * a round trip.
  */
-export function validateManualProxy(mode, value) {
+export function validateManualProxy(mode?: string | null, value?: string | null): string {
   if (mode !== "manual") {
     return "";
   }
@@ -289,4 +344,3 @@ export function validateManualProxy(mode, value) {
   }
   return "";
 }
-

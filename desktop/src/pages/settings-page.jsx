@@ -6,7 +6,7 @@ import { Toggle } from "../components/ui/toggle.jsx";
 import {
   PROXY_MODES, proxyCoverageText, proxyModeOption, proxyStatusText,
   proxyChildCoverageText, systemProxyRows, validateManualProxy,
-} from "../lib/ui-state.js";
+} from "../lib/ui-state.ts";
 import { PageHeader, Alert, StatusRow, statusMessageClass } from "./shared.jsx";
 import { ComponentBootstrapStatus } from "../components/connection-status.jsx";
 import ArchiveMigrationCard from "../components/archive-migration-card.jsx";

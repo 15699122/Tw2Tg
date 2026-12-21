@@ -1,4 +1,4 @@
-import TelegramSettings from "../components/telegram-settings.jsx";
+import TelegramSettings from "../components/telegram-settings.tsx";
 import { PageHeader } from "./shared.jsx";
 
 export default function TelegramPage() {

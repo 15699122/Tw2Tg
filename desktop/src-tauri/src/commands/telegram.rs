@@ -15,8 +15,9 @@ use xarchive_storage::Database;
 
 use crate::RuntimeState;
 
-#[derive(Serialize)]
+#[derive(Serialize, ts_rs::TS)]
 pub(crate) struct TelegramTaskProjection {
+    #[ts(type = "number")]
     id: i64,
     bot_identity: String,
     idempotency_key: String,
@@ -356,14 +357,16 @@ pub(crate) async fn migrate_telegram_endpoint(
     Ok("Endpoint verified and saved; sending stays disabled until explicitly enabled".into())
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ts_rs::TS)]
 pub(crate) struct TelegramRuntimeProjection {
     settings: crate::config::TelegramSettings,
     provider_available: bool,
     sender_running: bool,
     sender_error: Option<String>,
+    #[ts(type = "number | null")]
     generation: Option<i64>,
     bot_identity: Option<String>,
+    #[ts(type = "number[]")]
     resume_candidates: Vec<i64>,
 }
 
@@ -615,13 +618,20 @@ pub(crate) fn enqueue_manual_tweet_ids_into_outbox(
                 .filter(|value| !value.trim().is_empty())
                 .or_else(|| detail.card.created_at.clone());
         }
-        let Ok(intent) = crate::telegram_send::ArchiveSendIntent::from_archive_metadata(
-            row_id,
-            detail.card.archive_directory.clone(),
-            &metadata,
-            telegram,
-            &bot_identity,
-        ) else {
+        let (resolved_tags, resolved_route) = database
+            .resolve_tags_and_route_for_archive_metadata(row_id, &metadata)
+            .unwrap_or_default();
+        let Ok(intent) =
+            crate::telegram_send::ArchiveSendIntent::from_archive_metadata_with_tags_and_route(
+                row_id,
+                detail.card.archive_directory.clone(),
+                &metadata,
+                &resolved_tags,
+                resolved_route.as_ref(),
+                telegram,
+                &bot_identity,
+            )
+        else {
             result.failed += 1;
             continue;
         };
@@ -704,18 +714,25 @@ pub(crate) fn enqueue_unsent_telegram_sends(
     enqueue_tweet_ids_for_telegram(&mut guard, &ids)
 }
 
-#[derive(Debug, Clone, Serialize, Default)]
+#[derive(Debug, Clone, Serialize, Default, ts_rs::TS)]
 pub(crate) struct ManualLocalMediaPurgePreview {
+    #[ts(type = "number")]
     pub eligible_tweets: u64,
+    #[ts(type = "number")]
     pub existing_files: u64,
+    #[ts(type = "number")]
     pub reclaimable_bytes: u64,
 }
 
-#[derive(Debug, Clone, Serialize, Default)]
+#[derive(Debug, Clone, Serialize, Default, ts_rs::TS)]
 pub(crate) struct ManualLocalMediaPurgeResult {
+    #[ts(type = "number")]
     pub purged_tweets: u64,
+    #[ts(type = "number")]
     pub deleted_files: u64,
+    #[ts(type = "number")]
     pub freed_bytes: u64,
+    #[ts(type = "number")]
     pub skipped_tweets: u64,
 }
 
@@ -899,4 +916,44 @@ pub(crate) fn purge_confirmed_telegram_local_media(
         }
     }
     Ok(result)
+}
+
+#[cfg(test)]
+mod ts_export_tests {
+    use super::{
+        ManualLocalMediaPurgePreview, ManualLocalMediaPurgeResult, TelegramRuntimeProjection,
+        TelegramTaskProjection,
+    };
+    use crate::aria2::Aria2Installation;
+    use crate::commands::settings::{
+        NetworkSettings, NetworkSettingsInput, ProxyDiagnostic, ProxySystemSummary, ThemePreference,
+    };
+    use crate::config::{
+        CredentialRotationResumePolicy, LogLevel, TelegramConfig, TelegramSettings,
+        VerifiedTelegramCapability,
+    };
+    use ts_rs::{Config, TS};
+
+    #[test]
+    #[ignore = "run explicitly via desktop/scripts/generate-ts-types.mjs"]
+    fn export_ts_types() {
+        let cfg = Config::from_env();
+        TelegramSettings::export_all(&cfg).expect("export TelegramSettings");
+        TelegramConfig::export_all(&cfg).expect("export TelegramConfig");
+        CredentialRotationResumePolicy::export_all(&cfg)
+            .expect("export CredentialRotationResumePolicy");
+        VerifiedTelegramCapability::export_all(&cfg).expect("export VerifiedTelegramCapability");
+        TelegramRuntimeProjection::export_all(&cfg).expect("export TelegramRuntimeProjection");
+        TelegramTaskProjection::export_all(&cfg).expect("export TelegramTaskProjection");
+        ManualLocalMediaPurgePreview::export_all(&cfg)
+            .expect("export ManualLocalMediaPurgePreview");
+        ManualLocalMediaPurgeResult::export_all(&cfg).expect("export ManualLocalMediaPurgeResult");
+        NetworkSettings::export_all(&cfg).expect("export NetworkSettings");
+        NetworkSettingsInput::export_all(&cfg).expect("export NetworkSettingsInput");
+        ProxyDiagnostic::export_all(&cfg).expect("export ProxyDiagnostic");
+        ProxySystemSummary::export_all(&cfg).expect("export ProxySystemSummary");
+        ThemePreference::export_all(&cfg).expect("export ThemePreference");
+        LogLevel::export_all(&cfg).expect("export LogLevel");
+        Aria2Installation::export_all(&cfg).expect("export Aria2Installation");
+    }
 }

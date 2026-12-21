@@ -57,3 +57,6 @@ desktop/e2e/test-artifacts/
 desktop/src-tauri/src/executor.rs.bak
 desktop/src-tauri/job-1.lock
 **/*.rs.bak
+
+# Unexpected ts-rs default export output
+**/bindings/

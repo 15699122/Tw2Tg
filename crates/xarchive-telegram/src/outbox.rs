@@ -33,7 +33,7 @@ use crate::retry_policy::{
 /// `UNKNOWN` means the request may have been accepted while the response was
 /// lost. It is never re-sent automatically: the operator reviews it first
 /// (local idempotency does not equal remote exactly-once).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum OutboxState {
     Queued,

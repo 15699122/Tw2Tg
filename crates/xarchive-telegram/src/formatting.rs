@@ -116,12 +116,108 @@ fn format_iso8601_created_at(trimmed: &str) -> Option<String> {
     }
 }
 
+fn civil_from_unix_seconds(unix_seconds: i64) -> Option<(i64, u32, u32, u32, u32)> {
+    let days = unix_seconds.div_euclid(86_400);
+    let secs_of_day = unix_seconds.rem_euclid(86_400);
+    let hour = (secs_of_day / 3600) as u32;
+    let minute = ((secs_of_day % 3600) / 60) as u32;
+    // Howard Hinnant's civil_from_days algorithm (days since 1970-01-01).
+    let z = days.checked_add(719_468)?;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = y + if m <= 2 { 1 } else { 0 };
+    Some((year, m as u32, d as u32, hour, minute))
+}
+
+fn format_unix_timestamp_created_at(trimmed: &str) -> Option<String> {
+    if !trimmed.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let raw = trimmed.parse::<i64>().ok()?;
+    let unix_seconds = match trimmed.len() {
+        10 => raw,
+        13 => raw / 1000,
+        _ => return None,
+    };
+    let (year, month, day, hour, minute) = civil_from_unix_seconds(unix_seconds)?;
+    if !(1970..=2100).contains(&year) {
+        return None;
+    }
+    Some(format!(
+        "{year:04}-{month:02}-{day:02} {hour:02}:{minute:02} UTC"
+    ))
+}
+
 fn format_created_at(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return None;
     }
-    Some(format_iso8601_created_at(trimmed).unwrap_or_else(|| trimmed.to_owned()))
+    Some(
+        format_iso8601_created_at(trimmed)
+            .or_else(|| format_unix_timestamp_created_at(trimmed))
+            .unwrap_or_else(|| trimmed.to_owned()),
+    )
+}
+
+/// Normalize an arbitrary tag label into a Telegram-valid hashtag body (without leading `#`).
+pub fn normalize_telegram_hashtag(tag: &str) -> Option<String> {
+    let trimmed = tag.trim().trim_start_matches('#').trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let mut normalized = String::with_capacity(trimmed.len());
+    let mut prev_underscore = false;
+    for ch in trimmed.chars() {
+        if ch.is_alphanumeric() {
+            normalized.push(ch);
+            prev_underscore = false;
+        } else if (ch == '_' || ch.is_whitespace() || matches!(ch, '-' | '/' | '.'))
+            && !prev_underscore
+            && !normalized.is_empty()
+        {
+            normalized.push('_');
+            prev_underscore = true;
+        }
+    }
+    while normalized.ends_with('_') {
+        normalized.pop();
+    }
+    if normalized.is_empty() {
+        None
+    } else {
+        Some(normalized)
+    }
+}
+
+fn format_hashtag_line(tags: &[&str]) -> Option<String> {
+    let mut seen = Vec::new();
+    for tag in tags {
+        if let Some(norm) = normalize_telegram_hashtag(tag) {
+            if !seen
+                .iter()
+                .any(|existing: &String| existing.eq_ignore_ascii_case(&norm))
+            {
+                seen.push(norm);
+            }
+        }
+    }
+    if seen.is_empty() {
+        None
+    } else {
+        Some(
+            seen.into_iter()
+                .map(|tag| format!("#{tag}"))
+                .collect::<Vec<_>>()
+                .join(" "),
+        )
+    }
 }
 
 pub fn format_metadata(input: &MetadataInput<'_>) -> String {
@@ -138,22 +234,40 @@ pub fn format_metadata(input: &MetadataInput<'_>) -> String {
     }
     output.push_str("\n\n");
     output.push_str(input.text.trim());
-    if !input.tags.is_empty() {
+    if let Some(tag_line) = format_hashtag_line(input.tags) {
         output.push_str("\n\n");
-        output.push_str(
-            &input
-                .tags
-                .iter()
-                .map(|tag| format!("#{tag}"))
-                .collect::<Vec<_>>()
-                .join(" "),
-        );
+        output.push_str(&tag_line);
     }
     if !input.url.is_empty() && !output.contains(input.url) {
         output.push('\n');
         output.push_str(input.url);
     }
     output
+}
+
+/// Format Telegram caption/text within `max_chars` (UTF-16/Unicode safe bound),
+/// preserving the header, `#tags` line, and trailing URL while truncating body
+/// text when necessary.
+pub fn fit_telegram_caption(input: &MetadataInput<'_>, max_chars: usize) -> String {
+    let full = format_metadata(input);
+    if full.chars().count() <= max_chars {
+        return full;
+    }
+    let empty_body = format_metadata(&MetadataInput {
+        text: "",
+        ..input.clone()
+    });
+    let fixed_len = empty_body.chars().count();
+    if fixed_len + 1 >= max_chars {
+        return full.chars().take(max_chars).collect();
+    }
+    let body_budget = max_chars - fixed_len - 1;
+    let truncated_body: String = input.text.trim().chars().take(body_budget).collect();
+    let truncated = format!("{truncated_body}…");
+    format_metadata(&MetadataInput {
+        text: &truncated,
+        ..input.clone()
+    })
 }
 
 pub fn split_text(text: &str, limit: usize) -> Vec<String> {
@@ -181,7 +295,7 @@ pub enum MediaKind {
 }
 
 /// Delivery intent for a media item.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "snake_case")]
 pub enum UploadMode {
     /// Browse in the client: photo/video/album methods. No byte-identical
@@ -567,5 +681,41 @@ mod tests {
                 )
             );
         }
+    }
+
+    #[test]
+    fn formats_unix_millisecond_and_second_timestamps_and_normalizes_hashtags() {
+        let formatted = format_metadata(&MetadataInput {
+            tweet_id: "2122740072386609201",
+            url: "https://x.com/NASA/status/2122740072386609201",
+            username: Some("NASA"),
+            display_name: Some("NASA"),
+            created_at: Some("1796891297561"),
+            text: "Join us!",
+            tags: &["#航天-探索", "NASA News", "航天_探索", "  "],
+        });
+        assert!(formatted.contains("发布时间：2026-12-10 08:28 UTC"));
+        assert!(formatted.contains("#航天_探索 #NASA_News"));
+    }
+
+    #[test]
+    fn fit_telegram_caption_truncates_body_while_preserving_tags() {
+        let long_body = "A".repeat(1200);
+        let fitted = fit_telegram_caption(
+            &MetadataInput {
+                tweet_id: "99",
+                url: "https://x.com/NASA/status/99",
+                username: Some("NASA"),
+                display_name: Some("NASA"),
+                created_at: Some("2026-12-10T08:28:00Z"),
+                text: &long_body,
+                tags: &["航天", "NASA"],
+            },
+            1024,
+        );
+        assert!(fitted.chars().count() <= 1024);
+        assert!(fitted.contains("#航天 #NASA"));
+        assert!(fitted.contains("https://x.com/NASA/status/99"));
+        assert!(fitted.contains('…'));
     }
 }

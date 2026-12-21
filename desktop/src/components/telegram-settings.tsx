@@ -5,10 +5,24 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import Icon from "./icon.jsx";
-import { telegramSettingsInput } from "../lib/telegram-state.js";
-import { statusMessageClass } from "../lib/ui-state.js";
+import {
+  DEFAULT_TELEGRAM_API_BASE,
+  telegramSettingsInput,
+  telegramUploadLimitLabel,
+  validateTelegramApiBase,
+} from "../lib/telegram-state.ts";
+import { statusMessageClass } from "../lib/ui-state.ts";
+import type {
+  CredentialRotationResumePolicy,
+  EndpointMode,
+  ManualLocalMediaPurgePreview,
+  ManualLocalMediaPurgeResult,
+  TelegramRuntimeProjection,
+  TelegramSettings as TelegramSettingsDto,
+  UploadMode,
+} from "../types/generated/index.ts";
 
-function formatBytes(bytes) {
+function formatBytes(bytes: number): string {
   const value = Number(bytes || 0);
   if (value < 1024) return `${value} B`;
   if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
@@ -17,23 +31,23 @@ function formatBytes(bytes) {
 }
 
 export default function TelegramSettings() {
-  const [projection, setProjection] = useState(null);
-  const [settings, setSettings] = useState(null);
+  const [projection, setProjection] = useState<TelegramRuntimeProjection | null>(null);
+  const [settings, setSettings] = useState<TelegramSettingsDto | null>(null);
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [purgePreview, setPurgePreview] = useState(null);
+  const [purgePreview, setPurgePreview] = useState<ManualLocalMediaPurgePreview | null>(null);
   const [purgeScanning, setPurgeScanning] = useState(false);
   const [purgeBusy, setPurgeBusy] = useState(false);
   const [purgeMessage, setPurgeMessage] = useState("");
   async function refresh() {
-    const value = await invoke("get_telegram_settings");
+    const value = await invoke<TelegramRuntimeProjection>("get_telegram_settings");
     setProjection(value); setSettings(value.settings);
   }
   async function refreshPurgePreview() {
     setPurgeScanning(true);
     try {
-      const preview = await invoke("inspect_confirmed_telegram_local_media");
+      const preview = await invoke<ManualLocalMediaPurgePreview>("inspect_confirmed_telegram_local_media");
       setPurgePreview(preview);
     } catch {
       setPurgePreview(null);
@@ -54,7 +68,7 @@ export default function TelegramSettings() {
     setPurgeBusy(true);
     setPurgeMessage("");
     try {
-      const result = await invoke("purge_confirmed_telegram_local_media");
+      const result = await invoke<ManualLocalMediaPurgeResult>("purge_confirmed_telegram_local_media");
       if (result.deleted_files > 0) {
         setPurgeMessage(
           `已清理 ${result.purged_tweets} 条推文的 ${result.deleted_files} 个本地媒体文件，释放 ${formatBytes(result.freed_bytes)}。`,
@@ -69,14 +83,22 @@ export default function TelegramSettings() {
       setPurgeBusy(false);
     }
   }
-  async function action(command, args = {}) {
+  async function action(command: string, args: Record<string, unknown> = {}) {
     setBusy(true); setMessage("");
-    try { const result = await invoke(command, args); setMessage(typeof result === "string" ? result : "操作完成"); }
+    try { const result = await invoke<unknown>(command, args); setMessage(typeof result === "string" ? result : "操作完成"); }
     catch { setMessage("操作未完成，请检查凭据服务、设置及发送状态；未知结果不会自动重发。"); }
     finally { setToken(""); await refresh().catch(() => {}); setBusy(false); }
   }
-  function field(key, value) { setSettings((current) => ({ ...current, [key]: value })); }
+  function field<K extends keyof TelegramSettingsDto>(key: K, value: TelegramSettingsDto[K]) {
+    setSettings((current) => (current ? { ...current, [key]: value } : current));
+  }
   const enabled = Boolean(settings?.enabled);
+  const endpointValidation = settings
+    ? validateTelegramApiBase(settings.endpoint_mode, settings.api_base)
+    : { ok: true, normalized: DEFAULT_TELEGRAM_API_BASE, error: null };
+  const uploadLimitLabel = settings
+    ? telegramUploadLimitLabel(settings.endpoint_mode, settings.max_upload_bytes)
+    : "50 MB";
   return (
     <div id="telegram-settings" className="telegram-page-stack" aria-busy={busy}>
       {projection && (
@@ -117,14 +139,14 @@ export default function TelegramSettings() {
                     <strong>启用 Telegram</strong>
                     <small>开启后可使用自动入队与手动补推将归档发送到 Telegram</small>
                   </div>
-                  <Toggle checked={settings.enabled} onCheckedChange={(value) => field("enabled", value)} aria-label="启用 Telegram" />
+                  <Toggle checked={settings.enabled} onCheckedChange={(value: boolean) => field("enabled", value)} aria-label="启用 Telegram" />
                 </div>
                 <div className={`notification-toggle-row${enabled ? "" : " is-dimmed"}`}>
                   <div className="notification-toggle-copy">
                     <strong>归档完成后自动入队</strong>
                     <small>新推文归档完成后自动加入 Telegram 发送队列</small>
                   </div>
-                  <Toggle checked={settings.auto_send_on_archive} disabled={!enabled} onCheckedChange={(value) => field("auto_send_on_archive", value)} aria-label="归档完成后自动入队" />
+                  <Toggle checked={settings.auto_send_on_archive} disabled={!enabled} onCheckedChange={(value: boolean) => field("auto_send_on_archive", value)} aria-label="归档完成后自动入队" />
                 </div>
                 <div className={`notification-toggle-row${enabled ? "" : " is-dimmed"}`}>
                   <div className="notification-toggle-copy">
@@ -134,7 +156,7 @@ export default function TelegramSettings() {
                   <Toggle
                     checked={Boolean(settings.delete_local_files_after_confirmed)}
                     disabled={!enabled}
-                    onCheckedChange={async (value) => {
+                    onCheckedChange={async (value: boolean) => {
                       if (value) {
                         const ok = await ask(
                           "高风险操作确认：开启后，仅在 Telegram Bot API 明确确认发送成功并记录消息 ID 后，自动删除对应推文的本地媒体文件（数据库记录、标签与 Telegram 消息链接会保留）。确认开启？",
@@ -152,14 +174,43 @@ export default function TelegramSettings() {
                 <div className="telegram-endpoint-row">
                   <div className="settings-field">
                     <label htmlFor="telegram-endpoint-mode">Endpoint 模式</label>
-                    <select id="telegram-endpoint-mode" value={settings.endpoint_mode} onChange={(e) => field("endpoint_mode", e.target.value)}>
+                    <select id="telegram-endpoint-mode" value={settings.endpoint_mode} onChange={(e) => field("endpoint_mode", e.target.value as EndpointMode)}>
                       <option value="cloud">Cloud HTTPS</option>
                       <option value="local">Local 回环服务</option>
                     </select>
                   </div>
                   <div className="settings-field">
                     <label htmlFor="telegram-api-base">API 地址</label>
-                    <input id="telegram-api-base" className="mono-input" type="url" placeholder="https://api.telegram.org" value={settings.api_base} onChange={(e) => field("api_base", e.target.value)} />
+                    <div className="library-inline-actions">
+                      <input
+                        id="telegram-api-base"
+                        className="mono-input"
+                        type="url"
+                        placeholder={DEFAULT_TELEGRAM_API_BASE}
+                        value={settings.api_base}
+                        onChange={(e) => field("api_base", e.target.value)}
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={busy || (settings.endpoint_mode === "cloud" && settings.api_base === DEFAULT_TELEGRAM_API_BASE)}
+                        onClick={() => {
+                          field("endpoint_mode", "cloud");
+                          field("api_base", DEFAULT_TELEGRAM_API_BASE);
+                        }}
+                      >
+                        恢复默认端点
+                      </Button>
+                    </div>
+                    <small className="library-muted-note">
+                      当前生效单文件上限：{uploadLimitLabel}（{settings.endpoint_mode === "local" ? "Local Bot API" : "Cloud Bot API"}）
+                    </small>
+                    {!endpointValidation.ok && (
+                      <small role="alert" className="settings-message settings-message-error">
+                        {endpointValidation.error}
+                      </small>
+                    )}
                   </div>
                 </div>
                 <div className="settings-fields telegram-settings-grid">
@@ -169,29 +220,46 @@ export default function TelegramSettings() {
                   </div>
                   <div className="settings-field">
                     <label htmlFor="telegram-topic-id">Topic ID</label>
-                    <input id="telegram-topic-id" className="mono-input" type="number" placeholder="可选，例如 42" value={settings.message_thread_id ?? ""} onChange={(e) => field("message_thread_id", e.target.value === "" ? null : Number(e.target.value))} />
+                    <input
+                      id="telegram-topic-id"
+                      className="mono-input"
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="可选，例如 42"
+                      value={settings.message_thread_id ?? ""}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/[^\d]/g, "");
+                        field("message_thread_id", digits === "" ? null : Number(digits));
+                      }}
+                    />
                   </div>
                   <div className="settings-field">
                     <label htmlFor="telegram-rotation-policy">同 bot 凭据轮换</label>
-                    <select id="telegram-rotation-policy" value={settings.credential_rotation_resume_policy} onChange={(e) => field("credential_rotation_resume_policy", e.target.value)}>
+                    <select id="telegram-rotation-policy" value={settings.credential_rotation_resume_policy} onChange={(e) => field("credential_rotation_resume_policy", e.target.value as CredentialRotationResumePolicy)}>
                       <option value="automatic">自动续接已知待发项</option>
                       <option value="confirm">逐批确认</option>
                     </select>
                   </div>
                   <div className="settings-field">
                     <label htmlFor="telegram-upload-mode">媒体模式</label>
-                    <select id="telegram-upload-mode" value={settings.upload_mode} onChange={(e) => field("upload_mode", e.target.value)}>
+                    <select id="telegram-upload-mode" value={settings.upload_mode} onChange={(e) => field("upload_mode", e.target.value as UploadMode)}>
                       <option value="display">客户端展示（不承诺原文件一致）</option>
                       <option value="original_file">原文件文档</option>
                     </select>
                   </div>
                   <div className="settings-field">
-                    <label htmlFor="telegram-connect-timeout">连接超时（秒）</label>
-                    <input id="telegram-connect-timeout" type="number" min="1" max="3600" value={settings.connect_timeout_seconds} onChange={(e) => field("connect_timeout_seconds", Number(e.target.value))} />
+                    <label htmlFor="telegram-connect-timeout">连接超时</label>
+                    <div className="input-with-unit">
+                      <input id="telegram-connect-timeout" className="tabular-input" type="number" min="1" max="3600" value={settings.connect_timeout_seconds} onChange={(e) => field("connect_timeout_seconds", Number(e.target.value))} />
+                      <span className="input-unit">秒</span>
+                    </div>
                   </div>
                   <div className="settings-field">
-                    <label htmlFor="telegram-upload-timeout">上传处理超时（秒）</label>
-                    <input id="telegram-upload-timeout" type="number" min="1" max="3600" value={settings.upload_processing_timeout_seconds} onChange={(e) => field("upload_processing_timeout_seconds", Number(e.target.value))} />
+                    <label htmlFor="telegram-upload-timeout">上传处理超时</label>
+                    <div className="input-with-unit">
+                      <input id="telegram-upload-timeout" className="tabular-input" type="number" min="1" max="3600" value={settings.upload_processing_timeout_seconds} onChange={(e) => field("upload_processing_timeout_seconds", Number(e.target.value))} />
+                      <span className="input-unit">秒</span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -200,8 +268,8 @@ export default function TelegramSettings() {
             <div className="config-card-footer">
               <span className="config-footer-note">归档与发送状态独立；Bot API 确认发送成功不代表对方已接收或已读。</span>
               <div className="config-footer-actions">
-                <Button size="sm" variant="outline" disabled={busy} onClick={async () => { if (await ask("显式迁移端点：发送将持久化暂停。Cloud 源执行 logOut；Local 源先删除 webhook 再 close（启动前十分钟可能被拒绝）。失败或未知结果需人工核对，不会自动重试。继续？")) action("migrate_telegram_endpoint", { settings: telegramSettingsInput(settings), confirmed: true }); }}>迁移端点</Button>
-                <Button size="sm" disabled={busy} onClick={() => action("save_telegram_settings", { settings: telegramSettingsInput(settings) })}>保存设置</Button>
+                <Button size="sm" variant="outline" disabled={busy || !endpointValidation.ok} onClick={async () => { if (await ask("显式迁移端点：发送将持久化暂停。Cloud 源执行 logOut；Local 源先删除 webhook 再 close（启动前十分钟可能被拒绝）。失败或未知结果需人工核对，不会自动重试。继续？")) action("migrate_telegram_endpoint", { settings: telegramSettingsInput(settings), confirmed: true }); }}>迁移端点</Button>
+                <Button size="sm" disabled={busy || !endpointValidation.ok} onClick={() => action("save_telegram_settings", { settings: telegramSettingsInput(settings) })}>保存设置</Button>
               </div>
             </div>
           </CardContent>

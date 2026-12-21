@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ask } from "@tauri-apps/plugin-dialog";
-import { telegramActions } from "../lib/telegram-state.js";
+import { telegramActions } from "../lib/telegram-state.ts";
 
 export default function TelegramJobState({ tweetId }) {
   const [rows, setRows] = useState([]);

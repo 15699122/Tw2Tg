@@ -137,10 +137,10 @@ fn validate_key(key: &str) -> Result<(), SecretStoreError> {
 }
 
 pub use crate::contract::{
-    BotToken, EndpointMode, MediaGroupItem, SendMediaGroupRequest, SendMessageRequest,
-    SendPhotoRequest, SendVideoRequest, TELEGRAM_CLOUD_API_BASE, TelegramDeliveredMessage,
-    TelegramEndpoint, TelegramError, TelegramRequest, TelegramResponse, TelegramTransport,
-    verify_bot_identity,
+    BotToken, EditMessageCaptionRequest, EditMessageTextRequest, EndpointMode, MediaGroupItem,
+    SendMediaGroupRequest, SendMessageRequest, SendPhotoRequest, SendVideoRequest,
+    TELEGRAM_CLOUD_API_BASE, TelegramDeliveredMessage, TelegramEndpoint, TelegramError,
+    TelegramRequest, TelegramResponse, TelegramTransport, verify_bot_identity,
 };
 
 pub use crate::delivery::{
@@ -149,8 +149,9 @@ pub use crate::delivery::{
 };
 
 pub use crate::formatting::{
-    MediaGroupSend, MediaKind, MetadataInput, UploadMode, classify_media, format_metadata,
-    media_groups, media_send_plan, split_for_telegram, split_text, stable_upload_file_name,
+    MediaGroupSend, MediaKind, MetadataInput, UploadMode, classify_media, fit_telegram_caption,
+    format_metadata, media_groups, media_send_plan, normalize_telegram_hashtag, split_for_telegram,
+    split_text, stable_upload_file_name,
 };
 
 /// Caption template version recorded in `tg_deliveries.caption_template_ver`.
@@ -219,3 +220,17 @@ pub use crate::projection::{SendProjection, message_link, outbox_projection};
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod ts_export_tests {
+    use ts_rs::{Config, TS};
+
+    #[test]
+    #[ignore = "run explicitly via desktop/scripts/generate-ts-types.mjs"]
+    fn export_ts_types() {
+        let cfg = Config::from_env();
+        crate::contract::EndpointMode::export_all(&cfg).expect("export EndpointMode");
+        crate::formatting::UploadMode::export_all(&cfg).expect("export UploadMode");
+        crate::outbox::OutboxState::export_all(&cfg).expect("export OutboxState");
+    }
+}
