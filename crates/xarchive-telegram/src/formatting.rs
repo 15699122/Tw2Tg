@@ -199,13 +199,12 @@ pub fn normalize_telegram_hashtag(tag: &str) -> Option<String> {
 fn format_hashtag_line(tags: &[&str]) -> Option<String> {
     let mut seen = Vec::new();
     for tag in tags {
-        if let Some(norm) = normalize_telegram_hashtag(tag) {
-            if !seen
+        if let Some(norm) = normalize_telegram_hashtag(tag)
+            && !seen
                 .iter()
                 .any(|existing: &String| existing.eq_ignore_ascii_case(&norm))
-            {
-                seen.push(norm);
-            }
+        {
+            seen.push(norm);
         }
     }
     if seen.is_empty() {

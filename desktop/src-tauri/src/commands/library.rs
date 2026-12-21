@@ -736,7 +736,9 @@ pub(crate) fn preview_library_purge_at(
                 }
             } else {
                 let raw = archive_root.join(trimmed);
-                let joined = archive_root.join(candidate.archive_directory.trim()).join(trimmed);
+                let joined = archive_root
+                    .join(candidate.archive_directory.trim())
+                    .join(trimmed);
                 if raw.exists() || joined.exists() || trimmed.contains("..") {
                     preview.skipped_unsafe_paths += 1;
                 }
@@ -786,7 +788,9 @@ pub(crate) fn execute_library_purge_at(
                 }
                 None => {
                     let raw = archive_root.join(trimmed);
-                    let joined = archive_root.join(candidate.archive_directory.trim()).join(trimmed);
+                    let joined = archive_root
+                        .join(candidate.archive_directory.trim())
+                        .join(trimmed);
                     if raw.exists() || joined.exists() || trimmed.contains("..") {
                         result.skipped_unsafe_paths += 1;
                     }
@@ -1050,13 +1054,9 @@ mod tests {
         ))
         .unwrap();
 
-        let preview = super::preview_library_purge_at(
-            &db,
-            &archive_root,
-            30,
-            "2026-11-21T00:00:00Z",
-        )
-        .unwrap();
+        let preview =
+            super::preview_library_purge_at(&db, &archive_root, 30, "2026-11-21T00:00:00Z")
+                .unwrap();
         assert_eq!(preview.eligible_tweets, 1);
         assert_eq!(preview.existing_files, 1);
         assert_eq!(preview.reclaimable_bytes, 14);
@@ -1076,7 +1076,10 @@ mod tests {
         assert_eq!(exec.freed_bytes, 14);
         assert_eq!(exec.skipped_unsafe_paths, 1);
         assert!(!orig_media.exists(), "original media deleted");
-        assert!(outside_secret.exists(), "outside path must never be deleted");
+        assert!(
+            outside_secret.exists(),
+            "outside path must never be deleted"
+        );
         assert!(thumb_file.exists(), "thumbnail must be preserved");
         assert!(tweet_json.exists(), "metadata file must be preserved");
 

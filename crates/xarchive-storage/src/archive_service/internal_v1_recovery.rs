@@ -19,11 +19,9 @@ impl ArchiveService {
     ) -> Result<PathBuf, StorageError> {
         match self.database.archive_recovery_contract(job_id)? {
             #[allow(deprecated)]
-            Some(version) if version == ArchiveRecoveryContract::InternalV1.version() => {
-                Err(StorageError::InvalidState(
-                    "InternalV1 recovery requires a Workflow permit".into(),
-                ))
-            }
+            Some(version) if version == ArchiveRecoveryContract::InternalV1.version() => Err(
+                StorageError::InvalidState("InternalV1 recovery requires a Workflow permit".into()),
+            ),
             Some(version) if version == ArchiveRecoveryContract::InternalRenameV2.version() => {
                 self.recover_internal_rename_v2(job_id, tweet_row_id, final_directory, "recovered")
             }

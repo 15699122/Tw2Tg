@@ -70,11 +70,7 @@ fn recovers_staging_archive_fails_closed_without_contract() {
             Path::new("archives/recovery-1"),
         )
         .expect_err("contractless staging recovery must fail closed");
-    assert!(
-        error
-            .to_string()
-            .contains("explicit recovery contract")
-    );
+    assert!(error.to_string().contains("explicit recovery contract"));
     assert!(staging.join("tweet.json").is_file());
     assert!(!root.join("archives/recovery-1").exists());
     let _ = fs::remove_dir_all(root);

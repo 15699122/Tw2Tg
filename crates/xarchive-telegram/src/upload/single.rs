@@ -13,7 +13,9 @@ use super::progress::{
     UploadProgressCallback, UploadTracker, emit_upload_progress, progress_from_phase,
     upload_watchdog,
 };
-use super::types::{UploadRequest, UploadStage, UploadTimeouts, upload_method, validate_upload_request};
+use super::types::{
+    UploadRequest, UploadStage, UploadTimeouts, upload_method, validate_upload_request,
+};
 
 impl ReqwestTelegramTransport {
     /// Streams one media file to the Bot API over `multipart/form-data`

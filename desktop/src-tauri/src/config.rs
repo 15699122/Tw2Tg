@@ -619,9 +619,8 @@ impl TelegramConfig {
             self.api_base.as_str()
         };
         TelegramEndpoint::parse(self.endpoint_mode, base).map_err(|error| {
-            let redacted = xarchive_core::redact_query_secrets(
-                &xarchive_core::redact_url_credentials(base),
-            );
+            let redacted =
+                xarchive_core::redact_query_secrets(&xarchive_core::redact_url_credentials(base));
             format!("telegram.api_base ({redacted}): {error}")
         })
     }

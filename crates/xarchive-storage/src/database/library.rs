@@ -358,9 +358,9 @@ impl Database {
             })?
             .collect::<Result<Vec<_>, _>>()?;
 
-        let mut media_stmt = self
-            .connection
-            .prepare("SELECT relative_path FROM media WHERE tweet_id = ?1 ORDER BY media_index ASC")?;
+        let mut media_stmt = self.connection.prepare(
+            "SELECT relative_path FROM media WHERE tweet_id = ?1 ORDER BY media_index ASC",
+        )?;
         let mut results = Vec::new();
         for (tweet_row_id, tweet_id, archive_directory, confirmed_at) in raw {
             let Some(confirmed_at) = confirmed_at.filter(|ts| !ts.trim().is_empty()) else {
@@ -1532,7 +1532,9 @@ mod tests {
     #[test]
     fn storage_stats_and_purge_candidates_protect_unconfirmed_and_recent_tweets() {
         let db = Database::open_in_memory().unwrap();
-        let u1 = db.upsert_user("1", Some("alice"), Some("Alice"), "now").unwrap();
+        let u1 = db
+            .upsert_user("1", Some("alice"), Some("Alice"), "now")
+            .unwrap();
 
         let make_tweet = |tid: &str, size: i64| {
             let row = db

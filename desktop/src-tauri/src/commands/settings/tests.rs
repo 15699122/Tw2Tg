@@ -76,6 +76,7 @@ mod output_settings_tests {
     }
 }
 
+#[allow(clippy::module_inception)]
 mod tests {
     use xarchive_core::ProxyDecision;
 
@@ -327,8 +328,8 @@ mod transfer_choice_tests {
 
         let valid_wav = root.join("chime.wav");
         std::fs::write(&valid_wav, b"RIFF").expect("write wav");
-        let payload = read_notification_audio(valid_wav.display().to_string())
-            .expect("valid wav payload");
+        let payload =
+            read_notification_audio(valid_wav.display().to_string()).expect("valid wav payload");
         assert_eq!(payload.mime, "audio/wav");
         assert_eq!(payload.data_base64, "UklGRg==");
 
@@ -343,9 +344,7 @@ mod notification_aumid_tests {
         use winreg::RegKey;
         use winreg::enums::{HKEY_CURRENT_USER, KEY_READ};
 
-        assert!(
-            super::super::ensure_windows_notification_aumid("   ", "XArchive", None).is_err()
-        );
+        assert!(super::super::ensure_windows_notification_aumid("   ", "XArchive", None).is_err());
 
         let test_app_id = format!("com.tw2tg.xarchive.test.aumid.{}", std::process::id());
         let subkey = format!(r"Software\Classes\AppUserModelId\{test_app_id}");

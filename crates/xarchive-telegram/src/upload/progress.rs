@@ -282,10 +282,7 @@ pub(crate) async fn upload_watchdog(
 
 pub(super) type UploadProgressCallback = Box<dyn FnMut(UploadStage) + Send>;
 
-pub(super) fn emit_upload_progress(
-    progress: &Mutex<UploadProgressCallback>,
-    stage: UploadStage,
-) {
+pub(super) fn emit_upload_progress(progress: &Mutex<UploadProgressCallback>, stage: UploadStage) {
     let mut callback = progress.lock().expect("upload progress callback");
     callback(stage);
 }

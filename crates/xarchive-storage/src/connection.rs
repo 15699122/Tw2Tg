@@ -136,7 +136,9 @@ fn ensure_column_exists(
         .any(|name| name == column);
     drop(stmt);
     if !exists {
-        transaction.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {sql_type};"))?;
+        transaction.execute_batch(&format!(
+            "ALTER TABLE {table} ADD COLUMN {column} {sql_type};"
+        ))?;
     }
     Ok(())
 }

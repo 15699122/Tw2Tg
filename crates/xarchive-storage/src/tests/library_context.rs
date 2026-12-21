@@ -375,16 +375,44 @@ fn auto_tag_rule_routing_migration_and_arbitration() {
 
     // Specificity arbitration: username > text_regex > text_contains > media_type, tie-break id ASC.
     let r_media = db
-        .add_auto_tag_rule_with_route("media_type", "photo", "pics", Some("@media_ch"), Some(1), "now")
+        .add_auto_tag_rule_with_route(
+            "media_type",
+            "photo",
+            "pics",
+            Some("@media_ch"),
+            Some(1),
+            "now",
+        )
         .unwrap();
     let r_contains = db
-        .add_auto_tag_rule_with_route("text_contains", "launch", "lc", Some("-1002"), Some(2), "now")
+        .add_auto_tag_rule_with_route(
+            "text_contains",
+            "launch",
+            "lc",
+            Some("-1002"),
+            Some(2),
+            "now",
+        )
         .unwrap();
     let r_regex_1 = db
-        .add_auto_tag_rule_with_route("text_regex", r"launch\s+2026", "rx1", Some("-1003"), Some(3), "now")
+        .add_auto_tag_rule_with_route(
+            "text_regex",
+            r"launch\s+2026",
+            "rx1",
+            Some("-1003"),
+            Some(3),
+            "now",
+        )
         .unwrap();
     let _r_regex_2 = db
-        .add_auto_tag_rule_with_route("text_regex", r"launch", "rx2", Some("-1004"), Some(4), "now")
+        .add_auto_tag_rule_with_route(
+            "text_regex",
+            r"launch",
+            "rx2",
+            Some("-1004"),
+            Some(4),
+            "now",
+        )
         .unwrap();
     let r_user = db
         .add_auto_tag_rule_with_route("username", "@alice", "ali", Some("-1005"), None, "now")
