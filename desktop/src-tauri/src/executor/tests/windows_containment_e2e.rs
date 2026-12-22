@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! Windows end-to-end Job Object containment integration tests.
 
 use super::*;
@@ -134,7 +135,7 @@ fn windows_production_factory_contained_sidecar_drains_grandchild_and_authorizes
             2,
             "win-e2e-request",
             &spec_json,
-            Some(xarchive_storage::ArchiveRecoveryContract::InternalV1),
+            Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2),
             "now",
         )
         .unwrap();

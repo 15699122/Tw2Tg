@@ -11,8 +11,8 @@
 //!   never queues work itself and never admits twice for one submission.
 //! * a durable attempt/state claim happens inside the handle, so a response here
 //!   never precedes the claim or the teardown it implies.
-//! * V2 enrollment stays closed unless it was explicitly provisioned; this module
-//!   does not infer it from the environment.
+//! * V2 enrollment defaults to `true` (`InternalRenameV2`); only explicitly
+//!   uncontained Linux runtimes downgrade to `InternalV1` during Phase A.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -44,7 +44,7 @@ impl ArchiveApplicationService {
     pub fn new(executor: &JobExecutor) -> Self {
         Self {
             executor: executor.handle(),
-            v2_enrollment: false,
+            v2_enrollment: true,
             #[cfg(windows)]
             archive_root: None,
         }

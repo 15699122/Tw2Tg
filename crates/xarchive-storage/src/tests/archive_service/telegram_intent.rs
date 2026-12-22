@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! `archive_service` — telegram intent coverage.
 
 use super::*;

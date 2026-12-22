@@ -6,11 +6,15 @@ use xarchive_core::ArchiveMetadata;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ArchiveRecoveryContract {
+    #[deprecated(
+        note = "L-01: InternalV1 is retired in favor of InternalRenameV2; remove in Phase B"
+    )]
     InternalV1,
     InternalRenameV2,
 }
 
 impl ArchiveRecoveryContract {
+    #[allow(deprecated)]
     pub const fn version(self) -> i64 {
         match self {
             Self::InternalV1 => 1,
@@ -85,7 +89,7 @@ impl Database {
             .collect::<Result<Vec<_>, _>>()?)
     }
 
-    #[allow(clippy::type_complexity)]
+    #[allow(clippy::type_complexity, deprecated)]
     pub fn internal_v1_recovery_identity(
         &self,
         job_id: &str,
@@ -156,6 +160,7 @@ impl Database {
     /// predecessor/successor takeover, never ordinary resume.
     /// CROSS_PLATFORM_CHANGE_REQUIRED (ADR-015): distinguish pre-PREPARED V1
     /// execution from a downloaded job whose required journal is missing.
+    #[allow(deprecated)]
     pub fn startup_recovery_dispatch(
         &self,
         job_id: &str,

@@ -82,6 +82,7 @@ impl StartupRecoveryReport {
 /// `false` means contention: leave the durable job untouched for a later retry.
 /// This never starts a writer or claims a successor attempt.
 #[cfg(any(target_os = "linux", windows))]
+#[allow(deprecated)]
 pub(super) fn recover_internal_v1_on_runner(
     service: &ArchiveApplicationService,
     database_path: PathBuf,

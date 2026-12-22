@@ -356,6 +356,7 @@ impl PendingArchivePublication {
                 error_message: error.to_string(),
                 persistence_already_updated: false,
             })?;
+        #[allow(deprecated)]
         let publish_result = if contract
             == Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2.version())
         {

@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! Manifest contracts, rename plans and verification for archive recovery.
 
 use super::*;

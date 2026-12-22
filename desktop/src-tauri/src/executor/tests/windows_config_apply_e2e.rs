@@ -55,7 +55,7 @@ fn windows_config_apply_cancel_and_timeout_against_real_contained_writer_reopen_
             2,
             "win-w3-req",
             &spec_json,
-            Some(xarchive_storage::ArchiveRecoveryContract::InternalV1),
+            Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2),
             "now",
         )
         .unwrap();

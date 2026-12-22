@@ -78,6 +78,7 @@ mod dedup;
 mod internal_v1_publication;
 mod internal_v1_recovery;
 mod preview;
+mod recovery_helpers;
 mod telegram_intent;
 mod v2_rename;
 

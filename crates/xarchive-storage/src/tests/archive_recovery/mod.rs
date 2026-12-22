@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! Archive recovery dispatch, attempt claims, journal replay and crash windows.
 //!
 //! The crash-window test below re-executes this test binary through

@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! `ArchiveService` — see the parent module for the type and its contract.
 //!
 //! The inherent `impl` is split by complete operation so each file holds one
@@ -18,6 +19,9 @@ impl ArchiveService {
     /// renames is recovered by [`Self::replay_prepared_internal_v1`].
     /// Production entry point for runner-authorized InternalV1 publication.
     /// The permit remains borrowed through the full durable finalization.
+    #[deprecated(
+        note = "L-01: InternalV1 is retired in favor of InternalRenameV2; remove in Phase B"
+    )]
     pub fn publish_internal_v1_attempt(
         &mut self,
         request: SidecarArchiveRequest<'_>,
@@ -31,56 +35,6 @@ impl ArchiveService {
             permit.attempt(),
             permit.destination(),
         )
-    }
-
-    /// Register the archive author and refresh their portable profile file.
-    ///
-    /// Tweets without a resolvable `user_id` skip registration silently:
-    /// no user row is created and no profile file is written.
-    pub(super) fn refresh_author_profile(
-        &mut self,
-        tweet_row_id: i64,
-        metadata: &ArchiveMetadata,
-    ) -> Result<(), StorageError> {
-        let Some(user_id) = metadata
-            .author
-            .user_id
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .map(str::to_owned)
-        else {
-            return Ok(());
-        };
-        let user_row_id = self.database.upsert_user(
-            &user_id,
-            metadata.author.username.as_deref(),
-            metadata.author.display_name.as_deref(),
-            &metadata.archived_at,
-        )?;
-        // P1-C: the browser path anchored this tweet under a temporary
-        // `browser-<tweet_id>` identity; with the stable id now available the
-        // placeholder (and every other tweet linked to it) is upgraded in
-        // place so the author aggregates under one durable user.
-        let placeholder = format!("browser-{}", metadata.tweet_id);
-        self.database
-            .merge_placeholder_user(&placeholder, user_row_id, &metadata.archived_at)?;
-        self.database.set_tweet_user(tweet_row_id, user_row_id)?;
-        let Some(snapshot) = self.database.user_profile(&user_id)? else {
-            return Ok(());
-        };
-        self.files.write_user_profile(&UserProfileFile {
-            schema_version: 1,
-            user_id: snapshot.user_id,
-            stable_directory_name: snapshot.stable_directory_name,
-            username: snapshot.username,
-            display_name: snapshot.display_name,
-            first_seen_at: snapshot.first_seen_at,
-            last_seen_at: snapshot.last_seen_at,
-            updated_at: metadata.archived_at.clone(),
-            names: snapshot.names,
-        })?;
-        Ok(())
     }
 
     /// V1 unit tests exercise the attempt-scoped publication mechanics and

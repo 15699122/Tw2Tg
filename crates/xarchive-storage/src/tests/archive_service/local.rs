@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! `archive_service` — local coverage.
 
 use super::*;

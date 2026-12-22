@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! `ArchiveService` — see the parent module for the type and its contract.
 //!
 //! The inherent `impl` is split by complete operation so each file holds one
@@ -7,6 +8,9 @@
 use super::*;
 
 impl Database {
+    #[deprecated(
+        note = "L-01: InternalV1 is retired in favor of InternalRenameV2; remove in Phase B"
+    )]
     pub fn create_archive_recovery_manifest(
         &self,
         manifest: &ArchiveRecoveryManifest,
@@ -79,6 +83,9 @@ impl Database {
         Ok(())
     }
 
+    #[deprecated(
+        note = "L-01: InternalV1 is retired in favor of InternalRenameV2; remove in Phase B"
+    )]
     pub fn archive_recovery_journal(
         &self,
         job_id: &str,
@@ -93,6 +100,9 @@ impl Database {
             .optional()?)
     }
 
+    #[deprecated(
+        note = "L-01: InternalV1 is retired in favor of InternalRenameV2; remove in Phase B"
+    )]
     pub fn verify_archive_recovery_manifest(
         &self,
         job_id: &str,
@@ -134,6 +144,9 @@ impl Database {
         Ok(manifest)
     }
 
+    #[deprecated(
+        note = "L-01: InternalV1 is retired in favor of InternalRenameV2; remove in Phase B"
+    )]
     pub fn list_prepared_archive_recovery_manifests(
         &self,
     ) -> Result<Vec<ArchiveRecoveryManifest>, StorageError> {
@@ -148,6 +161,9 @@ impl Database {
             .collect()
     }
 
+    #[deprecated(
+        note = "L-01: InternalV1 is retired in favor of InternalRenameV2; remove in Phase B"
+    )]
     pub fn list_internal_v1_recovery_jobs(&self) -> Result<Vec<String>, StorageError> {
         let mut statement = self
             .connection
@@ -157,6 +173,9 @@ impl Database {
             .collect::<Result<Vec<_>, _>>()?)
     }
 
+    #[deprecated(
+        note = "L-01: InternalV1 is retired in favor of InternalRenameV2; remove in Phase B"
+    )]
     pub fn internal_v1_recovery_tweet_row_id(&self, job_id: &str) -> Result<i64, StorageError> {
         self.connection
             .query_row(
@@ -167,6 +186,9 @@ impl Database {
             .map_err(StorageError::from)
     }
 
+    #[deprecated(
+        note = "L-01: InternalV1 is retired in favor of InternalRenameV2; remove in Phase B"
+    )]
     pub fn commit_archive_recovery_manifest(
         &self,
         job_id: &str,

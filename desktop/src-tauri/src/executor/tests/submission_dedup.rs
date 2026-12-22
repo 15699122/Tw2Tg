@@ -43,7 +43,10 @@ fn v3_submission_uses_internal_recovery_for_storage_backed_archive_jobs() {
         .archive_recovery_contract(&submitted.job.job_id)
         .expect("read recovery contract");
 
-    assert_eq!(recovery_contract, Some(1));
+    assert_eq!(
+        recovery_contract,
+        Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2.version())
+    );
 }
 
 #[test]

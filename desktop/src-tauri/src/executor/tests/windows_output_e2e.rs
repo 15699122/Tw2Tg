@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! Windows output acceptance E2E tests (W4):
 //! - D1 four export combinations (`export_json` x `export_yaml`) via v4 frozen spec
 //! - Export-disabled (`false`/`false`) `InternalV1` startup recovery

@@ -3,6 +3,116 @@
 use super::*;
 
 #[test]
+fn v2_journal_is_idempotent_strict_and_has_monotonic_phase_transitions() {
+    let mut database = Database::open_in_memory().expect("database");
+    let tweet_row_id = database
+        .insert_tweet("123", "https://x.com/alice/status/123", "post", "", "now")
+        .expect("tweet");
+    database
+        .create_archive_job_with_optional_recovery_contract(
+            "job-1",
+            tweet_row_id,
+            2,
+            "request-1",
+            "{}",
+            Some(ArchiveRecoveryContract::InternalRenameV2),
+            "now",
+        )
+        .expect("job");
+    database
+        .begin_archive_attempt("job-1", "now")
+        .expect("attempt");
+    for state in [
+        xarchive_core::JobState::Validating,
+        xarchive_core::JobState::MetadataReady,
+        xarchive_core::JobState::Downloading,
+    ] {
+        database
+            .transition_job("job-1", state, "now")
+            .expect("active job state");
+    }
+    let media = ArchiveRecoveryMediaFact {
+        media_index: 1,
+        relative_path: "final.jpg".into(),
+        media_id: None,
+        media_type: "photo".into(),
+        mime_type: Some("image/jpeg".into()),
+        size_bytes: 3,
+        sha256: "a".repeat(64),
+    };
+    let manifest = ArchiveRecoveryManifestV2 {
+        metadata_output: None,
+        schema_version: 2,
+        job_id: "job-1".into(),
+        attempt_count: 1,
+        tweet_row_id,
+        tweet_id: "123".into(),
+        archive_directory: "Tweets/123".into(),
+        rename_phase: "PLANNED".into(),
+        rename_plan: vec![ArchiveRenamePlan {
+            source_path: "source.jpg".into(),
+            temporary_path: ".xarchive-rename-01.tmp".into(),
+            final_path: "final.jpg".into(),
+            size_bytes: 3,
+            sha256: "a".repeat(64),
+        }],
+        media: vec![media],
+        telegram_tweet_row_id: None,
+        export_json: true,
+        export_text: true,
+    };
+    let metadata = test_candidate_metadata(
+        "123",
+        vec![xarchive_core::ArchiveMedia {
+            index: 1,
+            media_id: None,
+            media_type: "photo".into(),
+            file: "final.jpg".into(),
+            mime_type: Some("image/jpeg".into()),
+            size_bytes: 3,
+            sha256: "a".repeat(64),
+        }],
+    );
+    let first = database
+        .prepare_archive_recovery_v2(&manifest, &metadata, "now")
+        .expect("persist v2 manifest");
+    assert_eq!(first.phase, ArchiveRecoveryPhase::Prepared);
+    assert_eq!(
+        database
+            .prepare_archive_recovery_v2(&manifest, &metadata, "later")
+            .expect("idempotent retry"),
+        first
+    );
+    database
+        .transition_archive_recovery_v2("job-1", "PLANNED", "TEMPORARY", "t1")
+        .expect("temporary phase");
+    database
+        .transition_archive_recovery_v2("job-1", "TEMPORARY", "FINAL", "t2")
+        .expect("final phase");
+    database
+        .transition_archive_recovery_v2("job-1", "FINAL", "COMMITTED", "t3")
+        .expect("commit phase");
+    let committed = database
+        .archive_recovery_manifest_v2("job-1")
+        .expect("read record")
+        .expect("record");
+    assert_eq!(committed.phase, ArchiveRecoveryPhase::Committed);
+    assert!(
+        database
+            .transition_archive_recovery_v2("job-1", "PLANNED", "TEMPORARY", "t4")
+            .is_err()
+    );
+    let mut conflicting = manifest;
+    conflicting.rename_plan[0].final_path = "other.jpg".into();
+    conflicting.media[0].relative_path = "other.jpg".into();
+    assert!(
+        database
+            .prepare_archive_recovery_v2(&conflicting, &metadata, "later")
+            .is_err()
+    );
+}
+
+#[test]
 fn v2_finalization_commits_tweet_media_job_intent_and_journal_atomically() {
     let mut database = Database::open_in_memory().expect("database");
     let tweet_row_id = database

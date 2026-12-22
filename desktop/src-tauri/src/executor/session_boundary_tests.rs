@@ -493,7 +493,7 @@ fn cancellation_that_wins_before_prepare_is_not_replaced_by_execution_failure() 
     let mut boundary = SessionExecutionBoundary::new(
         ArchiveApplicationService {
             executor: handle,
-            v2_enrollment: false,
+            v2_enrollment: true,
         },
         persistence,
         LinuxCoordinator::new(&lock_dir).unwrap(),
@@ -620,7 +620,7 @@ fn archive_writer_drain_failure_is_terminal_and_never_completes_archive() {
     let mut boundary = SessionExecutionBoundary::new(
         ArchiveApplicationService {
             executor: handle,
-            v2_enrollment: false,
+            v2_enrollment: true,
         },
         persistence,
         LinuxCoordinator::new(&lock_dir).expect("coordinator"),
@@ -794,7 +794,7 @@ fn stale_attempt_success_records_no_completion_event_or_final_state() {
     let mut boundary = SessionExecutionBoundary::new(
         ArchiveApplicationService {
             executor: handle,
-            v2_enrollment: false,
+            v2_enrollment: true,
         },
         stale_persistence,
         LinuxCoordinator::new(&lock_dir).expect("coordinator"),
@@ -865,7 +865,7 @@ fn fenced_publication_records_download_completed_and_skips_duplicate_complete() 
     let mut boundary = SessionExecutionBoundary::new(
         ArchiveApplicationService {
             executor: handle,
-            v2_enrollment: false,
+            v2_enrollment: true,
         },
         persistence,
         LinuxCoordinator::new(&lock_dir).expect("coordinator"),
@@ -953,7 +953,7 @@ fn non_fenced_execution_records_download_completed_and_completes() {
     let mut boundary = SessionExecutionBoundary::new(
         ArchiveApplicationService {
             executor: handle,
-            v2_enrollment: false,
+            v2_enrollment: true,
         },
         persistence,
         LinuxCoordinator::new(&lock_dir).expect("coordinator"),

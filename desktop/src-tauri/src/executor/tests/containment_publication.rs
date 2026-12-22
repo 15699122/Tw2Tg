@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! Containment, real-tool publication and the internal-v1 publication boundary.
 
 use super::*;

@@ -435,7 +435,7 @@ impl StorageJobPersistence {
             database,
             tweet_rows: HashMap::new(),
             events: HashMap::new(),
-            v2_enrollment: false,
+            v2_enrollment: true,
         })
     }
 
@@ -664,6 +664,7 @@ impl JobPersistence for StorageJobPersistence {
             });
         }
         let tweet_row_id = self.remember_tweet(&request.tweet_id)?;
+        #[allow(deprecated)]
         let recovery_contract =
             matches!(request.schema_version, 2..=4).then_some(if self.v2_enrollment {
                 xarchive_storage::ArchiveRecoveryContract::InternalRenameV2

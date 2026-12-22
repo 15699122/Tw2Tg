@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! Admission, scheduling, cancel-wins-commit races and shutdown draining.
 
 use super::*;
@@ -133,7 +134,7 @@ fn persisted_scheduler_binds_attempt_before_successful_completion() {
     handle.factory = Arc::new(AttemptFactory);
     let service = ArchiveApplicationService {
         executor: handle,
-        v2_enrollment: false,
+        v2_enrollment: true,
     };
     service
         .submit_and_schedule_persisted(

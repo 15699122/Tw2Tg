@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! Startup redispatch, CAS ownership, crashed-writer drain and crash replay.
 
 use super::*;

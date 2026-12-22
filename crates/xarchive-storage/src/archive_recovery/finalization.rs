@@ -169,6 +169,7 @@ impl Database {
         Ok(())
     }
 
+    #[allow(deprecated)]
     pub(crate) fn recover_internal_v1_rows_and_commit_manifest(
         &self,
         manifest: &ArchiveRecoveryManifest,

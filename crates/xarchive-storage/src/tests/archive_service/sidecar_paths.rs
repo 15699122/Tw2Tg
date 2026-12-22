@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! `archive_service` — sidecar paths coverage.
 
 use super::*;

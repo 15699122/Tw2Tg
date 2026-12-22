@@ -29,6 +29,7 @@ impl ArchiveService {
                 "archive recovery intent mismatch".into(),
             ));
         }
+        #[allow(deprecated)]
         if self.database.archive_recovery_contract(&intent.job_id)?
             == Some(ArchiveRecoveryContract::InternalV1.version())
             && intent.state == "PREPARED"
