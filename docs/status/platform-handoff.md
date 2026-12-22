@@ -1,21 +1,22 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-18, `v0.4.2` GA release on `main`, `RELEASED`)
+## Resume summary — authoritative cursor (2026-12-22, `v0.5.0` GA release on `main`, `RELEASED`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Owner: Windows Platform Owner (authorized to complete `v0.4.2-pre2`/`pre3` dual-platform CI, clean-artifact verification, fast-forward merge to `main`, and `v0.4.2` GA release).
-- Branch: **`main`** (fast-forwarded from `dev`; `v0.4.2` tag pushed to trigger `.github/workflows/windows-release.yml`).
-- Release notes: [`docs/release/notes/v0.4.2.md`](../release/notes/v0.4.2.md) (Simplified Chinese GA notes; explicitly excludes Authenticode signing, MSI/NSIS installers, and Linux desktop packages).
+- Owner: Windows Platform Owner (authorized to prepare `v0.5.0` release notes, fast-forward merge `dev` to `main`, tag `v0.5.0`, and monitor GA release publication).
+- Branch: **`main`** (fast-forwarded from `dev`; `v0.5.0` tag pushed to trigger `.github/workflows/windows-release.yml`).
+- Release notes: [`docs/release/notes/v0.5.0.md`](../release/notes/v0.5.0.md) (Simplified Chinese GA notes; explicitly excludes MTProto client, Authenticode signing, MSI/NSIS installers, and Linux desktop packages).
 - Pre-release verification chain:
-  - `v0.4.2-pre1` (`9828769c`, desktop notifications & sound alerts);
-  - `v0.4.2-pre2` (`d178bf8f`, Linux `pre-release.yml` Run `50236633442` PASS; Windows `windows-release.yml` Run `50237386436` failed on hardcoded `python314.dll` check);
-  - `v0.4.2-pre3` (`4e433eda`, Linux `pre-release.yml` Run `50241128445` PASS, Windows `windows-release.yml` Run `50241853524` PASS including `Independent Windows WDIO`);
-  - Clean CI artifact verification (`validation-artifacts/v0.4.2-pre3/`): `package-manifest.json` (`desktop` & `desktop_debug`), port `9223` isolation (`xarchive-desktop.exe` `0` / `xarchive-desktop_debug.exe` `1`), Python 3.15 `_internal/python315.dll` & `xarchive-downloader.exe` v2 `ready` handshake PASS.
-- Next action: monitor `windows-release.yml` triggered by `v0.4.2` tag and verify GitHub Release `v0.4.2` (`isPrerelease: false`, `isDraft: false`, 5 assets).
+  - `v0.5.0-pre1` (`9d5071b5`, delivery ledger, reconcile engine, `ChatExport_*` watcher, `v0.4.x` backup & `schema_version = 2` snapshots);
+  - `v0.5.0-pre2` (Linux `pre-release.yml` Run `50756106656` PASS, Windows `windows-release.yml` Run `50757050933` PASS; P0 auto-tag routing, Local Bot API upload limits, FTS5 search, safe media purge, `ts-rs` typegen, CI Composite Actions);
+  - `v0.5.0-pre3` (Linux `pre-release.yml` Run `51045661660` PASS, Windows `windows-release.yml` Run `51046370064` PASS; `actions/cache@v5.1.0`, SHA-256 hard-link dedup, `InternalV1` retirement, Top 4 Rust module splits) + `begin_archive_attempt` SQLite CAS hardening (`90ccda6f`).
+- Next action: monitor `windows-release.yml` triggered by `v0.5.0` tag and verify GitHub Release `v0.5.0` (`isPrerelease: false`, `isDraft: false`, 5 assets).
+
+### Previous cursor (2026-12-18, `v0.4.2` GA release on `main`, `RELEASED`)
 
 ### Previous cursor (2026-12-15, `v0.4.2-pre1` desktop notifications closure on `dev`)
 
