@@ -270,7 +270,14 @@ fn maintenance_blocks_production_and_startup_recovery_before_mutation() {
         xarchive_workflow::maintenance::WorkspaceGuard::drain(&locks, || false).unwrap();
     assert!(runtime.production_session_boundary().is_err());
     let results = runtime.recover_startup().unwrap().join().unwrap();
-    assert!(results.outcomes.is_empty());
+    assert_eq!(
+        results.outcomes,
+        vec![StartupRecoveryOutcome {
+            job_id: "maintenance-job".to_owned(),
+            status: StartupRecoveryStatus::Refused,
+        }]
+    );
+    assert!(!results.refusals.is_empty());
     assert!(results.fatal_error.is_none());
     let persistence = StorageJobPersistence::open(&path).unwrap();
     assert_eq!(

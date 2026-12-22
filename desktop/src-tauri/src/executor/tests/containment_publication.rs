@@ -1416,8 +1416,29 @@ sys.stdin.read()"#
         .submit_persisted(&mut persistence, submission)
         .unwrap();
 
-    runtime.recover_startup().unwrap().join().unwrap();
-    wait_for_persisted_state(&database_path, &job_id, JobState::Failed);
+    let report = runtime.recover_startup().unwrap().join().unwrap();
+    assert!(report.fatal_error.is_none());
+    assert_eq!(
+        report.outcomes,
+        vec![StartupRecoveryOutcome {
+            job_id: job_id.clone(),
+            status: StartupRecoveryStatus::Refused,
+        }]
+    );
+    assert!(
+        report.refusals.iter().any(|refusal| {
+            refusal.job_id == job_id
+                && refusal
+                    .reason
+                    .contains("v2 recovery requires provisioned writer containment")
+        }),
+        "uncontained Linux runtime must fail closed before starting a writer: {report:?}"
+    );
+    assert_eq!(
+        persistence.snapshot(&job_id).unwrap().state,
+        JobState::Queued
+    );
+    assert_eq!(persistence.current_attempt(&job_id).unwrap(), 0);
 
     let database = Database::open(&database_path).unwrap();
     assert!(
@@ -1427,17 +1448,6 @@ sys.stdin.read()"#
             .is_none()
     );
     assert!(!root.join("archive/Tweets/12091").exists());
-    let failure = persistence.stored_job_summary(&job_id).unwrap();
-    assert_eq!(
-        failure.last_error_code.as_deref(),
-        Some("EXECUTOR_WORKER_FAILED")
-    );
-    assert!(
-        failure
-            .last_error_message
-            .as_deref()
-            .is_some_and(|message| { message.contains("PUBLICATION_INCOMPLETE_DRAIN") })
-    );
 
     drop(runtime);
     drop(database);

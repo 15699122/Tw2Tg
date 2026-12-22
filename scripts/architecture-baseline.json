@@ -1176,8 +1176,8 @@
       "sha256": "004724e7dee1e20374c810723ceac2b954a4e9c732750a5b238753b9b9142298"
     },
     "desktop/src-tauri/src/executor/tests/containment_publication.rs": {
-      "lines": 2116,
-      "sha256": "cea53466a589c50b9eaec6d9893a7e7e3912540736220b3c39499308a05978ae"
+      "lines": 2126,
+      "sha256": "7056c440dc1686b883b279783cf30a34206404eeadd87ed84d79505068c982cf"
     },
     "desktop/src-tauri/src/executor/tests/mod.rs": {
       "lines": 831,
@@ -1189,12 +1189,12 @@
       "sha256": "f4f67e671a99187e08b31404123947f0eab798d135e805967ebe04990fa9fc12"
     },
     "desktop/src-tauri/src/executor/tests/scheduling_cancel_shutdown.rs": {
-      "lines": 512,
-      "sha256": "43b220411ccca9f556111751690859e321ca8006954454493623297b9343e3fe"
+      "lines": 519,
+      "sha256": "6e15ccd8f951e9fdfc3e5dfe8edbc8be8cad4a7518c913993faa242d4d79d604"
     },
     "desktop/src-tauri/src/executor/tests/startup_cas_crash.rs": {
-      "lines": 1160,
-      "sha256": "2f53fe4bd4e663533ece9f205ae49852a184381092e5f31f38a5371c0ec27409"
+      "lines": 1167,
+      "sha256": "05202795e140b03af75b41ab39251d28ff29b37a90406a8610d128f43abe2dac"
     },
     "desktop/src-tauri/src/executor/tests/state_transitions.rs": {
       "category": "rust-desktop",

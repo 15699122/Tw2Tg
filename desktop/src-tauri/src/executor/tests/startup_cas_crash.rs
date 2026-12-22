@@ -336,12 +336,6 @@ fn startup_recovery_takes_over_no_journal_internal_v1_downloading_attempt() {
     persistence
         .create_or_reuse(&request(job_id, tweet_id))
         .expect("create persisted job with execution spec");
-    persistence
-        .database
-        .execute_batch(&format!(
-            "UPDATE jobs SET recovery_contract_version = 1 WHERE id = '{job_id}'"
-        ))
-        .expect("declare InternalV1 contract");
     for state in [
         JobState::Validating,
         JobState::MetadataReady,
@@ -465,12 +459,6 @@ fn startup_recovery_sqlite_successor_cas_loss_fails_closed_at_runner_boundary() 
     persistence
         .create_or_reuse(&request(job_id, tweet_id))
         .expect("create persisted job");
-    persistence
-        .database
-        .execute_batch(&format!(
-            "UPDATE jobs SET recovery_contract_version = 1 WHERE id = '{job_id}'"
-        ))
-        .expect("declare InternalV1");
     for state in [
         JobState::Validating,
         JobState::MetadataReady,
@@ -499,7 +487,7 @@ fn startup_recovery_sqlite_successor_cas_loss_fails_closed_at_runner_boundary() 
         .execute_batch(&format!(
             "CREATE TRIGGER fixture_win_successor_cas BEFORE UPDATE OF attempt_count ON jobs
              WHEN OLD.id = '{job_id}' AND NEW.attempt_count = OLD.attempt_count + 1
-                AND OLD.state = 'DOWNLOADING' AND OLD.recovery_contract_version = 1
+                AND OLD.state = 'DOWNLOADING' AND OLD.recovery_contract_version = 2
              BEGIN SELECT RAISE(IGNORE); END;"
         ))
         .expect("install fixture-local CAS arbitration trigger");
@@ -540,7 +528,7 @@ fn startup_recovery_sqlite_successor_cas_loss_fails_closed_at_runner_boundary() 
         report.outcomes,
         vec![StartupRecoveryOutcome {
             job_id: job_id.to_owned(),
-            status: StartupRecoveryStatus::Refused,
+            status: StartupRecoveryStatus::DeferredByContention,
         }]
     );
     assert!(!started.load(Ordering::Acquire));
@@ -802,20 +790,29 @@ sys.stdin.read()"#
         .submit_persisted(&mut persistence, submission)
         .unwrap();
     assert_eq!(persistence.current_attempt(&job_id).unwrap(), 0);
-    runtime.recover_startup().unwrap().join().unwrap();
-    wait_for_persisted_state(&database_path, &job_id, JobState::Failed);
-    assert_eq!(persistence.current_attempt(&job_id).unwrap(), 1);
-    let summary = persistence.stored_job_summary(&job_id).unwrap();
+    let report = runtime.recover_startup().unwrap().join().unwrap();
+    assert!(report.fatal_error.is_none());
     assert_eq!(
-        summary.last_error_code.as_deref(),
-        Some("EXECUTOR_WORKER_FAILED")
+        report.outcomes,
+        vec![StartupRecoveryOutcome {
+            job_id: job_id.clone(),
+            status: StartupRecoveryStatus::Refused,
+        }]
     );
     assert!(
-        summary
-            .last_error_message
-            .as_deref()
-            .is_some_and(|message| { message.contains("PUBLICATION_INCOMPLETE_DRAIN") })
+        report.refusals.iter().any(|refusal| {
+            refusal.job_id == job_id
+                && refusal
+                    .reason
+                    .contains("v2 recovery requires provisioned writer containment")
+        }),
+        "uncontained Linux runtime must fail closed before starting a writer: {report:?}"
     );
+    assert_eq!(
+        persistence.snapshot(&job_id).unwrap().state,
+        JobState::Queued
+    );
+    assert_eq!(persistence.current_attempt(&job_id).unwrap(), 0);
     assert!(
         Database::open(&database_path)
             .unwrap()
@@ -1062,6 +1059,16 @@ fn startup_recovery_completes_valid_internal_archive_and_repeats_idempotently() 
         .expect("simulate archive rows committed before terminal recovery");
     drop(database);
 
+    #[cfg(target_os = "linux")]
+    let runtime = ExecutorRuntime::with_linux_containment(
+        ExecutorRuntime::new(database_path.clone()).config().clone(),
+        LinuxExecutionContainment {
+            delegated_parent: PathBuf::from("/sys/fs/cgroup"),
+            python: PathBuf::from("/usr/bin/python3"),
+            launcher: PathBuf::from("/missing-launcher.py"),
+        },
+    );
+    #[cfg(not(target_os = "linux"))]
     let runtime = ExecutorRuntime::new(database_path.clone());
     let first_recovery = runtime
         .recover_startup()
