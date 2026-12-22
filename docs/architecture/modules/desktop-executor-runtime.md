@@ -1,7 +1,8 @@
 # desktop-executor-runtime
 
 - **Path / entry:** `desktop/src-tauri/src/executor/runtime.rs` plus its child
-  modules `runtime/startup.rs` and `runtime/application_service.rs`. `runtime` stays
+  modules `runtime/startup.rs` and `runtime/application_service/` (`mod.rs`,
+  `persisted.rs`, `recovery.rs`, `scheduling.rs`, `tests.rs`). `runtime` stays
   a private module; the public parent re-exports for `ExecutorRuntime`,
   `JobExecutor`, `JobExecutorHandle` and `ArchiveApplicationService` are unchanged.
 - **Responsibility:** queue/control-plane state, worker and runner thread lifetime,
