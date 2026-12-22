@@ -73,10 +73,16 @@ impl Database {
                 "archive attempt count overflow".into(),
             ));
         }
-        transaction.execute(
-            "UPDATE jobs SET attempt_count = ?1, updated_at = ?2 WHERE id = ?3",
-            params![next, now, job_id],
+        let changed = transaction.execute(
+            "UPDATE jobs SET attempt_count = ?1, updated_at = ?2 WHERE id = ?3 AND attempt_count = ?4",
+            params![next, now, job_id, current],
         )?;
+        if changed != 1 {
+            transaction.rollback()?;
+            return Err(StorageError::InvalidState(
+                "archive attempt claim lost".into(),
+            ));
+        }
         transaction.commit()?;
         Ok(next as u32)
     }

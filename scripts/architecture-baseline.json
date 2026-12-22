@@ -305,8 +305,8 @@
       "sha256": "1be34da660a945e397bd1ca6d96b315d077d9aeba43dd6d8f74c264871146b29"
     },
     "crates/xarchive-storage/src/database/jobs/lifecycle.rs": {
-      "lines": 514,
-      "sha256": "b5688b3e44fd874729bdec3209a6db416d4086ad50695e22e7123453ccdc9af1"
+      "lines": 520,
+      "sha256": "08016a9b740ba8651f16291ab72f893382fdd721d864e141e5d6efa9a5eb9f2f"
     },
     "crates/xarchive-storage/src/database/jobs/mod.rs": {
       "category": "rust-library",
@@ -320,8 +320,8 @@
     },
     "crates/xarchive-storage/src/database/jobs/tests.rs": {
       "category": "rust-library",
-      "lines": 79,
-      "sha256": "44e98478c8d15baa1d406ac045294db5e500e72434e79bd2b5a55b6d90ad1a35"
+      "lines": 111,
+      "sha256": "a373213b4ca05c6a1a4f44a47df4c8ac8e7df9ab97244dff829a8fe6c7a5dece"
     },
     "crates/xarchive-storage/src/database/ledger.rs": {
       "category": "rust-library",
@@ -1194,7 +1194,7 @@
     },
     "desktop/src-tauri/src/executor/tests/startup_cas_crash.rs": {
       "lines": 1179,
-      "sha256": "7b30ee64dc4b720c8c5c2cd994d87ec1c51dbab7564cbaf1bf4014cd496ef7f9"
+      "sha256": "a6b1fe53881ce02ced59ed270267c5b150cf2a2b239ed6ec64e8e00b17e278d5"
     },
     "desktop/src-tauri/src/executor/tests/state_transitions.rs": {
       "category": "rust-desktop",

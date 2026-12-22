@@ -540,7 +540,7 @@ fn startup_recovery_sqlite_successor_cas_loss_fails_closed_at_runner_boundary() 
         report.outcomes,
         vec![StartupRecoveryOutcome {
             job_id: job_id.to_owned(),
-            status: StartupRecoveryStatus::DeferredByContention,
+            status: StartupRecoveryStatus::Refused,
         }]
     );
     assert!(!started.load(Ordering::Acquire));
