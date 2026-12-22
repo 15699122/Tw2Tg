@@ -209,7 +209,7 @@ fn pending_finalizer_cancel_and_incomplete_drain_keep_owner_and_create_no_journa
             pending
                 .service
                 .database
-                .archive_recovery_journal("job-1")
+                .archive_recovery_manifest_v2("job-1")
                 .unwrap()
                 .is_none()
         );
@@ -338,7 +338,7 @@ fn pending_publication_dropped_without_finalize_is_inert_and_releases_admission(
     let database = Database::open(&database_path).unwrap();
     assert!(
         database
-            .archive_recovery_journal("job-1")
+            .archive_recovery_manifest_v2("job-1")
             .unwrap()
             .is_none(),
         "dropping a pending value must not create a recovery journal"
@@ -359,7 +359,7 @@ fn pending_publication_dropped_without_finalize_is_inert_and_releases_admission(
     );
     assert_eq!(
         database
-            .archive_recovery_journal("job-1")
+            .archive_recovery_manifest_v2("job-1")
             .unwrap()
             .map(|journal| journal.phase),
         None,
@@ -571,7 +571,7 @@ fn serializer_failure_in_production_finalizer_publishes_nothing() {
     let database = Database::open(&database_path).unwrap();
     assert!(
         database
-            .archive_recovery_journal("job-1")
+            .archive_recovery_manifest_v2("job-1")
             .unwrap()
             .is_none(),
         "a serializer failure must not create a PREPARED journal"
@@ -754,7 +754,7 @@ fn registered_writer_with_incomplete_drain_is_refused_by_authorization() {
     let database = Database::open(&database_path).unwrap();
     assert!(
         database
-            .archive_recovery_journal("job-1")
+            .archive_recovery_manifest_v2("job-1")
             .unwrap()
             .is_none(),
         "a refused publication must not create a PREPARED journal"
@@ -955,7 +955,7 @@ fn registered_undrained_writer_is_refused_by_production_finalizer() {
         pending
             .service
             .database
-            .archive_recovery_journal("job-1")
+            .archive_recovery_manifest_v2("job-1")
             .unwrap()
             .is_none(),
         "a refused publication must not create a PREPARED journal"
