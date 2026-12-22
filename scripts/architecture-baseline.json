@@ -256,6 +256,11 @@
       "lines": 71,
       "sha256": "015d21bf7f106a6c11d8604553c7d62ebe2f0572a50fa603ebf0ed4769f7a752"
     },
+    "crates/xarchive-storage/src/archive_service/dedup.rs": {
+      "category": "rust-library",
+      "lines": 368,
+      "sha256": "7181b86292d0b0e8a6fc3b38397d410762395876f45b7d8407698e1346f5a353"
+    },
     "crates/xarchive-storage/src/archive_service/preview.rs": {
       "category": "rust-library",
       "lines": 35,
@@ -577,6 +582,11 @@
       "category": "rust-library",
       "lines": 480,
       "sha256": "424bed5e1b763342c990d145be8a97c63191b62b7a2011f9f45ebb29fe22af26"
+    },
+    "crates/xarchive-storage/src/tests/media_dedup.rs": {
+      "category": "rust-library",
+      "lines": 254,
+      "sha256": "c556085eab9a09eb79c9010b7cce223772b77e72b2e46f510cf1f90ea27e5dcc"
     },
     "crates/xarchive-storage/src/tests/mod.rs": {
       "lines": 386,
