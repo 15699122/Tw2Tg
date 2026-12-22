@@ -69,8 +69,6 @@ pub use runtime::{
 };
 mod recovery;
 #[cfg(any(target_os = "linux", windows))]
-use recovery::recover_internal_v1_on_runner;
-#[cfg(any(target_os = "linux", windows))]
 use recovery::recover_v2_on_runner;
 pub(crate) use recovery::{
     StartupRecoveryOutcome, StartupRecoveryRefusal, StartupRecoveryReport, StartupRecoveryStatus,
@@ -93,13 +91,11 @@ pub use crate::executor::containment::WindowsAttemptWriterDomain;
 pub(crate) use crate::executor::containment::{
     attempt_writer_base, containment_record_root, recover_and_create_writer_group,
     recover_predecessor_writer_domains, recover_writer_domain_set,
-    recover_writer_domain_set_with_evidence,
 };
 #[cfg(windows)]
 pub(crate) use crate::executor::containment::{
     containment_record_root, recover_and_create_windows_writer_job,
     recover_windows_predecessor_writer_domains, recover_writer_domain_set,
-    recover_writer_domain_set_with_evidence,
 };
 
 // The in-memory implementations were `pub struct`s of this module before the
@@ -409,7 +405,6 @@ pub struct StorageJobPersistence {
     database: Database,
     tweet_rows: HashMap<String, i64>,
     events: HashMap<String, Vec<ExecutorEvent>>,
-    v2_enrollment: bool,
 }
 
 impl StorageJobPersistence {
@@ -435,7 +430,6 @@ impl StorageJobPersistence {
             database,
             tweet_rows: HashMap::new(),
             events: HashMap::new(),
-            v2_enrollment: true,
         })
     }
 
@@ -646,9 +640,6 @@ pub(crate) fn state_sort_priority(state: &JobState) -> u8 {
 }
 
 impl JobPersistence for StorageJobPersistence {
-    fn configure_v2_enrollment(&mut self, enabled: bool) {
-        self.v2_enrollment = enabled;
-    }
     fn create_or_reuse(
         &mut self,
         request: &ArchiveJobRequest,
@@ -664,13 +655,8 @@ impl JobPersistence for StorageJobPersistence {
             });
         }
         let tweet_row_id = self.remember_tweet(&request.tweet_id)?;
-        #[allow(deprecated)]
-        let recovery_contract =
-            matches!(request.schema_version, 2..=4).then_some(if self.v2_enrollment {
-                xarchive_storage::ArchiveRecoveryContract::InternalRenameV2
-            } else {
-                xarchive_storage::ArchiveRecoveryContract::InternalV1
-            });
+        let recovery_contract = matches!(request.schema_version, 2..=4)
+            .then_some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2);
         let created = self
             .database
             .create_archive_job_with_optional_recovery_contract(
@@ -861,37 +847,6 @@ impl JobPersistence for StorageJobPersistence {
     ) -> Result<Option<u32>, ExecutorError> {
         self.database
             .claim_archive_attempt(job_id, expected_attempt, from, to, &Self::now())
-            .map_err(|error| ExecutorError::Persistence(error.to_string()))
-    }
-
-    fn claim_internal_v1_successor(
-        &mut self,
-        job_id: &str,
-        expected_predecessor_attempt: u32,
-    ) -> Result<Option<u32>, ExecutorError> {
-        self.database
-            .claim_internal_v1_successor(job_id, expected_predecessor_attempt, &Self::now())
-            .map_err(|error| ExecutorError::Persistence(error.to_string()))
-    }
-
-    fn internal_v1_attempt_phase(&self, job_id: &str) -> Result<Option<Option<u8>>, ExecutorError> {
-        self.database
-            .internal_v1_recovery_identity(job_id)
-            .map(|identity| {
-                identity.map(|(phase, _, _, _, _)| {
-                    phase.map(|phase| match phase {
-                        xarchive_storage::ArchiveRecoveryPhase::Prepared => 1,
-                        xarchive_storage::ArchiveRecoveryPhase::Committed => 2,
-                    })
-                })
-            })
-            .map_err(|error| ExecutorError::Persistence(error.to_string()))
-    }
-
-    fn is_internal_v1_contract(&self, job_id: &str) -> Result<bool, ExecutorError> {
-        self.database
-            .archive_recovery_contract(job_id)
-            .map(|contract| contract == Some(1))
             .map_err(|error| ExecutorError::Persistence(error.to_string()))
     }
 

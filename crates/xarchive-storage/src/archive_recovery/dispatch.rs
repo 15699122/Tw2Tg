@@ -30,15 +30,7 @@ impl Database {
         if self.v2_journal_state(job_id)?.is_some() {
             return Ok(true);
         }
-        let v1: Option<String> = self
-            .connection
-            .query_row(
-                "SELECT phase FROM archive_recovery_journal WHERE job_id = ?1",
-                [job_id],
-                |row| row.get(0),
-            )
-            .optional()?;
-        Ok(v1.is_some())
+        self.has_v1_recovery_journal(job_id)
     }
 
     /// Atomically decide and persist cancellation against the commit boundary.
@@ -62,9 +54,9 @@ impl Database {
                 |row| row.get(0),
             )
             .optional()?;
-        let v1: Option<String> = transaction
+        let v1: Option<i64> = transaction
             .query_row(
-                "SELECT phase FROM archive_recovery_journal WHERE job_id = ?1",
+                "SELECT 1 FROM archive_recovery_journal WHERE job_id = ?1 AND phase IN ('PREPARED','COMMITTED') LIMIT 1",
                 [job_id],
                 |row| row.get(0),
             )
@@ -97,6 +89,18 @@ impl Database {
         )?;
         transaction.commit()?;
         Ok(ArchiveCancellationDecision::Cancelled)
+    }
+
+    pub(super) fn has_v1_recovery_journal(&self, job_id: &str) -> Result<bool, StorageError> {
+        let v1: Option<i64> = self
+            .connection
+            .query_row(
+                "SELECT 1 FROM archive_recovery_journal WHERE job_id = ?1 AND phase IN ('PREPARED','COMMITTED') LIMIT 1",
+                [job_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(v1.is_some())
     }
 
     pub(super) fn v2_journal_state(

@@ -6,8 +6,7 @@
 //!
 //! Invariants that must not move (Plan §3):
 //!
-//! * startup only *calls* the existing recovery (`recover_v2_on_runner`,
-//!   `recover_internal_v1_on_runner`, `recover_writer_domain_set`). It does not
+//! * startup only *calls* the existing recovery (`recover_v2_on_runner`). It does not
 //!   implement a second recovery algorithm here.
 //! * provisioning the Linux containment boundary has no environment inference and
 //!   no uncontained fallback: an unusable containment configuration is refused
@@ -24,19 +23,21 @@ use std::thread;
 use xarchive_core::JobState;
 use xarchive_storage::{ArchiveRecoveryDispatch, ArchiveService, Database, FileStore};
 
+#[cfg(unix)]
+use super::super::JobSnapshot;
 #[cfg(target_os = "linux")]
 use super::super::LinuxExecutionContainment;
+#[cfg(any(target_os = "linux", windows))]
+use super::super::recover_v2_on_runner;
 use super::super::{
     CommitRecoveryDecision, CommitRecoveryDirectory, CommitRecoveryFacts, ExecutorConfig,
-    ExecutorError, ExecutorNetworkConfig, JobPersistence, JobSnapshot, ProductionExecutionFactory,
-    SessionExecutionBoundary, SessionRunOutcome, StartupRecoveryOutcome, StartupRecoveryRefusal,
-    StartupRecoveryReport, StartupRecoveryStatus, resolve_session_run,
+    ExecutorError, ExecutorNetworkConfig, JobPersistence, ProductionExecutionFactory,
+    StartupRecoveryOutcome, StartupRecoveryRefusal, StartupRecoveryReport, StartupRecoveryStatus,
 };
 use super::super::{DEFAULT_QUEUE_CAPACITY, StorageJobPersistence};
-#[cfg(any(target_os = "linux", windows))]
+#[cfg(unix)]
 use super::super::{
-    ProductionCoordinator, containment_record_root, recover_internal_v1_on_runner,
-    recover_v2_on_runner, recover_writer_domain_set,
+    ProductionCoordinator, SessionExecutionBoundary, SessionRunOutcome, resolve_session_run,
 };
 use super::{ArchiveApplicationService, ExecutorRuntime, JobExecutor};
 
@@ -116,20 +117,9 @@ impl ExecutorRuntime {
         {
             let mut service = ArchiveApplicationService::new(&self.executor);
             service.archive_root = Some(self.config.archive_root.clone());
-            // Enable InternalRenameV2 enrollment when Windows writer
-            // containment (absolute staging root) is provisioned.
-            service.v2_enrollment = containment_record_root(&self.config.staging_root).is_ok();
             service
         }
-        #[cfg(target_os = "linux")]
-        {
-            let mut service = ArchiveApplicationService::new(&self.executor);
-            // Enable InternalRenameV2 enrollment when Linux writer containment is
-            // provisioned; uncontained unit-test runtimes keep InternalV1.
-            service.v2_enrollment = self.containment.is_some();
-            service
-        }
-        #[cfg(not(any(windows, target_os = "linux")))]
+        #[cfg(not(windows))]
         {
             ArchiveApplicationService::new(&self.executor)
         }
@@ -229,30 +219,12 @@ impl ExecutorRuntime {
     pub fn recover_startup(
         &self,
     ) -> Result<thread::JoinHandle<StartupRecoveryReport>, ExecutorError> {
-        #[cfg(target_os = "linux")]
-        let enable_v2 = self.containment.is_some();
-        #[cfg(windows)]
-        let enable_v2 = containment_record_root(&self.config.staging_root).is_ok();
-        #[cfg(not(any(target_os = "linux", windows)))]
-        let enable_v2 = false;
-        self.recover_startup_with_v2(enable_v2)
-    }
-
-    // Kept parameterized for isolated recovery fixtures. Production entry
-    // points always pass false until the complete C1 gate is accepted.
-    pub(in crate::executor) fn recover_startup_with_v2(
-        &self,
-        enable_v2: bool,
-    ) -> Result<thread::JoinHandle<StartupRecoveryReport>, ExecutorError> {
         let database_path = self.database_path.clone();
         let archive_root = self.config.archive_root.clone();
         let staging_root = self.config.staging_root.clone();
         #[cfg(target_os = "linux")]
         let containment = self.containment.clone();
-        let service = ArchiveApplicationService {
-            v2_enrollment: enable_v2,
-            ..self.service()
-        };
+        let service = self.service();
         thread::Builder::new()
             .name("xarchive-startup-recovery".to_owned())
             .spawn(move || {
@@ -262,7 +234,11 @@ impl ExecutorRuntime {
                     xarchive_workflow::maintenance::WorkspaceGuard::try_enter(&parent.join("locks"))
                 }) {
                     Some(Ok(guard)) => guard,
-                    _ => return StartupRecoveryReport::failed("workspace admission unavailable".to_owned()),
+                    _ => {
+                        return StartupRecoveryReport::failed(
+                            "workspace admission unavailable".to_owned(),
+                        );
+                    }
                 };
                 let mut persistence = match StorageJobPersistence::open(&database_path) {
                     Ok(persistence) => persistence,
@@ -272,51 +248,13 @@ impl ExecutorRuntime {
                     Ok(candidates) => candidates,
                     Err(error) => return StartupRecoveryReport::failed(error.to_string()),
                 };
-                #[cfg(target_os = "linux")]
-                if containment.is_some() {
-                    let downloading_internal_v1 = match Database::open(&database_path)
-                        .and_then(|database| database.internal_v1_recovery_job_ids())
-                    {
-                        Ok(job_ids) => job_ids,
-                        Err(error) => return StartupRecoveryReport::failed(error.to_string()),
-                    };
-                    for job_id in downloading_internal_v1 {
-                        if candidates.iter().any(|candidate| candidate.job_id == job_id) {
-                            continue;
-                        }
-                        let Ok(candidate) = persistence.snapshot(&job_id) else {
-                            continue;
-                        };
-                        if candidate.state == JobState::Downloading
-                            && matches!(persistence.internal_v1_attempt_phase(&job_id), Ok(Some(None)))
-                        {
-                            candidates.push(candidate);
-                        }
-                    }
-                }
-                #[cfg(any(target_os = "linux", windows))]
-                {
-                    let job_ids = match Database::open(&database_path)
-                        .and_then(|database| database.internal_v1_recovery_job_ids())
-                    {
-                        Ok(job_ids) => job_ids,
-                        Err(error) => return StartupRecoveryReport::failed(error.to_string()),
-                    };
-                    for job_id in job_ids {
-                        if candidates.iter().any(|candidate| candidate.job_id == job_id) {
-                            continue;
-                        }
-                        match persistence.snapshot(&job_id) {
-                            Ok(candidate) => candidates.push(candidate),
-                            Err(error) => return StartupRecoveryReport::failed(error.to_string()),
-                        }
-                    }
-                }
                 candidates.sort_by(|left, right| left.job_id.cmp(&right.job_id));
                 for candidate in candidates {
                     #[cfg(not(any(target_os = "linux", windows)))]
-                    if enable_v2 && matches!(
-                        Database::open(&database_path).and_then(|database| database.archive_recovery_contract(&candidate.job_id)),
+                    if matches!(
+                        Database::open(&database_path).and_then(|database| {
+                            database.archive_recovery_contract(&candidate.job_id)
+                        }),
                         Ok(Some(2))
                     ) {
                         v2_results.push((
@@ -329,190 +267,34 @@ impl ExecutorRuntime {
                     // particular corrupt journals must not reach the historical
                     // unfenced failure path below.
                     #[cfg(any(target_os = "linux", windows))]
-                    if enable_v2 && matches!(
-                        Database::open(&database_path).and_then(|database| database.archive_recovery_contract(&candidate.job_id)),
+                    if matches!(
+                        Database::open(&database_path).and_then(|database| {
+                            database.archive_recovery_contract(&candidate.job_id)
+                        }),
                         Ok(Some(2))
                     ) {
                         let result = recover_v2_on_runner(
-                            &service, database_path.clone(), archive_root.clone(),
+                            &service,
+                            database_path.clone(),
+                            archive_root.clone(),
                             staging_root.clone(),
                             #[cfg(target_os = "linux")]
                             containment.clone(),
-                            candidate.job_id.clone(), candidate.tweet_id.clone(),
+                            candidate.job_id.clone(),
+                            candidate.tweet_id.clone(),
                         );
-                        v2_results.push((candidate.job_id.clone(), result.map_err(|error| error.to_string())));
+                        v2_results.push((
+                            candidate.job_id.clone(),
+                            result.map_err(|error| error.to_string()),
+                        ));
                         continue;
                     }
                     let recovery_dispatch_result = Database::open(&database_path)
                         .and_then(|database| database.startup_recovery_dispatch(&candidate.job_id));
-                    #[cfg(any(target_os = "linux", windows))]
-                    let recovery_dispatch_result = if candidate.state == JobState::Downloading {
-                        match Database::open(&database_path)
-                            .and_then(|database| database.archive_recovery_contract(&candidate.job_id))
-                        {
-                            Ok(Some(1))
-                                if matches!(
-                                    persistence.internal_v1_attempt_phase(&candidate.job_id),
-                                    Ok(Some(None))
-                                ) =>
-                            {
-                                Ok(ArchiveRecoveryDispatch::InternalV1)
-                            }
-                            _ => recovery_dispatch_result,
-                        }
-                    } else {
-                        recovery_dispatch_result
-                    };
-                    #[cfg(windows)]
-                    if candidate.state == JobState::Downloading
-                        && matches!(recovery_dispatch_result, Ok(ArchiveRecoveryDispatch::InternalV1))
-                        && matches!(persistence.internal_v1_attempt_phase(&candidate.job_id), Ok(Some(None)))
-                    {
-                        let (Ok(boundary_persistence), Ok(coordinator)) = (
-                            StorageJobPersistence::open(&database_path),
-                            ProductionCoordinator::open_from_workspace(&database_path),
-                        ) else {
-                            v2_results.push((candidate.job_id.clone(), Err(
-                                "InternalV1 successor recovery unavailable".to_owned(),
-                            )));
-                            continue;
-                        };
-                        if !persistence.has_execution_spec(&candidate.job_id).unwrap_or(false) {
-                            v2_results.push((candidate.job_id.clone(), Err(
-                                "InternalV1 successor execution spec is unavailable".to_owned(),
-                            )));
-                            continue;
-                        }
-                        let boundary = SessionExecutionBoundary::new(
-                            service.clone(),
-                            boundary_persistence,
-                            coordinator,
-                            archive_root.clone(),
-                        )
-                        .with_windows_recovery_staging(staging_root.clone());
-                        let result = boundary
-                            .execute_on_runner(candidate.job_id.clone())
-                            .and_then(resolve_session_run)
-                            .map(|outcome| matches!(
-                                outcome,
-                                SessionRunOutcome::Finished(JobSnapshot { state: JobState::Complete, .. })
-                            ))
-                            .map_err(|error| error.to_string());
-                        v2_results.push((candidate.job_id.clone(), result));
-                        continue;
-                    }
-                    #[cfg(target_os = "linux")]
-                    if candidate.state == JobState::Downloading
-                        && matches!(recovery_dispatch_result, Ok(ArchiveRecoveryDispatch::InternalV1))
-                        && matches!(persistence.internal_v1_attempt_phase(&candidate.job_id), Ok(Some(None)))
-                    {
-                        let (Some(containment), Ok(boundary_persistence), Ok(coordinator)) = (
-                            containment.clone(),
-                            StorageJobPersistence::open(&database_path),
-                            ProductionCoordinator::open(&database_path),
-                        ) else {
-                            v2_results.push((candidate.job_id.clone(), Err(
-                                "InternalV1 successor recovery unavailable".to_owned(),
-                            )));
-                            continue;
-                        };
-                        if !persistence.has_execution_spec(&candidate.job_id).unwrap_or(false) {
-                            v2_results.push((candidate.job_id.clone(), Err(
-                                "InternalV1 successor execution spec is unavailable".to_owned(),
-                            )));
-                            continue;
-                        }
-                        let boundary = SessionExecutionBoundary::new(
-                            service.clone(),
-                            boundary_persistence,
-                            coordinator,
-                            archive_root.clone(),
-                        )
-                        .with_recovery_containment(containment, staging_root.clone());
-                        let result = boundary
-                            .execute_on_runner(candidate.job_id.clone())
-                            .and_then(resolve_session_run)
-                            .map(|outcome| matches!(
-                                outcome,
-                                SessionRunOutcome::Finished(JobSnapshot { state: JobState::Complete, .. })
-                            ))
-                            .map_err(|error| error.to_string());
-                        v2_results.push((candidate.job_id.clone(), result));
-                        continue;
-                    }
                     let recovery_contract = match recovery_dispatch_result {
                         Ok(contract) => contract,
                         Err(error) => {
-                            #[cfg(any(target_os = "linux", windows))]
-                            let is_internal_v1 = Database::open(&database_path)
-                                .and_then(|database| database.archive_recovery_contract(&candidate.job_id))
-                                .ok()
-                                .flatten()
-                                == Some(1);
-                            #[cfg(any(target_os = "linux", windows))]
-                            let message = if is_internal_v1 {
-                                "InternalV1 recovery classification failed"
-                            } else {
-                                "startup recovery classification failed"
-                            };
-                            #[cfg(not(any(target_os = "linux", windows)))]
-                            let message = "startup recovery classification failed";
-                            #[cfg(any(target_os = "linux", windows))]
-                            if is_internal_v1 {
-                                if candidate.state == JobState::Downloading
-                                    && matches!(
-                                        persistence.internal_v1_attempt_phase(&candidate.job_id),
-                                        Ok(Some(None))
-                                    )
-                                {
-                                    v2_results.push((
-                                        candidate.job_id.clone(),
-                                        Err(message.to_owned()),
-                                    ));
-                                    continue;
-                                }
-                                if candidate.state == JobState::Downloaded
-                                    && matches!(
-                                        persistence.internal_v1_attempt_phase(&candidate.job_id),
-                                        Ok(Some(None))
-                                    )
-                                {
-                                    #[cfg(target_os = "linux")]
-                                    let record_root = containment
-                                        .as_ref()
-                                        .and_then(|_| containment_record_root(&staging_root).ok());
-                                    #[cfg(windows)]
-                                    let record_root = containment_record_root(&staging_root).ok();
-                                    let drained = record_root.is_some_and(|record_root| {
-                                        Database::open(&database_path)
-                                            .and_then(|database| database.archive_attempt(&candidate.job_id))
-                                            .and_then(|attempt| {
-                                                recover_writer_domain_set(
-                                                    &record_root,
-                                                    &staging_root,
-                                                    &candidate.job_id,
-                                                    u64::from(attempt),
-                                                )
-                                                .map_err(xarchive_storage::StorageError::Io)
-                                            })
-                                            .is_ok()
-                                    });
-                                    if drained {
-                                        let _ = persistence.fail(
-                                            &candidate.job_id,
-                                            "ARCHIVE_COMMIT_RECOVERY_FAILED",
-                                            "InternalV1 downloaded attempt is missing its recovery journal",
-                                        );
-                                    } else {
-                                        v2_results.push((
-                                            candidate.job_id.clone(),
-                                            Err(message.to_owned()),
-                                        ));
-                                    }
-                                } else {
-                                    v2_results.push((candidate.job_id.clone(), Err(message.to_owned())));
-                                }
-                            } else if candidate.state == JobState::Downloaded {
+                            if candidate.state == JobState::Downloaded {
                                 let error_code = match error {
                                     xarchive_storage::StorageError::InvalidMetadata(_) => {
                                         "ARCHIVE_COMMIT_RECOVERY_FAILED"
@@ -525,353 +307,33 @@ impl ExecutorRuntime {
                                     "archive recovery classification failed",
                                 );
                             }
-                            #[cfg(not(any(target_os = "linux", windows)))]
-                            if candidate.state == JobState::Downloaded {
-                                let is_internal_v1 = Database::open(&database_path)
-                                    .and_then(|database| database.archive_recovery_contract(&candidate.job_id))
-                                    .ok().flatten() == Some(1);
-                                if is_internal_v1 {
-                                    v2_results.push((candidate.job_id.clone(), Err(message.to_owned())));
-                                } else {
-                                    let error_code = match error {
-                                        xarchive_storage::StorageError::InvalidMetadata(_) => "ARCHIVE_COMMIT_RECOVERY_FAILED",
-                                        _ => "ARCHIVE_RECOVERY_DATABASE_ERROR",
-                                    };
-                                    let _ = persistence.fail(&candidate.job_id, error_code, message);
-                                }
-                            }
                             continue;
                         }
                     };
-                    #[cfg(any(target_os = "linux", windows))]
-                    let has_containment = {
-                        #[cfg(target_os = "linux")]
-                        {
-                            containment.is_some()
-                        }
-                        #[cfg(windows)]
-                        {
-                            true
-                        }
-                    };
-                    #[cfg(any(target_os = "linux", windows))]
-                    let internal_v1_commit_started = if recovery_contract == ArchiveRecoveryDispatch::InternalV1 {
-                        match persistence.archive_commit_started(&candidate.job_id) {
-                            Ok(true) if candidate.state == JobState::Downloaded && !has_containment => {
-                                let result = recover_internal_v1_on_runner(
-                                    &service,
-                                    database_path.clone(),
-                                    archive_root.clone(),
-                                    staging_root.clone(),
-                                    candidate.job_id.clone(),
-                                    candidate.tweet_id.clone(),
-                                );
-                                match result {
-                                    Ok(true) => v2_results.push((candidate.job_id.clone(), Ok(true))),
-                                    Ok(false) => v2_results.push((candidate.job_id.clone(), Ok(false))),
-                                    Err(_) => v2_results.push((candidate.job_id.clone(), Err("InternalV1 recovery refused".to_owned()))),
-                                }
-                                continue;
-                            }
-                            Err(error) if candidate.state == JobState::Downloaded => {
-                                let _ = persistence.fail(
-                                    &candidate.job_id,
-                                    "ARCHIVE_COMMIT_RECOVERY_FAILED",
-                                    &error.to_string(),
-                                );
-                                continue;
-                            }
-                            Ok(started) => started,
-                            Err(_) => {
-                                v2_results.push((candidate.job_id.clone(), Err("InternalV1 recovery refused".to_owned())));
-                                continue;
-                            }
-                        }
-                    } else {
-                        false
-                    };
-                    #[cfg(any(target_os = "linux", windows))]
-                    let internal_v1_published_candidate = recovery_contract
-                        == ArchiveRecoveryDispatch::InternalV1
-                        && candidate.state == JobState::Downloaded
-                        && !internal_v1_commit_started;
-                    #[cfg(any(target_os = "linux", windows))]
-                    if recovery_contract == ArchiveRecoveryDispatch::InternalV1
-                        && internal_v1_commit_started
-                    {
-                        #[cfg(target_os = "linux")]
-                        if containment.is_some() {
-                            let drain = (|| {
-                                let record_root = containment_record_root(&staging_root)
-                                    .map_err(|error| error.to_string())?;
-                                let attempt = Database::open(&database_path)
-                                    .and_then(|database| database.archive_attempt(&candidate.job_id))
-                                    .map_err(|error| error.to_string())?;
-                                if attempt == 0 {
-                                    return Err("InternalV1 recovery has no durable attempt".to_owned());
-                                }
-                                recover_writer_domain_set(
-                                    &record_root,
-                                    &staging_root,
-                                    &candidate.job_id,
-                                    u64::from(attempt),
-                                )
-                                .map_err(|error| error.to_string())
-                            })();
-                            if let Err(error) = drain {
-                                let _ = error;
-                                v2_results.push((candidate.job_id.clone(), Err("writer-domain recovery refused".to_owned())));
-                                continue;
-                            }
-                            let result = recover_internal_v1_on_runner(
-                                &service,
-                                database_path.clone(),
-                                archive_root.clone(),
-                                staging_root.clone(),
-                                candidate.job_id.clone(),
-                                candidate.tweet_id.clone(),
-                            );
-                            match result {
-                                Ok(true) => v2_results.push((candidate.job_id.clone(), Ok(true))),
-                                Ok(false) => v2_results.push((candidate.job_id.clone(), Ok(false))),
-                                Err(_) => v2_results.push((
-                                    candidate.job_id.clone(),
-                                    Err("InternalV1 recovery refused".to_owned()),
-                                )),
-                            }
-                            continue;
-                        }
-                        let result = recover_internal_v1_on_runner(
-                            &service,
-                            database_path.clone(),
-                            archive_root.clone(),
-                            staging_root.clone(),
-                            candidate.job_id.clone(),
-                            candidate.tweet_id.clone(),
+                    if recovery_contract == ArchiveRecoveryDispatch::RetiredV1 {
+                        let _ = persistence.fail(
+                            &candidate.job_id,
+                            "ARCHIVE_RECOVERY_V1_RETIRED",
+                            "检测到旧版未完成的 V1 归档恢复记录（已下线），请重新提交该推文归档",
                         );
-                        match result {
-                            Ok(true) => v2_results.push((candidate.job_id.clone(), Ok(true))),
-                            Ok(false) => v2_results.push((candidate.job_id.clone(), Ok(false))),
-                            Err(ExecutorError::Execution { error_code, .. })
-                                if error_code == "WORKSPACE_ADMISSION_UNAVAILABLE" =>
-                            {
-                                let _ = persistence.fail(
-                                    &candidate.job_id,
-                                    "WRITER_DOMAIN_RECOVERY_FAILED",
-                                    "InternalV1 recovery workspace admission was unavailable",
-                                );
-                                v2_results.push((candidate.job_id.clone(), Err("writer-domain recovery refused".to_owned())));
-                            }
-                            Err(_) => v2_results.push((
-                                candidate.job_id.clone(),
-                                Err("InternalV1 recovery refused".to_owned()),
-                            )),
-                        }
-                        continue;
-                    }
-                    #[cfg(any(target_os = "linux", windows))]
-                    if internal_v1_published_candidate && has_containment {
-                        let drain = (|| {
-                            let record_root = containment_record_root(&staging_root)
-                                .map_err(|error| error.to_string())?;
-                            let attempt = Database::open(&database_path)
-                                .and_then(|database| database.archive_attempt(&candidate.job_id))
-                                .map_err(|error| error.to_string())?;
-                            if attempt == 0 {
-                                return Err("InternalV1 recovery has no durable attempt".to_owned());
-                            }
-                            recover_writer_domain_set(
-                                &record_root,
-                                &staging_root,
-                                &candidate.job_id,
-                                u64::from(attempt),
-                            )
-                            .map_err(|error| error.to_string())
-                        })();
-                        if let Err(error) = drain {
-                            let _ = persistence.fail(
-                                &candidate.job_id,
-                                "WRITER_DOMAIN_RECOVERY_FAILED",
-                                &error,
-                            );
-                            continue;
-                        }
-                        let boundary_persistence = match StorageJobPersistence::open(&database_path) {
-                            Ok(value) => value,
-                            Err(_) => continue,
-                        };
-                        #[cfg(target_os = "linux")]
-                        let coordinator_result = ProductionCoordinator::open(&database_path);
-                        #[cfg(windows)]
-                        let coordinator_result =
-                            ProductionCoordinator::open_from_workspace(&database_path);
-                        let coordinator = match coordinator_result {
-                            Ok(value) => value,
-                            Err(_) => continue,
-                        };
-                        let boundary = SessionExecutionBoundary::new(
-                            service.clone(),
-                            boundary_persistence,
-                            coordinator,
-                            archive_root.clone(),
-                        );
-                        #[cfg(target_os = "linux")]
-                        let boundary = boundary.with_optional_recovery_containment(
-                            containment.clone(),
-                            staging_root.clone(),
-                        );
-                        #[cfg(windows)]
-                        let boundary = boundary.with_windows_recovery_staging(staging_root.clone());
-                        let _ = boundary
-                            .execute_on_runner(candidate.job_id.clone())
-                            .and_then(resolve_session_run);
-                        continue;
-                    }
-                    #[cfg(not(any(target_os = "linux", windows)))]
-                    if recovery_contract == ArchiveRecoveryDispatch::InternalV1 {
                         v2_results.push((
                             candidate.job_id.clone(),
-                            Err("InternalV1 recovery requires a native writer-drain adapter".to_owned()),
+                            Err("ARCHIVE_RECOVERY_V1_RETIRED".to_owned()),
                         ));
                         continue;
                     }
-                    #[cfg(any(target_os = "linux", windows))]
-                    if recovery_contract == ArchiveRecoveryDispatch::InternalV1 {
-                        let commit_started = internal_v1_commit_started;
-                        if !commit_started {
-                            if !matches!(candidate.state, JobState::Queued | JobState::Validating)
-                                && candidate.state != JobState::Downloading
-                            {
-                                if has_containment {
-                                    let drained = (|| {
-                                        let record_root = containment_record_root(&staging_root)
-                                            .map_err(|error| error.to_string())?;
-                                        let attempt = Database::open(&database_path)
-                                            .and_then(|database| database.archive_attempt(&candidate.job_id))
-                                            .map_err(|error| error.to_string())?;
-                                        recover_writer_domain_set(
-                                            &record_root,
-                                            &staging_root,
-                                            &candidate.job_id,
-                                            u64::from(attempt),
-                                        )
-                                        .map_err(|error| error.to_string())
-                                    })();
-                                    if let Err(error) = drained {
-                                        let _ = error;
-                                        continue;
-                                    }
-                                }
-                                if candidate.state == JobState::Downloading {
-                                    v2_results.push((candidate.job_id.clone(), Err(
-                                        "InternalV1 successor takeover requires an available containment-backed session".to_owned(),
-                                    )));
-                                    continue;
-                                }
-                                let _ = persistence.fail(
-                                    &candidate.job_id,
-                                    "ARCHIVE_COMMIT_RECOVERY_FAILED",
-                                    "InternalV1 recovery requires a journaled publication attempt",
-                                );
-                                continue;
-                            }
-                            let boundary_persistence = match StorageJobPersistence::open(&database_path) {
-                                Ok(value) => value,
-                                Err(_) => continue,
-                            };
-                            #[cfg(target_os = "linux")]
-                            let coordinator_result = ProductionCoordinator::open(&database_path);
-                            #[cfg(windows)]
-                            let coordinator_result =
-                                ProductionCoordinator::open_from_workspace(&database_path);
-                            let coordinator = match coordinator_result {
-                                Ok(value) => value,
-                                Err(_) => continue,
-                            };
-                        let boundary = SessionExecutionBoundary::new(
-                            service.clone(),
-                            boundary_persistence,
-                            coordinator,
-                            archive_root.clone(),
-                        );
-                        #[cfg(target_os = "linux")]
-                        let boundary = boundary.with_optional_recovery_containment(
-                            containment.clone(),
-                            staging_root.clone(),
-                        );
-                        #[cfg(windows)]
-                        let boundary = boundary.with_windows_recovery_staging(staging_root.clone());
-                        let _ = boundary
-                            .execute_on_runner(candidate.job_id.clone())
-                            .and_then(resolve_session_run);
-                        continue;
-                    }
-                    #[cfg(target_os = "linux")]
-                    if containment.is_some() {
-                            let drained = (|| {
-                                let record_root = containment_record_root(&staging_root)
-                                    .map_err(|error| error.to_string())?;
-                                let attempt = Database::open(&database_path)
-                                    .and_then(|database| database.archive_attempt(&candidate.job_id))
-                                    .map_err(|error| error.to_string())?;
-                                if attempt == 0 {
-                                    return Err("InternalV1 contract has no durable attempt".to_owned());
-                                }
-                                recover_writer_domain_set(
-                                    &record_root,
-                                    &staging_root,
-                                    &candidate.job_id,
-                                    u64::from(attempt),
-                                )
-                                .map_err(|error| error.to_string())
-                            })();
-                            if let Err(error) = drained {
-                                let _ = persistence.fail(
-                                    &candidate.job_id,
-                                    "WRITER_DOMAIN_RECOVERY_FAILED",
-                                    &error,
-                                );
-                                v2_results.push((
-                                    candidate.job_id.clone(),
-                                    Err("writer-domain recovery refused".to_owned()),
-                                ));
-                                continue;
-                            }
-                        }
-                        let result = recover_internal_v1_on_runner(
-                            &service,
-                            database_path.clone(),
-                            archive_root.clone(),
-                            staging_root.clone(),
-                            candidate.job_id.clone(),
-                            candidate.tweet_id.clone(),
-                        );
-                        match result {
-                            Ok(true) => v2_results.push((candidate.job_id.clone(), Ok(true))),
-                            Ok(false) => v2_results.push((candidate.job_id.clone(), Ok(false))),
-                            Err(ExecutorError::Execution { error_code, .. })
-                                if error_code == "WORKSPACE_ADMISSION_UNAVAILABLE" =>
-                            {
-                                let _ = persistence.fail(
-                                    &candidate.job_id,
-                                    "WRITER_DOMAIN_RECOVERY_FAILED",
-                                    "InternalV1 recovery workspace admission was unavailable",
-                                );
-                            }
-                            Err(_) => v2_results.push((
-                                candidate.job_id.clone(),
-                                Err("InternalV1 recovery refused".to_owned()),
-                            )),
-                        }
-                        continue;
-                    }
                     if let ArchiveRecoveryDispatch::Unknown(_) = recovery_contract {
-                        let _ = persistence.fail(&candidate.job_id, "ARCHIVE_RECOVERY_UNSUPPORTED_VERSION", "unsupported internal archive recovery contract version");
+                        let _ = persistence.fail(
+                            &candidate.job_id,
+                            "ARCHIVE_RECOVERY_UNSUPPORTED_VERSION",
+                            "unsupported internal archive recovery contract version",
+                        );
                         continue;
                     }
 
-                    let has_execution_spec =
-                        persistence.has_execution_spec(&candidate.job_id).unwrap_or(false);
+                    let has_execution_spec = persistence
+                        .has_execution_spec(&candidate.job_id)
+                        .unwrap_or(false);
                     if !has_execution_spec && recovery_contract != ArchiveRecoveryDispatch::Legacy {
                         let _ = persistence.fail(
                             &candidate.job_id,
@@ -881,63 +343,8 @@ impl ExecutorRuntime {
                         continue;
                     }
 
-                    if recovery_contract == ArchiveRecoveryDispatch::InternalRenameV2 {
-                        #[cfg(not(target_os = "linux"))]
-                        let _ = enable_v2;
-                        // V2 execution and finalization remain gated until the
-                        // service-level transaction/replay contract is enabled.
-                        // Do not restart an incomplete v2 job as a fresh run.
-                        let _ = persistence.fail(
-                            &candidate.job_id,
-                            "ARCHIVE_RECOVERY_V2_NOT_READY",
-                            "v2 archive recovery is not yet enabled",
-                        );
-                        continue;
-                    }
-
                     #[cfg(not(target_os = "linux"))]
-                    let internal_v1_commit_started = false;
-                    #[cfg(target_os = "linux")]
-                    let internal_v1_commit_started =
-                        if recovery_contract == ArchiveRecoveryDispatch::InternalV1 {
-                            match persistence.archive_commit_started(&candidate.job_id) {
-                                Ok(started) => started,
-                                Err(error) => {
-                                    let _ = persistence.fail(
-                                        &candidate.job_id,
-                                        "ARCHIVE_RECOVERY_DATABASE_ERROR",
-                                        &error.to_string(),
-                                    );
-                                    continue;
-                                }
-                            }
-                        } else {
-                    #[cfg(target_os = "linux")]
-                    if recovery_contract == ArchiveRecoveryDispatch::InternalV1
-                        && internal_v1_commit_started
-                    {
-                        let result = recover_internal_v1_on_runner(
-                            &service,
-                            database_path.clone(),
-                            archive_root.clone(),
-                            staging_root.clone(),
-                            candidate.job_id.clone(),
-                            candidate.tweet_id.clone(),
-                        );
-                        match result {
-                            Ok(true) => v2_results.push((candidate.job_id.clone(), Ok(true))),
-                            Ok(false) => v2_results.push((candidate.job_id.clone(), Ok(false))),
-                            Err(_) => v2_results.push((
-                                candidate.job_id.clone(),
-                                Err("InternalV1 recovery refused".to_owned()),
-                            )),
-                        }
-                        continue;
-                    }
-                            false
-                        };
-                    #[cfg(not(target_os = "linux"))]
-                    if candidate.state != JobState::Downloaded && !internal_v1_commit_started {
+                    if candidate.state != JobState::Downloaded {
                         if !has_execution_spec {
                             let _ = persistence.fail(
                                 &candidate.job_id,
@@ -953,7 +360,7 @@ impl ExecutorRuntime {
                         continue;
                     }
                     #[cfg(target_os = "linux")]
-                    if candidate.state != JobState::Downloaded && !internal_v1_commit_started {
+                    if candidate.state != JobState::Downloaded {
                         if !has_execution_spec {
                             let _ = persistence.fail(
                                 &candidate.job_id,
@@ -962,14 +369,8 @@ impl ExecutorRuntime {
                             );
                             continue;
                         }
-                        // Route through the owned SessionExecutionBoundary so the
-                        // session is retained through drain and fenced finalization
-                        // (A4). The boundary owns persistence and coordinator, so
-                        // they are moved into the runner operation; no caller-side
-                        // claim or legacy dispatch remains. Open a fresh
-                        // persistence for the boundary so the loop's `persistence`
-                        // remains available to later recovery branches.
-                        let boundary_persistence = match StorageJobPersistence::open(&database_path) {
+                        let boundary_persistence = match StorageJobPersistence::open(&database_path)
+                        {
                             Ok(p) => p,
                             Err(_) => continue,
                         };
@@ -991,12 +392,9 @@ impl ExecutorRuntime {
                             .execute_on_runner(candidate.job_id.clone())
                             .and_then(resolve_session_run)
                         {
-                            Ok(SessionRunOutcome::Finished(_)) => continue,
-                            Ok(SessionRunOutcome::Reschedulable { .. }) => continue,
-                            // Defensive only: `resolve_session_run` consumed
-                            // the pending owner; its decision is already
-                            // durable, so this behaves like `Finished`.
-                            Ok(SessionRunOutcome::StartupCleanupPending { .. }) => continue,
+                            Ok(SessionRunOutcome::Finished(_))
+                            | Ok(SessionRunOutcome::Reschedulable { .. })
+                            | Ok(SessionRunOutcome::StartupCleanupPending { .. }) => continue,
                             Err(_) => continue,
                         }
                     }

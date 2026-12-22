@@ -1,10 +1,11 @@
 # storage-archive-service
 
 - **Path / entry:** `crates/xarchive-storage/src/archive_service.rs` plus child
-  modules `archive_service/{legacy_completion,internal_v1_publication,internal_v1_recovery,v2_rename,telegram_intent}.rs`.
-- **Responsibility:** commit one completed archive outcome — legacy completion,
-  InternalV1 publication/recovery, V2 rename publication/recovery, or Telegram
-  intent recovery — from an already-authorized attempt.
+  modules `archive_service/{dedup,preview,recovery_helpers,telegram_intent,v2_rename}.rs`.
+- **Responsibility:** commit one completed archive outcome — V2 rename
+  publication/recovery, media dedup backfill, preview, or Telegram intent
+  recovery — from an already-authorized attempt. `internal_v1_publication.rs`
+  and `internal_v1_recovery.rs` were retired in L-01 Phase B.
 - **Owner:** Cross-platform Owner.
 - **Depends on:** `Database`, `FileStore`, `build_archive_metadata`,
   `plan_archive_media_renames`, recovery manifests and the workflow permit type.

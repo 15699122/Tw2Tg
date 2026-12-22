@@ -1,4 +1,3 @@
-#![allow(deprecated)]
 #[cfg_attr(not(unix), allow(unused_imports))]
 use super::*;
 
@@ -95,7 +94,7 @@ fn pending_finalizer_cancel_and_incomplete_drain_keep_owner_and_create_no_journa
                 4,
                 "pending-request",
                 "{}",
-                Some(xarchive_storage::ArchiveRecoveryContract::InternalV1),
+                Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2),
                 "now",
             )
             .unwrap();
@@ -253,7 +252,7 @@ fn pending_publication_dropped_without_finalize_is_inert_and_releases_admission(
             4,
             "pending-drop-request",
             "{}",
-            Some(xarchive_storage::ArchiveRecoveryContract::InternalV1),
+            Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2),
             "now",
         )
         .unwrap();
@@ -424,7 +423,7 @@ fn serializer_failure_in_production_finalizer_publishes_nothing() {
             4,
             "serializer-failure-request",
             "{}",
-            Some(xarchive_storage::ArchiveRecoveryContract::InternalV1),
+            Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2),
             "now",
         )
         .unwrap();
@@ -660,7 +659,7 @@ fn registered_writer_with_incomplete_drain_is_refused_by_authorization() {
             4,
             "registered-undrained-request",
             "{}",
-            Some(xarchive_storage::ArchiveRecoveryContract::InternalV1),
+            Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2),
             "now",
         )
         .unwrap();
@@ -821,7 +820,7 @@ fn registered_undrained_writer_is_refused_by_production_finalizer() {
             4,
             "v1-02b-request",
             "{}",
-            Some(xarchive_storage::ArchiveRecoveryContract::InternalV1),
+            Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2),
             "now",
         )
         .unwrap();

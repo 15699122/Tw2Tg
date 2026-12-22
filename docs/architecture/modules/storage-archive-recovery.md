@@ -1,20 +1,26 @@
 # storage-archive-recovery
 
 - **Path / entry:** `crates/xarchive-storage/src/archive_recovery.rs` plus child
-  modules `archive_recovery/{dispatch,v1_journal,v2_journal,finalization}.rs`.
-- **Responsibility:** provide the durable journal, manifest and finalization
-  database capability that archival recovery reads and advances.
+  modules `archive_recovery/{dispatch,v2_journal,finalization}.rs`.
+- **Responsibility:** provide the durable V2 journal, manifest and finalization
+  database capability that archival recovery reads and advances, plus read-only
+  fail-closed detection (`ArchiveRecoveryDispatch::RetiredV1`) for retired V1
+  contracts and residual `archive_recovery_journal` rows.
 - **Owner:** Cross-platform Owner.
 - **Depends on:** the crate `Database` connection, recovery contract/phase enums
   and `StorageError`.
 - **Depended on by:** `ArchiveService` recovery paths and `ArchiveRecoveryDispatch`
   consumers.
-- **Public contract:** unchanged. The public `Database` methods keep their names,
-  signatures and the `archive_recovery` module path; the inherent `impl Database`
-  is distributed across child modules.
-- **Compatibility entry:** `mod archive_recovery;` and the `lib.rs` re-exports of
-  `ArchiveRecoveryContract`, `ArchiveRecoveryDispatch`, `ArchiveRecoveryJournalRecord`,
-  `ArchiveRecoveryManifestV2Record` and `ArchiveRecoveryPhase` are untouched.
+- **Public contract:** `ArchiveRecoveryContract::InternalV1`,
+  `ArchiveRecoveryJournalRecord` and `v1_journal.rs` were retired in L-01 Phase B.
+  `ArchiveRecoveryContract::InternalRenameV2`, `ArchiveRecoveryDispatch`
+  (now `Legacy | RetiredV1 | InternalRenameV2 | Unknown(i64)`),
+  `ArchiveRecoveryManifestV2Record` and `ArchiveRecoveryPhase` remain exported.
+  Migration `0016_archive_recovery_journal.sql` is preserved intact.
+- **Compatibility entry:** `mod archive_recovery;` and the `lib.rs` re-exports
+  remain in place. Read-only `SELECT 1 FROM archive_recovery_journal WHERE job_id = ?1 AND phase IN ('PREPARED','COMMITTED')`
+  guards remain in `dispatch.rs` and `database/jobs/lifecycle.rs` so legacy
+  unfinished V1 rows fail closed without replay or overwrite.
 - **State and ownership:** this module owns durable rows only. It never performs
   admission and never mints a `PublicationPermit`.
 - **Failure behaviour:** unchanged. Transactions stay whole per call; CAS comparisons,

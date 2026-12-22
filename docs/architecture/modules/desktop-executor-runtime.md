@@ -27,18 +27,17 @@
   `impl` blocks (`impl JobExecutor`, `impl Drop for JobExecutor`,
   `impl JobExecutorHandle`) also stay there, so worker/runner lifetime, admission
   and shutdown/join are not split across modules.
-- **Failure behaviour:** unchanged. Startup only *calls* the existing recovery
-  entry points. Containment provisioning performs no environment inference and has
-  no uncontained fallback. Shutdown drains and joins worker and runner before it
-  returns. V2 enrollment stays closed unless explicitly provisioned.
-- **Visibility:** `ArchiveApplicationService`'s `executor` and `v2_enrollment`
-  fields were `pub(super)` where `super` means `executor` — not `runtime`. They are
-  `pub(in crate::executor)` in the child module, which *preserves* the original
-  ancestor scope rather than widening it. `ExecutorRuntime::with_production_factory`
-  (a construction helper, not an entry point) and
-  `ExecutorRuntime::recover_startup_with_v2` (the recovery entry point) were briefly
-  widened to `pub(crate)` during the move and have since been narrowed back to
-  `pub(in crate::executor)`, matching pre-move reachability.
+- **Failure behaviour:** unchanged for V2. Startup only *calls* the existing
+  `recover_v2_on_runner` entry point. Containment provisioning performs no
+  environment inference and has no uncontained fallback. Under ADR-015 Strategy 1,
+  Linux runtimes without provisioned containment still enroll new jobs as
+  `InternalRenameV2`, while `recover_v2_on_runner` fails closed (`"v2 recovery requires provisioned writer containment"`).
+  Residual V1 records fail closed with `ARCHIVE_RECOVERY_V1_RETIRED`.
+  Shutdown drains and joins worker and runner before it returns.
+- **Visibility:** `ArchiveApplicationService::v2_enrollment` and
+  `ExecutorRuntime::recover_startup_with_v2` were retired in L-01 Phase B.
+  `ArchiveApplicationService::executor` remains `pub(in crate::executor)`, and
+  `ExecutorRuntime::with_production_factory` remains `pub(in crate::executor)`.
 - **Tests:** `executor/tests/` (six responsibility groups plus the two self-exec
   selectors) and `executor/session_boundary_tests.rs`. Test paths are unchanged.
 - **Gates to re-run:** executor lib regression, plus the delegated production

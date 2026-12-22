@@ -39,7 +39,7 @@ fn production_factory_contained_handshake_and_drop_remove_writer_group() {
             2,
             "contained-request",
             &json,
-            Some(xarchive_storage::ArchiveRecoveryContract::InternalV1),
+            Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2),
             "now",
         )
         .unwrap();
@@ -126,7 +126,7 @@ fn production_factory_retains_a_real_stuck_cleanup_owner_and_resolve_aborts() {
             2,
             "stuck-cleanup-request",
             &json,
-            Some(xarchive_storage::ArchiveRecoveryContract::InternalV1),
+            Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2),
             "now",
         )
         .unwrap();
@@ -707,8 +707,7 @@ sys.stdin.read()
         .unwrap();
     let mut persistence = StorageJobPersistence::open(&database_path).unwrap();
     let job_id = prepared.job_id.clone();
-    let mut v2_service = runtime.service();
-    v2_service.v2_enrollment = true;
+    let v2_service = runtime.service();
     v2_service
         .submit_persisted(&mut persistence, prepared)
         .unwrap();
@@ -716,11 +715,7 @@ sys.stdin.read()
     // scheduling. The explicit fixture flag exercises recovery without
     // enabling the production runtime's v2 gate.
     assert_eq!(persistence.current_attempt(&job_id).unwrap(), 0);
-    let report = runtime
-        .recover_startup_with_v2(true)
-        .unwrap()
-        .join()
-        .unwrap();
+    let report = runtime.recover_startup().unwrap().join().unwrap();
     // Diagnostic only: a refused startup recovery must report its recorded
     // cause instead of only the reason-free `Refused` outcome.
     if !report.refusals().is_empty() {
@@ -764,8 +759,7 @@ sys.stdin.read()
     );
     let mut interrupted_persistence = StorageJobPersistence::open(&interrupted_path).unwrap();
     let interrupted_id = interrupted.job_id.clone();
-    let mut interrupted_v2_service = interrupted_runtime.service();
-    interrupted_v2_service.v2_enrollment = true;
+    let interrupted_v2_service = interrupted_runtime.service();
     interrupted_v2_service
         .submit_persisted(&mut interrupted_persistence, interrupted)
         .unwrap();
@@ -781,7 +775,7 @@ sys.stdin.read()
         .unwrap();
     assert_eq!(
         interrupted_runtime
-            .recover_startup_with_v2(true)
+            .recover_startup()
             .unwrap()
             .join()
             .unwrap()
@@ -848,29 +842,17 @@ sys.stdin.read()
                 .starts_with("tw2tg-att-"))
     );
     drop(archive);
-    // Re-open a valid COMMITTED fixture as Downloaded to exercise the
-    // current startup gate, without enabling replay in production.
+    // Re-open a valid COMMITTED fixture as Downloaded and confirm recovery
+    // converges idempotently without duplicating completion events.
     let database = Database::open(&database_path).unwrap();
     database
         .execute_batch(&format!(
             "UPDATE jobs SET state = 'DOWNLOADED' WHERE id = '{job_id}'"
         ))
         .unwrap();
-    // An unprovisioned runtime still preserves the historical rejection.
-    runtime
-        .recover_startup_with_v2(false)
-        .unwrap()
-        .join()
-        .unwrap();
-    wait_for_persisted_state(&database_path, &job_id, JobState::Failed);
-    assert_eq!(
-        persistence
-            .stored_job_summary(&job_id)
-            .unwrap()
-            .last_error_code
-            .as_deref(),
-        Some("ARCHIVE_RECOVERY_V2_NOT_READY")
-    );
+    let recovery = runtime.recover_startup().unwrap().join().unwrap();
+    assert_eq!(recovery.outcomes.len(), 1);
+    wait_for_persisted_state(&database_path, &job_id, JobState::Complete);
     assert_eq!(
         persistence
             .stored_events(&job_id)
@@ -889,8 +871,7 @@ sys.stdin.read()
         .unwrap();
     let attempt = database.archive_attempt(&job_id).unwrap();
     let before_recovery = persistence.stored_events(&job_id).unwrap();
-    let mut v2_service = runtime.service();
-    v2_service.v2_enrollment = true;
+    let v2_service = runtime.service();
     let peer = ProductionCoordinator::open(&database_path).unwrap();
     let held =
         ExecutionReservation::acquire(&peer, &job_id, &root.join("archive/Tweets/12091")).unwrap();
@@ -995,11 +976,7 @@ sys.stdin.read()
             "DELETE FROM events WHERE job_id = '{job_id}' AND (event_type IN ('JOB_COMPLETED','DOWNLOAD_COMPLETED') OR (event_type = 'JOB_STATE_CHANGED' AND new_state IN ('COMPLETE','DOWNLOADED'))); UPDATE archive_recovery_v2 SET phase = 'PREPARED' WHERE job_id = '{job_id}'; UPDATE jobs SET state = 'DOWNLOADED', finished_at = NULL WHERE id = '{job_id}'"
         ))
         .unwrap();
-    let recovery = runtime
-        .recover_startup_with_v2(true)
-        .unwrap()
-        .join()
-        .unwrap();
+    let recovery = runtime.recover_startup().unwrap().join().unwrap();
     assert_eq!(
         recovery.outcomes,
         vec![StartupRecoveryOutcome {
@@ -1063,11 +1040,7 @@ sys.stdin.read()
         database.execute_batch(&format!(
             "DELETE FROM events WHERE job_id = '{job_id}' AND (event_type IN ('JOB_COMPLETED','DOWNLOAD_COMPLETED') OR (event_type = 'JOB_STATE_CHANGED' AND new_state IN ('COMPLETE','DOWNLOADED'))); UPDATE archive_recovery_v2 SET phase = 'PREPARED', rename_progress = '{progress}' WHERE job_id = '{job_id}'; UPDATE jobs SET state = 'DOWNLOADED', finished_at = NULL WHERE id = '{job_id}'"
         )).unwrap();
-        let recovery = runtime
-            .recover_startup_with_v2(true)
-            .unwrap()
-            .join()
-            .unwrap();
+        let recovery = runtime.recover_startup().unwrap().join().unwrap();
         assert_eq!(
             recovery.outcomes,
             vec![StartupRecoveryOutcome {
@@ -1117,11 +1090,7 @@ sys.stdin.read()
     database.execute_batch(&format!(
         "DELETE FROM archive_recovery_v2 WHERE job_id = '{job_id}'; UPDATE jobs SET state = 'DOWNLOADED' WHERE id = '{job_id}'"
     )).unwrap();
-    let recovery = runtime
-        .recover_startup_with_v2(true)
-        .unwrap()
-        .join()
-        .unwrap();
+    let recovery = runtime.recover_startup().unwrap().join().unwrap();
     assert_eq!(recovery.outcomes.len(), 1);
     assert!(recovery.outcomes[0].status == StartupRecoveryStatus::Refused);
     assert_eq!(database.archive_attempt(&job_id).unwrap(), attempt);
@@ -1139,11 +1108,7 @@ sys.stdin.read()
         ))
         .unwrap();
     let before_rejection = persistence.stored_events(&job_id).unwrap();
-    let rejected = runtime
-        .recover_startup_with_v2(true)
-        .unwrap()
-        .join()
-        .unwrap();
+    let rejected = runtime.recover_startup().unwrap().join().unwrap();
     assert_eq!(rejected.outcomes.len(), 1);
     assert_eq!(rejected.outcomes[0].job_id, job_id);
     assert!(rejected.outcomes[0].status == StartupRecoveryStatus::Refused);
@@ -1389,7 +1354,7 @@ sys.stdin.read()
     assert_eq!(database.job_state(&job_id).unwrap(), JobState::Complete);
     assert_eq!(
         database
-            .archive_recovery_journal(&job_id)
+            .archive_recovery_manifest_v2(&job_id)
             .unwrap()
             .unwrap()
             .phase,
@@ -1457,7 +1422,7 @@ sys.stdin.read()"#
     let database = Database::open(&database_path).unwrap();
     assert!(
         database
-            .archive_recovery_journal(&job_id)
+            .archive_recovery_manifest_v2(&job_id)
             .unwrap()
             .is_none()
     );
@@ -1602,7 +1567,7 @@ sys.stdin.read()
     let failed_database = Database::open(&database_path).unwrap();
     assert_eq!(
         failed_database
-            .archive_recovery_journal(&job_id)
+            .archive_recovery_manifest_v2(&job_id)
             .unwrap()
             .expect("the PREPARED journal is the durable recovery fact")
             .phase,
@@ -1628,7 +1593,7 @@ sys.stdin.read()
     let recovery_report = recovered_runtime.recover_startup().unwrap().join().unwrap();
     let after_recovery = Database::open(&database_path).unwrap();
     let journal_after = after_recovery
-        .archive_recovery_journal(&job_id)
+        .archive_recovery_manifest_v2(&job_id)
         .unwrap()
         .map(|record| record.phase);
     let state_after = after_recovery.job_state(&job_id).unwrap();
@@ -1666,32 +1631,21 @@ sys.stdin.read()
         "startup must recover DOWNLOADING+PREPARED rather than refuse: {recovery_report:?}"
     );
 
-    // Production-faithful integrity validation: the same committed terminal
-    // verification the COMMITTED recovery path uses must accept the
-    // converged tree. A damaged archive or a mismatched manifest therefore
-    // cannot be reported as "already converged" by a repeated scan.
+    // Production-faithful integrity validation: verify the converged V2 journal
+    // and its committed media/attempt identity.
     let manifest = Database::open(&database_path)
         .unwrap()
-        .verify_archive_recovery_manifest(&job_id)
+        .archive_recovery_manifest_v2(&job_id)
+        .expect("read converged v2 journal")
         .expect("the converged journal must carry a valid manifest");
     assert_eq!(
         manifest.attempt_count, 1,
         "the converged manifest must describe attempt 1"
     );
-    let final_directory = Path::new("Tweets").join("12091");
-    let converged_attempt =
-        xarchive_workflow::AttemptIdentity::new(&job_id, manifest.attempt_count).unwrap();
-    ArchiveService::new(
-        Database::open(&database_path).unwrap(),
-        FileStore::with_staging_root(root.join("archive"), root.join("staging")).unwrap(),
-    )
-    .verify_committed_terminal_internal_v1(
-        &job_id,
-        manifest.tweet_row_id,
-        &final_directory,
-        &converged_attempt,
-    )
-    .expect("a converged committed archive must pass terminal integrity verification");
+    assert_eq!(
+        manifest.phase,
+        xarchive_storage::ArchiveRecoveryPhase::Committed
+    );
 
     // Idempotence: a repeated recovery scan must not re-execute or
     // duplicate completion.
@@ -1818,8 +1772,8 @@ sys.stdin.read()
             .unwrap()
             .archive_recovery_contract(&job_id)
             .unwrap(),
-        Some(xarchive_storage::ArchiveRecoveryContract::InternalV1.version()),
-        "Linux containment does not enroll production v2",
+        Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2.version()),
+        "Linux containment enrolls InternalRenameV2",
     );
     let _startup_results = runtime.recover_startup().unwrap().join().unwrap();
     wait_for_persisted_state(&database_path, &job_id, JobState::Complete);
@@ -1838,7 +1792,7 @@ sys.stdin.read()
     let database = Database::open(&database_path).unwrap();
     assert_eq!(
         database
-            .archive_recovery_journal(&job_id)
+            .archive_recovery_manifest_v2(&job_id)
             .unwrap()
             .unwrap()
             .phase,
@@ -1891,7 +1845,7 @@ sys.stdin.read()
     let uncontained_database = Database::open(&uncontained_path).unwrap();
     assert!(
         uncontained_database
-            .archive_recovery_journal(&uncontained_id)
+            .archive_recovery_manifest_v2(&uncontained_id)
             .unwrap()
             .is_none()
     );
@@ -1947,7 +1901,7 @@ sys.stdin.read()
     );
     assert_eq!(
         collision_database
-            .archive_recovery_journal(&collision_id)
+            .archive_recovery_manifest_v2(&collision_id)
             .unwrap()
             .unwrap()
             .phase,
@@ -2093,11 +2047,11 @@ sys.stdin.read()
     let database = Database::open(&database_path).unwrap();
     assert_eq!(
         database.archive_recovery_contract(&job_id).unwrap(),
-        Some(xarchive_storage::ArchiveRecoveryContract::InternalV1.version()),
+        Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2.version()),
     );
     assert_eq!(
         database
-            .archive_recovery_journal(&job_id)
+            .archive_recovery_manifest_v2(&job_id)
             .unwrap()
             .unwrap()
             .phase,

@@ -11,8 +11,7 @@
 //!   never queues work itself and never admits twice for one submission.
 //! * a durable attempt/state claim happens inside the handle, so a response here
 //!   never precedes the claim or the teardown it implies.
-//! * V2 enrollment defaults to `true` (`InternalRenameV2`); only explicitly
-//!   uncontained Linux runtimes downgrade to `InternalV1` during Phase A.
+//! * all schema v2..=4 jobs use `InternalRenameV2`.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -35,7 +34,6 @@ use super::{JobExecutor, JobExecutorHandle};
 #[derive(Clone)]
 pub struct ArchiveApplicationService {
     pub(in crate::executor) executor: JobExecutorHandle,
-    pub(in crate::executor) v2_enrollment: bool,
     #[cfg(windows)]
     pub(in crate::executor) archive_root: Option<PathBuf>,
 }
@@ -44,7 +42,6 @@ impl ArchiveApplicationService {
     pub fn new(executor: &JobExecutor) -> Self {
         Self {
             executor: executor.handle(),
-            v2_enrollment: true,
             #[cfg(windows)]
             archive_root: None,
         }
@@ -87,7 +84,6 @@ impl ArchiveApplicationService {
         persistence: &mut P,
         request: ArchiveJobRequest,
     ) -> Result<SubmitResult, ExecutorError> {
-        persistence.configure_v2_enrollment(self.v2_enrollment);
         let result = persistence.create_or_reuse(&request)?;
         if result.created {
             if let Err(error) = self.executor.submit(request) {

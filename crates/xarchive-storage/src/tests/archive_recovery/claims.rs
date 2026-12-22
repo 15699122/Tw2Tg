@@ -251,171 +251,6 @@ fn claiming_archive_attempt_atomically_advances_attempt_and_state_once() {
 }
 
 #[test]
-fn internal_v1_successor_claim_is_predecessor_cas_and_preserves_downloading() {
-    let mut database = Database::open_in_memory().expect("database");
-    let tweet_row_id = database
-        .insert_tweet(
-            "successor-123",
-            "https://x.com/a/status/123",
-            "post",
-            "",
-            "now",
-        )
-        .expect("tweet");
-    database
-        .create_archive_job_with_optional_recovery_contract(
-            "successor-job",
-            tweet_row_id,
-            1,
-            "successor-request",
-            "{}",
-            Some(ArchiveRecoveryContract::InternalV1),
-            "now",
-        )
-        .expect("InternalV1 job");
-    assert_eq!(
-        database
-            .claim_archive_attempt(
-                "successor-job",
-                0,
-                xarchive_core::JobState::Queued,
-                xarchive_core::JobState::Validating,
-                "claim",
-            )
-            .expect("initial claim"),
-        Some(1)
-    );
-    database
-        .transition_job(
-            "successor-job",
-            xarchive_core::JobState::MetadataReady,
-            "metadata",
-        )
-        .expect("metadata state");
-    database
-        .transition_job(
-            "successor-job",
-            xarchive_core::JobState::Downloading,
-            "download",
-        )
-        .expect("downloading state");
-    let events_before = database.count_job_events("successor-job").expect("events");
-
-    assert_eq!(
-        database
-            .claim_internal_v1_successor("successor-job", 0, "stale")
-            .expect("stale predecessor loses"),
-        None
-    );
-    assert_eq!(database.archive_attempt("successor-job").unwrap(), 1);
-    assert_eq!(
-        database.job_state("successor-job").unwrap(),
-        xarchive_core::JobState::Downloading
-    );
-    assert_eq!(
-        database.count_job_events("successor-job").unwrap(),
-        events_before
-    );
-
-    assert_eq!(
-        database
-            .claim_internal_v1_successor("successor-job", 1, "successor")
-            .expect("successor CAS"),
-        Some(2)
-    );
-    assert_eq!(database.archive_attempt("successor-job").unwrap(), 2);
-    assert_eq!(
-        database.job_state("successor-job").unwrap(),
-        xarchive_core::JobState::Downloading
-    );
-    assert_eq!(
-        database.count_job_events("successor-job").unwrap(),
-        events_before,
-        "attempt takeover must not synthesize a Job state transition"
-    );
-    assert_eq!(
-        database
-            .claim_internal_v1_successor("successor-job", 1, "duplicate")
-            .expect("duplicate predecessor loses"),
-        None
-    );
-    assert_eq!(database.archive_attempt("successor-job").unwrap(), 2);
-}
-
-#[test]
-fn internal_v1_successor_claim_refuses_journaled_or_non_v1_jobs() {
-    let mut database = Database::open_in_memory().expect("database");
-    for (job_id, tweet_id, contract_request_id, contract) in [
-        (
-            "successor-journaled",
-            "123",
-            "successor-journaled-request",
-            Some(ArchiveRecoveryContract::InternalV1),
-        ),
-        ("successor-legacy", "124", "successor-legacy-request", None),
-    ] {
-        let tweet_row_id = database
-            .insert_tweet(tweet_id, "https://x.com/a/status/123", "post", "", "now")
-            .expect("tweet");
-        database
-            .create_archive_job_with_optional_recovery_contract(
-                job_id,
-                tweet_row_id,
-                1,
-                contract_request_id,
-                "{}",
-                contract,
-                "now",
-            )
-            .expect("job");
-        database
-            .claim_archive_attempt(
-                job_id,
-                0,
-                xarchive_core::JobState::Queued,
-                xarchive_core::JobState::Validating,
-                "claim",
-            )
-            .expect("claim");
-        database
-            .transition_job(job_id, xarchive_core::JobState::MetadataReady, "metadata")
-            .expect("metadata");
-        database
-            .transition_job(job_id, xarchive_core::JobState::Downloading, "download")
-            .expect("downloading");
-    }
-    let manifest = ArchiveRecoveryManifest {
-        schema_version: 1,
-        job_id: "successor-journaled".into(),
-        attempt_count: 1,
-        tweet_row_id: database.tweet_row_id("123").unwrap(),
-        tweet_id: "123".into(),
-        archive_directory: "Tweets/123".into(),
-        media: Vec::new(),
-        telegram_tweet_row_id: None,
-    };
-    database
-        .create_archive_recovery_manifest(&manifest, "prepared")
-        .expect("PREPARED journal");
-
-    for job_id in ["successor-journaled", "successor-legacy"] {
-        let events_before = database.count_job_events(job_id).unwrap();
-        assert_eq!(
-            database
-                .claim_internal_v1_successor(job_id, 1, "refused")
-                .expect("ineligible successor is a CAS loss"),
-            None
-        );
-        assert_eq!(database.archive_attempt(job_id).unwrap(), 1);
-        assert_eq!(
-            database.job_state(job_id).unwrap(),
-            xarchive_core::JobState::Downloading
-        );
-        assert_eq!(database.count_job_events(job_id).unwrap(), events_before);
-    }
-}
-
-#[test]
 fn claiming_archive_attempt_rejects_overflow_and_prepared_recovery() {
     let mut database = Database::open_in_memory().expect("database");
     let tweet_row_id = database
@@ -462,20 +297,10 @@ fn claiming_archive_attempt_rejects_overflow_and_prepared_recovery() {
             1,
             "prepared-claim-request",
             "{}",
-            Some(ArchiveRecoveryContract::InternalV1),
+            None,
             "now",
         )
         .expect("prepared job");
-    let manifest = ArchiveRecoveryManifest {
-        job_id: "prepared-claim-job".into(),
-        attempt_count: 1,
-        tweet_row_id: prepared_tweet_row_id,
-        archive_directory: "Tweets/126".into(),
-        tweet_id: "126".into(),
-        media: Vec::new(),
-        telegram_tweet_row_id: None,
-        schema_version: 1,
-    };
     assert_eq!(
         database
             .claim_archive_attempt(
@@ -498,8 +323,12 @@ fn claiming_archive_attempt_rejects_overflow_and_prepared_recovery() {
             .expect("active state");
     }
     database
-        .create_archive_recovery_manifest(&manifest, "now")
-        .expect("prepared journal");
+        .connection
+        .execute(
+            "INSERT INTO archive_recovery_journal (job_id, attempt_count, tweet_row_id, archive_directory, manifest_schema_version, manifest_json, manifest_sha256, telegram_intent_required, telegram_tweet_row_id, phase, created_at, updated_at) VALUES ('prepared-claim-job', 1, ?1, 'Tweets/126', 1, '{}', ?2, 0, NULL, 'PREPARED', 'now', 'now')",
+            params![prepared_tweet_row_id, "a".repeat(64)],
+        )
+        .expect("residual V1 PREPARED journal");
     assert!(matches!(
         database.claim_archive_attempt(
             "prepared-claim-job",
@@ -510,6 +339,17 @@ fn claiming_archive_attempt_rejects_overflow_and_prepared_recovery() {
         ),
         Err(StorageError::InvalidState(_))
     ));
+    assert!(
+        database
+            .archive_commit_started("prepared-claim-job")
+            .expect("read-only V1 journal check")
+    );
+    assert_eq!(
+        database
+            .decide_archive_cancellation("prepared-claim-job", "cancel")
+            .expect("cancel decision"),
+        ArchiveCancellationDecision::CommitWins
+    );
     assert_eq!(
         database
             .archive_attempt("prepared-claim-job")

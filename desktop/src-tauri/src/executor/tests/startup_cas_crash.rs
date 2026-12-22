@@ -222,15 +222,14 @@ fn startup_redispatch_binds_attempt_before_successful_completion() {
     let _ = std::fs::remove_dir_all(database_path.parent().unwrap().parent().unwrap());
 }
 
-/// A no-journal DOWNLOADING InternalV1 row is eligible only for the
-/// successor takeover. Without containment, startup must leave it
-/// unchanged and refuse rather than invent a failure.
+/// A retired V1 row (`recovery_contract_version = 1`) must fail closed at
+/// startup with `ARCHIVE_RECOVERY_V1_RETIRED` without invoking any factory.
 #[test]
-fn startup_recovery_fails_closed_when_internal_manifest_is_missing() {
-    let database_path = temporary_database_path("startup-missing-manifest");
+fn startup_recovery_fails_closed_when_internal_v1_contract_is_retired() {
+    let database_path = temporary_database_path("startup-retired-v1");
     let root = database_path.parent().unwrap().parent().unwrap().to_owned();
     std::fs::create_dir_all(database_path.parent().unwrap()).expect("parent");
-    let job_id = "job-startup-missing-manifest";
+    let job_id = "job-startup-retired-v1";
     let tweet_id = "900001";
     let mut persistence = StorageJobPersistence::open(&database_path).expect("database");
     insert_downloaded_job(&mut persistence, job_id, tweet_id);
@@ -239,21 +238,21 @@ fn startup_recovery_fails_closed_when_internal_manifest_is_missing() {
         .execute_batch(&format!(
             "UPDATE jobs SET recovery_contract_version = 1 WHERE id = '{job_id}'"
         ))
-        .expect("declare the durable InternalV1 contract");
+        .expect("declare the retired InternalV1 contract");
     drop(persistence);
 
     let mut runtime = ExecutorRuntime::new(database_path.clone());
     struct RefusingFactory;
     impl JobExecutionFactory for RefusingFactory {
         fn create(&self, _: &str, _: &JobSnapshot) -> Result<Box<dyn JobExecution>, ExecutorError> {
-            panic!("recovery must use a claimed attempt identity");
+            panic!("retired V1 must not start factory");
         }
         fn create_for_attempt(
             &self,
             _: &AttemptIdentity,
             _: &JobSnapshot,
         ) -> Result<Box<dyn JobExecution>, AttemptCreationError> {
-            panic!("missing containment must refuse before factory creation");
+            panic!("retired V1 must not start factory");
         }
     }
     runtime.executor =
@@ -274,12 +273,15 @@ fn startup_recovery_fails_closed_when_internal_manifest_is_missing() {
     let reopened = StorageJobPersistence::open(&database_path).expect("reopen");
     assert_eq!(
         reopened.snapshot(job_id).expect("snapshot").state,
-        JobState::Downloading
+        JobState::Failed
     );
-    assert_eq!(reopened.current_attempt(job_id).expect("attempt"), 0);
     assert_eq!(
-        reopened.internal_v1_attempt_phase(job_id).expect("phase"),
-        Some(None)
+        reopened
+            .stored_job_summary(job_id)
+            .expect("summary")
+            .last_error_code
+            .as_deref(),
+        Some("ARCHIVE_RECOVERY_V1_RETIRED")
     );
     assert!(
         !reopened
@@ -576,9 +578,9 @@ fn startup_recovery_drains_crashed_writer_domains_before_decisions() {
     persistence
         .database
         .execute_batch(&format!(
-            "UPDATE jobs SET recovery_contract_version = 1 WHERE id = '{job_id}'"
+            "UPDATE jobs SET recovery_contract_version = 2 WHERE id = '{job_id}'"
         ))
-        .expect("declare the durable InternalV1 contract");
+        .expect("declare the durable InternalRenameV2 contract");
     drop(persistence);
     let mut database = Database::open(&database_path).expect("database");
     database
@@ -657,10 +659,6 @@ fn startup_recovery_drains_crashed_writer_domains_before_decisions() {
         JobState::Downloading
     );
     assert_eq!(reopened.current_attempt(job_id).expect("attempt"), 1);
-    assert_eq!(
-        reopened.internal_v1_attempt_phase(job_id).expect("phase"),
-        Some(None)
-    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -722,11 +720,7 @@ fn startup_v2_missing_journal_remains_fail_closed() {
     let runtime = ExecutorRuntime::new(path.clone());
     let before = persistence.stored_events("v2-gated").unwrap();
     for _ in 0..2 {
-        let results = runtime
-            .recover_startup_with_v2(true)
-            .unwrap()
-            .join()
-            .unwrap();
+        let results = runtime.recover_startup().unwrap().join().unwrap();
         assert_eq!(results.outcomes.len(), 1);
         assert_eq!(results.outcomes[0].job_id, "v2-gated");
         assert!(results.outcomes[0].status == StartupRecoveryStatus::Refused);
@@ -736,16 +730,6 @@ fn startup_v2_missing_journal_remains_fail_closed() {
         );
         assert_eq!(persistence.stored_events("v2-gated").unwrap(), before);
     }
-    runtime.recover_startup_with_v2(false).unwrap();
-    wait_for_persisted_state(&path, "v2-gated", JobState::Failed);
-    assert_eq!(
-        persistence
-            .stored_job_summary("v2-gated")
-            .unwrap()
-            .last_error_code
-            .as_deref(),
-        Some("ARCHIVE_COMMIT_RECOVERY_FAILED")
-    );
     assert!(
         !persistence
             .stored_events("v2-gated")
@@ -835,7 +819,7 @@ sys.stdin.read()"#
     assert!(
         Database::open(&database_path)
             .unwrap()
-            .archive_recovery_journal(&job_id)
+            .archive_recovery_manifest_v2(&job_id)
             .unwrap()
             .is_none()
     );
@@ -987,7 +971,7 @@ fn startup_recovery_completes_valid_internal_archive_and_repeats_idempotently() 
                 output_settings: OutputSettings::default(),
             })
             .expect("v2 spec"),
-            Some(xarchive_storage::ArchiveRecoveryContract::InternalV1),
+            Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2),
             "now",
         )
         .expect("job with contract");
@@ -1036,22 +1020,42 @@ fn startup_recovery_completes_valid_internal_archive_and_repeats_idempotently() 
         reply_to: None,
         quoted_tweet: None,
     };
-    let manifest = xarchive_storage::ArchiveRecoveryManifest::from_metadata(
-        job_id,
-        1,
+    let manifest = xarchive_storage::ArchiveRecoveryManifestV2 {
+        metadata_output: None,
+        schema_version: 2,
+        job_id: job_id.to_owned(),
+        attempt_count: 1,
         tweet_row_id,
-        Path::new(&final_directory),
-        &metadata,
-        None,
-    )
-    .expect("manifest");
+        tweet_id: tweet_id.to_owned(),
+        archive_directory: final_directory.clone(),
+        rename_phase: "PLANNED".to_owned(),
+        rename_plan: vec![xarchive_storage::ArchiveRenamePlan {
+            source_path: "01.jpg".to_owned(),
+            temporary_path: ".xarchive-rename-00.tmp".to_owned(),
+            final_path: "01.jpg".to_owned(),
+            size_bytes: 3,
+            sha256: metadata.media[0].sha256.clone(),
+        }],
+        media: vec![xarchive_storage::ArchiveRecoveryMediaFact {
+            media_index: 1,
+            relative_path: "01.jpg".to_owned(),
+            media_id: Some("m1".to_owned()),
+            media_type: "photo".to_owned(),
+            mime_type: Some("image/jpeg".to_owned()),
+            size_bytes: 3,
+            sha256: metadata.media[0].sha256.clone(),
+        }],
+        telegram_tweet_row_id: None,
+        export_json: true,
+        export_text: true,
+    };
     std::fs::write(
-        staging.join(".xarchive-recovery.json"),
+        staging.join(".xarchive-recovery-v2.json"),
         serde_json::to_vec(&manifest).expect("manifest json"),
     )
     .expect("manifest file");
     database
-        .create_archive_recovery_manifest(&manifest, "now")
+        .prepare_archive_recovery_v2(&manifest, &metadata, "now")
         .expect("journal");
     database
         .transition_job(job_id, JobState::Downloaded, "now")
@@ -1085,14 +1089,14 @@ fn startup_recovery_completes_valid_internal_archive_and_repeats_idempotently() 
 
     let database = Database::open(&database_path).expect("reopen");
     let journal = database
-        .archive_recovery_journal(job_id)
+        .archive_recovery_manifest_v2(job_id)
         .expect("journal")
         .expect("journal row");
     assert_eq!(
         journal.phase,
         xarchive_storage::ArchiveRecoveryPhase::Committed
     );
-    // Simulate a crash after the InternalV1 Storage journal committed but
+    // Simulate a crash after the InternalRenameV2 Storage journal committed but
     // before the runner's terminal transaction recorded DownloadCompleted.
     database
         .execute_batch(&format!(
@@ -1101,7 +1105,7 @@ fn startup_recovery_completes_valid_internal_archive_and_repeats_idempotently() 
         .expect("model committed archive before terminal transaction");
     drop(database);
 
-    // A committed InternalV1 archive with a pending runner terminal
+    // A committed InternalRenameV2 archive with a pending runner terminal
     // transaction is verified read-only, then its terminal events are
     // completed atomically from the immutable journal.
     let second_recovery = runtime

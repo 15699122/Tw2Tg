@@ -29,13 +29,11 @@ impl ArchiveService {
                 "archive recovery intent mismatch".into(),
             ));
         }
-        #[allow(deprecated)]
-        if self.database.archive_recovery_contract(&intent.job_id)?
-            == Some(ArchiveRecoveryContract::InternalV1.version())
+        if self.database.archive_recovery_contract(&intent.job_id)? == Some(1)
             && intent.state == "PREPARED"
         {
             return Err(StorageError::InvalidState(
-                "InternalV1 intent recovery requires runner-owned Workflow authorization".into(),
+                "ARCHIVE_RECOVERY_V1_RETIRED: InternalV1 intent recovery has been retired".into(),
             ));
         }
         match intent.state.as_str() {

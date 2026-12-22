@@ -50,7 +50,7 @@ pub(crate) struct SidecarArchiveResult {
 
 /// Move-only pending archive publication: owns the Storage half and carries all
 /// facts needed to call the crash-safe
-/// [`xarchive_storage::ArchiveService::publish_internal_v1_attempt`]. The
+/// [`xarchive_storage::ArchiveService::publish_internal_v2_attempt`]. The
 /// value is consumed by `finalize` so publication facts can never be replayed.
 /// CROSS_PLATFORM_CHANGE_REQUIRED (ADR-015 clause 8): the runner receives the
 /// same Storage/process owners without transferring a borrowed session.
@@ -356,15 +356,15 @@ impl PendingArchivePublication {
                 error_message: error.to_string(),
                 persistence_already_updated: false,
             })?;
-        #[allow(deprecated)]
         let publish_result = if contract
             == Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2.version())
         {
             self.service
                 .publish_internal_v2_attempt(request, attempt_count, permit)
         } else {
-            self.service
-                .publish_internal_v1_attempt(request, attempt_count, permit)
+            Err(xarchive_storage::StorageError::InvalidState(format!(
+                "ARCHIVE_RECOVERY_V1_RETIRED: unsupported archive recovery contract {contract:?}"
+            )))
         };
         publish_result
             .map(|_| JobExecutionResult {

@@ -282,8 +282,6 @@ struct BoundaryProbePersistence {
     lock_dir: PathBuf,
     persist_scope_contended: Arc<Mutex<Vec<(JobState, bool)>>>,
     force_claim_lost: bool,
-    internal_v1_no_journal: bool,
-    force_successor_claim_lost: bool,
 }
 
 impl BoundaryProbePersistence {
@@ -293,8 +291,6 @@ impl BoundaryProbePersistence {
             lock_dir,
             persist_scope_contended: Arc::new(Mutex::new(Vec::new())),
             force_claim_lost: false,
-            internal_v1_no_journal: false,
-            force_successor_claim_lost: false,
         }
     }
 }
@@ -372,33 +368,6 @@ impl JobPersistence for BoundaryProbePersistence {
     }
     fn attempt_is_current(&self, job_id: &str, attempt: u32) -> Result<bool, ExecutorError> {
         self.inner.attempt_is_current(job_id, attempt)
-    }
-    fn claim_internal_v1_successor(
-        &mut self,
-        job_id: &str,
-        expected_predecessor_attempt: u32,
-    ) -> Result<Option<u32>, ExecutorError> {
-        if self.force_successor_claim_lost {
-            return Ok(None);
-        }
-        self.inner
-            .claim_internal_v1_successor(job_id, expected_predecessor_attempt)
-    }
-    fn internal_v1_attempt_phase(&self, job_id: &str) -> Result<Option<Option<u8>>, ExecutorError> {
-        if self.internal_v1_no_journal {
-            self.inner.snapshot(job_id)?;
-            Ok(Some(None))
-        } else {
-            self.inner.internal_v1_attempt_phase(job_id)
-        }
-    }
-    fn is_internal_v1_contract(&self, job_id: &str) -> Result<bool, ExecutorError> {
-        if self.internal_v1_no_journal {
-            self.inner.snapshot(job_id)?;
-            Ok(true)
-        } else {
-            self.inner.is_internal_v1_contract(job_id)
-        }
     }
     fn complete_terminal_for_attempt(
         &mut self,
@@ -491,10 +460,7 @@ fn cancellation_that_wins_before_prepare_is_not_replaced_by_execution_failure() 
     let mut handle = executor.handle();
     handle.factory = Arc::new(Factory {});
     let mut boundary = SessionExecutionBoundary::new(
-        ArchiveApplicationService {
-            executor: handle,
-            v2_enrollment: true,
-        },
+        ArchiveApplicationService { executor: handle },
         persistence,
         LinuxCoordinator::new(&lock_dir).unwrap(),
         PathBuf::from("/archive"),
@@ -618,10 +584,7 @@ fn archive_writer_drain_failure_is_terminal_and_never_completes_archive() {
     let mut handle = executor.handle();
     handle.factory = Arc::new(DrainFailureFactory);
     let mut boundary = SessionExecutionBoundary::new(
-        ArchiveApplicationService {
-            executor: handle,
-            v2_enrollment: true,
-        },
+        ArchiveApplicationService { executor: handle },
         persistence,
         LinuxCoordinator::new(&lock_dir).expect("coordinator"),
         PathBuf::from("/archive"),
@@ -792,10 +755,7 @@ fn stale_attempt_success_records_no_completion_event_or_final_state() {
         job_id: "job-1".to_owned(),
     };
     let mut boundary = SessionExecutionBoundary::new(
-        ArchiveApplicationService {
-            executor: handle,
-            v2_enrollment: true,
-        },
+        ArchiveApplicationService { executor: handle },
         stale_persistence,
         LinuxCoordinator::new(&lock_dir).expect("coordinator"),
         PathBuf::from("/archive"),
@@ -863,10 +823,7 @@ fn fenced_publication_records_download_completed_and_skips_duplicate_complete() 
     let mut handle = executor.handle();
     handle.factory = Arc::new(FencedFactory);
     let mut boundary = SessionExecutionBoundary::new(
-        ArchiveApplicationService {
-            executor: handle,
-            v2_enrollment: true,
-        },
+        ArchiveApplicationService { executor: handle },
         persistence,
         LinuxCoordinator::new(&lock_dir).expect("coordinator"),
         PathBuf::from("/archive"),
@@ -951,10 +908,7 @@ fn non_fenced_execution_records_download_completed_and_completes() {
     let mut handle = executor.handle();
     handle.factory = Arc::new(NonFencedFactory);
     let mut boundary = SessionExecutionBoundary::new(
-        ArchiveApplicationService {
-            executor: handle,
-            v2_enrollment: true,
-        },
+        ArchiveApplicationService { executor: handle },
         persistence,
         LinuxCoordinator::new(&lock_dir).expect("coordinator"),
         PathBuf::from("/archive"),
@@ -1807,113 +1761,6 @@ fn a_lost_claim_is_reschedulable_releases_scopes_and_persists_no_failure() {
     ExecutionReservation::acquire(&peer, "job-1", Path::new("/archive/Tweets/tweet-1"))
         .expect("scopes released after the lost claim");
     let _ = std::fs::remove_dir_all(&root);
-}
-
-#[cfg(target_os = "linux")]
-#[test]
-fn no_journal_internal_v1_successor_cas_loss_does_not_start_or_fail_successor() {
-    struct NoSuccessorOnCasLossFactory(Arc<AtomicBool>);
-    impl JobExecutionFactory for NoSuccessorOnCasLossFactory {
-        fn create(&self, _: &str, _: &JobSnapshot) -> Result<Box<dyn JobExecution>, ExecutorError> {
-            self.0.store(true, Ordering::Release);
-            panic!("factory must not run when successor CAS is lost");
-        }
-
-        fn create_for_attempt(
-            &self,
-            _: &AttemptIdentity,
-            _: &JobSnapshot,
-        ) -> Result<Box<dyn JobExecution>, AttemptCreationError> {
-            self.0.store(true, Ordering::Release);
-            panic!("successor factory must not run when successor CAS is lost");
-        }
-    }
-
-    let root = scratch("v1-successor-cas-lost");
-    let lock_dir = root.join("locks");
-    let staging_root = root.join("staging");
-    std::fs::create_dir_all(&staging_root).expect("staging root");
-    let called = Arc::new(AtomicBool::new(false));
-    let executor = JobExecutor::with_capacity_and_factory(
-        4,
-        Arc::new(NoSuccessorOnCasLossFactory(called.clone())),
-    );
-    let service = ArchiveApplicationService::new(&executor);
-    let mut persistence = BoundaryProbePersistence::new(lock_dir.clone());
-    persistence.internal_v1_no_journal = true;
-    persistence.force_successor_claim_lost = true;
-    persistence
-        .inner
-        .create_or_reuse(&request("job-v1-cas-lost", "tweet-v1-cas-lost"))
-        .expect("create job");
-    for state in [
-        JobState::Validating,
-        JobState::MetadataReady,
-        JobState::Downloading,
-    ] {
-        persistence
-            .inner
-            .persist_state(&JobSnapshot {
-                job_id: "job-v1-cas-lost".to_owned(),
-                tweet_id: "tweet-v1-cas-lost".to_owned(),
-                state,
-            })
-            .expect("advance job state");
-    }
-    assert_eq!(
-        persistence
-            .inner
-            .begin_attempt("job-v1-cas-lost")
-            .expect("predecessor attempt"),
-        1
-    );
-    let mut boundary = SessionExecutionBoundary::new(
-        service,
-        persistence,
-        LinuxCoordinator::new(&lock_dir).expect("coordinator"),
-        PathBuf::from("/archive"),
-    )
-    .with_recovery_containment(
-        LinuxExecutionContainment {
-            delegated_parent: PathBuf::from("/sys/fs/cgroup"),
-            python: PathBuf::from("/usr/bin/python3"),
-            launcher: PathBuf::from("/missing-launcher.py"),
-        },
-        staging_root,
-    );
-
-    let outcome = boundary.execute_session("job-v1-cas-lost");
-    assert!(
-        matches!(outcome, Err(ExecutorError::Execution { .. })),
-        "lost successor CAS must fail closed, got {outcome:?}"
-    );
-    assert!(
-        !called.load(Ordering::Acquire),
-        "no successor factory/writer starts"
-    );
-    let persistence = &boundary.persistence;
-    assert_eq!(
-        persistence.inner.snapshot("job-v1-cas-lost").unwrap().state,
-        JobState::Downloading
-    );
-    assert_eq!(
-        persistence
-            .inner
-            .current_attempt("job-v1-cas-lost")
-            .unwrap(),
-        1
-    );
-    assert!(
-        persistence
-            .inner
-            .events("job-v1-cas-lost")
-            .unwrap()
-            .is_empty(),
-        "CAS loss must not persist predecessor FAILED or failure events"
-    );
-    drop(boundary);
-    drop(executor);
-    std::fs::remove_dir_all(root).expect("remove fixture");
 }
 
 #[test]

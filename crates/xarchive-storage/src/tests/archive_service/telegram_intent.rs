@@ -1,4 +1,3 @@
-#![allow(deprecated)]
 //! `archive_service` — telegram intent coverage.
 
 use super::*;
@@ -14,7 +13,7 @@ fn archive_intent_journal_recovers_renamed_archive_after_database_reopen() {
 }
 
 #[test]
-fn internal_v1_telegram_intent_refuses_recovery_without_runner_permit() {
+fn retired_v1_telegram_intent_refuses_recovery_fail_closed() {
     let root = temp_root();
     fs::create_dir_all(&root).expect("root");
     let database_path = root.join("recovery.sqlite3");
@@ -35,10 +34,17 @@ fn internal_v1_telegram_intent_refuses_recovery_without_runner_permit() {
             1,
             "request",
             "{}",
-            Some(ArchiveRecoveryContract::InternalV1),
+            None,
             "t0",
         )
-        .expect("InternalV1 job");
+        .expect("job");
+    database
+        .connection
+        .execute(
+            "UPDATE jobs SET recovery_contract_version = 1 WHERE id = 'intent-v1-job'",
+            [],
+        )
+        .expect("retired v1 contract");
     let files = FileStore::new(&root).expect("files");
     for (name, contents) in [("01.jpg", &b"payload"[..]), ("tweet.json", &b"{}"[..])] {
         fs::write(
@@ -71,12 +77,8 @@ fn internal_v1_telegram_intent_refuses_recovery_without_runner_permit() {
     let mut service = ArchiveService::new(database, files);
     let error = service
         .recover_telegram_archive_intent(&intent, "t1")
-        .expect_err("runner authorization required");
-    assert!(
-        error
-            .to_string()
-            .contains("runner-owned Workflow authorization")
-    );
+        .expect_err("retired V1 intent recovery must fail closed");
+    assert!(error.to_string().contains("ARCHIVE_RECOVERY_V1_RETIRED"));
     assert_eq!(
         service
             .database

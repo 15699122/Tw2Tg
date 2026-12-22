@@ -1,7 +1,6 @@
-#![allow(deprecated)]
 //! Windows output acceptance E2E tests (W4):
 //! - D1 four export combinations (`export_json` x `export_yaml`) via v4 frozen spec
-//! - Export-disabled (`false`/`false`) `InternalV1` startup recovery
+//! - Export-disabled (`false`/`false`) `InternalRenameV2` startup recovery
 //! - Long archive path (>260 chars) publication under contained Windows production runner
 
 use super::*;
@@ -207,7 +206,7 @@ fn windows_internal_recovery_succeeds_with_exports_disabled() {
             prepared.schema_version,
             &prepared.request_id,
             &prepared.request_json,
-            Some(xarchive_storage::ArchiveRecoveryContract::InternalV1),
+            Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2),
             "now",
         )
         .unwrap();
@@ -250,22 +249,46 @@ fn windows_internal_recovery_succeeds_with_exports_disabled() {
         reply_to: None,
         quoted_tweet: None,
     };
-    let manifest = xarchive_storage::ArchiveRecoveryManifest::from_metadata(
-        job_id,
-        1,
+    let manifest = xarchive_storage::ArchiveRecoveryManifestV2 {
+        metadata_output: Some(xarchive_storage::MetadataExportSelection {
+            schema_version: 4,
+            export_json: false,
+            export_yaml: false,
+        }),
+        schema_version: 2,
+        job_id: job_id.to_owned(),
+        attempt_count: 1,
         tweet_row_id,
-        Path::new(&final_directory),
-        &metadata,
-        None,
-    )
-    .unwrap();
+        tweet_id: tweet_id.to_owned(),
+        archive_directory: final_directory,
+        rename_phase: "PLANNED".to_owned(),
+        rename_plan: vec![xarchive_storage::ArchiveRenamePlan {
+            source_path: "01.jpg".to_owned(),
+            temporary_path: ".xarchive-rename-00.tmp".to_owned(),
+            final_path: "01.jpg".to_owned(),
+            size_bytes: 3,
+            sha256: metadata.media[0].sha256.clone(),
+        }],
+        media: vec![xarchive_storage::ArchiveRecoveryMediaFact {
+            media_index: 1,
+            relative_path: "01.jpg".to_owned(),
+            media_id: Some("m1".to_owned()),
+            media_type: "photo".to_owned(),
+            mime_type: Some("image/jpeg".to_owned()),
+            size_bytes: 3,
+            sha256: metadata.media[0].sha256.clone(),
+        }],
+        telegram_tweet_row_id: None,
+        export_json: false,
+        export_text: false,
+    };
     std::fs::write(
-        staging.join(".xarchive-recovery.json"),
+        staging.join(".xarchive-recovery-v2.json"),
         serde_json::to_vec(&manifest).unwrap(),
     )
     .unwrap();
     database
-        .create_archive_recovery_manifest(&manifest, "now")
+        .prepare_archive_recovery_v2(&manifest, &metadata, "now")
         .unwrap();
     database
         .transition_job(job_id, JobState::Downloaded, "now")
@@ -292,7 +315,7 @@ fn windows_internal_recovery_succeeds_with_exports_disabled() {
     assert_eq!(reopened.job_state(job_id).unwrap(), JobState::Complete);
     assert_eq!(
         reopened
-            .archive_recovery_journal(job_id)
+            .archive_recovery_manifest_v2(job_id)
             .unwrap()
             .unwrap()
             .phase,

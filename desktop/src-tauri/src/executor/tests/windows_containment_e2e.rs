@@ -1,4 +1,3 @@
-#![allow(deprecated)]
 //! Windows end-to-end Job Object containment integration tests.
 
 use super::*;
@@ -360,11 +359,7 @@ fn windows_contained_aria2_supervisor_drains_and_authorizes_publication() {
     std::fs::remove_dir_all(root).unwrap();
 }
 
-fn prepare_internal_v1_prepared_job(
-    root: &Path,
-    job_id: &str,
-    tweet_id: &str,
-) -> (PathBuf, PathBuf) {
+fn prepare_v2_prepared_job(root: &Path, job_id: &str, tweet_id: &str) -> (PathBuf, PathBuf) {
     let config_dir = root.join("config");
     let database_path = config_dir.join("archive.sqlite3");
     let staging_root = config_dir.join("_staging");
@@ -390,7 +385,7 @@ fn prepare_internal_v1_prepared_job(
                 output_settings: OutputSettings::default(),
             })
             .expect("v2 spec"),
-            Some(xarchive_storage::ArchiveRecoveryContract::InternalV1),
+            Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2),
             "now",
         )
         .expect("job with contract");
@@ -439,22 +434,42 @@ fn prepare_internal_v1_prepared_job(
         reply_to: None,
         quoted_tweet: None,
     };
-    let manifest = xarchive_storage::ArchiveRecoveryManifest::from_metadata(
-        job_id,
-        1,
+    let manifest = xarchive_storage::ArchiveRecoveryManifestV2 {
+        metadata_output: None,
+        schema_version: 2,
+        job_id: job_id.to_owned(),
+        attempt_count: 1,
         tweet_row_id,
-        Path::new(&final_directory),
-        &metadata,
-        None,
-    )
-    .expect("manifest");
+        tweet_id: tweet_id.to_owned(),
+        archive_directory: final_directory,
+        rename_phase: "PLANNED".to_owned(),
+        rename_plan: vec![xarchive_storage::ArchiveRenamePlan {
+            source_path: "01.jpg".to_owned(),
+            temporary_path: ".xarchive-rename-00.tmp".to_owned(),
+            final_path: "01.jpg".to_owned(),
+            size_bytes: 3,
+            sha256: metadata.media[0].sha256.clone(),
+        }],
+        media: vec![xarchive_storage::ArchiveRecoveryMediaFact {
+            media_index: 1,
+            relative_path: "01.jpg".to_owned(),
+            media_id: Some("m1".to_owned()),
+            media_type: "photo".to_owned(),
+            mime_type: Some("image/jpeg".to_owned()),
+            size_bytes: 3,
+            sha256: metadata.media[0].sha256.clone(),
+        }],
+        telegram_tweet_row_id: None,
+        export_json: true,
+        export_text: true,
+    };
     std::fs::write(
-        staging.join(".xarchive-recovery.json"),
+        staging.join(".xarchive-recovery-v2.json"),
         serde_json::to_vec(&manifest).expect("manifest json"),
     )
     .expect("manifest file");
     database
-        .create_archive_recovery_manifest(&manifest, "now")
+        .prepare_archive_recovery_v2(&manifest, &metadata, "now")
         .expect("journal");
     database
         .transition_job(job_id, JobState::Downloaded, "now")
@@ -478,7 +493,7 @@ fn windows_startup_recovery_drains_live_crashed_predecessor_before_prepared_repl
     let _ = std::fs::remove_dir_all(&root);
     let job_id = "win-crash-job";
     let tweet_id = "12094";
-    let (database_path, staging_root) = prepare_internal_v1_prepared_job(&root, job_id, tweet_id);
+    let (database_path, staging_root) = prepare_v2_prepared_job(&root, job_id, tweet_id);
     let locks_dir = database_path.parent().unwrap().join("locks");
     let pid_marker = root.join("crashed-writer.pid");
 
@@ -599,7 +614,7 @@ fn windows_startup_recovery_refuses_corrupt_containment_record_without_publishin
     let _ = std::fs::remove_dir_all(&root);
     let job_id = "win-corrupt-job";
     let tweet_id = "12095";
-    let (database_path, staging_root) = prepare_internal_v1_prepared_job(&root, job_id, tweet_id);
+    let (database_path, staging_root) = prepare_v2_prepared_job(&root, job_id, tweet_id);
     let locks_dir = database_path.parent().unwrap().join("locks");
     let record_root = crate::executor::containment_record_root(&staging_root).unwrap();
 

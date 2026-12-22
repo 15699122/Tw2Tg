@@ -384,24 +384,3 @@ fn test_candidate_metadata(
         quoted_tweet: None,
     }
 }
-
-fn manifest(job_id: &str, attempt_count: u32) -> ArchiveRecoveryManifest {
-    ArchiveRecoveryManifest {
-        schema_version: 1,
-        job_id: job_id.into(),
-        attempt_count,
-        tweet_row_id: 1,
-        tweet_id: "123".into(),
-        archive_directory: "Tweets/123".into(),
-        media: vec![ArchiveRecoveryMediaFact {
-            media_index: 1,
-            relative_path: "media/01.jpg".into(),
-            media_id: Some("media-1".into()),
-            media_type: "photo".into(),
-            mime_type: Some("image/jpeg".into()),
-            size_bytes: 3,
-            sha256: "a".repeat(64),
-        }],
-        telegram_tweet_row_id: None,
-    }
-}

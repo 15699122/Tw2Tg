@@ -63,7 +63,6 @@ pub trait JobExecutionFactory: Send + Sync {
 }
 
 pub trait JobPersistence {
-    fn configure_v2_enrollment(&mut self, _enabled: bool) {}
     fn create_or_reuse(
         &mut self,
         request: &ArchiveJobRequest,
@@ -96,27 +95,6 @@ pub trait JobPersistence {
         to: JobState,
     ) -> Result<(), ExecutorError>;
     fn attempt_is_current(&self, job_id: &str, attempt: u32) -> Result<bool, ExecutorError>;
-
-    /// Atomic no-journal InternalV1 predecessor retirement. Non-Storage
-    /// persistence implementations do not authorize successor takeover.
-    fn claim_internal_v1_successor(
-        &mut self,
-        _job_id: &str,
-        _expected_predecessor_attempt: u32,
-    ) -> Result<Option<u32>, ExecutorError> {
-        Ok(None)
-    }
-
-    fn internal_v1_attempt_phase(
-        &self,
-        _job_id: &str,
-    ) -> Result<Option<Option<u8>>, ExecutorError> {
-        Ok(None)
-    }
-
-    fn is_internal_v1_contract(&self, _job_id: &str) -> Result<bool, ExecutorError> {
-        Ok(false)
-    }
 
     fn has_execution_spec(&self, _job_id: &str) -> Result<bool, ExecutorError> {
         Ok(true)

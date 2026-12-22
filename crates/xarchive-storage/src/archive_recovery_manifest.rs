@@ -1,5 +1,5 @@
-//! Archive recovery manifest contracts: the persisted media/rename facts, the V1
-//! and V2 manifest shapes, their validation and their digest.
+//! Archive recovery manifest contracts: the persisted media/rename facts, the V2
+//! manifest shape, its validation and its digest.
 //!
 //! This module is pure. It performs no database I/O, opens no transaction and
 //! holds no journal state; it only defines and validates the immutable payload
@@ -13,7 +13,6 @@ use serde::{Deserialize, Serialize};
 use sha2::Digest;
 use std::collections::HashSet;
 use std::path::{Component, Path};
-use xarchive_core::ArchiveMetadata;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -25,20 +24,6 @@ pub struct ArchiveRecoveryMediaFact {
     pub mime_type: Option<String>,
     pub size_bytes: u64,
     pub sha256: String,
-}
-
-/// Minimum identity and verified media facts; never contains user metadata.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ArchiveRecoveryManifest {
-    pub schema_version: u32,
-    pub job_id: String,
-    pub attempt_count: u32,
-    pub tweet_row_id: i64,
-    pub tweet_id: String,
-    pub archive_directory: String,
-    pub media: Vec<ArchiveRecoveryMediaFact>,
-    pub telegram_tweet_row_id: Option<i64>,
 }
 
 /// Recoverable two-phase media path plan used when C1 naming is enabled.
@@ -226,105 +211,4 @@ fn validate_recovery_path(value: &str) -> Result<(), StorageError> {
         ));
     }
     Ok(())
-}
-
-impl ArchiveRecoveryManifest {
-    pub fn validate(&self) -> Result<(), StorageError> {
-        let archive_parts = self.archive_directory.split('/').collect::<Vec<_>>();
-        if self.schema_version != 1
-            || self.job_id.is_empty()
-            || self.attempt_count == 0
-            || self.tweet_row_id <= 0
-            || xarchive_core::TweetId::new(self.tweet_id.clone()).is_err()
-            || !self.archive_directory.starts_with("Tweets/")
-            || self.archive_directory.contains('\\')
-            || self.archive_directory.contains(':')
-            || archive_parts.len() != 2
-            || archive_parts[0] != "Tweets"
-            || archive_parts[1] != self.tweet_id
-            || Path::new(&self.archive_directory).components().any(|part| {
-                matches!(
-                    part,
-                    Component::ParentDir | Component::RootDir | Component::Prefix(_)
-                )
-            })
-            || self
-                .telegram_tweet_row_id
-                .is_some_and(|id| id != self.tweet_row_id)
-        {
-            return Err(StorageError::InvalidMetadata(
-                "invalid archive recovery manifest identity".into(),
-            ));
-        }
-        let (mut indexes, mut paths) = (HashSet::new(), HashSet::new());
-        for media in &self.media {
-            if media.media_index == 0 {
-                return Err(StorageError::InvalidMetadata(
-                    "media index must be one-based".into(),
-                ));
-            }
-            let path = Path::new(&media.relative_path);
-            let windows_path = media.relative_path.replace('\\', "/");
-            if media.relative_path.is_empty()
-                || media.relative_path.contains('\\')
-                || media.relative_path.contains(':')
-                || path.is_absolute()
-                || path.components().any(|part| {
-                    matches!(
-                        part,
-                        Component::ParentDir | Component::RootDir | Component::Prefix(_)
-                    )
-                })
-                || !indexes.insert(media.media_index)
-                || !paths.insert(windows_path.to_lowercase())
-                || media.sha256.len() != 64
-                || !media.sha256.bytes().all(|byte| byte.is_ascii_hexdigit())
-            {
-                return Err(StorageError::InvalidMetadata(
-                    "invalid archive recovery media facts".into(),
-                ));
-            }
-        }
-        Ok(())
-    }
-
-    pub fn from_metadata(
-        job_id: &str,
-        attempt_count: u32,
-        tweet_row_id: i64,
-        archive_directory: &Path,
-        metadata: &ArchiveMetadata,
-        telegram_tweet_row_id: Option<i64>,
-    ) -> Result<Self, StorageError> {
-        let manifest = Self {
-            schema_version: 1,
-            job_id: job_id.to_owned(),
-            attempt_count,
-            tweet_row_id,
-            tweet_id: metadata.tweet_id.clone(),
-            archive_directory: archive_directory.to_string_lossy().replace('\\', "/"),
-            media: metadata
-                .media
-                .iter()
-                .map(|item| ArchiveRecoveryMediaFact {
-                    media_index: item.index,
-                    relative_path: item.file.clone(),
-                    media_id: item.media_id.clone(),
-                    media_type: item.media_type.clone(),
-                    mime_type: item.mime_type.clone(),
-                    size_bytes: item.size_bytes,
-                    sha256: item.sha256.clone(),
-                })
-                .collect(),
-            telegram_tweet_row_id,
-        };
-        manifest.validate()?;
-        Ok(manifest)
-    }
-
-    pub fn digest(&self) -> Result<String, StorageError> {
-        Ok(xarchive_core::encode_hex_lower(&sha2::Sha256::digest(
-            serde_json::to_vec(self)?,
-        )))
-    }
 }

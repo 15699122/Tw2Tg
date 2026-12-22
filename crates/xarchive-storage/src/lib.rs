@@ -40,11 +40,10 @@ pub use archive_completeness::{
 };
 pub use archive_recovery::{
     ArchiveCancellationDecision, ArchiveRecoveryContract, ArchiveRecoveryDispatch,
-    ArchiveRecoveryJournalRecord, ArchiveRecoveryManifestV2Record, ArchiveRecoveryPhase,
+    ArchiveRecoveryManifestV2Record, ArchiveRecoveryPhase,
 };
 pub use archive_recovery_manifest::{
-    ArchiveRecoveryManifest, ArchiveRecoveryManifestV2, ArchiveRecoveryMediaFact,
-    ArchiveRenamePlan, MetadataExportSelection,
+    ArchiveRecoveryManifestV2, ArchiveRecoveryMediaFact, ArchiveRenamePlan, MetadataExportSelection,
 };
 pub use archive_service::{
     ArchivePreview, ArchiveRecoveryFailpoint, ArchiveService, MediaDedupBackfillReport,

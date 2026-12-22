@@ -16,9 +16,10 @@
 - **Depended on by:** `ProductionExecutionFactory` and `UnconfiguredExecutionFactory`
   (both still in `executor.rs`), `ArchiveApplicationService`, the runner, and the
   executor regression tests.
-- **Public contract:** every method signature, default method body, associated type
-  and doc comment of the four traits is unchanged. `trait JobPersistence`'s 129 lines
-  of method declarations moved verbatim.
+- **Public contract:** `JobPersistence` retired the V1-only hooks
+  (`configure_v2_enrollment`, `claim_internal_v1_successor`,
+  `internal_v1_attempt_phase`, `is_internal_v1_contract`) in L-01 Phase B; all
+  remaining signatures and default bodies are unchanged.
 - **One deliberate visibility change, recorded:** `InMemoryJobPersistence`'s three
   fields went from private to `pub(crate)`. While the type lived in `executor.rs`,
   the sibling `tests` module could read those fields directly; once the type moved
@@ -49,8 +50,8 @@
   production `impl JobPersistence for StorageJobPersistence` (291 lines) deliberately
   stays in `executor.rs` beside the runtime that drives it, and none of
   `ExecutorRuntime`, `ProductionExecutionFactory`, `handle_command`,
-  `running_transitions`, `recover_internal_v1_on_runner` or `recover_v2_on_runner`
-  moved. Admission → scopes → claim → execute → drain → authorize → finalize →
+  `running_transitions` or `recover_v2_on_runner` moved (`recover_internal_v1_on_runner`
+  was retired in L-01 Phase B). Admission → scopes → claim → execute → drain → authorize → finalize →
   terminal persistence → release is therefore unchanged by construction.
 - **Validation:** `cargo fmt --all` applied; `cargo check -p xarchive-desktop --lib`
   exit `0` with only the two pre-existing warnings

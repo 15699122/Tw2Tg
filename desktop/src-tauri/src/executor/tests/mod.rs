@@ -439,9 +439,9 @@ fn startup_recovery_retries_successor_after_cas_owner_is_sigkilled() {
     persistence
         .database
         .execute_batch(&format!(
-            "UPDATE jobs SET recovery_contract_version = 1 WHERE id = '{job_id}'"
+            "UPDATE jobs SET recovery_contract_version = 2 WHERE id = '{job_id}'"
         ))
-        .expect("declare InternalV1");
+        .expect("declare InternalRenameV2");
     for state in [
         JobState::Validating,
         JobState::MetadataReady,
@@ -603,7 +603,7 @@ fn startup_recovery_drains_live_descendant_after_owner_sigkill() {
         let mut database = StorageJobPersistence::open(&database_path).expect("database");
         database
             .create_or_reuse(&request("job-p5-crash-owner", "900051"))
-            .expect("create InternalV1 job");
+            .expect("create InternalRenameV2 job");
         for state in [
             JobState::Validating,
             JobState::MetadataReady,
@@ -621,9 +621,9 @@ fn startup_recovery_drains_live_descendant_after_owner_sigkill() {
         database
             .database
             .execute_batch(
-                "UPDATE jobs SET recovery_contract_version = 1 WHERE id = 'job-p5-crash-owner'",
+                "UPDATE jobs SET recovery_contract_version = 2 WHERE id = 'job-p5-crash-owner'",
             )
-            .expect("declare the durable InternalV1 recovery contract");
+            .expect("declare the durable InternalRenameV2 recovery contract");
         drop(database);
         Database::open(&database_path)
             .expect("database")

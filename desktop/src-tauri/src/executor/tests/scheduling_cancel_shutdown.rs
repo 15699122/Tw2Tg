@@ -1,4 +1,3 @@
-#![allow(deprecated)]
 //! Admission, scheduling, cancel-wins-commit races and shutdown draining.
 
 use super::*;
@@ -132,10 +131,7 @@ fn persisted_scheduler_binds_attempt_before_successful_completion() {
     let executor = JobExecutor::new();
     let mut handle = executor.handle();
     handle.factory = Arc::new(AttemptFactory);
-    let service = ArchiveApplicationService {
-        executor: handle,
-        v2_enrollment: true,
-    };
+    let service = ArchiveApplicationService { executor: handle };
     service
         .submit_and_schedule_persisted(
             &mut persistence,
@@ -262,7 +258,7 @@ fn maintenance_blocks_production_and_startup_recovery_before_mutation() {
             1,
             "maintenance-request",
             "{}",
-            Some(xarchive_storage::ArchiveRecoveryContract::InternalV1),
+            Some(xarchive_storage::ArchiveRecoveryContract::InternalRenameV2),
             &now,
         )
         .unwrap();

@@ -7,8 +7,6 @@ use super::{
     ArchiveApplicationService, AttemptCreationError, CancelArbitration, ExecutorError,
     ExecutorEvent, JobExecution, JobExecutionResult, JobPersistence, JobSnapshot,
 };
-#[cfg(any(target_os = "linux", windows))]
-use super::{containment_record_root, recover_writer_domain_set_with_evidence};
 use std::path::PathBuf;
 use xarchive_core::JobState;
 use xarchive_workflow::coordination::Coordinator;
@@ -202,9 +200,7 @@ impl<P: JobPersistence, C: Coordinator> SessionExecutionBoundary<P, C> {
         job_id: &str,
     ) -> Result<SessionRunOutcome, ExecutorError> {
         let current = self.persistence.snapshot(job_id)?;
-        if current.state.is_terminal()
-            || (current.state == JobState::Interrupted && !self.service.v2_enrollment)
-        {
+        if current.state.is_terminal() {
             return Ok(SessionRunOutcome::Finished(current));
         }
         let destination = self.destination_for(&current.tweet_id);
@@ -221,196 +217,53 @@ impl<P: JobPersistence, C: Coordinator> SessionExecutionBoundary<P, C> {
             };
         let mut transitions = running_transitions(current.state);
         let first = transitions.next();
-        // InternalV1 DOWNLOADING without a journal is a crashed predecessor,
-        // not an ordinary same-state retry. Retain runner admission and both
-        // scopes while the adapter drains, Storage CASes the successor, and
-        // Workflow consumes the exact predecessor evidence.
-        let session = 'claim: {
-            if current.state == JobState::Downloading
-                && self.persistence.is_internal_v1_contract(job_id)?
-            {
-                #[cfg(not(any(target_os = "linux", windows)))]
-                return Err(ExecutorError::Execution {
-                    error_code: "WRITER_DOMAIN_RECOVERY_FAILED".to_owned(),
-                    error_message: "InternalV1 predecessor drain is not provisioned".to_owned(),
-                    persistence_already_updated: false,
-                });
-                #[cfg(windows)]
-                {
-                    if !matches!(
-                        self.persistence.internal_v1_attempt_phase(job_id)?,
-                        Some(None)
-                    ) {
-                        return Err(ExecutorError::Execution {
-                            error_code: "INTERNAL_V1_RECOVERY_REQUIRED".to_owned(),
-                            error_message: "journaled InternalV1 attempt requires startup recovery"
-                                .to_owned(),
-                            persistence_already_updated: false,
-                        });
+        // Compute the first running transition before claiming; the claim
+        // transaction itself re-validates state and attempt atomically.
+        // The durable claim runs under the held scope guard.
+        let session = match reservation.claim(|| {
+            let expected_attempt = match self.persistence.current_attempt(job_id) {
+                Ok(attempt) => attempt,
+                Err(_) => return ClaimOutcome::Failed,
+            };
+            let identity = match first {
+                Some(to) => match self.persistence.claim_attempt(
+                    job_id,
+                    expected_attempt,
+                    current.state,
+                    to,
+                ) {
+                    Ok(Some(attempt)) => attempt,
+                    Ok(None) => return ClaimOutcome::Lost,
+                    Err(ExecutorError::Persistence(message))
+                        if message.to_ascii_lowercase().contains("locked")
+                            || message.to_ascii_lowercase().contains("busy") =>
+                    {
+                        return ClaimOutcome::Lost;
                     }
-                    let Some(staging_root) = self.recovery_staging_root.as_ref() else {
-                        return Err(ExecutorError::Execution {
-                            error_code: "WRITER_DOMAIN_RECOVERY_FAILED".to_owned(),
-                            error_message: "InternalV1 predecessor drain is not provisioned"
-                                .to_owned(),
-                            persistence_already_updated: false,
-                        });
-                    };
-                    let predecessor_attempt = self.persistence.current_attempt(job_id)?;
-                    if predecessor_attempt == 0 {
-                        return Err(ExecutorError::Execution {
-                            error_code: "INTERNAL_V1_RECOVERY_REQUIRED".to_owned(),
-                            error_message:
-                                "InternalV1 DOWNLOADING predecessor has no durable attempt"
-                                    .to_owned(),
-                            persistence_already_updated: false,
-                        });
-                    }
-                    let predecessor = reservation
-                        .bind_existing_attempt_checked(
-                            AttemptIdentity::new(job_id, predecessor_attempt)
-                                .map_err(|error| ExecutorError::Persistence(error.to_string()))?,
-                            |identity| identity.job_id() == job_id,
-                        )
-                        .map_err(|error| session_establishment_error(job_id, error))?;
-                    std::fs::create_dir_all(staging_root)
-                        .map_err(|error| ExecutorError::Persistence(error.to_string()))?;
-                    let record_root = containment_record_root(staging_root)
-                        .map_err(|error| ExecutorError::Persistence(error.to_string()))?;
-                    let evidence = recover_writer_domain_set_with_evidence(
-                        &record_root,
-                        predecessor.recovery_drain_binding(staging_root),
-                    )
-                    .map_err(|error| ExecutorError::Execution {
-                        error_code: "WRITER_DOMAIN_RECOVERY_FAILED".to_owned(),
-                        error_message: error.to_string(),
-                        persistence_already_updated: false,
-                    })?;
-                    break 'claim predecessor
-                        .take_over_drained_predecessor(evidence, |identity| {
-                            self.persistence
-                                .claim_internal_v1_successor(job_id, identity.attempt())
-                                .map(|successor| {
-                                    successor.and_then(|attempt| {
-                                        AttemptIdentity::new(job_id, attempt).ok()
-                                    })
-                                })
-                                .map_err(|_| SessionError::ClaimRejected)
-                        })
-                        .map_err(|error| session_establishment_error(job_id, error))?;
-                }
-                #[cfg(target_os = "linux")]
-                {
-                    if !matches!(
-                        self.persistence.internal_v1_attempt_phase(job_id)?,
-                        Some(None)
-                    ) {
-                        return Err(ExecutorError::Execution {
-                            error_code: "INTERNAL_V1_RECOVERY_REQUIRED".to_owned(),
-                            error_message: "journaled InternalV1 attempt requires startup recovery"
-                                .to_owned(),
-                            persistence_already_updated: false,
-                        });
-                    }
-                    let Some((_, staging_root)) = self.recovery_containment.as_ref() else {
-                        return Err(ExecutorError::Execution {
-                            error_code: "WRITER_DOMAIN_RECOVERY_FAILED".to_owned(),
-                            error_message: "InternalV1 predecessor drain is not provisioned"
-                                .to_owned(),
-                            persistence_already_updated: false,
-                        });
-                    };
-                    let predecessor_attempt = self.persistence.current_attempt(job_id)?;
-                    if predecessor_attempt == 0 {
-                        return Err(ExecutorError::Execution {
-                            error_code: "INTERNAL_V1_RECOVERY_REQUIRED".to_owned(),
-                            error_message:
-                                "InternalV1 DOWNLOADING predecessor has no durable attempt"
-                                    .to_owned(),
-                            persistence_already_updated: false,
-                        });
-                    }
-                    let predecessor = reservation
-                        .bind_existing_attempt_checked(
-                            AttemptIdentity::new(job_id, predecessor_attempt)
-                                .map_err(|error| ExecutorError::Persistence(error.to_string()))?,
-                            |identity| identity.job_id() == job_id,
-                        )
-                        .map_err(|error| session_establishment_error(job_id, error))?;
-                    let record_root = containment_record_root(staging_root)
-                        .map_err(|error| ExecutorError::Persistence(error.to_string()))?;
-                    let evidence = recover_writer_domain_set_with_evidence(
-                        &record_root,
-                        predecessor.recovery_drain_binding(staging_root),
-                    )
-                    .map_err(|error| ExecutorError::Execution {
-                        error_code: "WRITER_DOMAIN_RECOVERY_FAILED".to_owned(),
-                        error_message: error.to_string(),
-                        persistence_already_updated: false,
-                    })?;
-                    break 'claim predecessor
-                        .take_over_drained_predecessor(evidence, |identity| {
-                            self.persistence
-                                .claim_internal_v1_successor(job_id, identity.attempt())
-                                .map(|successor| {
-                                    successor.and_then(|attempt| {
-                                        AttemptIdentity::new(job_id, attempt).ok()
-                                    })
-                                })
-                                .map_err(|_| SessionError::ClaimRejected)
-                        })
-                        .map_err(|error| session_establishment_error(job_id, error))?;
-                }
-            }
-            // Compute the first running transition before claiming; the claim
-            // transaction itself re-validates state and attempt atomically.
-            // The durable claim runs under the held scope guard.
-            let session = match reservation.claim(|| {
-                let expected_attempt = match self.persistence.current_attempt(job_id) {
+                    Err(_) => return ClaimOutcome::Failed,
+                },
+                None => match self.persistence.begin_attempt(job_id) {
                     Ok(attempt) => attempt,
                     Err(_) => return ClaimOutcome::Failed,
-                };
-                let identity = match first {
-                    Some(to) => match self.persistence.claim_attempt(
-                        job_id,
-                        expected_attempt,
-                        current.state,
-                        to,
-                    ) {
-                        Ok(Some(attempt)) => attempt,
-                        Ok(None) => return ClaimOutcome::Lost,
-                        Err(ExecutorError::Persistence(message))
-                            if message.to_ascii_lowercase().contains("locked")
-                                || message.to_ascii_lowercase().contains("busy") =>
-                        {
-                            return ClaimOutcome::Lost;
-                        }
-                        Err(_) => return ClaimOutcome::Failed,
-                    },
-                    None => match self.persistence.begin_attempt(job_id) {
-                        Ok(attempt) => attempt,
-                        Err(_) => return ClaimOutcome::Failed,
-                    },
-                };
-                match AttemptIdentity::new(job_id, identity) {
-                    Ok(identity) => ClaimOutcome::Claimed(identity),
-                    Err(_) => ClaimOutcome::Failed,
-                }
-            }) {
-                Ok(session) => session,
-                Err(error @ (SessionError::Contended | SessionError::ClaimLost)) => {
-                    let reason = match error {
-                        SessionError::Contended => SessionRescheduleReason::Contended,
-                        _ => SessionRescheduleReason::ClaimLost,
-                    };
-                    return Ok(SessionRunOutcome::Reschedulable {
-                        job_id: job_id.to_owned(),
-                        reason,
-                    });
-                }
-                Err(error) => return Err(session_establishment_error(job_id, error)),
+                },
             };
-            break 'claim session;
+            match AttemptIdentity::new(job_id, identity) {
+                Ok(identity) => ClaimOutcome::Claimed(identity),
+                Err(_) => ClaimOutcome::Failed,
+            }
+        }) {
+            Ok(session) => session,
+            Err(error @ (SessionError::Contended | SessionError::ClaimLost)) => {
+                let reason = match error {
+                    SessionError::Contended => SessionRescheduleReason::Contended,
+                    _ => SessionRescheduleReason::ClaimLost,
+                };
+                return Ok(SessionRunOutcome::Reschedulable {
+                    job_id: job_id.to_owned(),
+                    reason,
+                });
+            }
+            Err(error) => return Err(session_establishment_error(job_id, error)),
         };
         let publication_owner = xarchive_workflow::PublicationOwner::for_session(&session);
         let attempt = session.attempt().attempt();

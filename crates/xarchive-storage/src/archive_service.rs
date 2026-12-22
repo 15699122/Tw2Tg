@@ -1,32 +1,14 @@
-use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use xarchive_core::ArchiveMetadata;
 
 use crate::{
-    ArchiveRecoveryContract, ArchiveRecoveryManifest, ArchiveRecoveryManifestV2,
-    ArchiveRecoveryPhase, BatchOutputSettings, Database, FileStore, StorageError,
-    TelegramArchiveIntentRecord, UserProfileFile, build_archive_metadata,
+    ArchiveRecoveryContract, ArchiveRecoveryManifestV2, ArchiveRecoveryPhase, BatchOutputSettings,
+    Database, FileStore, StorageError, TelegramArchiveIntentRecord, UserProfileFile,
+    build_archive_metadata,
 };
 use xarchive_workflow::PublicationPermit;
-
-/// Name of the durable rename plan written into an attempt staging tree before
-/// any media file is renamed. It is an auxiliary recovery fact, not part of the
-/// strict InternalV1 recovery manifest, so it never conflicts with
-/// `#[serde(deny_unknown_fields)]` on `ArchiveRecoveryManifest`.
-pub(crate) const RENAME_PLAN_FILE: &str = ".xarchive-rename-plan.json";
-
-/// One durable rename fact recorded before mutating attempt staging. Used by
-/// crash replay to converge the on-disk staging tree to the manifest's final
-/// media paths without guessing the original names.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct PendingRename {
-    pub source_path: String,
-    pub final_path: String,
-    pub size_bytes: u64,
-    pub sha256: String,
-}
 
 pub struct ArchiveService {
     pub database: Database,
@@ -75,8 +57,6 @@ pub enum ArchiveRecoveryFailpoint {
 // The inherent `impl` is split by complete archival operation. The type, its
 // public surface and the module path are unchanged; each file owns one outcome.
 mod dedup;
-mod internal_v1_publication;
-mod internal_v1_recovery;
 mod preview;
 mod recovery_helpers;
 mod telegram_intent;
