@@ -1193,8 +1193,8 @@
       "sha256": "6e15ccd8f951e9fdfc3e5dfe8edbc8be8cad4a7518c913993faa242d4d79d604"
     },
     "desktop/src-tauri/src/executor/tests/startup_cas_crash.rs": {
-      "lines": 1167,
-      "sha256": "05202795e140b03af75b41ab39251d28ff29b37a90406a8610d128f43abe2dac"
+      "lines": 1179,
+      "sha256": "7b30ee64dc4b720c8c5c2cd994d87ec1c51dbab7564cbaf1bf4014cd496ef7f9"
     },
     "desktop/src-tauri/src/executor/tests/state_transitions.rs": {
       "category": "rust-desktop",

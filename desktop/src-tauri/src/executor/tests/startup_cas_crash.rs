@@ -336,6 +336,12 @@ fn startup_recovery_takes_over_no_journal_internal_v1_downloading_attempt() {
     persistence
         .create_or_reuse(&request(job_id, tweet_id))
         .expect("create persisted job with execution spec");
+    persistence
+        .database
+        .execute_batch(&format!(
+            "UPDATE jobs SET recovery_contract_version = 2 WHERE id = '{job_id}'"
+        ))
+        .expect("declare InternalRenameV2 contract");
     for state in [
         JobState::Validating,
         JobState::MetadataReady,
@@ -459,6 +465,12 @@ fn startup_recovery_sqlite_successor_cas_loss_fails_closed_at_runner_boundary() 
     persistence
         .create_or_reuse(&request(job_id, tweet_id))
         .expect("create persisted job");
+    persistence
+        .database
+        .execute_batch(&format!(
+            "UPDATE jobs SET recovery_contract_version = 2 WHERE id = '{job_id}'"
+        ))
+        .expect("declare InternalRenameV2 contract");
     for state in [
         JobState::Validating,
         JobState::MetadataReady,
