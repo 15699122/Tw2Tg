@@ -5,6 +5,22 @@ use std::path::{Component, Path, PathBuf};
 
 use crate::{StorageError, UserProfileFile};
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static DEDUP_TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// Outcome of attempting to replace a newly archived media file with a hard
+/// link to an existing verified archive file sharing the same SHA-256 digest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DedupOutcome {
+    /// Target path now shares the underlying file with the source path.
+    HardLinked,
+    /// Hard-link creation or atomic replacement failed (cross-volume, unsupported
+    /// filesystem, NTFS link limit, busy handle, etc.); the independent copy at
+    /// the target path was kept intact.
+    FallbackCopy,
+}
+
 pub struct FileStore {
     archive_root: PathBuf,
     staging_root: PathBuf,
@@ -565,6 +581,52 @@ impl FileStore {
             }
             Ok(_) => Err(StorageError::InvalidPath),
             Err(error) => Err(StorageError::Io(error)),
+        }
+    }
+
+    /// Safely replace `target_rel` with a hard link to `source_rel` after
+    /// verifying containment, non-reparse status, exact byte length, and exact
+    /// SHA-256 digest.
+    ///
+    /// Hard-link or atomic-replace failures degrade silently to
+    /// [`DedupOutcome::FallbackCopy`] so the caller keeps the independent copy
+    /// without interrupting the archival pipeline.
+    pub fn deduplicate_file_with_hard_link(
+        &self,
+        source_rel: &Path,
+        target_rel: &Path,
+        expected_size: u64,
+        expected_sha256: &str,
+    ) -> Result<DedupOutcome, StorageError> {
+        let source = self.resolve_archive_file_within(source_rel)?;
+        let target = self.resolve_archive_file_within(target_rel)?;
+        if source == target {
+            return Err(StorageError::InvalidPath);
+        }
+        let source_meta = fs::symlink_metadata(&source)?;
+        if !source_meta.file_type().is_file() || is_reparse_point(&source_meta) {
+            return Err(StorageError::InvalidPath);
+        }
+        if source_meta.len() != expected_size || Self::sha256(&source)? != expected_sha256 {
+            return Err(StorageError::InvalidMetadata(
+                "dedup source file size or hash mismatch".into(),
+            ));
+        }
+        let Some(parent) = target.parent() else {
+            return Err(StorageError::InvalidPath);
+        };
+        let seq = DEDUP_TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
+        let temp_path = parent.join(format!(".dedup-{}-{seq}.tmp", std::process::id()));
+        if fs::hard_link(&source, &temp_path).is_err() {
+            let _ = fs::remove_file(&temp_path);
+            return Ok(DedupOutcome::FallbackCopy);
+        }
+        match fs::rename(&temp_path, &target) {
+            Ok(()) => Ok(DedupOutcome::HardLinked),
+            Err(_) => {
+                let _ = fs::remove_file(&temp_path);
+                Ok(DedupOutcome::FallbackCopy)
+            }
         }
     }
 

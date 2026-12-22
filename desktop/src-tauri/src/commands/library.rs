@@ -714,6 +714,25 @@ pub(crate) fn preview_library_purge_at(
     let candidates = database
         .list_purgeable_confirmed_tweets(cutoff_iso)
         .map_err(|error| error.to_string())?;
+    let link_groups: Vec<String> = {
+        let mut set = std::collections::BTreeSet::new();
+        for candidate in &candidates {
+            for item in &candidate.media_items {
+                if let Some(group) = item.content_link_group.as_deref() {
+                    set.insert(group.to_owned());
+                }
+            }
+        }
+        set.into_iter().collect()
+    };
+    let total_refs_by_group = database
+        .count_unpurged_refs_by_link_group(&link_groups)
+        .map_err(|error| error.to_string())?;
+    let mut batch_group_counts: std::collections::HashMap<String, u64> =
+        std::collections::HashMap::new();
+    let mut batch_group_sizes: std::collections::HashMap<String, u64> =
+        std::collections::HashMap::new();
+
     let mut preview = LibraryPurgePreview {
         min_age_days,
         cutoff_iso: cutoff_iso.to_owned(),
@@ -721,9 +740,8 @@ pub(crate) fn preview_library_purge_at(
     };
     for candidate in candidates {
         let mut tweet_files = 0_u64;
-        let mut tweet_bytes = 0_u64;
-        for rel_path in &candidate.media_relative_paths {
-            let trimmed = rel_path.trim();
+        for item in &candidate.media_items {
+            let trimmed = item.relative_path.trim();
             if trimmed.is_empty() {
                 continue;
             }
@@ -732,7 +750,17 @@ pub(crate) fn preview_library_purge_at(
             {
                 if let Ok(meta) = std::fs::metadata(&canonical_file) {
                     tweet_files += 1;
-                    tweet_bytes = tweet_bytes.saturating_add(meta.len());
+                    let file_size = meta.len();
+                    if let Some(group) = item.content_link_group.as_deref() {
+                        *batch_group_counts.entry(group.to_owned()).or_insert(0) += 1;
+                        batch_group_sizes
+                            .entry(group.to_owned())
+                            .and_modify(|existing| *existing = (*existing).max(file_size))
+                            .or_insert(file_size);
+                    } else {
+                        preview.reclaimable_bytes =
+                            preview.reclaimable_bytes.saturating_add(file_size);
+                    }
                 }
             } else {
                 let raw = archive_root.join(trimmed);
@@ -747,7 +775,13 @@ pub(crate) fn preview_library_purge_at(
         if tweet_files > 0 {
             preview.eligible_tweets += 1;
             preview.existing_files += tweet_files;
-            preview.reclaimable_bytes = preview.reclaimable_bytes.saturating_add(tweet_bytes);
+        }
+    }
+    for (group, batch_count) in batch_group_counts {
+        let total_refs = total_refs_by_group.get(&group).copied().unwrap_or(0);
+        if total_refs > 0 && batch_count >= total_refs {
+            let group_size = batch_group_sizes.get(&group).copied().unwrap_or(0);
+            preview.reclaimable_bytes = preview.reclaimable_bytes.saturating_add(group_size);
         }
     }
     Ok(preview)
@@ -764,15 +798,33 @@ pub(crate) fn execute_library_purge_at(
     let candidates = database
         .list_purgeable_confirmed_tweets(cutoff_iso)
         .map_err(|error| error.to_string())?;
+    let link_groups: Vec<String> = {
+        let mut set = std::collections::BTreeSet::new();
+        for candidate in &candidates {
+            for item in &candidate.media_items {
+                if let Some(group) = item.content_link_group.as_deref() {
+                    set.insert(group.to_owned());
+                }
+            }
+        }
+        set.into_iter().collect()
+    };
+    let total_refs_by_group = database
+        .count_unpurged_refs_by_link_group(&link_groups)
+        .map_err(|error| error.to_string())?;
+    let mut batch_group_counts: std::collections::HashMap<String, u64> =
+        std::collections::HashMap::new();
+    let mut batch_group_sizes: std::collections::HashMap<String, u64> =
+        std::collections::HashMap::new();
+
     let mut result = LibraryPurgeResult {
         min_age_days,
         ..LibraryPurgeResult::default()
     };
     for candidate in candidates {
         let mut deleted_for_tweet = 0_u64;
-        let mut freed_for_tweet = 0_u64;
-        for rel_path in &candidate.media_relative_paths {
-            let trimmed = rel_path.trim();
+        for item in &candidate.media_items {
+            let trimmed = item.relative_path.trim();
             if trimmed.is_empty() {
                 continue;
             }
@@ -783,7 +835,15 @@ pub(crate) fn execute_library_purge_at(
                         .unwrap_or(0);
                     if std::fs::remove_file(&canonical_file).is_ok() {
                         deleted_for_tweet += 1;
-                        freed_for_tweet = freed_for_tweet.saturating_add(size);
+                        if let Some(group) = item.content_link_group.as_deref() {
+                            *batch_group_counts.entry(group.to_owned()).or_insert(0) += 1;
+                            batch_group_sizes
+                                .entry(group.to_owned())
+                                .and_modify(|existing| *existing = (*existing).max(size))
+                                .or_insert(size);
+                        } else {
+                            result.freed_bytes = result.freed_bytes.saturating_add(size);
+                        }
                     }
                 }
                 None => {
@@ -804,9 +864,15 @@ pub(crate) fn execute_library_purge_at(
             let _ = database.mark_tweet_local_media_purged(candidate.tweet_row_id, now_iso);
             result.purged_tweets += 1;
             result.deleted_files += deleted_for_tweet;
-            result.freed_bytes = result.freed_bytes.saturating_add(freed_for_tweet);
         } else {
             result.skipped_tweets += 1;
+        }
+    }
+    for (group, batch_count) in batch_group_counts {
+        let total_refs = total_refs_by_group.get(&group).copied().unwrap_or(0);
+        if total_refs > 0 && batch_count >= total_refs {
+            let group_size = batch_group_sizes.get(&group).copied().unwrap_or(0);
+            result.freed_bytes = result.freed_bytes.saturating_add(group_size);
         }
     }
     Ok(result)
@@ -1104,6 +1170,130 @@ mod tests {
         assert_eq!(second.purged_tweets, 0);
         assert_eq!(second.deleted_files, 0);
         assert_eq!(second.freed_bytes, 0);
+
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn library_purge_accounts_for_shared_hard_links() {
+        let root = std::env::temp_dir().join(format!(
+            "xarchive-purge-dedup-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let archive_root = root.join("archive");
+        let dir_a = archive_root.join("alice/601");
+        let dir_b = archive_root.join("bob/602");
+        std::fs::create_dir_all(&dir_a).unwrap();
+        std::fs::create_dir_all(&dir_b).unwrap();
+        let bytes = b"shared-hardlink-bytes";
+        let len = bytes.len() as u64;
+        let file_a = dir_a.join("01.jpg");
+        let file_b = dir_b.join("01.jpg");
+        std::fs::write(&file_a, bytes).unwrap();
+        std::fs::hard_link(&file_a, &file_b).unwrap();
+
+        let db = xarchive_storage::Database::open_in_memory().unwrap();
+        let user_a = db
+            .upsert_user("1", Some("alice"), Some("Alice"), "now")
+            .unwrap();
+        let user_b = db
+            .upsert_user("2", Some("bob"), Some("Bob"), "now")
+            .unwrap();
+        let row_a = db
+            .insert_tweet_for_user(
+                "601",
+                "https://x.com/alice/status/601",
+                "post",
+                "dedup a",
+                Some(user_a),
+                "2026-10-01T00:00:00Z",
+            )
+            .unwrap();
+        let row_b = db
+            .insert_tweet_for_user(
+                "602",
+                "https://x.com/bob/status/602",
+                "post",
+                "dedup b",
+                Some(user_b),
+                "2026-11-10T00:00:00Z",
+            )
+            .unwrap();
+        db.execute_batch(&format!(
+            "UPDATE tweets SET archive_directory = 'alice/601', archived_at = '2026-10-01T00:00:00Z' WHERE id = {row_a};
+             UPDATE tweets SET archive_directory = 'bob/602', archived_at = '2026-11-10T00:00:00Z' WHERE id = {row_b};
+             INSERT INTO media (tweet_id, media_index, media_type, relative_path, size_bytes, content_link_group, created_at, updated_at)
+             VALUES ({row_a}, 1, 'photo', 'alice/601/01.jpg', {len}, 'hl:test', 'now', 'now'),
+                    ({row_b}, 1, 'photo', 'bob/602/01.jpg', {len}, 'hl:test', 'now', 'now');
+             INSERT INTO media_assets (tweet_id, media_index, media_type, local_rel_path, local_state, created_at, updated_at)
+             VALUES ('601', 1, 'photo', 'alice/601/01.jpg', 'present', 'now', 'now'),
+                    ('602', 1, 'photo', 'bob/602/01.jpg', 'present', 'now', 'now');
+             INSERT INTO tg_deliveries (tweet_id, media_asset_id, chat_id, message_id, upload_mode, delivery_state, source, sent_at)
+             VALUES ('601', 1, '-1001', 10, 'photo', 'active', 'bot_push', '2026-10-02T00:00:00Z'),
+                    ('602', 2, '-1001', 11, 'photo', 'active', 'bot_push', '2026-11-15T00:00:00Z');"
+        ))
+        .unwrap();
+
+        // Purge only A (cutoff before B's sent_at): directory entry removed, 0 physical bytes freed, B intact.
+        let preview_a =
+            super::preview_library_purge_at(&db, &archive_root, 30, "2026-10-15T00:00:00Z")
+                .unwrap();
+        assert_eq!(preview_a.eligible_tweets, 1);
+        assert_eq!(preview_a.existing_files, 1);
+        assert_eq!(preview_a.reclaimable_bytes, 0);
+
+        let exec_a = super::execute_library_purge_at(
+            &db,
+            &archive_root,
+            30,
+            "2026-10-15T00:00:00Z",
+            "2026-12-01T00:00:00Z",
+        )
+        .unwrap();
+        assert_eq!(exec_a.purged_tweets, 1);
+        assert_eq!(exec_a.deleted_files, 1);
+        assert_eq!(exec_a.freed_bytes, 0);
+        assert!(!file_a.exists());
+        assert!(file_b.exists());
+        assert_eq!(std::fs::read(&file_b).unwrap(), bytes);
+
+        // Purge B (last remaining unpurged reference): physical bytes counted once.
+        let preview_b =
+            super::preview_library_purge_at(&db, &archive_root, 30, "2026-12-01T00:00:00Z")
+                .unwrap();
+        assert_eq!(preview_b.eligible_tweets, 1);
+        assert_eq!(preview_b.existing_files, 1);
+        assert_eq!(preview_b.reclaimable_bytes, len);
+
+        let exec_b = super::execute_library_purge_at(
+            &db,
+            &archive_root,
+            30,
+            "2026-12-01T00:00:00Z",
+            "2026-12-20T00:00:00Z",
+        )
+        .unwrap();
+        assert_eq!(exec_b.purged_tweets, 1);
+        assert_eq!(exec_b.deleted_files, 1);
+        assert_eq!(exec_b.freed_bytes, len);
+        assert!(!file_b.exists());
+
+        // Second run is idempotent.
+        let again = super::execute_library_purge_at(
+            &db,
+            &archive_root,
+            30,
+            "2026-12-01T00:00:00Z",
+            "2026-12-21T00:00:00Z",
+        )
+        .unwrap();
+        assert_eq!(again.purged_tweets, 0);
+        assert_eq!(again.deleted_files, 0);
+        assert_eq!(again.freed_bytes, 0);
 
         let _ = std::fs::remove_dir_all(root);
     }

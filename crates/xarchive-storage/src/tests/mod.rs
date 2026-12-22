@@ -9,6 +9,7 @@ mod archive_service;
 mod database;
 mod database_telegram;
 mod library_context;
+mod media_dedup;
 mod telegram_credentials;
 mod telegram_outbox;
 mod v050_ledger_and_migration;

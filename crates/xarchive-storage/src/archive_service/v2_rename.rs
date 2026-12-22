@@ -658,6 +658,7 @@ impl ArchiveService {
             manifest,
             now,
         )?;
+        let _ = self.deduplicate_tweet_media_post_commit(manifest.tweet_row_id, now);
         self.files.archive_path(final_directory)
     }
 }

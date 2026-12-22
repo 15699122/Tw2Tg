@@ -260,6 +260,7 @@ impl ArchiveService {
                 request.archived_at,
             )?;
         }
+        let _ = self.deduplicate_tweet_media_post_commit(request.tweet_row_id, request.archived_at);
         Ok(committed)
     }
 

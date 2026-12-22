@@ -68,7 +68,7 @@ mod tests {
                     "/archive",
                 )
                 .unwrap();
-            database.connection_for_test().execute_batch("DROP TABLE record_exchange_ledger; DROP TABLE auto_tag_rules; ALTER TABLE tweets DROP COLUMN local_media_purged_at; DELETE FROM schema_migrations WHERE version >= 20;").unwrap();
+            database.connection_for_test().execute_batch("DROP TABLE record_exchange_ledger; DROP TABLE auto_tag_rules; DROP INDEX IF EXISTS idx_media_link_group; DROP INDEX IF EXISTS idx_media_sha256_lookup; ALTER TABLE media DROP COLUMN content_link_group; ALTER TABLE tweets DROP COLUMN local_media_purged_at; DELETE FROM schema_migrations WHERE version >= 20;").unwrap();
         }
         {
             let database = Database::open(&path).unwrap();

@@ -126,11 +126,23 @@ pub struct LibraryStorageStats {
     pub total_tweets: u64,
     pub archived_media_files: u64,
     pub total_bytes: u64,
+    #[serde(default)]
+    pub deduplicated_bytes: u64,
+    #[serde(default)]
+    pub dedup_saved_bytes: u64,
+    #[serde(default)]
+    pub deduplicated_media_files: u64,
     pub purged_tweets: u64,
     pub sent_unpurged_tweets: u64,
     pub pending_tweets: u64,
     pub unsent_tweets: u64,
     pub by_author: Vec<AuthorStorageStat>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PurgeCandidateMediaItem {
+    pub relative_path: String,
+    pub content_link_group: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -140,6 +152,7 @@ pub struct PurgeCandidateTweet {
     pub archive_directory: String,
     pub confirmed_at: String,
     pub media_relative_paths: Vec<String>,
+    pub media_items: Vec<PurgeCandidateMediaItem>,
 }
 
 /// Build an FTS5 `trigram` MATCH expression when every whitespace-delimited term
@@ -259,6 +272,42 @@ impl Database {
         stats.archived_media_files = file_count.max(0) as u64;
         stats.total_bytes = total_bytes.max(0) as u64;
 
+        let (independent_bytes, grouped_bytes, dedup_saved_files): (i64, i64, i64) =
+            self.connection.query_row(
+                "SELECT
+                     COALESCE(SUM(CASE WHEN m.content_link_group IS NULL AND m.size_bytes > 0 THEN m.size_bytes ELSE 0 END), 0),
+                     COALESCE((
+                         SELECT SUM(group_bytes) FROM (
+                             SELECT MAX(CASE WHEN m2.size_bytes > 0 THEN m2.size_bytes ELSE 0 END) AS group_bytes
+                             FROM media m2
+                             JOIN tweets t2 ON t2.id = m2.tweet_id
+                             WHERE t2.archived_at IS NOT NULL
+                               AND t2.local_media_purged_at IS NULL
+                               AND m2.content_link_group IS NOT NULL
+                             GROUP BY m2.content_link_group
+                         )
+                     ), 0),
+                     COALESCE((
+                         SELECT SUM(CASE WHEN group_count > 1 THEN group_count - 1 ELSE 0 END) FROM (
+                             SELECT COUNT(*) AS group_count
+                             FROM media m2
+                             JOIN tweets t2 ON t2.id = m2.tweet_id
+                             WHERE t2.archived_at IS NOT NULL
+                               AND t2.local_media_purged_at IS NULL
+                               AND m2.content_link_group IS NOT NULL
+                             GROUP BY m2.content_link_group
+                         )
+                     ), 0)
+                 FROM media m
+                 JOIN tweets t ON t.id = m.tweet_id
+                 WHERE t.archived_at IS NOT NULL AND t.local_media_purged_at IS NULL",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )?;
+        stats.deduplicated_bytes = independent_bytes.max(0) as u64 + grouped_bytes.max(0) as u64;
+        stats.dedup_saved_bytes = stats.total_bytes.saturating_sub(stats.deduplicated_bytes);
+        stats.deduplicated_media_files = dedup_saved_files.max(0) as u64;
+
         let mut stmt = self.connection.prepare(
             "SELECT
                  un.username,
@@ -359,7 +408,7 @@ impl Database {
             .collect::<Result<Vec<_>, _>>()?;
 
         let mut media_stmt = self.connection.prepare(
-            "SELECT relative_path FROM media WHERE tweet_id = ?1 ORDER BY media_index ASC",
+            "SELECT relative_path, content_link_group FROM media WHERE tweet_id = ?1 ORDER BY media_index ASC",
         )?;
         let mut results = Vec::new();
         for (tweet_row_id, tweet_id, archive_directory, confirmed_at) in raw {
@@ -369,18 +418,68 @@ impl Database {
             if confirmed_at.as_str() > cutoff_iso {
                 continue;
             }
-            let media_relative_paths = media_stmt
-                .query_map([tweet_row_id], |row| row.get::<_, String>(0))?
+            let media_items = media_stmt
+                .query_map([tweet_row_id], |row| {
+                    Ok(PurgeCandidateMediaItem {
+                        relative_path: row.get::<_, String>(0)?,
+                        content_link_group: row.get::<_, Option<String>>(1)?,
+                    })
+                })?
                 .collect::<Result<Vec<_>, _>>()?;
+            let media_relative_paths = media_items
+                .iter()
+                .map(|item| item.relative_path.clone())
+                .collect();
             results.push(PurgeCandidateTweet {
                 tweet_row_id,
                 tweet_id,
                 archive_directory,
                 confirmed_at,
                 media_relative_paths,
+                media_items,
             });
         }
         Ok(results)
+    }
+
+    /// Count unpurged media references across the entire archive library for
+    /// each supplied `content_link_group`.
+    pub fn count_unpurged_refs_by_link_group(
+        &self,
+        groups: &[String],
+    ) -> Result<std::collections::HashMap<String, u64>, StorageError> {
+        let mut counts = std::collections::HashMap::new();
+        if groups.is_empty() {
+            return Ok(counts);
+        }
+        for chunk in groups.chunks(500) {
+            let placeholders = (1..=chunk.len())
+                .map(|idx| format!("?{idx}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let sql = format!(
+                "SELECT m.content_link_group, COUNT(*)
+                 FROM media m
+                 JOIN tweets t ON t.id = m.tweet_id
+                 WHERE t.archived_at IS NOT NULL
+                   AND t.local_media_purged_at IS NULL
+                   AND m.content_link_group IN ({placeholders})
+                 GROUP BY m.content_link_group"
+            );
+            let mut stmt = self.connection.prepare(&sql)?;
+            let params: Vec<Value> = chunk.iter().cloned().map(Value::Text).collect();
+            let rows = stmt.query_map(params_from_iter(params), |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)?.max(0) as u64,
+                ))
+            })?;
+            for row in rows {
+                let (group, count) = row?;
+                counts.insert(group, count);
+            }
+        }
+        Ok(counts)
     }
     /// Query locally archived tweets with optional text/author/media-kind filters and pagination.
     pub fn query_archived_library(

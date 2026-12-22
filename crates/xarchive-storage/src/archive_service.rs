@@ -74,11 +74,14 @@ pub enum ArchiveRecoveryFailpoint {
 
 // The inherent `impl` is split by complete archival operation. The type, its
 // public surface and the module path are unchanged; each file owns one outcome.
+mod dedup;
 mod internal_v1_publication;
 mod internal_v1_recovery;
 mod preview;
 mod telegram_intent;
 mod v2_rename;
+
+pub use dedup::{MediaDedupBackfillReport, MediaDedupReport};
 
 impl ArchiveService {
     pub fn new(database: Database, files: FileStore) -> Self {

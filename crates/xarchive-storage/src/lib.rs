@@ -47,7 +47,8 @@ pub use archive_recovery_manifest::{
     ArchiveRenamePlan, MetadataExportSelection,
 };
 pub use archive_service::{
-    ArchivePreview, ArchiveRecoveryFailpoint, ArchiveService, SidecarArchiveRequest,
+    ArchivePreview, ArchiveRecoveryFailpoint, ArchiveService, MediaDedupBackfillReport,
+    MediaDedupReport, SidecarArchiveRequest,
 };
 pub use asset_scanner::{
     AssetScanReport, compute_media_asset_sha256_lazy, normalize_media_type, normalize_rel_path,
@@ -71,10 +72,11 @@ pub use database::ledger::{
 pub use database::library::{
     ArchivedLibraryCard, ArchivedLibraryDetail, ArchivedLibraryFilter, ArchivedLibraryMediaItem,
     ArchivedLibraryPage, ArchivedQuotedRef, ArchivedTweetContext, AuthorStorageStat,
-    KnownBatchAccount, LibraryStorageStats, PurgeCandidateTweet, TelegramLibraryFilter,
+    KnownBatchAccount, LibraryStorageStats, PurgeCandidateMediaItem, PurgeCandidateTweet,
+    TelegramLibraryFilter,
 };
 pub use error::StorageError;
-pub use file_store::FileStore;
+pub use file_store::{DedupOutcome, FileStore};
 pub use metadata::build_archive_metadata;
 pub use migration_snapshot::{
     MigrationImportReport, MigrationSnapshotSummary, SETTING_MIGRATION_AUTO_SYNC,
