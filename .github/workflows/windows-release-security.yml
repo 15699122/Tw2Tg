@@ -3,7 +3,7 @@ name: Windows Release Security Validation
 on:
   workflow_dispatch:
   push:
-    branches: ["codex/**"]
+    branches: ["codex/**", "dev", "main"]
     paths:
       - .github/workflows/windows-release*.yml
       - .github/actions/**
