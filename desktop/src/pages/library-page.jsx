@@ -9,7 +9,7 @@ import LibraryStorageCard from "../components/library-storage-card.jsx";
 import Icon from "../components/icon.jsx";
 import LibraryContextPanel from "../components/library-context-panel.jsx";
 import LibraryLightbox, { isImageMedia } from "../components/library-lightbox.jsx";
-import { PageHeader } from "./shared.jsx";
+import { PageHeader } from "./shared.tsx";
 
 const PAGE_SIZE = 24;
 

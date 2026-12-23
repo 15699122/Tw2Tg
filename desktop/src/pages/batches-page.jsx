@@ -1,7 +1,7 @@
 import { Toggle } from "../components/ui/toggle.jsx";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Alert, EmptyState, PageHeader, formatTime } from "./shared.jsx";
+import { Alert, EmptyState, PageHeader, formatTime } from "./shared.tsx";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../components/ui/card";

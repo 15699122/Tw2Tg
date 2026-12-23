@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyThemePreference, loadThemePreference } from "../src/lib/theme.js";
+import { applyThemePreference, loadThemePreference } from "../src/lib/theme.ts";
 
 function rootElement() {
   return { dataset: {}, style: {} };

@@ -1,4 +1,6 @@
-function renderInline(text, keyPrefix) {
+import type { ReactElement, ReactNode } from "react";
+
+function renderInline(text: unknown, keyPrefix: string): ReactNode[] {
   const tokens = String(text ?? "").split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
   return tokens.filter(Boolean).map((token, index) => {
     const key = `${keyPrefix}-${index}`;
@@ -12,7 +14,7 @@ function renderInline(text, keyPrefix) {
   });
 }
 
-function splitTableRow(line) {
+function splitTableRow(line: string): string[] {
   return line
     .trim()
     .replace(/^\|/, "")
@@ -21,14 +23,18 @@ function splitTableRow(line) {
     .map((cell) => cell.trim());
 }
 
-function isTableDivider(line) {
+function isTableDivider(line: string): boolean {
   const cells = splitTableRow(line);
   return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
 }
 
-export function ReleaseNotesMarkdown({ markdown }) {
+export interface ReleaseNotesMarkdownProps {
+  markdown?: string | null;
+}
+
+export function ReleaseNotesMarkdown({ markdown }: ReleaseNotesMarkdownProps): ReactElement {
   const lines = String(markdown ?? "").replace(/\r\n/g, "\n").split("\n");
-  const blocks = [];
+  const blocks: ReactElement[] = [];
   let i = 0;
 
   while (i < lines.length) {
@@ -49,7 +55,7 @@ export function ReleaseNotesMarkdown({ markdown }) {
     }
 
     if (trimmed.startsWith(">")) {
-      const quoteLines = [];
+      const quoteLines: string[] = [];
       while (i < lines.length && lines[i].trim().startsWith(">")) {
         quoteLines.push(lines[i].trim().replace(/^>\s?/, ""));
         i += 1;
@@ -65,7 +71,7 @@ export function ReleaseNotesMarkdown({ markdown }) {
     if (trimmed.startsWith("|") && i + 1 < lines.length && isTableDivider(lines[i + 1])) {
       const headers = splitTableRow(trimmed);
       i += 2;
-      const rows = [];
+      const rows: string[][] = [];
       while (i < lines.length && lines[i].trim().startsWith("|")) {
         rows.push(splitTableRow(lines[i]));
         i += 1;
@@ -92,7 +98,7 @@ export function ReleaseNotesMarkdown({ markdown }) {
     }
 
     if (/^[-*]\s+/.test(trimmed)) {
-      const items = [];
+      const items: string[] = [];
       while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
         items.push(lines[i].trim().replace(/^[-*]\s+/, ""));
         i += 1;
@@ -105,7 +111,7 @@ export function ReleaseNotesMarkdown({ markdown }) {
       continue;
     }
 
-    const paraLines = [];
+    const paraLines: string[] = [];
     while (
       i < lines.length &&
       lines[i].trim() &&

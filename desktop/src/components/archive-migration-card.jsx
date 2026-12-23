@@ -6,7 +6,7 @@ import { Toggle } from "./ui/toggle.jsx";
 import CopyablePath from "./copyable-path.jsx";
 import Icon from "./icon.jsx";
 import SettingsSection from "./settings-section.jsx";
-import { Alert, formatTime, statusMessageClass } from "../pages/shared.jsx";
+import { Alert, formatTime, statusMessageClass } from "../pages/shared.tsx";
 
 function formatBytes(bytes) {
   const value = Number(bytes || 0);

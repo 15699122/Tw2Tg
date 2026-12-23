@@ -1,7 +1,7 @@
 import React from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "./ui/button";
-import { emitFrontendEvent } from "../bootstrap.js";
+import { emitFrontendEvent } from "../bootstrap.ts";
 
 /**
  * Page-level error boundary. A runtime error inside one page must never blank

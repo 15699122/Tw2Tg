@@ -5,7 +5,7 @@ import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./ui/card";
 import { Toggle } from "./ui/toggle";
 import Icon from "./icon.jsx";
-import { formatMiddleEllipsisPath, subscribeNativeDragDrop } from "../lib/reconcile-api.js";
+import { formatMiddleEllipsisPath, subscribeNativeDragDrop } from "../lib/reconcile-api.ts";
 
 function dateInputToUnixStart(value) {
   if (!value) return null;

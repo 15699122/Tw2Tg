@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import Icon from "../components/icon.jsx";
 import { Button } from "../components/ui/button";
 import { Card, CardContent } from "../components/ui/card";
-import { PageHeader, Alert } from "./shared.jsx";
+import { PageHeader, Alert } from "./shared.tsx";
 import {
   DEFAULT_LOG_LINE_LIMIT,
   LOG_LEVEL_OPTIONS,
@@ -12,7 +12,7 @@ import {
   effectiveLevelChanged,
   filterLogEntries,
   parseLogEntries,
-} from "../lib/log-lines.js";
+} from "../lib/log-lines.ts";
 
 export default function LogsPage({ loggingLevel }) {
   const [lines, setLines] = useState([]);

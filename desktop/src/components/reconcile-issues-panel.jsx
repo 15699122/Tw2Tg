@@ -4,13 +4,13 @@ import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import Icon from "./icon.jsx";
-import { EmptyState } from "../pages/shared.jsx";
+import { EmptyState } from "../pages/shared.tsx";
 import {
   ISSUE_TYPE_LABELS,
   RESOLUTION_LABELS,
   parseIssuePayload,
   summarizeRetrySelection,
-} from "../lib/reconcile-api.js";
+} from "../lib/reconcile-api.ts";
 
 const PAGE_SIZE = 50;
 

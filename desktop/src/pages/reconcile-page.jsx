@@ -6,7 +6,7 @@ import Icon from "../components/icon.jsx";
 import ReconcileImportPanel from "../components/reconcile-import-panel.jsx";
 import ReconcileSummaryBar from "../components/reconcile-summary-bar.jsx";
 import ReconcileIssuesPanel from "../components/reconcile-issues-panel.jsx";
-import { Alert, PageHeader } from "./shared.jsx";
+import { Alert, PageHeader } from "./shared.tsx";
 import "../reconcile.css";
 import {
   enqueueReconcileRetryJobs,
@@ -20,7 +20,7 @@ import {
   scanReconcileWatchDirNow,
   updateReconcileIssueResolution,
   updateReconcileWatchConfig,
-} from "../lib/reconcile-api.js";
+} from "../lib/reconcile-api.ts";
 
 function mapReportIssuesToDtos(report) {
   if (!report || !Array.isArray(report.issues)) return [];

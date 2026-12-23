@@ -7,11 +7,11 @@ import {
   PROXY_MODES, proxyCoverageText, proxyModeOption, proxyStatusText,
   proxyChildCoverageText, systemProxyRows, validateManualProxy,
 } from "../lib/ui-state.ts";
-import { PageHeader, Alert, StatusRow, statusMessageClass } from "./shared.jsx";
+import { PageHeader, Alert, StatusRow, statusMessageClass } from "./shared.tsx";
 import { ComponentBootstrapStatus } from "../components/connection-status.jsx";
 import ArchiveMigrationCard from "../components/archive-migration-card.jsx";
 import { RecordImportPanels } from "./preview-accept-page.jsx";
-import { ReleaseNotesMarkdown } from "../lib/release-notes.jsx";
+import { ReleaseNotesMarkdown } from "../lib/release-notes.tsx";
 
 const EXTENSION_URL = "https://github.com/15699122/Tw2Tg/tree/main/extension";
 

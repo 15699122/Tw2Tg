@@ -1,4 +1,78 @@
-export const DEFAULT_NOTIFICATION_SETTINGS = {
+export type NotificationSoundSource = "builtin" | "custom";
+
+export interface NotificationSettings {
+  sound_enabled: boolean;
+  sound_source: NotificationSoundSource | string;
+  custom_sound_path: string | null;
+  sound_volume: number;
+  desktop_toast_enabled: boolean;
+  notify_on_complete: boolean;
+  notify_on_attention: boolean;
+  suppress_when_focused: boolean;
+}
+
+export interface NotificationAudioPayload {
+  mime: string;
+  data_base64: string;
+}
+
+export type NotificationSoundMode = "muted" | "custom" | "builtin_fallback" | "builtin";
+
+export interface PlayNotificationSoundResult {
+  mode: NotificationSoundMode;
+  fallbackMessage: string;
+}
+
+export interface PlayNotificationSoundOptions {
+  invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<NotificationAudioPayload>;
+  onFallback?: (message: string) => void;
+  forcePlay?: boolean;
+}
+
+export interface AttentionEvent {
+  kind: "auth" | "error" | "rate_limit";
+  count: number;
+  title: string;
+  body: string;
+}
+
+export interface ObservableJob {
+  job_id: string;
+  state: string;
+}
+
+export interface ObservableBatch {
+  batch_id: string;
+  state: string;
+  username?: string | null;
+}
+
+export interface ObservableQueuePauseState {
+  paused?: boolean;
+  reason?: string | null;
+}
+
+export interface CompletionNotifierOptions {
+  debounceMs?: number;
+  onFlush?: (count: number) => void;
+  onBatchComplete?: (batch: ObservableBatch) => void;
+  onAttention?: (event: AttentionEvent) => void;
+}
+
+export interface CompletionNotifier {
+  observeJobs: (jobs: readonly ObservableJob[] | null | undefined) => number;
+  observeBatches: (batches: readonly ObservableBatch[] | null | undefined) => number;
+  observeQueuePause: (pauseState: ObservableQueuePauseState | null | undefined) => boolean;
+  flush: () => void;
+  dispose: () => void;
+}
+
+interface GlobalAudioContextHost {
+  AudioContext?: typeof AudioContext;
+  webkitAudioContext?: typeof AudioContext;
+}
+
+export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   sound_enabled: false,
   sound_source: "builtin",
   custom_sound_path: null,
@@ -9,21 +83,25 @@ export const DEFAULT_NOTIFICATION_SETTINGS = {
   suppress_when_focused: true,
 };
 
-function clampVolume(volume) {
+function clampVolume(volume: unknown): number {
   const num = Number(volume);
   if (!Number.isFinite(num)) return 0.7;
   return Math.max(0, Math.min(1, num / 100));
 }
 
-export function shouldSendDesktopToast(settings, isFocused) {
-  const cfg = { ...DEFAULT_NOTIFICATION_SETTINGS, ...(settings || {}) };
+export function shouldSendDesktopToast(
+  settings: Partial<NotificationSettings> | null | undefined,
+  isFocused: boolean,
+): boolean {
+  const cfg: NotificationSettings = { ...DEFAULT_NOTIFICATION_SETTINGS, ...(settings || {}) };
   if (!cfg.desktop_toast_enabled) return false;
   if (cfg.suppress_when_focused && isFocused) return false;
   return true;
 }
 
-export async function playBuiltinChime(volume = 70) {
-  const AudioCtx = globalThis.AudioContext || globalThis.webkitAudioContext;
+export async function playBuiltinChime(volume = 70): Promise<void> {
+  const host = globalThis as unknown as GlobalAudioContextHost;
+  const AudioCtx = host.AudioContext || host.webkitAudioContext;
   if (!AudioCtx) {
     throw new Error("当前环境不支持 Web Audio API");
   }
@@ -51,27 +129,34 @@ export async function playBuiltinChime(volume = 70) {
       osc.start(now + note.start);
       osc.stop(now + note.start + note.duration + 0.02);
     }
-    await new Promise((resolve) => setTimeout(resolve, 460));
+    await new Promise<void>((resolve) => setTimeout(resolve, 460));
   } finally {
     await ctx.close?.().catch?.(() => {});
   }
 }
 
-export async function playNotificationSound(settings, { invoke, onFallback, forcePlay = false } = {}) {
-  const cfg = { ...DEFAULT_NOTIFICATION_SETTINGS, ...(settings || {}) };
+export async function playNotificationSound(
+  settings: Partial<NotificationSettings> | null | undefined,
+  { invoke, onFallback, forcePlay = false }: PlayNotificationSoundOptions = {},
+): Promise<PlayNotificationSoundResult> {
+  const cfg: NotificationSettings = { ...DEFAULT_NOTIFICATION_SETTINGS, ...(settings || {}) };
   if (!forcePlay && !cfg.sound_enabled) {
     return { mode: "muted", fallbackMessage: "" };
   }
   if (cfg.sound_source === "custom" && cfg.custom_sound_path) {
     try {
+      if (!invoke) {
+        throw new Error("missing invoke bridge");
+      }
       const payload = await invoke("read_notification_audio", { path: cfg.custom_sound_path });
       const dataUrl = `data:${payload.mime};base64,${payload.data_base64}`;
       const audio = new Audio(dataUrl);
       audio.volume = clampVolume(cfg.sound_volume);
       await audio.play();
       return { mode: "custom", fallbackMessage: "" };
-    } catch (error) {
-      const fallbackMessage = `自定义音频不可用或解码失败（${String(error?.message || error)}），已自动降级为内置提示音。`;
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      const fallbackMessage = `自定义音频不可用或解码失败（${errorMessage}），已自动降级为内置提示音。`;
       onFallback?.(fallbackMessage);
       await playBuiltinChime(cfg.sound_volume);
       return { mode: "builtin_fallback", fallbackMessage };
@@ -86,17 +171,17 @@ export function createCompletionNotifier({
   onFlush,
   onBatchComplete,
   onAttention,
-} = {}) {
-  const knownJobStates = new Map();
-  const knownBatchStates = new Map();
+}: CompletionNotifierOptions = {}): CompletionNotifier {
+  const knownJobStates = new Map<string, string>();
+  const knownBatchStates = new Map<string, string>();
   let jobsInitialized = false;
   let batchesInitialized = false;
   let queuePauseInitialized = false;
   let lastQueuePaused = false;
   let pendingCount = 0;
-  let timer = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
 
-  function flush() {
+  function flush(): void {
     timer = null;
     if (pendingCount <= 0) return;
     const count = pendingCount;
@@ -104,7 +189,7 @@ export function createCompletionNotifier({
     onFlush?.(count);
   }
 
-  function observeJobs(jobs) {
+  function observeJobs(jobs: readonly ObservableJob[] | null | undefined): number {
     if (!Array.isArray(jobs)) return 0;
     if (!jobsInitialized) {
       for (const job of jobs) {
@@ -152,7 +237,7 @@ export function createCompletionNotifier({
     return newlyCompleted;
   }
 
-  function observeBatches(batches) {
+  function observeBatches(batches: readonly ObservableBatch[] | null | undefined): number {
     if (!Array.isArray(batches)) return 0;
     if (!batchesInitialized) {
       for (const batch of batches) {
@@ -182,7 +267,7 @@ export function createCompletionNotifier({
     return newlyCompletedBatches;
   }
 
-  function observeQueuePause(pauseState) {
+  function observeQueuePause(pauseState: ObservableQueuePauseState | null | undefined): boolean {
     const paused = Boolean(pauseState?.paused);
     if (!queuePauseInitialized) {
       lastQueuePaused = paused;
@@ -202,7 +287,7 @@ export function createCompletionNotifier({
     return triggered;
   }
 
-  function dispose() {
+  function dispose(): void {
     if (timer) {
       clearTimeout(timer);
       timer = null;

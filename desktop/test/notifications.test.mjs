@@ -4,7 +4,7 @@ import {
   DEFAULT_NOTIFICATION_SETTINGS,
   createCompletionNotifier,
   shouldSendDesktopToast,
-} from "../src/lib/notifications.js";
+} from "../src/lib/notifications.ts";
 
 test("shouldSendDesktopToast respects desktop_toast_enabled and suppress_when_focused", () => {
   assert.equal(shouldSendDesktopToast({ ...DEFAULT_NOTIFICATION_SETTINGS, desktop_toast_enabled: false }, false), false);

@@ -8,7 +8,7 @@ const jobsSource = readFileSync(new URL("../src/pages/download-jobs-page.jsx", i
 const configSource = readFileSync(new URL("../src/pages/download-config-page.jsx", import.meta.url), "utf8");
 const storageSource = readFileSync(new URL("../src/pages/storage-page.jsx", import.meta.url), "utf8");
 const uiStateSource = readFileSync(new URL("../src/lib/ui-state.ts", import.meta.url), "utf8");
-const bootstrapSource = readFileSync(new URL("../src/bootstrap.js", import.meta.url), "utf8");
+const bootstrapSource = readFileSync(new URL("../src/bootstrap.ts", import.meta.url), "utf8");
 const indexSource = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const styleSource = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
 const releaseWorkflowSource = readFileSync(new URL("../../.github/workflows/windows-release.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -229,7 +229,7 @@ test("account batch page wires durable controls", () => {
 });
 
 test("failed jobs expose their durable error code and message", () => {
-  const sharedSource = readFileSync(new URL("../src/pages/shared.jsx", import.meta.url), "utf8");
+  const sharedSource = readFileSync(new URL("../src/pages/shared.tsx", import.meta.url), "utf8");
   assert.match(sharedSource, /job\.last_error_code/);
   assert.match(sharedSource, /job\.last_error_message/);
 });
@@ -298,7 +298,7 @@ test("settings page exposes the Core Bootstrap status boundary", () => {
 
 test("dashboard and shared status layout expose the intended UI contracts", () => {
   const dashboardSource = readFileSync(new URL("../src/pages/dashboard-page.jsx", import.meta.url), "utf8");
-  const sharedSource = readFileSync(new URL("../src/pages/shared.jsx", import.meta.url), "utf8");
+  const sharedSource = readFileSync(new URL("../src/pages/shared.tsx", import.meta.url), "utf8");
   assert.equal((dashboardSource.match(/batch-kpi-cell/g) || []).length, 4);
   assert.match(sharedSource, /className="status-copy"/);
   assert.doesNotMatch(sharedSource, /className="status-row"[^>]*>.*<span>\{detail\}/s);
@@ -340,7 +340,7 @@ test("sidebar version label keeps balanced vertical spacing", () => {
 });
 
 
-import { displayLogLevel, effectiveLevelChanged, filterLogEntries, mergeLogLines, parseLogEntries } from "../src/lib/log-lines.js";
+import { displayLogLevel, effectiveLevelChanged, filterLogEntries, mergeLogLines, parseLogEntries } from "../src/lib/log-lines.ts";
 
 // WQ-LOGS-020-02: the Logs page hardcoded `info`, so an optimized pre-release
 // whose effective level is `debug` showed no module diagnostics even though the
@@ -552,7 +552,7 @@ test("the split pages are selected by navigation and forward their own controls"
 });
 
 test("download history pagination and dashboard summary navigation are wired", () => {
-  const sharedSource = readFileSync(new URL("../src/pages/shared.jsx", import.meta.url), "utf8");
+  const sharedSource = readFileSync(new URL("../src/pages/shared.tsx", import.meta.url), "utf8");
   assert.match(jobsSource, /Math\.ceil\(totalJobs \/ 20\)/);
   assert.match(jobsSource, /disabled=\{jobsLoading \|\| jobsPage <= 0\}/);
   assert.match(jobsSource, /setJobsPage\(jobsPage - 1\)/);
@@ -632,7 +632,7 @@ test("settings panel styles avoid legacy first-panel spacing and Telegram color 
 });
 
 test("settings status rows can omit redundant icons without changing the default", () => {
-  const shared = readFileSync(new URL("../src/pages/shared.jsx", import.meta.url), "utf8");
+  const shared = readFileSync(new URL("../src/pages/shared.tsx", import.meta.url), "utf8");
   assert.match(shared, /showIcon = true/);
   assert.match(settingsSource, /className="sidecar-status-bar"/);
   assert.match(settingsSource, /<StatusRow[^>]*showIcon=\{false\}[^>]*Extension/);
@@ -976,14 +976,14 @@ test("a page with a single panel renders it as a static card", () => {
 });
 
 test("empty states share one centered component", () => {
-  const shared = readFileSync(new URL("../src/pages/shared.jsx", import.meta.url), "utf8");
+  const shared = readFileSync(new URL("../src/pages/shared.tsx", import.meta.url), "utf8");
   const batches = readFileSync(new URL("../src/pages/batches-page.jsx", import.meta.url), "utf8");
-  assert.match(shared, /export function EmptyState\(\{ icon = "archive", title, detail \}\)/);
-  assert.match(shared, /export function EmptyJobs\(\) \{ return <EmptyState icon="archive" title="还没有归档任务"/);
+  assert.match(shared, /export function EmptyState\(\{ icon = "archive", title, detail \}(?::\s*\w+)?\)/);
+  assert.match(shared, /export function EmptyJobs\(\)(?::\s*\w+)?\s*\{\s*return\s*\(?\s*<EmptyState[\s\S]*?icon="archive"[\s\S]*?title="还没有归档任务"/);
   // The batch list used a bare left-aligned line inside CardContent.
   assert.doesNotMatch(batches, /还没有账号归档批次。/);
   assert.match(batches, /<EmptyState icon="archive" title="还没有账号归档批次"/);
-  assert.match(batches, /import \{ Alert, EmptyState, PageHeader, formatTime \} from "\.\/shared\.jsx"/);
+  assert.match(batches, /import \{ Alert, EmptyState, PageHeader, formatTime \} from "\.\/shared\.tsx"/);
 });
 
 test("download config groups both halves under symmetric headings", () => {
@@ -995,7 +995,7 @@ test("download config groups both halves under symmetric headings", () => {
 });
 
 test("the custom aria2 path shows the effective path before a pick", () => {
-  assert.match(configSource, /import \{ PageHeader, Alert, PathDisplay, statusMessageClass \} from "\.\/shared\.jsx"/);
+  assert.match(configSource, /import \{ PageHeader, Alert, PathDisplay, statusMessageClass \} from "\.\/shared\.tsx"/);
   assert.match(configSource, /customPath && <CopyablePath label="待保存的 aria2 路径"/);
 });
 
@@ -1029,7 +1029,7 @@ test("micro-polish: toggle-to-help gap, error-to-button gap, aria2c code and pat
 test("dark-mode contrast, sidebar mono parity, and updater Markdown stay wired safely", () => {
   const settingsSource = readFileSync(new URL("../src/pages/settings-page.jsx", import.meta.url), "utf8");
   const connectionSource = readFileSync(new URL("../src/components/connection-status.jsx", import.meta.url), "utf8");
-  const releaseNotesSource = readFileSync(new URL("../src/lib/release-notes.jsx", import.meta.url), "utf8");
+  const releaseNotesSource = readFileSync(new URL("../src/lib/release-notes.tsx", import.meta.url), "utf8");
   assert.match(styleSource, /\.topbar \{[^}]*position: sticky; top: 0/);
   assert.match(styleSource, /\.sidebar-footer \{[^}]*border-top: 1px solid var\(--border\)/);
   assert.doesNotMatch(styleSource, /\.nav-indicator/);
@@ -1156,7 +1156,7 @@ test("open_tweet_url and telegram tag sync commands are wired end to end", () =>
 test("updater channel switching and opt-in migration secrets are wired end to end", () => {
   const hostSource = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
   const migrationCardSource = readFileSync(new URL("../src/components/archive-migration-card.jsx", import.meta.url), "utf8");
-  const sharedSource = readFileSync(new URL("../src/pages/shared.jsx", import.meta.url), "utf8");
+  const sharedSource = readFileSync(new URL("../src/pages/shared.tsx", import.meta.url), "utf8");
 
   assert.match(hostSource, /commands::app::save_update_channel/);
   assert.match(mainSource, /invoke\("save_update_channel"/);

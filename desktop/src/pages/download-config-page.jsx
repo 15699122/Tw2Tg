@@ -7,7 +7,7 @@ import CopyablePath from "../components/copyable-path.jsx";
 import SettingsSection from "../components/settings-section.jsx";
 import { Badge } from "../components/ui/badge";
 import { aria2StatusText } from "../lib/ui-state.ts";
-import { PageHeader, Alert, PathDisplay, statusMessageClass } from "./shared.jsx";
+import { PageHeader, Alert, PathDisplay, statusMessageClass } from "./shared.tsx";
 
 /// 下载配置页：aria2-only 媒体传输说明与 aria2 下载引擎管理。
 /// 下载位置设置、下载器参数与配置交换位于「输出与配置」，归档输出设置位于「应用设置」。

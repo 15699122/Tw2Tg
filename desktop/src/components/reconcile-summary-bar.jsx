@@ -2,7 +2,7 @@ import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import Icon from "./icon.jsx";
-import { formatTime } from "../pages/shared.jsx";
+import { formatTime } from "../pages/shared.tsx";
 
 const KPI_DEFS = [
   { key: "missing", label: "漏传", tone: "red", field: "missing_count" },

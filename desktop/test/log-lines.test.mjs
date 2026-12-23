@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filterLogEntries, mergeLogLines, parseLogEntries } from "../src/lib/log-lines.js";
+import { filterLogEntries, mergeLogLines, parseLogEntries } from "../src/lib/log-lines.ts";
 
 test("parses and filters application log levels", () => {
   const entries = parseLogEntries([

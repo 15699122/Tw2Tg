@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import Icon from "../components/icon.jsx";
-import { PageHeader, Alert, EmptyJobs, LoadingJobs, formatTime, statusLabels, tweetTypeLabels } from "./shared.jsx";
+import { PageHeader, Alert, EmptyJobs, LoadingJobs, formatTime, statusLabels, tweetTypeLabels } from "./shared.tsx";
 
 const CLEARED_DISPLAY_STORAGE_KEY = "xarchive.jobs.cleared_display_at";
 

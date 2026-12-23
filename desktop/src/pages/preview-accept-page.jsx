@@ -1,7 +1,7 @@
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
-import { PageHeader, statusMessageClass } from "./shared.jsx";
+import { PageHeader, statusMessageClass } from "./shared.tsx";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 

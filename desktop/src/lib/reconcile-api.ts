@@ -1,6 +1,28 @@
 import { invoke } from "@tauri-apps/api/core";
+import type {
+  EnqueueReconcileRetryResult,
+  ReconcileDesktopJsonRequest,
+  ReconcileExportDetectedEvent,
+  ReconcileIssueDto,
+  ReconcileOverviewDto,
+  ReconcileReport,
+  ReconcileRetryCandidate,
+  ReconcileRunSummary,
+  ReconcileWatchConfig,
+  ReconcileWatchScanResult,
+  ReconcileWatchStatus,
+} from "../types/generated/index.ts";
 
-export const ISSUE_TYPES = [
+export type ReconcileIssueType =
+  | "missing"
+  | "partial_album"
+  | "duplicate"
+  | "orphan_remote"
+  | "missing_local";
+
+export type ReconcileResolution = "open" | "queued_retry" | "ignored" | "resolved";
+
+export const ISSUE_TYPES: readonly ReconcileIssueType[] = [
   "missing",
   "partial_album",
   "duplicate",
@@ -8,7 +30,7 @@ export const ISSUE_TYPES = [
   "missing_local",
 ];
 
-export const ISSUE_TYPE_LABELS = {
+export const ISSUE_TYPE_LABELS: Record<ReconcileIssueType, string> = {
   missing: "漏传",
   partial_album: "残缺相册",
   duplicate: "重复上传",
@@ -16,71 +38,181 @@ export const ISSUE_TYPE_LABELS = {
   missing_local: "本地巡检",
 };
 
-export const RESOLUTION_LABELS = {
+export const RESOLUTION_LABELS: Record<ReconcileResolution, string> = {
   open: "待处理",
   queued_retry: "已入队补传",
   ignored: "已忽略",
   resolved: "已解决",
 };
 
-export function reconcileFromDesktopJson(request) {
-  return invoke("reconcile_from_desktop_json", { request });
+export interface ListReconcileIssuesParams {
+  runId: number;
+  issueType?: string | null;
+  resolution?: string | null;
 }
 
-export function listReconcileRuns(limit = 30) {
-  return invoke("list_reconcile_runs", { limit });
+export interface ExportReconcileReportParams {
+  runId: number;
+  format: string;
+  outputPath: string;
 }
 
-export function listReconcileIssues({ runId, issueType = null, resolution = null }) {
-  return invoke("list_reconcile_issues", {
+export interface SubscribeNativeDragDropOptions {
+  onDropPaths?: (paths: string[]) => void;
+  onHoverChange?: (hovering: boolean) => void;
+}
+
+export interface ParsedMissingPayload {
+  kind: "missing";
+  expectedCount: number;
+  missingMediaAssetIds: number[];
+  reason: "all_deleted_remote" | "never_delivered";
+  reasonLabel: string;
+}
+
+export interface ParsedPartialAlbumPayload {
+  kind: "partial_album";
+  expectedCount: number;
+  activeCount: number;
+  missingMediaAssetIds: number[];
+  presentMessageIds: number[];
+}
+
+export interface ParsedDuplicatePayload {
+  kind: "duplicate";
+  expectedCount: number;
+  remoteCount: number;
+  keepMessageIds: number[];
+  duplicateMessageIds: number[];
+}
+
+export interface ParsedOrphanRemotePayload {
+  kind: "orphan_remote";
+  messageIds: number[];
+  parsedTweetId: string | null;
+  dateUnix: number | null;
+  mediaCount: number;
+  captionExcerpt: string | null;
+}
+
+export interface ParsedMissingLocalPayload {
+  kind: "missing_local";
+  mediaAssetId: number | null;
+  mediaIndex: number | null;
+  localRelPath: string | null;
+  localState: "corrupted" | "missing";
+  localStateLabel: string;
+}
+
+export interface ParsedUnknownPayload {
+  kind: "unknown";
+  raw: Record<string, unknown>;
+}
+
+export type ParsedIssuePayload =
+  | ParsedMissingPayload
+  | ParsedPartialAlbumPayload
+  | ParsedDuplicatePayload
+  | ParsedOrphanRemotePayload
+  | ParsedMissingLocalPayload
+  | ParsedUnknownPayload;
+
+export interface IssuePayloadContainer {
+  issue_type?: string | null;
+  payload?: unknown;
+}
+
+export interface RetrySelectionItem extends IssuePayloadContainer {
+  id?: number | string | null;
+  tweet_id?: string | null;
+}
+
+export interface RetrySelectionSummary {
+  issueCount: number;
+  tweetCount: number;
+  mediaCount: number;
+  issueIds: number[];
+}
+
+export function reconcileFromDesktopJson(request: ReconcileDesktopJsonRequest): Promise<ReconcileReport> {
+  return invoke<ReconcileReport>("reconcile_from_desktop_json", { request });
+}
+
+export function listReconcileRuns(limit = 30): Promise<ReconcileRunSummary[]> {
+  return invoke<ReconcileRunSummary[]>("list_reconcile_runs", { limit });
+}
+
+export function listReconcileIssues({
+  runId,
+  issueType = null,
+  resolution = null,
+}: ListReconcileIssuesParams): Promise<ReconcileIssueDto[]> {
+  return invoke<ReconcileIssueDto[]>("list_reconcile_issues", {
     runId,
     issueType: issueType || null,
     resolution: resolution || null,
   });
 }
 
-export function updateReconcileIssueResolution(issueIds, resolution) {
-  return invoke("update_reconcile_issue_resolution", { issueIds, resolution });
+export function updateReconcileIssueResolution(
+  issueIds: number[],
+  resolution: string,
+): Promise<number> {
+  return invoke<number>("update_reconcile_issue_resolution", { issueIds, resolution });
 }
 
-export function exportReconcileReport({ runId, format, outputPath }) {
-  return invoke("export_reconcile_report", { runId, format, outputPath });
+export function exportReconcileReport({
+  runId,
+  format,
+  outputPath,
+}: ExportReconcileReportParams): Promise<string> {
+  return invoke<string>("export_reconcile_report", { runId, format, outputPath });
 }
 
-export function getReconcileRetryPlan(runId, issueIds = null) {
-  return invoke("get_reconcile_retry_plan", {
+export function getReconcileRetryPlan(
+  runId: number,
+  issueIds: number[] | null = null,
+): Promise<ReconcileRetryCandidate[]> {
+  return invoke<ReconcileRetryCandidate[]>("get_reconcile_retry_plan", {
     runId,
     issueIds: Array.isArray(issueIds) && issueIds.length > 0 ? issueIds : null,
   });
 }
 
-export function getReconcileOverview() {
-  return invoke("get_reconcile_overview");
+export function getReconcileOverview(): Promise<ReconcileOverviewDto> {
+  return invoke<ReconcileOverviewDto>("get_reconcile_overview");
 }
 
-export function enqueueReconcileRetryJobs(runId, issueIds = null) {
-  return invoke("enqueue_reconcile_retry_jobs", {
+export function enqueueReconcileRetryJobs(
+  runId: number,
+  issueIds: number[] | null = null,
+): Promise<EnqueueReconcileRetryResult> {
+  return invoke<EnqueueReconcileRetryResult>("enqueue_reconcile_retry_jobs", {
     runId,
     issueIds: Array.isArray(issueIds) && issueIds.length > 0 ? issueIds : null,
   });
 }
 
-export function getReconcileWatchStatus() {
-  return invoke("get_reconcile_watch_status");
+export function getReconcileWatchStatus(): Promise<ReconcileWatchStatus> {
+  return invoke<ReconcileWatchStatus>("get_reconcile_watch_status");
 }
 
-export function updateReconcileWatchConfig(config) {
-  return invoke("update_reconcile_watch_config", { config });
+export function updateReconcileWatchConfig(
+  config: ReconcileWatchConfig,
+): Promise<ReconcileWatchStatus> {
+  return invoke<ReconcileWatchStatus>("update_reconcile_watch_config", { config });
 }
 
-export function scanReconcileWatchDirNow() {
-  return invoke("scan_reconcile_watch_dir_now");
+export function scanReconcileWatchDirNow(): Promise<ReconcileWatchScanResult> {
+  return invoke<ReconcileWatchScanResult>("scan_reconcile_watch_dir_now");
 }
 
-export async function listenReconcileExportDetected(handler) {
+export async function listenReconcileExportDetected(
+  handler: (payload: ReconcileExportDetectedEvent | null) => void,
+): Promise<() => void> {
   try {
     const { listen } = await import("@tauri-apps/api/event");
-    return await listen("reconcile:export-detected", (event) => {
+    return await listen<ReconcileExportDetectedEvent>("reconcile:export-detected", (event) => {
       handler(event?.payload ?? null);
     });
   } catch {
@@ -88,7 +220,10 @@ export async function listenReconcileExportDetected(handler) {
   }
 }
 
-export async function subscribeNativeDragDrop({ onDropPaths, onHoverChange }) {
+export async function subscribeNativeDragDrop({
+  onDropPaths,
+  onHoverChange,
+}: SubscribeNativeDragDropOptions): Promise<() => void> {
   try {
     const { getCurrentWebview } = await import("@tauri-apps/api/webview");
     const webview = getCurrentWebview();
@@ -97,7 +232,7 @@ export async function subscribeNativeDragDrop({ onDropPaths, onHoverChange }) {
       if (!payload) return;
       if (payload.type === "over" || payload.type === "enter") {
         onHoverChange?.(true);
-      } else if (payload.type === "leave" || payload.type === "cancel") {
+      } else if (payload.type === "leave") {
         onHoverChange?.(false);
       } else if (payload.type === "drop") {
         onHoverChange?.(false);
@@ -105,6 +240,8 @@ export async function subscribeNativeDragDrop({ onDropPaths, onHoverChange }) {
         if (paths.length > 0) {
           onDropPaths?.(paths);
         }
+      } else {
+        onHoverChange?.(false);
       }
     });
   } catch {
@@ -112,30 +249,30 @@ export async function subscribeNativeDragDrop({ onDropPaths, onHoverChange }) {
   }
 }
 
-function asObject(value) {
+function asObject(value: unknown): Record<string, unknown> {
   if (value && typeof value === "object" && !Array.isArray(value)) {
-    return value;
+    return value as Record<string, unknown>;
   }
   return {};
 }
 
-function asNumberArray(value) {
+function asNumberArray(value: unknown): number[] {
   if (!Array.isArray(value)) return [];
   return value.map((item) => Number(item)).filter((num) => Number.isFinite(num));
 }
 
-function asNonNegInt(value, fallback = 0) {
+function asNonNegInt(value: unknown, fallback = 0): number {
   const num = Number(value);
   return Number.isFinite(num) && num >= 0 ? Math.trunc(num) : fallback;
 }
 
-function asOptionalString(value) {
+function asOptionalString(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   return trimmed ? trimmed : null;
 }
 
-export function parseMissingPayload(raw) {
+export function parseMissingPayload(raw: unknown): ParsedMissingPayload {
   const obj = asObject(raw);
   const reason = obj.reason === "all_deleted_remote" ? "all_deleted_remote" : "never_delivered";
   return {
@@ -147,7 +284,7 @@ export function parseMissingPayload(raw) {
   };
 }
 
-export function parsePartialAlbumPayload(raw) {
+export function parsePartialAlbumPayload(raw: unknown): ParsedPartialAlbumPayload {
   const obj = asObject(raw);
   return {
     kind: "partial_album",
@@ -158,7 +295,7 @@ export function parsePartialAlbumPayload(raw) {
   };
 }
 
-export function parseDuplicatePayload(raw) {
+export function parseDuplicatePayload(raw: unknown): ParsedDuplicatePayload {
   const obj = asObject(raw);
   return {
     kind: "duplicate",
@@ -169,7 +306,7 @@ export function parseDuplicatePayload(raw) {
   };
 }
 
-export function parseOrphanRemotePayload(raw) {
+export function parseOrphanRemotePayload(raw: unknown): ParsedOrphanRemotePayload {
   const obj = asObject(raw);
   const dateUnix = Number(obj.date_unix);
   return {
@@ -182,7 +319,7 @@ export function parseOrphanRemotePayload(raw) {
   };
 }
 
-export function parseMissingLocalPayload(raw) {
+export function parseMissingLocalPayload(raw: unknown): ParsedMissingLocalPayload {
   const obj = asObject(raw);
   const localState = obj.local_state === "corrupted" ? "corrupted" : "missing";
   const mediaAssetId = Number(obj.media_asset_id);
@@ -197,7 +334,7 @@ export function parseMissingLocalPayload(raw) {
   };
 }
 
-export function parseIssuePayload(issue) {
+export function parseIssuePayload(issue: IssuePayloadContainer | null | undefined): ParsedIssuePayload {
   const issueType = issue?.issue_type || "";
   const payload = issue?.payload;
   switch (issueType) {
@@ -216,7 +353,7 @@ export function parseIssuePayload(issue) {
   }
 }
 
-export function formatReconcileError(rawError) {
+export function formatReconcileError(rawError: unknown): string {
   const raw = String(rawError || "").trim();
   if (!raw) return "对账执行失败，请稍后重试。";
   const lower = raw.toLowerCase();
@@ -238,11 +375,13 @@ export function formatReconcileError(rawError) {
   return raw;
 }
 
-export function summarizeRetrySelection(issues) {
+export function summarizeRetrySelection(
+  issues: readonly RetrySelectionItem[] | null | undefined,
+): RetrySelectionSummary {
   const retryable = (issues || []).filter(
     (item) => item?.issue_type === "missing" || item?.issue_type === "partial_album",
   );
-  const tweetSet = new Set();
+  const tweetSet = new Set<string>();
   let mediaCount = 0;
   for (const item of retryable) {
     if (item.tweet_id) tweetSet.add(item.tweet_id);
@@ -255,11 +394,13 @@ export function summarizeRetrySelection(issues) {
     issueCount: retryable.length,
     tweetCount: tweetSet.size,
     mediaCount,
-    issueIds: retryable.map((item) => item.id).filter((id) => Number.isFinite(Number(id))),
+    issueIds: retryable
+      .map((item) => Number(item.id))
+      .filter((id) => Number.isFinite(id)),
   };
 }
 
-export function formatMiddleEllipsisPath(filePath, maxLength = 48) {
+export function formatMiddleEllipsisPath(filePath: unknown, maxLength = 48): string {
   const raw = String(filePath || "").trim();
   if (!raw || raw.length <= maxLength) return raw;
   const sep = raw.includes("\\") ? "\\" : "/";

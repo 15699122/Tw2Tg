@@ -2,7 +2,7 @@ import { Button } from "../components/ui/button";
 import CopyablePath from "../components/copyable-path.jsx";
 import SettingsSection from "../components/settings-section.jsx";
 import ArchiveMigrationCard from "../components/archive-migration-card.jsx";
-import { PageHeader, Alert } from "./shared.jsx";
+import { PageHeader, Alert } from "./shared.tsx";
 
 /// 存储页：归档媒体文件的本地保存位置与下载目录完整迁移。
 export default function StoragePage({

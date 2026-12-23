@@ -1,9 +1,9 @@
-import { emitFrontendEvent, installFrontendBootstrap, markReactMounted, setStartupState } from "./bootstrap.js";
+import { emitFrontendEvent, installFrontendBootstrap, markReactMounted, setStartupState } from "./bootstrap.ts";
 import React, { useEffect, useRef, useState } from "react";
-import { acceptedRecordSelection, recordImportErrorMessage } from "./lib/record-import.js";
+import { acceptedRecordSelection, recordImportErrorMessage } from "./lib/record-import.ts";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
-import { applyThemePreference, loadThemePreference } from "./lib/theme.js";
+import { applyThemePreference, loadThemePreference } from "./lib/theme.ts";
 import { configurationExchangeApplyMessage, configurationExchangeCancelMessage } from "./lib/ui-state.ts";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
@@ -11,7 +11,7 @@ import {
   createCompletionNotifier,
   playNotificationSound,
   shouldSendDesktopToast,
-} from "./lib/notifications.js";
+} from "./lib/notifications.ts";
 import { Separator } from "./components/ui/separator";
 import Icon from "./components/icon.jsx";
 import ConnectionStatus, { ExtensionConnectionStatus } from "./components/connection-status.jsx";
@@ -26,7 +26,7 @@ import TelegramPage from "./pages/telegram-page.jsx";
 import ReconcilePage from "./pages/reconcile-page.jsx";
 import StoragePage from "./pages/storage-page.jsx";
 import { ArchiveMigrationBanner } from "./components/archive-migration-card.jsx";
-import { PageBannerContext } from "./pages/shared.jsx";
+import { PageBannerContext } from "./pages/shared.tsx";
 import PreviewAcceptPage from "./pages/preview-accept-page.jsx";
 import LogsPage from "./pages/logs-page.jsx";
 import ErrorBoundary from "./components/error-boundary.jsx";

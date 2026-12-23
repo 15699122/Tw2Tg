@@ -11,7 +11,7 @@ import {
   parseOrphanRemotePayload,
   parsePartialAlbumPayload,
   summarizeRetrySelection,
-} from "../src/lib/reconcile-api.js";
+} from "../src/lib/reconcile-api.ts";
 
 test("parseMissingPayload handles full, empty, and unknown fields safely", () => {
   const full = parseMissingPayload({
