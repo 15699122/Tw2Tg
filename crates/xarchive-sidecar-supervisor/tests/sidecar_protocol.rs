@@ -16,7 +16,7 @@ use xarchive_sidecar_supervisor::{SidecarSupervisor, SupervisorEvent};
 
 fn fixture_path() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../desktop/src-tauri/tests/fixtures/internal_v1_worker.py")
+        .join("../../desktop/src-tauri/tests/fixtures/sidecar_protocol_worker.py")
 }
 
 fn spawn_fixture() -> SidecarSupervisor {

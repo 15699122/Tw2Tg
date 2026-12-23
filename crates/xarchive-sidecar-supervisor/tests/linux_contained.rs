@@ -155,7 +155,7 @@ fn contained_internal_v1_cancellation_drains_writer_domain()
 
     let (owner, group, launcher) = delegated_owner("v1-cancel");
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../desktop/src-tauri/tests/fixtures/internal_v1_worker.py");
+        .join("../../desktop/src-tauri/tests/fixtures/sidecar_protocol_worker.py");
     assert!(fixture.is_file(), "internal V1 worker fixture is required");
     let mut supervisor = SidecarSupervisor::spawn_contained(
         owner,

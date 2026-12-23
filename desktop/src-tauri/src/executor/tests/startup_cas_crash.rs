@@ -5,7 +5,7 @@ use super::*;
 
 /// Non-cgroup Sidecar lifecycle: hello/ready handshake, extract then
 /// cancel, and shutdown-driven exit. Uses the in-repo JSONL fixture at
-/// `desktop/src-tauri/tests/fixtures/internal_v1_worker.py`; no aria2,
+/// `desktop/src-tauri/tests/fixtures/sidecar_protocol_worker.py`; no aria2,
 /// no gallery-dl, no real network, no cgroup delegation required.
 #[cfg(target_os = "linux")]
 #[test]
@@ -13,7 +13,7 @@ fn sidecar_internal_v1_hello_ready_and_shutdown_exits() {
     use std::time::Duration;
     let python = std::env::var("PYTHON").unwrap_or_else(|_| "python3".to_owned());
     let fixture_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
-    let fixture = fixture_dir.join("internal_v1_worker.py");
+    let fixture = fixture_dir.join("sidecar_protocol_worker.py");
     assert!(fixture.is_file(), "fixture must exist: {fixture:?}");
     let mut supervisor = SidecarSupervisor::spawn_ready_v2(
         &python,
@@ -21,7 +21,7 @@ fn sidecar_internal_v1_hello_ready_and_shutdown_exits() {
             "-u",
             "-c",
             &format!(
-                "import sys; sys.path.insert(0, {fixture_dir:?}); from internal_v1_worker import main; main()"
+                "import sys; sys.path.insert(0, {fixture_dir:?}); from sidecar_protocol_worker import main; main()"
             ),
         ],
         Duration::from_secs(5),
@@ -78,7 +78,7 @@ fn sidecar_internal_v1_extract_then_cancel_aborts_cleanly() {
     use std::time::Duration;
     let python = std::env::var("PYTHON").unwrap_or_else(|_| "python3".to_owned());
     let fixture =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/internal_v1_worker.py");
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sidecar_protocol_worker.py");
     use std::io::{BufRead, Read, Write};
     use std::process::{Command, Stdio};
 
