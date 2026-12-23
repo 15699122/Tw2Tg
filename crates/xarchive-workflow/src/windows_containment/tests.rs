@@ -2,6 +2,56 @@ use super::*;
 use std::io::Write;
 use std::time::{Duration, Instant};
 
+fn find_desktop_keeper_exe() -> Option<PathBuf> {
+    if let Some(raw) = std::env::var_os("TW2TG_DESKTOP_KEEPER_EXE")
+        && !raw.is_empty()
+    {
+        return Some(PathBuf::from(raw));
+    }
+
+    let mut candidates = Vec::new();
+    if let Some(target_dir) = std::env::var_os("CARGO_TARGET_DIR")
+        && !target_dir.is_empty()
+    {
+        let target_dir = PathBuf::from(target_dir);
+        candidates.push(target_dir.join("debug").join("xarchive-desktop.exe"));
+        candidates.push(target_dir.join("release").join("xarchive-desktop.exe"));
+    }
+    if let Some(workspace_root) = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(Path::parent)
+    {
+        candidates.push(
+            workspace_root
+                .join("target")
+                .join("debug")
+                .join("xarchive-desktop.exe"),
+        );
+        candidates.push(
+            workspace_root
+                .join("target")
+                .join("release")
+                .join("xarchive-desktop.exe"),
+        );
+    }
+    if let Ok(current_exe) = std::env::current_exe()
+        && let Some(profile_dir) = current_exe.parent().and_then(Path::parent)
+    {
+        candidates.push(profile_dir.join("xarchive-desktop.exe"));
+    }
+
+    candidates.into_iter().find(|path| path.is_file())
+}
+
+fn resolve_desktop_keeper_exe() -> PathBuf {
+    find_desktop_keeper_exe().unwrap_or_else(|| {
+        panic!(
+            "xarchive-desktop.exe not found; run `cargo build -p xarchive-desktop --bin xarchive-desktop` \
+             or set TW2TG_DESKTOP_KEEPER_EXE"
+        )
+    })
+}
+
 #[test]
 fn closing_admission_waits_for_keeper_creation() {
     use std::sync::mpsc;
@@ -81,10 +131,9 @@ fn registered_piped_writer_refuses_publication_without_descendant_proof() {
     let identity = WindowsWriterIdentity::new(&root, &attempt, "sidecar").unwrap();
     let mut job = WindowsWriterJob::create_recorded(&root, identity).unwrap();
     registration.register_windows(&mut job).unwrap();
-    let desktop = std::env::var_os("TW2TG_DESKTOP_KEEPER_EXE")
-        .expect("set Desktop keeper executable for this test");
+    let desktop = resolve_desktop_keeper_exe();
     job.keeper = Some(
-        job.start_keeper(Path::new(&desktop), &["--xarchive-writer-keeper"])
+        job.start_keeper(&desktop, &["--xarchive-writer-keeper"])
             .unwrap(),
     );
     let executable = PathBuf::from(std::env::var_os("SystemRoot").unwrap())
@@ -227,8 +276,8 @@ fn crash_owner_probe() {
         .join("WindowsPowerShell")
         .join("v1.0")
         .join("powershell.exe");
-    let keeper = if let Some(desktop) = std::env::var_os("TW2TG_DESKTOP_KEEPER_EXE") {
-        job.start_keeper(Path::new(&desktop), &["--xarchive-writer-keeper"])
+    let keeper = if let Some(desktop) = find_desktop_keeper_exe() {
+        job.start_keeper(&desktop, &["--xarchive-writer-keeper"])
     } else {
         job.start_keeper(
             &executable,
@@ -349,8 +398,8 @@ fn keeper_retains_job_after_owner_drops_and_successor_drains() {
 }
 
 fn start_test_keeper(job: &mut WindowsWriterJob, executable: &Path) -> io::Result<()> {
-    let keeper = if let Some(desktop) = std::env::var_os("TW2TG_DESKTOP_KEEPER_EXE") {
-        job.start_keeper(Path::new(&desktop), &["--xarchive-writer-keeper"])?
+    let keeper = if let Some(desktop) = find_desktop_keeper_exe() {
+        job.start_keeper(&desktop, &["--xarchive-writer-keeper"])?
     } else {
         job.start_keeper(
             executable,

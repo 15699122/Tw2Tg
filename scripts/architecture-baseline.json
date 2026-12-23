@@ -794,8 +794,8 @@
     },
     "crates/xarchive-workflow/src/windows_containment/tests.rs": {
       "category": "rust-library",
-      "lines": 593,
-      "sha256": "19b50aed1d83e13619f29335a19130acda19e32a928a3853388d51f2b9daf675"
+      "lines": 642,
+      "sha256": "d60382756b9a7dc62de9405f33775ae46f5f79e2c1ab13d88fea26fa124c4907"
     },
     "crates/xarchive-workflow/src/windows_filesystem.rs": {
       "category": "rust-library",
