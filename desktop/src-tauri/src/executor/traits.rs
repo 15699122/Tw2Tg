@@ -168,6 +168,12 @@ pub trait JobPersistence {
     fn snapshot_for_tweet(&self, _tweet_id: &str) -> Result<Option<JobSnapshot>, ExecutorError> {
         Ok(None)
     }
+
+    /// Return whether a Tweet already has a committed archive record even when no
+    /// `jobs` row exists (e.g. migration-imported tweets or cleared job history).
+    fn is_tweet_archived(&self, _tweet_id: &str) -> Result<bool, ExecutorError> {
+        Ok(false)
+    }
 }
 
 /// Connection factory contract for isolated executor Job contexts.

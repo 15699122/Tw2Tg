@@ -203,12 +203,32 @@ impl BrowserTransportAdapter {
                     state: snapshot.state.as_str().to_owned(),
                     progress: None,
                 },
-                None => BrowserArchiveStatus {
-                    tweet_id,
-                    job_id: None,
-                    state: "NOT_ARCHIVED".to_owned(),
-                    progress: None,
-                },
+                None => {
+                    let archived = match persistence.is_tweet_archived(&tweet_id) {
+                        Ok(archived) => archived,
+                        Err(_) => {
+                            return BrowserResponse::Error {
+                                protocol_version: PROTOCOL_VERSION,
+                                request_id: Some(request_id.clone()),
+                                error_code: "PERSISTENCE_ERROR".to_owned(),
+                                error_message: format!(
+                                    "failed to read archive state for tweet {tweet_id}"
+                                ),
+                                retryable: true,
+                            };
+                        }
+                    };
+                    BrowserArchiveStatus {
+                        tweet_id,
+                        job_id: None,
+                        state: if archived {
+                            "COMPLETE".to_owned()
+                        } else {
+                            "NOT_ARCHIVED".to_owned()
+                        },
+                        progress: None,
+                    }
+                }
             });
         }
 

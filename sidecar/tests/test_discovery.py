@@ -216,6 +216,47 @@ def test_extraction_runner_reads_real_gallery_jsonl_shape(tmp_path: Path) -> Non
     assert result.media[0].media_type == "video"
 
 
+def test_jsonl_unavailable_error_reports_auth_required_not_metadata_mismatch(
+    tmp_path: Path,
+) -> None:
+    from xarchive_downloader.gallery_metadata import (
+        GALLERY_DL_JSONL,
+        read_gallery_jsonl_matching,
+    )
+
+    work = tmp_path / "jsonl-unavailable"
+    work.mkdir()
+    (work / GALLERY_DL_JSONL).write_text(
+        '[-1,{"error":"AbortExtraction","message":"\'Unavailable\'"}]\n',
+        encoding="utf-8",
+    )
+    try:
+        read_gallery_jsonl_matching(work, "https://x.com/i/status/2135326984557461655")
+    except GalleryDlError as error:
+        assert error.code == "AUTH_REQUIRED"
+        assert "2135326984557461655" in error.message
+        assert "cookies" in error.message.lower()
+    else:
+        raise AssertionError("expected AUTH_REQUIRED")
+
+
+def test_jsonl_empty_reports_metadata_missing_not_mismatch(tmp_path: Path) -> None:
+    from xarchive_downloader.gallery_metadata import (
+        GALLERY_DL_JSONL,
+        read_gallery_jsonl_matching,
+    )
+
+    work = tmp_path / "jsonl-empty"
+    work.mkdir()
+    (work / GALLERY_DL_JSONL).write_text("", encoding="utf-8")
+    try:
+        read_gallery_jsonl_matching(work, "https://x.com/i/status/2135326984557461655")
+    except GalleryDlError as error:
+        assert error.code == "METADATA_MISSING"
+    else:
+        raise AssertionError("expected METADATA_MISSING")
+
+
 def test_real_gallery_jsonl_shape_yields_canonical_candidate(tmp_path: Path) -> None:
     fake = _write_fake(tmp_path, "fake-gallery-jsonl", FAKE_GALLERY_DL_JSONL)
     runner = DiscoveryRunner(

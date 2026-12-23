@@ -133,6 +133,21 @@ impl Database {
             .optional()?)
     }
 
+    /// Returns whether the Tweet has a committed archive record (`archived_at IS NOT NULL`),
+    /// independent of whether a `jobs` row still exists (for example after migration import,
+    /// archive index rebuild, or clearing job history).
+    pub fn is_tweet_archived(&self, tweet_id: &str) -> Result<bool, StorageError> {
+        let found: Option<i64> = self
+            .connection
+            .query_row(
+                "SELECT 1 FROM tweets WHERE tweet_id = ?1 AND archived_at IS NOT NULL LIMIT 1",
+                params![tweet_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(found.is_some())
+    }
+
     /// Durable archive facts used by completeness checks and batch dispatch.
     ///
     /// The caller verifies the files on disk (see

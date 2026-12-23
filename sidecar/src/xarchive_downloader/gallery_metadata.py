@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from .errors import GalleryDlError
+from .errors import GalleryDlError, sanitize_error_text
 from .protocol_v2 import (
     DiscoveryCandidate,
     ExtractionMediaItem,
@@ -35,6 +35,7 @@ class GalleryDlJsonlParser:
     def __init__(self) -> None:
         self.records: dict[str, dict[str, Any]] = {}
         self.order: list[str] = []
+        self.errors: list[dict[str, Any]] = []
 
     def feed_line(self, line: str) -> None:
         try:
@@ -44,6 +45,9 @@ class GalleryDlJsonlParser:
         if not isinstance(message, list) or not message:
             return
         kind = message[0]
+        if kind == -1 and len(message) >= 2 and isinstance(message[1], dict):
+            self.errors.append(dict(message[1]))
+            return
         if kind == 2 and len(message) == 2 and isinstance(message[1], dict):
             self._upsert(message[1], [])
         elif kind == 3 and len(message) == 3:
@@ -93,24 +97,72 @@ def metadata_paths(work_dir: Path) -> list[Path]:
     )
 
 
-def read_gallery_jsonl(work_dir: Path) -> list[dict]:
-    """Read gallery-dl JSONL messages into normalized metadata dictionaries."""
+def _parse_gallery_jsonl(work_dir: Path) -> GalleryDlJsonlParser:
+    parser = GalleryDlJsonlParser()
     path = work_dir / GALLERY_DL_JSONL
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
     except OSError:
-        return []
-    parser = GalleryDlJsonlParser()
+        return parser
     for line in lines:
         parser.feed_line(line)
-    return parser.values()
+    return parser
 
+
+def read_gallery_jsonl(work_dir: Path) -> list[dict]:
+    """Read gallery-dl JSONL messages into normalized metadata dictionaries."""
+    return _parse_gallery_jsonl(work_dir).values()
+
+
+def classify_jsonl_error(
+    errors: list[dict[str, Any]],
+    tweet_id: str | None = None,
+) -> GalleryDlError | None:
+    """Classify gallery-dl JSONL ``[-1, {...}]`` error tuples into structured errors."""
+    if not errors:
+        return None
+    entry = errors[-1]
+    error_name = str(entry.get("error") or "").strip()
+    error_msg = str(entry.get("message") or "").strip()
+    combined = f"{error_name}: {error_msg}".strip(": ")
+    lowered = combined.lower()
+    if (
+        "authrequired" in lowered
+        or "authentication" in lowered
+        or "login" in lowered
+        or "cookie" in lowered
+        or ("abortextraction" in lowered and "unavailable" in lowered)
+        or "nsfw" in lowered
+        or "age" in lowered
+    ):
+        target = f" for tweet {tweet_id}" if tweet_id else ""
+        detail = (
+            f"gallery-dl failed ({combined}){target}: X guest API cannot access "
+            "sensitive/age-restricted/login-required tweets without cookies (or the tweet is unavailable). "
+            "Configure browser cookies or cookies.txt in Settings."
+        )
+        return GalleryDlError("AUTH_REQUIRED", sanitize_error_text(detail), returncode=0)
+    if "429" in lowered or "toomanyrequests" in lowered or "rate limit" in lowered:
+        return GalleryDlError("RATE_LIMITED", sanitize_error_text(combined), returncode=0)
+    if "notfound" in lowered or "not found" in lowered or "does not exist" in lowered:
+        return GalleryDlError("TWEET_NOT_FOUND", sanitize_error_text(combined), returncode=0)
+    return GalleryDlError(
+        "EXTRACT_OR_DOWNLOAD_FAILED",
+        sanitize_error_text(combined or "gallery-dl reported an extraction error"),
+        returncode=0,
+    )
 
 
 def read_gallery_jsonl_matching(work_dir: Path, url: str) -> dict:
     """Return the canonical JSONL record matching one requested status URL."""
-    records = read_gallery_jsonl(work_dir)
+    parser = _parse_gallery_jsonl(work_dir)
+    records = parser.values()
     expected = tweet_id_from_url(url)
+    if not records:
+        jsonl_error = classify_jsonl_error(parser.errors, expected)
+        if jsonl_error is not None:
+            raise jsonl_error
+        raise GalleryDlError("METADATA_MISSING", "gallery-dl produced no JSONL records")
     if expected:
         for data in records:
             if _metadata_tweet_id(data) == expected:
@@ -121,8 +173,6 @@ def read_gallery_jsonl_matching(work_dir: Path, url: str) -> dict:
         )
     if len(records) == 1:
         return records[0]
-    if not records:
-        raise GalleryDlError("METADATA_MISSING", "gallery-dl produced no JSONL records")
     raise GalleryDlError(
         "METADATA_AMBIGUOUS",
         "multiple gallery-dl JSONL records and the request URL has no status id",

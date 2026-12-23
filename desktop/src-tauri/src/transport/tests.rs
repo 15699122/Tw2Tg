@@ -364,6 +364,88 @@ mod adapter_tests {
     }
 
     #[test]
+    fn transport_query_status_returns_complete_for_archived_tweet_without_job() {
+        let root = std::env::temp_dir().join(format!(
+            "xarchive-transport-query-archived-no-job-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("temp dir");
+        let db_path = root.join("archive.sqlite3");
+
+        let db = xarchive_storage::Database::open(&db_path).expect("open db");
+        let tweet_row_id = db
+            .insert_tweet(
+                "2135250983773241851",
+                "https://x.com/i/status/2135250983773241851",
+                "post",
+                "imported",
+                "2026-12-22T07:09:57Z",
+            )
+            .expect("insert tweet");
+        let metadata = xarchive_core::ArchiveMetadata {
+            schema_version: 1,
+            tweet_id: "2135250983773241851".to_owned(),
+            url: "https://x.com/i/status/2135250983773241851".to_owned(),
+            tweet_type: "post".to_owned(),
+            author: xarchive_core::ArchiveAuthor {
+                user_id: Some("2099578294786207744".to_owned()),
+                username: Some("czhdfjfjd".to_owned()),
+                display_name: Some("czh".to_owned()),
+            },
+            created_at: Some("2026-12-22T05:48:00Z".to_owned()),
+            text: "imported".to_owned(),
+            media: Vec::new(),
+            archived_at: "2026-12-22T07:09:57Z".to_owned(),
+            reply_to: None,
+            quoted_tweet: None,
+        };
+        db.update_tweet_metadata(tweet_row_id, &metadata, "Tweets/2135250983773241851")
+            .expect("mark tweet archived without job");
+        drop(db);
+
+        let runtime =
+            crate::executor::ExecutorRuntime::with_config(crate::executor::ExecutorConfig {
+                telegram_config_file: None,
+                telegram: crate::config::TelegramConfig::default(),
+                archive_root: root.join("archive"),
+                staging_root: root.join("staging"),
+                database_path: db_path.clone(),
+                sidecar_program: None,
+                gallery_dl_program: None,
+                sidecar_args: Vec::new(),
+                aria2_program: None,
+                use_aria2: true,
+                network: crate::executor::ExecutorNetworkConfig::default(),
+            });
+        let transport = BrowserTransportAdapter::new(runtime.service());
+        let mut persistence =
+            crate::executor::StorageJobPersistence::open(&db_path).expect("open persistence");
+
+        let query = BrowserRequest::QueryStatus {
+            protocol_version: PROTOCOL_VERSION,
+            request_id: "browser-query-no-job-1".to_owned(),
+            tweet_ids: vec![
+                "2135250983773241851".to_owned(),
+                "9999999999999999999".to_owned(),
+            ],
+        };
+        let BrowserResponse::ArchiveStatusBatch { statuses, .. } =
+            transport.handle_request(&mut persistence, query)
+        else {
+            panic!("expected archive_status_batch");
+        };
+        assert_eq!(statuses.len(), 2);
+        assert_eq!(statuses[0].tweet_id, "2135250983773241851");
+        assert_eq!(statuses[0].state, "COMPLETE");
+        assert_eq!(statuses[0].job_id, None);
+        assert_eq!(statuses[1].tweet_id, "9999999999999999999");
+        assert_eq!(statuses[1].state, "NOT_ARCHIVED");
+        assert_eq!(statuses[1].job_id, None);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn transport_replies_with_current_state_on_query_status() {
         let (transport, _executor) = archive_adapter();
         let mut persistence = InMemoryJobPersistence::default();

@@ -900,6 +900,12 @@ impl JobPersistence for StorageJobPersistence {
             .map_err(|error| ExecutorError::Persistence(error.to_string()))?
             .map(|job| JobSnapshot::from_job_summary(&job)))
     }
+
+    fn is_tweet_archived(&self, tweet_id: &str) -> Result<bool, ExecutorError> {
+        self.database
+            .is_tweet_archived(tweet_id)
+            .map_err(|error| ExecutorError::Persistence(error.to_string()))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
