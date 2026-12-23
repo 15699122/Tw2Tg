@@ -104,19 +104,25 @@ export default function TelegramSettings() {
       {projection && (
         <div className="telegram-service-status telegram-status-strip" role="status">
           <span data-tone={projection.provider_available ? "ok" : "warn"}>
-            <i className="service-dot" aria-hidden="true" />
             <small>凭据服务</small>
-            <strong>{projection.provider_available ? "可用" : "未提供（无明文回退）"}</strong>
+            <strong>
+              <i className="service-dot" aria-hidden="true" />
+              {projection.provider_available ? "可用" : "未提供（无明文回退）"}
+            </strong>
           </span>
           <span data-tone={projection.settings.bot_token_present ? "ok" : "warn"}>
-            <i className="service-dot" aria-hidden="true" />
             <small>Bot Token</small>
-            <strong>{projection.settings.bot_token_present ? "已保存" : "未保存"}</strong>
+            <strong>
+              <i className="service-dot" aria-hidden="true" />
+              {projection.settings.bot_token_present ? "已保存" : "未保存"}
+            </strong>
           </span>
           <span data-tone={projection.sender_running ? "ok" : "off"}>
-            <i className="service-dot" aria-hidden="true" />
             <small>Sender</small>
-            <strong>{projection.sender_running ? "运行中" : "已停止"}</strong>
+            <strong>
+              <i className="service-dot" aria-hidden="true" />
+              {projection.sender_running ? "运行中" : "已停止"}
+            </strong>
           </span>
         </div>
       )}
@@ -234,7 +240,7 @@ export default function TelegramSettings() {
                     />
                   </div>
                   <div className="settings-field">
-                    <label htmlFor="telegram-rotation-policy">同 bot 凭据轮换</label>
+                    <label htmlFor="telegram-rotation-policy">同 Bot 凭据轮换</label>
                     <select id="telegram-rotation-policy" value={settings.credential_rotation_resume_policy} onChange={(e) => field("credential_rotation_resume_policy", e.target.value as CredentialRotationResumePolicy)}>
                       <option value="automatic">自动续接已知待发项</option>
                       <option value="confirm">逐批确认</option>

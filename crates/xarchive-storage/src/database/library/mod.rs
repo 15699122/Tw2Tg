@@ -5,6 +5,12 @@ mod storage_and_purge;
 #[cfg(test)]
 mod tests;
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeletedArchivedTweet {
+    pub tweet_id: String,
+    pub archive_directory: Option<String>,
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, ts_rs::TS)]
 #[serde(rename_all = "snake_case")]
 pub enum TelegramLibraryFilter {

@@ -227,6 +227,9 @@ export default function ArchiveMigrationCard({
   const summary = inspection?.summary || null;
   const isSyncedWithAutoSync =
     inspection?.status === "already_imported" && (inspection?.auto_sync_enabled ?? true);
+  const prioritizeImport =
+    Boolean(summary) &&
+    (inspection?.status === "has_updates" || inspection?.status === "empty_target");
 
   return (
     <SettingsSection
@@ -245,7 +248,10 @@ export default function ArchiveMigrationCard({
               {loading ? "检测中…" : badge.label}
             </Badge>
             {inspection?.has_companion_secrets && (
-              <Badge variant="warning">含独立凭据文件</Badge>
+              <Badge variant="outline" className="migration-secrets-badge">
+                <Icon name="keyRound" size={12} />
+                含独立凭据文件
+              </Badge>
             )}
             {summary?.exported_at && (
               <span className="settings-help settings-help-compact" title={summary.exported_at}>
@@ -340,11 +346,11 @@ export default function ArchiveMigrationCard({
         {message && <p className={statusMessageClass(message)} role="status">{message}</p>}
 
         <div className="config-card-footer">
-          <span className="config-footer-note">主快照始终不含凭据；勾选上方开关可在手动保存/导入时读写独立凭据文件。</span>
+          <span className="config-footer-note">主快照始终不含凭据；仅在开启上方开关后随手动操作读写。</span>
           <div className="config-footer-actions">
             <Button
               size="sm"
-              variant="outline"
+              variant={prioritizeImport ? "default" : "outline"}
               disabled={importing || saving || !summary}
               onClick={handleImport}
             >
@@ -352,7 +358,7 @@ export default function ArchiveMigrationCard({
             </Button>
             <Button
               size="sm"
-              variant={isSyncedWithAutoSync ? "outline" : "default"}
+              variant={prioritizeImport || isSyncedWithAutoSync ? "outline" : "default"}
               disabled={saving || importing}
               onClick={handleSave}
             >

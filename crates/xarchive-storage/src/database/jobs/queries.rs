@@ -8,18 +8,38 @@ use crate::{
 
 impl Database {
     pub fn job_metrics(&self) -> Result<JobMetrics, StorageError> {
-        let (total, active, completed, failed): (i64, i64, i64, i64) = self.connection.query_row(
+        let (total, active, downloading, pushing, completed, failed): (
+            i64,
+            i64,
+            i64,
+            i64,
+            i64,
+            i64,
+        ) = self.connection.query_row(
             "SELECT COUNT(*),\
-                COALESCE(SUM(CASE WHEN state IN ('QUEUED','VALIDATING','METADATA_READY','TG_METADATA_SENDING','TG_METADATA_SENT','DOWNLOADING','DOWNLOADED','TG_MEDIA_UPLOADING') THEN 1 ELSE 0 END), 0),\
-                COALESCE(SUM(CASE WHEN state = 'COMPLETE' THEN 1 ELSE 0 END), 0),\
-                COALESCE(SUM(CASE WHEN state = 'FAILED' THEN 1 ELSE 0 END), 0)\
+                COALESCE(SUM(CASE WHEN jobs.state IN ('QUEUED','VALIDATING','METADATA_READY','TG_METADATA_SENDING','TG_METADATA_SENT','DOWNLOADING','DOWNLOADED','TG_MEDIA_UPLOADING') OR EXISTS (SELECT 1 FROM telegram_outbox o WHERE o.tweet_id = jobs.tweet_id AND o.state IN ('QUEUED','IN_FLIGHT','RETRY_WAIT')) THEN 1 ELSE 0 END), 0),\
+                COALESCE(SUM(CASE WHEN jobs.state IN ('QUEUED','VALIDATING','METADATA_READY','DOWNLOADING','DOWNLOADED') THEN 1 ELSE 0 END), 0),\
+                COALESCE(SUM(CASE WHEN jobs.state IN ('TG_METADATA_SENDING','TG_METADATA_SENT','TG_MEDIA_UPLOADING') OR EXISTS (SELECT 1 FROM telegram_outbox o WHERE o.tweet_id = jobs.tweet_id AND o.state IN ('QUEUED','IN_FLIGHT','RETRY_WAIT')) THEN 1 ELSE 0 END), 0),\
+                COALESCE(SUM(CASE WHEN jobs.state = 'COMPLETE' THEN 1 ELSE 0 END), 0),\
+                COALESCE(SUM(CASE WHEN jobs.state = 'FAILED' THEN 1 ELSE 0 END), 0)\
              FROM jobs",
             [],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                    row.get(5)?,
+                ))
+            },
         )?;
         Ok(JobMetrics {
             total: total.max(0) as u64,
             active: active.max(0) as u64,
+            downloading: downloading.max(0) as u64,
+            pushing: pushing.max(0) as u64,
             completed: completed.max(0) as u64,
             failed: failed.max(0) as u64,
         })
@@ -178,7 +198,13 @@ impl Database {
         let where_clause = match status_filter.map(str::trim).filter(|v| !v.is_empty()) {
             None | Some("all") => "",
             Some("active") => {
-                " WHERE jobs.state IN ('QUEUED','VALIDATING','METADATA_READY','TG_METADATA_SENDING','TG_METADATA_SENT','DOWNLOADING','DOWNLOADED','TG_MEDIA_UPLOADING')"
+                " WHERE (jobs.state IN ('QUEUED','VALIDATING','METADATA_READY','TG_METADATA_SENDING','TG_METADATA_SENT','DOWNLOADING','DOWNLOADED','TG_MEDIA_UPLOADING') OR EXISTS (SELECT 1 FROM telegram_outbox o WHERE o.tweet_id = jobs.tweet_id AND o.state IN ('QUEUED','IN_FLIGHT','RETRY_WAIT')))"
+            }
+            Some("downloading") => {
+                " WHERE jobs.state IN ('QUEUED','VALIDATING','METADATA_READY','DOWNLOADING','DOWNLOADED')"
+            }
+            Some("pushing") => {
+                " WHERE (jobs.state IN ('TG_METADATA_SENDING','TG_METADATA_SENT','TG_MEDIA_UPLOADING') OR EXISTS (SELECT 1 FROM telegram_outbox o WHERE o.tweet_id = jobs.tweet_id AND o.state IN ('QUEUED','IN_FLIGHT','RETRY_WAIT')))"
             }
             Some("completed") => " WHERE jobs.state = 'COMPLETE'",
             Some("failed") => " WHERE jobs.state = 'FAILED'",

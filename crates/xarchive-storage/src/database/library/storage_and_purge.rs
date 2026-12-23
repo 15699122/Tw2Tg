@@ -1,8 +1,11 @@
-use rusqlite::{params_from_iter, types::Value};
+use rusqlite::{OptionalExtension, params_from_iter, types::Value};
 
 use crate::{Database, StorageError};
 
-use super::{AuthorStorageStat, LibraryStorageStats, PurgeCandidateMediaItem, PurgeCandidateTweet};
+use super::{
+    AuthorStorageStat, DeletedArchivedTweet, LibraryStorageStats, PurgeCandidateMediaItem,
+    PurgeCandidateTweet,
+};
 
 impl Database {
     /// Compute storage usage grouped by author and Telegram delivery state.
@@ -358,5 +361,53 @@ impl Database {
             })?
             .collect::<Result<Vec<_>, _>>()?;
         Ok(ids)
+    }
+
+    /// Delete the specified archived tweets from SQLite along with dependent
+    /// ledger/reconcile rows (`tg_deliveries`, `media_assets`, `reconcile_issues`)
+    /// and cascaded child rows (`jobs`, `media`, `tweet_tags`, `tweets_fts`, etc.).
+    pub fn delete_archived_tweets(
+        &self,
+        tweet_ids: &[String],
+    ) -> Result<Vec<DeletedArchivedTweet>, StorageError> {
+        let mut unique_ids = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        for raw in tweet_ids {
+            let trimmed = raw.trim();
+            if !trimmed.is_empty() && seen.insert(trimmed.to_owned()) {
+                unique_ids.push(trimmed.to_owned());
+            }
+        }
+        if unique_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let tx = self.connection.unchecked_transaction()?;
+        let mut deleted = Vec::with_capacity(unique_ids.len());
+        for tweet_id in &unique_ids {
+            let found: Option<(i64, Option<String>)> = tx
+                .query_row(
+                    "SELECT id, archive_directory FROM tweets WHERE tweet_id = ?1",
+                    [tweet_id],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()?;
+            let Some((row_id, archive_directory)) = found else {
+                continue;
+            };
+            tx.execute("DELETE FROM tg_deliveries WHERE tweet_id = ?1", [tweet_id])?;
+            tx.execute("DELETE FROM media_assets WHERE tweet_id = ?1", [tweet_id])?;
+            tx.execute(
+                "DELETE FROM reconcile_issues WHERE tweet_id = ?1",
+                [tweet_id],
+            )?;
+            tx.execute("DELETE FROM tweets WHERE id = ?1", [row_id])?;
+            deleted.push(DeletedArchivedTweet {
+                tweet_id: tweet_id.clone(),
+                archive_directory,
+            });
+        }
+        tx.commit()?;
+        Ok(deleted)
     }
 }

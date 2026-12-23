@@ -25,7 +25,7 @@ function readClearedDisplayAt(): string {
   }
 }
 
-export type JobStatusFilter = "all" | "active" | "completed" | "failed";
+export type JobStatusFilter = "all" | "active" | "downloading" | "pushing" | "completed" | "failed";
 
 interface StatusFilterOption {
   key: JobStatusFilter;
@@ -35,7 +35,8 @@ interface StatusFilterOption {
 
 const STATUS_FILTER_OPTIONS: readonly StatusFilterOption[] = [
   { key: "all", label: "全部", metricKey: "total" },
-  { key: "active", label: "进行中", metricKey: "active" },
+  { key: "downloading", label: "下载中", metricKey: "downloading" },
+  { key: "pushing", label: "推送中", metricKey: "pushing" },
   { key: "completed", label: "已完成", metricKey: "completed" },
   { key: "failed", label: "失败", metricKey: "failed" },
 ];

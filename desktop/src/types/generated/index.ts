@@ -22,6 +22,7 @@ export type { JobMetrics } from "./JobMetrics.ts";
 export type { JobState } from "./JobState.ts";
 export type { JobSummary } from "./JobSummary.ts";
 export type { KnownBatchAccount } from "./KnownBatchAccount.ts";
+export type { LibraryDeleteResult } from "./LibraryDeleteResult.ts";
 export type { LibraryPurgePreview } from "./LibraryPurgePreview.ts";
 export type { LibraryPurgeResult } from "./LibraryPurgeResult.ts";
 export type { LibraryStorageStats } from "./LibraryStorageStats.ts";

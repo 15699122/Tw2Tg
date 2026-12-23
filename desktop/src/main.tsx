@@ -180,7 +180,7 @@ function App(): ReactElement {
       if (innerRaf) window.cancelAnimationFrame(innerRaf);
     };
   }, [page, pendingSettingsFocus]);
-  const [status, setStatus] = useState<AppStatus>(initialStatus); const [jobs, setJobs] = useState<DownloadJobItem[]>([]); const [metrics, setMetrics] = useState<JobMetrics>({ total: 0, active: 0, completed: 0, failed: 0 }); const [aria2, setAria2] = useState<Aria2Installation>(initialAria2); const [aria2CustomPath, setAria2CustomPath] = useState(""); const [aria2PathBusy, setAria2PathBusy] = useState(false); const [aria2PathMessage, setAria2PathMessage] = useState(""); const [sidecarPath, setSidecarPath] = useState(""); const [galleryDlPath, setGalleryDlPath] = useState(""); const [, setGalleryDlMessage] = useState(""); const [, setGalleryDlBusy] = useState(false); const [cookiesFilePath, setCookiesFilePath] = useState(""); const [cookiesFileBusy, setCookiesFileBusy] = useState(false); const [cookiesFileMessage, setCookiesFileMessage] = useState(""); const [copied, setCopied] = useState(""); const [extension, setExtension] = useState<ExtensionStatusDetail>(initialExtension);
+  const [status, setStatus] = useState<AppStatus>(initialStatus); const [jobs, setJobs] = useState<DownloadJobItem[]>([]); const [metrics, setMetrics] = useState<JobMetrics>({ total: 0, active: 0, downloading: 0, pushing: 0, completed: 0, failed: 0 }); const [aria2, setAria2] = useState<Aria2Installation>(initialAria2); const [aria2CustomPath, setAria2CustomPath] = useState(""); const [aria2PathBusy, setAria2PathBusy] = useState(false); const [aria2PathMessage, setAria2PathMessage] = useState(""); const [sidecarPath, setSidecarPath] = useState(""); const [galleryDlPath, setGalleryDlPath] = useState(""); const [, setGalleryDlMessage] = useState(""); const [, setGalleryDlBusy] = useState(false); const [cookiesFilePath, setCookiesFilePath] = useState(""); const [cookiesFileBusy, setCookiesFileBusy] = useState(false); const [cookiesFileMessage, setCookiesFileMessage] = useState(""); const [copied, setCopied] = useState(""); const [extension, setExtension] = useState<ExtensionStatusDetail>(initialExtension);
   const [errors, setErrors] = useState<AppErrors>({ status: "", jobs: "", aria2: "", sidecar: "", folder: "", extension: "" }); const [busy, setBusy] = useState(false); const [aria2Busy, setAria2Busy] = useState(false); const [extensionBusy, setExtensionBusy] = useState(false); const [folderBusy, setFolderBusy] = useState(false); const [setupBusy, setSetupBusy] = useState(false); const [settingsBusy, setSettingsBusy] = useState(false); const [settingsMessage, setSettingsMessage] = useState(""); const [loggingLevel, setLoggingLevel] = useState("info"); const [maxLogFiles, setMaxLogFiles] = useState<string | number>(5); const [initialLoad, setInitialLoad] = useState(true);
   const [archiveBusy, setArchiveBusy] = useState(false); const [, setArchiveMessage] = useState("");
   const [recordsJson, setRecordsJson] = useState("");
@@ -202,8 +202,10 @@ function App(): ReactElement {
   const [updateDownloaded, setUpdateDownloaded] = useState<DownloadedUpdateResult | null>(null);
   const [updateMessage, setUpdateMessage] = useState("");
   const [notificationSettings, setNotificationSettings] = useState<NotificationSettings>(DEFAULT_NOTIFICATION_SETTINGS);
+  const [savedNotificationSettings, setSavedNotificationSettings] = useState<NotificationSettings>(DEFAULT_NOTIFICATION_SETTINGS);
   const [notificationBusy, setNotificationBusy] = useState(false);
   const [notificationMessage, setNotificationMessage] = useState("");
+  const notificationDirty = JSON.stringify(notificationSettings) !== JSON.stringify(savedNotificationSettings);
   const notificationSettingsRef = useRef<NotificationSettings>(notificationSettings);
   useEffect(() => {
     notificationSettingsRef.current = notificationSettings;
@@ -262,7 +264,8 @@ function App(): ReactElement {
   const [downloadPageLoading, setDownloadPageLoading] = useState(false);
   const [downloadPageError, setDownloadPageError] = useState("");
   const [jobDetails, setJobDetails] = useState<Record<string, JobDownloadMetrics | undefined>>({});
-  const [batches, setBatches] = useState<AccountBatchSummary[]>([]); const [batchesLoading, setBatchesLoading] = useState(true); const [batchBusy, setBatchBusy] = useState(false); const [batchError, setBatchError] = useState(""); const [outputSettings, setOutputSettings] = useState<OutputSettings>({ naming_mode: "original", filename_template: "", export_json: true, export_yaml: true }); const [outputSettingsBusy, setOutputSettingsBusy] = useState(false); const [outputSettingsMessage, setOutputSettingsMessage] = useState("");
+  const [batches, setBatches] = useState<AccountBatchSummary[]>([]); const [batchesLoading, setBatchesLoading] = useState(true); const [batchBusy, setBatchBusy] = useState(false); const [batchError, setBatchError] = useState(""); const [outputSettings, setOutputSettings] = useState<OutputSettings>({ naming_mode: "original", filename_template: "", export_json: true, export_yaml: true }); const [savedOutputSettings, setSavedOutputSettings] = useState<OutputSettings>({ naming_mode: "original", filename_template: "", export_json: true, export_yaml: true }); const [outputSettingsBusy, setOutputSettingsBusy] = useState(false); const [outputSettingsMessage, setOutputSettingsMessage] = useState("");
+  const outputSettingsDirty = JSON.stringify(outputSettings) !== JSON.stringify(savedOutputSettings);
   const [exchangeDocument, setExchangeDocument] = useState("");
   const [exchangeBusy, setExchangeBusy] = useState(false);
   const [exchangeMessage, setExchangeMessage] = useState("");
@@ -378,14 +381,16 @@ function App(): ReactElement {
   const loadBatches = (showLoading: boolean): Promise<void> => { if (showLoading) { setBatchesLoading(true); clearError("batches"); } return invoke<AccountBatchSummary[]>("list_account_batches", { limit: 20 }).then((nextBatches) => { setBatches(nextBatches); completionNotifierRef.current?.observeBatches?.(nextBatches); }).catch((reason: unknown) => setBatchError(`账号批次加载失败：${String(reason)}`)).finally(() => { if (showLoading) setBatchesLoading(false); }); };
   const refreshBatches = (): Promise<void> => loadBatches(true);
   const refreshBatchesInBackground = (): Promise<void> => loadBatches(false);
-  const refreshOutputSettings = (): Promise<void> => invoke<OutputSettings>("get_metadata_output_settings").then(setOutputSettings).catch((reason: unknown) => setBatchError(`输出设置加载失败：${String(reason)}`));
-  const refreshNotificationSettings = (): Promise<void> => invoke<Partial<NotificationSettings> | null>("get_notification_settings").then((cfg) => setNotificationSettings({ ...DEFAULT_NOTIFICATION_SETTINGS, ...(cfg || {}) })).catch(() => {});
+  const refreshOutputSettings = (): Promise<void> => invoke<OutputSettings>("get_metadata_output_settings").then((loaded) => { setOutputSettings(loaded); setSavedOutputSettings(loaded); }).catch((reason: unknown) => setBatchError(`输出设置加载失败：${String(reason)}`));
+  const refreshNotificationSettings = (): Promise<void> => invoke<Partial<NotificationSettings> | null>("get_notification_settings").then((cfg) => { const normalized = { ...DEFAULT_NOTIFICATION_SETTINGS, ...(cfg || {}) }; setNotificationSettings(normalized); setSavedNotificationSettings(normalized); }).catch(() => {});
   const saveNotificationSettings = (next: NotificationSettings = notificationSettings): Promise<void> => {
     setNotificationBusy(true);
     setNotificationMessage("");
     return invoke<Partial<NotificationSettings> | null>("save_notification_settings", { settings: next })
       .then((saved) => {
-        setNotificationSettings({ ...DEFAULT_NOTIFICATION_SETTINGS, ...(saved || {}) });
+        const normalized = { ...DEFAULT_NOTIFICATION_SETTINGS, ...(saved || {}) };
+        setNotificationSettings(normalized);
+        setSavedNotificationSettings(normalized);
         setNotificationMessage("通知与提醒设置已保存。");
       })
       .catch((reason: unknown) => setNotificationMessage(`保存失败：${String(reason)}`))
@@ -421,7 +426,7 @@ function App(): ReactElement {
       .then(() => setNotificationMessage("已发送测试系统通知。"))
       .catch((reason: unknown) => setNotificationMessage(`发送测试提醒失败：${String(reason)}`));
   };
-  const saveOutputSettings = (): void => { setOutputSettingsBusy(true); setOutputSettingsMessage(""); invoke<OutputSettings>("save_metadata_output_settings", { settings: outputSettings }).then((saved) => { setOutputSettings(saved); setOutputSettingsMessage("设置已保存；新任务将固定使用此快照。"); }).catch((reason: unknown) => setOutputSettingsMessage(`保存失败：${String(reason)}`)).finally(() => setOutputSettingsBusy(false)); };
+  const saveOutputSettings = (): void => { setOutputSettingsBusy(true); setOutputSettingsMessage(""); invoke<OutputSettings>("save_metadata_output_settings", { settings: outputSettings }).then((saved) => { setOutputSettings(saved); setSavedOutputSettings(saved); setOutputSettingsMessage("设置已保存；新任务将固定使用此快照。"); }).catch((reason: unknown) => setOutputSettingsMessage(`保存失败：${String(reason)}`)).finally(() => setOutputSettingsBusy(false)); };
   const refreshDownloaderSettings = (): Promise<void> => invoke<DownloaderSettings>("get_downloader_argument_settings").then(setDownloaderSettings).catch((reason: unknown) => setDownloaderSettingsMessage(`参数设置加载失败：${String(reason)}`));
   const saveDownloaderSettings = (): void => { setDownloaderSettingsBusy(true); setDownloaderSettingsMessage(""); invoke<DownloaderSettings>("save_downloader_argument_settings", { settings: downloaderSettings }).then(setDownloaderSettings).then(() => setDownloaderSettingsMessage("参数已保存；新任务/批次将固定快照。")).catch((reason: unknown) => setDownloaderSettingsMessage(`保存失败：${String(reason)}`)).finally(() => setDownloaderSettingsBusy(false)); };
   const createBatch = (request: BatchCreatePayload): Promise<void> => { setBatchBusy(true); setBatchError(""); return invoke("create_account_batch", { request }).then(() => refreshBatches()).catch((reason: unknown) => setBatchError(`账号批次创建失败：${String(reason)}`)).finally(() => setBatchBusy(false)); };
@@ -735,6 +740,7 @@ function App(): ReactElement {
               themeMessage={themeMessage}
               notificationSettings={notificationSettings}
               setNotificationSettings={setNotificationSettings}
+              notificationDirty={notificationDirty}
               notificationBusy={notificationBusy}
               notificationMessage={notificationMessage}
               saveNotificationSettings={saveNotificationSettings}
@@ -743,6 +749,7 @@ function App(): ReactElement {
               sendTestNotification={sendTestNotification}
               outputSettings={outputSettings}
               setOutputSettings={setOutputSettings}
+              outputSettingsDirty={outputSettingsDirty}
               outputSettingsBusy={outputSettingsBusy}
               outputSettingsMessage={outputSettingsMessage}
               saveOutputSettings={saveOutputSettings}
@@ -829,7 +836,7 @@ function Sidebar({ page, setPage, refreshDownloadPage, openSettingsSection, stat
     </aside>
   );
 }
-function NavItem({ icon, label, active, onClick }: NavItemProps): ReactElement { return <button type="button" className={`nav-item ${active ? "nav-item-active" : ""}`} onClick={onClick} aria-current={active ? "page" : undefined}><Icon name={icon} size={16} /><span>{label}</span></button>; }
+function NavItem({ icon, label, active, onClick }: NavItemProps): ReactElement { return <button type="button" className={`nav-item ${active ? "nav-item-active" : ""}`} onClick={(event) => { if (event.detail > 0) event.currentTarget.blur(); onClick(); }} aria-current={active ? "page" : undefined}><Icon name={icon} size={16} /><span>{label}</span></button>; }
 
 
 setStartupState("react_mount_started");

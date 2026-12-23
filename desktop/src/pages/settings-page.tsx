@@ -120,6 +120,7 @@ export interface SettingsPageProps {
   themeMessage?: string;
   notificationSettings?: NotificationSettings | null;
   setNotificationSettings?: Dispatch<SetStateAction<NotificationSettings>>;
+  notificationDirty?: boolean;
   notificationBusy?: boolean;
   notificationMessage?: string;
   saveNotificationSettings?: () => void;
@@ -128,6 +129,7 @@ export interface SettingsPageProps {
   sendTestNotification?: () => void;
   outputSettings?: OutputSettings | null;
   setOutputSettings?: Dispatch<SetStateAction<OutputSettings>>;
+  outputSettingsDirty?: boolean;
   outputSettingsBusy?: boolean;
   outputSettingsMessage?: string;
   saveOutputSettings?: () => void;
@@ -206,6 +208,7 @@ export default function SettingsPage({
   themeMessage = "",
   notificationSettings = null,
   setNotificationSettings = () => {},
+  notificationDirty = true,
   notificationBusy = false,
   notificationMessage = "",
   saveNotificationSettings = () => {},
@@ -214,6 +217,7 @@ export default function SettingsPage({
   sendTestNotification = () => {},
   outputSettings,
   setOutputSettings = () => {},
+  outputSettingsDirty = true,
   outputSettingsBusy = false,
   outputSettingsMessage = "",
   saveOutputSettings = () => {},
@@ -260,6 +264,9 @@ export default function SettingsPage({
   const volumeSliderStyle: VolumeSliderStyle = {
     "--volume-pct": `${notificationSettings?.sound_volume ?? 70}%`,
   };
+  const soundEnabled = Boolean(notificationSettings?.sound_enabled ?? false);
+  const desktopToastEnabled = Boolean(notificationSettings?.desktop_toast_enabled ?? true);
+  const anyNotificationChannelEnabled = soundEnabled || desktopToastEnabled;
 
   return (
     <>
@@ -368,14 +375,16 @@ export default function SettingsPage({
                   aria-label="启用桌面系统通知"
                 />
               </div>
-              <div className="notification-toggle-row">
+              <div
+                className={`notification-toggle-row${anyNotificationChannelEnabled ? "" : " is-disabled"}`}
+              >
                 <div className="notification-toggle-copy">
                   <strong>归档完成时提醒</strong>
                   <small>单条推文（3 秒聚合）或账号批次完成时触发</small>
                 </div>
                 <Toggle
                   checked={notificationSettings?.notify_on_complete ?? true}
-                  disabled={notificationBusy}
+                  disabled={notificationBusy || !anyNotificationChannelEnabled}
                   onCheckedChange={(value) =>
                     setNotificationSettings((current) => ({
                       ...current,
@@ -385,14 +394,16 @@ export default function SettingsPage({
                   aria-label="归档完成时提醒"
                 />
               </div>
-              <div className="notification-toggle-row">
+              <div
+                className={`notification-toggle-row${anyNotificationChannelEnabled ? "" : " is-disabled"}`}
+              >
                 <div className="notification-toggle-copy">
                   <strong>限流/异常停止时提醒</strong>
                   <small>遇到 429 限流暂停队列、鉴权失效或失败时触发</small>
                 </div>
                 <Toggle
                   checked={notificationSettings?.notify_on_attention ?? true}
-                  disabled={notificationBusy}
+                  disabled={notificationBusy || !anyNotificationChannelEnabled}
                   onCheckedChange={(value) =>
                     setNotificationSettings((current) => ({
                       ...current,
@@ -402,14 +413,16 @@ export default function SettingsPage({
                   aria-label="限流/异常停止时提醒"
                 />
               </div>
-              <div className="notification-toggle-row">
+              <div
+                className={`notification-toggle-row${desktopToastEnabled ? "" : " is-disabled"}`}
+              >
                 <div className="notification-toggle-copy">
                   <strong>窗口在前台时静默桌面通知</strong>
                   <small>主窗口处于激活焦点时不弹出系统通知气泡</small>
                 </div>
                 <Toggle
                   checked={notificationSettings?.suppress_when_focused ?? true}
-                  disabled={notificationBusy}
+                  disabled={notificationBusy || !desktopToastEnabled}
                   onCheckedChange={(value) =>
                     setNotificationSettings((current) => ({
                       ...current,
@@ -505,7 +518,7 @@ export default function SettingsPage({
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={notificationBusy}
+                  disabled={notificationBusy || !anyNotificationChannelEnabled}
                   onClick={sendTestNotification}
                 >
                   发送测试提醒
@@ -514,7 +527,8 @@ export default function SettingsPage({
               <div className="config-footer-actions">
                 <Button
                   size="sm"
-                  disabled={notificationBusy}
+                  variant={notificationDirty ? "default" : "outline"}
+                  disabled={notificationBusy || !notificationDirty}
                   onClick={() => saveNotificationSettings()}
                 >
                   {notificationBusy ? "保存中…" : "保存通知设置"}
@@ -628,10 +642,15 @@ export default function SettingsPage({
             {outputSettingsMessage && <p className={statusMessageClass(outputSettingsMessage)} role="status">{outputSettingsMessage}</p>}
             <div className="config-card-footer">
               <span className="config-footer-note">
-                关闭导出不会删除数据库中的归档资料；设置仅对新提交的任务生效。
+                关闭导出不会删除数据库中的归档资料。
               </span>
               <div className="config-footer-actions">
-                <Button size="sm" disabled={outputSettingsBusy} onClick={saveOutputSettings}>
+                <Button
+                  size="sm"
+                  variant={outputSettingsDirty ? "default" : "outline"}
+                  disabled={outputSettingsBusy || !outputSettingsDirty}
+                  onClick={saveOutputSettings}
+                >
                   {outputSettingsBusy ? "保存中…" : "保存输出设置"}
                 </Button>
               </div>
@@ -1228,7 +1247,12 @@ function ProxySettings({
             仅解析路由，不会发送请求，也不会显示令牌或代理密码。
           </span>
           <div className="config-footer-actions">
-            <Button size="sm" disabled={busy || Boolean(validation)} onClick={onSave}>
+            <Button
+              size="sm"
+              variant={pending ? "default" : "outline"}
+              disabled={busy || !pending || Boolean(validation)}
+              onClick={onSave}
+            >
               {busy ? "保存中…" : "保存代理设置"}
             </Button>
           </div>

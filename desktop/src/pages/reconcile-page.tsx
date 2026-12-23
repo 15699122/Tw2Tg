@@ -307,6 +307,14 @@ export default function ReconcilePage({ onOpenJobs }: ReconcilePageProps): React
 
   const isDryRun = Boolean(activeReport && (activeReport.dry_run || activeReport.run_id == null));
   const activeRunSummary = runs.find((r) => r.id === selectedRunId) || overview?.latest_run || null;
+  const activeCounts = activeReport || activeRunSummary;
+  const totalBatchIssues = activeCounts
+    ? Number(activeCounts.missing_count ?? 0) +
+      Number(activeCounts.partial_count ?? 0) +
+      Number(activeCounts.duplicate_count ?? 0) +
+      Number(activeCounts.orphan_count ?? 0) +
+      Number(activeCounts.missing_local_count ?? 0)
+    : 0;
 
   return (
     <>
@@ -317,7 +325,10 @@ export default function ReconcilePage({ onOpenJobs }: ReconcilePageProps): React
         action={
           <div className="reconcile-header-actions">
             <Badge variant={overview?.configured_chat_id ? "secondary" : "warning"}>
-              目标频道：{overview?.configured_chat_id || "未配置"}
+              目标频道：
+              <span className={overview?.configured_chat_id ? "reconcile-chat-id-mono" : undefined}>
+                {overview?.configured_chat_id || "未配置"}
+              </span>
             </Badge>
             <Button
               variant="outline"
@@ -487,6 +498,7 @@ export default function ReconcilePage({ onOpenJobs }: ReconcilePageProps): React
 
         <ReconcileIssuesPanel
           issues={issues}
+          totalBatchIssues={totalBatchIssues}
           activeTab={activeTab}
           onSelectTab={setActiveTab}
           resolutionFilter={resolutionFilter}

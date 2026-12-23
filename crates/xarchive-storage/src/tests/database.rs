@@ -587,6 +587,8 @@ fn aggregates_job_metrics_across_all_persisted_states() {
         JobMetrics {
             total: 0,
             active: 0,
+            downloading: 0,
+            pushing: 0,
             completed: 0,
             failed: 0
         }
@@ -641,10 +643,20 @@ fn aggregates_job_metrics_across_all_persisted_states() {
         JobMetrics {
             total: 4,
             active: 2,
+            downloading: 2,
+            pushing: 0,
             completed: 1,
             failed: 1
         }
     );
+    let downloading_page = database
+        .list_jobs_page_filtered(0, 20, Some("downloading"))
+        .expect("downloading filter");
+    assert_eq!(downloading_page.total, 2);
+    let pushing_page = database
+        .list_jobs_page_filtered(0, 20, Some("pushing"))
+        .expect("pushing filter");
+    assert_eq!(pushing_page.total, 0);
 }
 #[test]
 fn reopens_persistent_database_without_reapplying_schema() {

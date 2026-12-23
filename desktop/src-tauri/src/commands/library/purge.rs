@@ -37,6 +37,20 @@ pub(crate) struct LibraryPurgeResult {
     pub skipped_unsafe_paths: u64,
 }
 
+#[derive(Debug, Clone, Default, Serialize, ts_rs::TS)]
+pub(crate) struct LibraryDeleteResult {
+    #[ts(type = "number")]
+    pub deleted_tweets: u64,
+    #[ts(type = "number")]
+    pub deleted_directories: u64,
+    #[ts(type = "number")]
+    pub missing_directories: u64,
+    #[ts(type = "number")]
+    pub skipped_unsafe_paths: u64,
+    #[ts(type = "number")]
+    pub failed_directories: u64,
+}
+
 pub(super) fn compute_purge_cutoff_iso(min_age_days: u32, now_iso: &str) -> Result<String, String> {
     let now_epoch = crate::clock::parse_epoch_seconds(now_iso)
         .ok_or_else(|| format!("invalid system timestamp: {now_iso}"))?;
@@ -270,6 +284,86 @@ pub(crate) fn preview_library_purge(
         (guard.download_root.clone(), open_batch_database(&guard)?)
     };
     preview_library_purge_at(&database, &archive_root, days, &cutoff)
+}
+
+pub(crate) fn delete_archived_tweets_at(
+    database: &xarchive_storage::Database,
+    archive_root: &Path,
+    tweet_ids: &[String],
+    delete_local_files: bool,
+) -> Result<LibraryDeleteResult, String> {
+    let deleted = database
+        .delete_archived_tweets(tweet_ids)
+        .map_err(|error| error.to_string())?;
+    let mut result = LibraryDeleteResult {
+        deleted_tweets: deleted.len() as u64,
+        ..LibraryDeleteResult::default()
+    };
+    if !delete_local_files {
+        return Ok(result);
+    }
+
+    let canonical_root = std::fs::canonicalize(archive_root).ok();
+    for entry in deleted {
+        let Some(relative_dir) = entry
+            .archive_directory
+            .as_deref()
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+        else {
+            continue;
+        };
+        let resolved_unchecked = match super::resolve_archive_subdir(archive_root, relative_dir) {
+            Ok(path) => path,
+            Err(_) => {
+                result.skipped_unsafe_paths += 1;
+                continue;
+            }
+        };
+        if !resolved_unchecked.exists() {
+            result.missing_directories += 1;
+            continue;
+        }
+        let canonical_target =
+            match super::resolve_existing_archive_subdir(archive_root, relative_dir) {
+                Ok(path) => path,
+                Err(_) => {
+                    result.skipped_unsafe_paths += 1;
+                    continue;
+                }
+            };
+        if canonical_root.as_deref() == Some(canonical_target.as_path())
+            || !canonical_target.is_dir()
+        {
+            result.skipped_unsafe_paths += 1;
+            continue;
+        }
+        match std::fs::remove_dir_all(&canonical_target) {
+            Ok(()) => result.deleted_directories += 1,
+            Err(_) => result.failed_directories += 1,
+        }
+    }
+    Ok(result)
+}
+
+#[tauri::command]
+pub(crate) fn delete_archived_tweets(
+    tweet_ids: Vec<String>,
+    delete_local_files: Option<bool>,
+    state: State<'_, Mutex<RuntimeState>>,
+) -> Result<LibraryDeleteResult, String> {
+    let (archive_root, database) = {
+        let guard = state
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        (guard.download_root.clone(), open_batch_database(&guard)?)
+    };
+    delete_archived_tweets_at(
+        &database,
+        &archive_root,
+        &tweet_ids,
+        delete_local_files.unwrap_or(false),
+    )
 }
 
 #[tauri::command]

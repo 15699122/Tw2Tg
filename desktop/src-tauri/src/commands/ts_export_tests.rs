@@ -1,7 +1,7 @@
 use crate::aria2::Aria2Installation;
 use crate::commands::app::{AppStatus, GalleryDlInstallation, PortableSetup};
 use crate::commands::jobs::ListJobsPageRequest;
-use crate::commands::library::{LibraryPurgePreview, LibraryPurgeResult};
+use crate::commands::library::{LibraryDeleteResult, LibraryPurgePreview, LibraryPurgeResult};
 use crate::commands::migration::{
     MigrationImportOutcome, MigrationInspectionResult, MigrationNotice,
 };
@@ -83,4 +83,5 @@ fn export_ts_types() {
     ReconcileRetryCandidate::export_all(&cfg).expect("export ReconcileRetryCandidate");
     LibraryPurgePreview::export_all(&cfg).expect("export LibraryPurgePreview");
     LibraryPurgeResult::export_all(&cfg).expect("export LibraryPurgeResult");
+    LibraryDeleteResult::export_all(&cfg).expect("export LibraryDeleteResult");
 }

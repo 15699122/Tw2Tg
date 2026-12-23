@@ -153,6 +153,7 @@
 .reconcile-kpi-strip { overflow: hidden; }
 .reconcile-kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .reconcile-kpi-cell {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -162,7 +163,7 @@
   background: transparent;
   text-align: left;
   cursor: pointer;
-  transition: background-color .14s ease, box-shadow .14s ease;
+  transition: background-color .14s ease;
 }
 .reconcile-kpi-cell + .reconcile-kpi-cell { border-left: 1px solid var(--border); }
 .reconcile-kpi-cell:hover { background: var(--surface-subtle); }
@@ -181,6 +182,10 @@
   opacity: 0.55;
   font-weight: 550;
 }
+.reconcile-chat-id-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
 .reconcile-kpi-cell small {
   display: block;
   margin-top: 4px;
@@ -189,11 +194,19 @@
   font-size: 11.5px;
 }
 .reconcile-kpi-cell-active {
-  background: color-mix(in srgb, var(--surface-muted) 55%, var(--surface));
-  box-shadow: inset 0 0 0 1.5px var(--foreground);
+  background: color-mix(in srgb, var(--surface-muted) 65%, var(--surface));
+}
+.reconcile-kpi-cell-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--foreground);
 }
 .reconcile-kpi-cell-active:hover {
-  background: color-mix(in srgb, var(--surface-muted) 70%, var(--surface));
+  background: color-mix(in srgb, var(--surface-muted) 80%, var(--surface));
 }
 .reconcile-kpi-cell-active small {
   color: var(--foreground-secondary);
@@ -244,32 +257,48 @@
 }
 
 .reconcile-issues-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.reconcile-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.reconcile-tabs {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
 .reconcile-tab {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-subtle);
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   color: var(--foreground-secondary);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
+  transition: background-color .14s ease, color .14s ease, box-shadow .14s ease;
 }
-.reconcile-tab:hover { background: var(--surface-hover); color: var(--foreground); }
+.reconcile-tab:hover { color: var(--foreground); }
 .reconcile-tab-active {
-  border-color: var(--accent);
-  background: var(--accent-surface);
-  color: var(--accent);
+  background: var(--surface);
+  color: var(--foreground);
   font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
 }
 .reconcile-tab-count {
   font: 600 11px/1 var(--font-mono);
   font-variant-numeric: tabular-nums;
-  opacity: 0.85;
+  opacity: 0.72;
+}
+.reconcile-empty-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
 }
 
 .reconcile-issues-body { display: flex; flex-direction: column; gap: 12px; }

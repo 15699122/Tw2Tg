@@ -20,6 +20,7 @@ import type {
   ArchivedLibraryCard,
   ArchivedLibraryPage,
   AutoTagRule,
+  LibraryDeleteResult,
   TagCount,
 } from "../types/generated/index.ts";
 
@@ -138,6 +139,9 @@ export default function LibraryPage(): ReactElement {
   const [rules, setRules] = useState<AutoTagRule[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [batchTagInput, setBatchTagInput] = useState("");
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteLocalFiles, setDeleteLocalFiles] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [cardTagDrafts, setCardTagDrafts] = useState<Record<string, string>>({});
   const [auditing, setAuditing] = useState(false);
   const [auditProgress, setAuditProgress] = useState<AuditProgress | null>(null);
@@ -314,6 +318,47 @@ export default function LibraryPage(): ReactElement {
       refreshCurrent(true);
     } catch (reason: unknown) {
       setActionMessage(`移除标签失败：${String(reason)}`);
+    }
+  };
+
+  const handleDeleteSelected = async (): Promise<void> => {
+    if (!selectedIds.length || deleteBusy) return;
+    const targetIds = [...selectedIds];
+    const removeFiles = deleteLocalFiles;
+    setDeleteBusy(true);
+    setActionMessage("");
+    try {
+      const result = await invoke<LibraryDeleteResult>("delete_archived_tweets", {
+        tweetIds: targetIds,
+        deleteLocalFiles: removeFiles,
+      });
+      setSelectedIds([]);
+      setDeleteConfirmOpen(false);
+      setDeleteLocalFiles(false);
+      if (detail?.tweet_id && targetIds.includes(detail.tweet_id)) {
+        setDetail(null);
+        setContext(null);
+      }
+      void loadTagsAndRules();
+      loadLibrary(offset, query, mediaKind, author, tag, selectedTags, since, until, telegramStatus);
+      const parts = [`已删除 ${result.deleted_tweets} 条归档记录`];
+      if (removeFiles) {
+        parts.push(`删除本地目录 ${result.deleted_directories} 个`);
+        if (result.missing_directories > 0) {
+          parts.push(`目录已不存在 ${result.missing_directories} 个`);
+        }
+        if (result.skipped_unsafe_paths > 0) {
+          parts.push(`跳过异常路径 ${result.skipped_unsafe_paths} 个`);
+        }
+        if (result.failed_directories > 0) {
+          parts.push(`目录删除失败 ${result.failed_directories} 个`);
+        }
+      }
+      setActionMessage(`${parts.join("，")}。`);
+    } catch (reason: unknown) {
+      setActionMessage(`删除归档条目失败：${String(reason)}`);
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -543,24 +588,25 @@ export default function LibraryPage(): ReactElement {
                 placeholder="搜索正文关键词、@用户名、昵称或推文 ID…"
                 className="library-input library-input-grow"
               />
-              <div className="library-segmented">
+              <div className="library-segmented" role="radiogroup" aria-label="媒体类型筛选">
                 {[
                   { key: "all", label: "全部" },
                   { key: "image", label: "图片" },
                   { key: "video", label: "视频" },
                 ].map((option) => (
-                  <Button
+                  <button
                     key={option.key}
                     type="button"
-                    size="sm"
-                    variant={mediaKind === option.key ? "default" : "ghost"}
+                    role="radio"
+                    aria-checked={mediaKind === option.key}
+                    className={`library-segmented-btn${mediaKind === option.key ? " is-active" : ""}`}
                     onClick={() => {
                       setMediaKind(option.key);
                       setOffset(0);
                     }}
                   >
                     {option.label}
-                  </Button>
+                  </button>
                 ))}
               </div>
               <Button type="submit" size="sm" disabled={loading}>
@@ -649,31 +695,107 @@ export default function LibraryPage(): ReactElement {
                 type="button"
                 size="sm"
                 variant="default"
-                disabled={telegramBusy}
+                disabled={telegramBusy || deleteBusy}
                 onClick={() => void handleManualTelegramSend(selectedIds)}
               >
                 {telegramBusy ? "推送中…" : `推送选中至 Telegram (${selectedIds.length})`}
               </Button>
-              <Button type="button" size="sm" variant="ghost" className="library-batch-cancel" onClick={() => setSelectedIds([])}>
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                disabled={deleteBusy || telegramBusy}
+                onClick={() => {
+                  setDeleteLocalFiles(false);
+                  setDeleteConfirmOpen((open) => !open);
+                }}
+              >
+                <Icon name="trash" size={13} />
+                删除选中 ({selectedIds.length})
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="library-batch-cancel"
+                disabled={deleteBusy}
+                onClick={() => {
+                  setSelectedIds([]);
+                  setDeleteConfirmOpen(false);
+                  setDeleteLocalFiles(false);
+                }}
+              >
                 取消选择
               </Button>
             </div>
           )}
 
-          {error && <p className="settings-message-error">{error}</p>}
-          {actionMessage && (
-            <div className="library-action-notice" role="status">
-              <span>{actionMessage}</span>
-              <button
-                type="button"
-                className="library-action-notice-close"
-                aria-label="关闭提示"
-                onClick={() => setActionMessage("")}
-              >
-                <Icon name="x" size={12} />
-              </button>
+          {deleteConfirmOpen && selectedIds.length > 0 && (
+            <div className="library-delete-confirm-box" role="dialog" aria-label="确认删除归档条目">
+              <div className="library-delete-confirm-copy">
+                <strong>确认删除已选中的 {selectedIds.length} 条归档记录？</strong>
+                <p>将从本地数据库与归档索引中移除所选推文记录（不会删除已发送到 Telegram 的消息）。</p>
+                <label className="library-delete-files-check">
+                  <input
+                    type="checkbox"
+                    checked={deleteLocalFiles}
+                    disabled={deleteBusy}
+                    onChange={(event) => setDeleteLocalFiles(event.target.checked)}
+                  />
+                  <span>同时删除本地归档文件夹（不可恢复）</span>
+                </label>
+              </div>
+              <div className="library-delete-confirm-actions">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  disabled={deleteBusy}
+                  onClick={() => void handleDeleteSelected()}
+                >
+                  {deleteBusy ? "删除中…" : "确认删除"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={deleteBusy}
+                  onClick={() => {
+                    setDeleteConfirmOpen(false);
+                    setDeleteLocalFiles(false);
+                  }}
+                >
+                  取消
+                </Button>
+              </div>
             </div>
           )}
+
+          {error && <p className="settings-message-error">{error}</p>}
+          {actionMessage && (() => {
+            const isNoticeError =
+              /失败\s*[1-9]\d*\s*条/.test(actionMessage) ||
+              (actionMessage.includes("失败") && !/失败\s*0\s*条/.test(actionMessage));
+            return (
+              <div
+                className={`library-action-notice${isNoticeError ? " is-error" : ""}`}
+                role={isNoticeError ? "alert" : "status"}
+              >
+                <span className="library-action-notice-copy">
+                  {isNoticeError && <Icon name="info" size={14} />}
+                  <span>{actionMessage}</span>
+                </span>
+                <button
+                  type="button"
+                  className="library-action-notice-close"
+                  aria-label="关闭提示"
+                  onClick={() => setActionMessage("")}
+                >
+                  <Icon name="x" size={12} />
+                </button>
+              </div>
+            );
+          })()}
         </CardContent>
       </Card>
 
@@ -819,16 +941,22 @@ export default function LibraryPage(): ReactElement {
                         {cardTitle}
                       </CardTitle>
                     )}
-                    {!item.preview_path && <Badge variant="secondary">{formatMediaBadge(item)}</Badge>}
                   </div>
                   {item.local_media_purged_at && (
                     <Badge variant="outline" className="library-card-purged-badge">
                       已推送至 Telegram，本地文件已清理
                     </Badge>
                   )}
-                  <CardDescription className="library-card-meta" title={`Tweet ${item.tweet_id}`}>
-                    {cardMeta}
-                  </CardDescription>
+                  <div className="library-card-meta-row">
+                    <CardDescription className="library-card-meta" title={`Tweet ${item.tweet_id}`}>
+                      {cardMeta}
+                    </CardDescription>
+                    {!item.preview_path && (
+                      <Badge variant="secondary" className="library-card-type-badge">
+                        {formatMediaBadge(item)}
+                      </Badge>
+                    )}
+                  </div>
                 </CardHeader>
                 <CardContent className="library-card-body">
                   <p className="library-card-text">{item.text || "（无正文）"}</p>

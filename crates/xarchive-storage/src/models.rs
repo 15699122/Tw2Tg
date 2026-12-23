@@ -20,6 +20,10 @@ pub struct JobMetrics {
     #[ts(type = "number")]
     pub active: u64,
     #[ts(type = "number")]
+    pub downloading: u64,
+    #[ts(type = "number")]
+    pub pushing: u64,
+    #[ts(type = "number")]
     pub completed: u64,
     #[ts(type = "number")]
     pub failed: u64,

@@ -99,6 +99,7 @@ async function copyText(value: string | null | undefined): Promise<boolean> {
 
 export interface ReconcileIssuesPanelProps {
   issues: readonly ReconcileDisplayIssue[];
+  totalBatchIssues?: number;
   activeTab: string;
   onSelectTab: (tab: ReconcileTabKey) => void;
   resolutionFilter: string;
@@ -113,6 +114,7 @@ export interface ReconcileIssuesPanelProps {
 
 export default function ReconcileIssuesPanel({
   issues,
+  totalBatchIssues = 0,
   activeTab,
   onSelectTab,
   resolutionFilter,
@@ -257,7 +259,7 @@ export default function ReconcileIssuesPanel({
     .map((item) => item.id)
     .filter((id): id is number => typeof id === "number" && Number.isFinite(id));
 
-  const hasAnyIssuesOverall = (issues || []).length > 0;
+  const hasAnyIssuesOverall = (issues || []).length > 0 || totalBatchIssues > 0;
 
   return (
     <Card className="reconcile-issues-card">
@@ -340,7 +342,7 @@ export default function ReconcileIssuesPanel({
               标记已解决
             </Button>
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
               disabled={isDryRun || busy || selectedNumericIds.length === 0}
               title={isDryRun ? DRY_RUN_TOOLTIP : "将选中项恢复为待处理"}
@@ -390,11 +392,34 @@ export default function ReconcileIssuesPanel({
             detail="当前批次未发现漏传、残缺相册、重复上传、远端孤儿或本地文件异常。"
           />
         ) : filteredIssues.length === 0 ? (
-          <EmptyState
-            icon="search"
-            title="当前筛选条件下无匹配项"
-            detail="可以切换上方分类标签、调整处理状态筛选或清空搜索关键词。"
-          />
+          <div className="reconcile-empty-wrap">
+            <EmptyState
+              icon="search"
+              title={
+                resolutionFilter === "open"
+                  ? "当前筛选条件下无待处理项"
+                  : "当前筛选条件下无匹配项"
+              }
+              detail={
+                totalBatchIssues > 0 && resolutionFilter !== "all"
+                  ? `当前批次共记录 ${totalBatchIssues} 条差异，可切换至「全部状态」查看历史处理记录。`
+                  : "可以切换上方分类标签、调整处理状态筛选或清空搜索关键词。"
+              }
+            />
+            {(resolutionFilter !== "all" || activeTab !== "all" || searchQuery.trim() !== "") && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (resolutionFilter !== "all") onSelectResolutionFilter("all");
+                  if (activeTab !== "all") onSelectTab("all");
+                  if (searchQuery) setSearchQuery("");
+                }}
+              >
+                {resolutionFilter !== "all" ? "查看全部状态" : "重置筛选条件"}
+              </Button>
+            )}
+          </div>
         ) : (
           <>
             <div className="reconcile-select-bar">

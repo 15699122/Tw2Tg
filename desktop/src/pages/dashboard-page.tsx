@@ -30,7 +30,7 @@ export interface DashboardPageProps {
   runSidecar: (command: "start_sidecar" | "stop_sidecar") => void;
   busy: boolean;
   onShowAllJobs?: () => void;
-  onFilterJobs?: (filter: "all" | "active" | "completed" | "failed") => void;
+  onFilterJobs?: (filter: "all" | "active" | "downloading" | "pushing" | "completed" | "failed") => void;
   openDownloadJob?: (jobId: string, index: number) => void;
   extension?: ExtensionStatusSummary | null;
   bootstrap?: ComponentBootstrapData | null;
@@ -132,15 +132,27 @@ export default function DashboardPage({
           </button>
           <button
             type="button"
-            className={`batch-kpi-cell batch-kpi-button${!initialLoad && metrics.active > 0 ? " metric-amber" : " metric-zero"}`}
-            onClick={() => onFilterJobs("active")}
+            className={`batch-kpi-cell batch-kpi-button${!initialLoad && (metrics.downloading ?? 0) > 0 ? " metric-amber" : " metric-zero"}`}
+            onClick={() => onFilterJobs("downloading")}
           >
             <span className="batch-kpi-label">
               <i className="kpi-dot" aria-hidden="true" />
-              进行中
+              下载中
             </span>
-            <strong>{initialLoad ? "…" : metrics.active}</strong>
-            <small>等待或正在处理</small>
+            <strong>{initialLoad ? "…" : (metrics.downloading ?? 0)}</strong>
+            <small>正在拉取或写入本地</small>
+          </button>
+          <button
+            type="button"
+            className={`batch-kpi-cell batch-kpi-button${!initialLoad && (metrics.pushing ?? 0) > 0 ? " metric-amber" : " metric-zero"}`}
+            onClick={() => onFilterJobs("pushing")}
+          >
+            <span className="batch-kpi-label">
+              <i className="kpi-dot" aria-hidden="true" />
+              推送中
+            </span>
+            <strong>{initialLoad ? "…" : (metrics.pushing ?? 0)}</strong>
+            <small>正在推送至 Telegram</small>
           </button>
           <button
             type="button"

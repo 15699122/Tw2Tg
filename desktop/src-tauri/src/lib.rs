@@ -192,6 +192,7 @@ pub fn run() {
             commands::library::get_library_storage_stats,
             commands::library::preview_library_purge,
             commands::library::execute_library_purge,
+            commands::library::delete_archived_tweets,
             commands::batches::take_pending_account_batch,
             commands::batches::list_account_batches,
             commands::batches::get_account_batch,

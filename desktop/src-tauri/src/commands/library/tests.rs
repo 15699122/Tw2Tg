@@ -347,3 +347,85 @@ fn library_purge_accounts_for_shared_hard_links() {
 
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn delete_archived_tweets_supports_db_only_and_optional_local_folder_removal() {
+    let root = std::env::temp_dir().join(format!(
+        "xarchive-delete-archived-tweets-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&root);
+    let archive_root = root.join("archive");
+    let dir_a = archive_root.join("Tweets").join("701");
+    let dir_b = archive_root.join("Tweets").join("702");
+    std::fs::create_dir_all(&dir_a).unwrap();
+    std::fs::create_dir_all(&dir_b).unwrap();
+    std::fs::write(dir_a.join("01.jpg"), b"img-a").unwrap();
+    std::fs::write(dir_b.join("01.jpg"), b"img-b").unwrap();
+
+    let db = xarchive_storage::Database::open_in_memory().unwrap();
+    let row_a = db
+        .insert_tweet(
+            "701",
+            "https://x.com/i/status/701",
+            "post",
+            "keep local files",
+            "2026-12-20T00:00:00Z",
+        )
+        .unwrap();
+    let row_b = db
+        .insert_tweet(
+            "702",
+            "https://x.com/i/status/702",
+            "post",
+            "delete local files too",
+            "2026-12-20T00:00:00Z",
+        )
+        .unwrap();
+    let row_c = db
+        .insert_tweet(
+            "703",
+            "https://x.com/i/status/703",
+            "post",
+            "unsafe relative path",
+            "2026-12-20T00:00:00Z",
+        )
+        .unwrap();
+    db.execute_batch(&format!(
+        "UPDATE tweets SET archive_directory = 'Tweets/701', archived_at = '2026-12-20T00:00:00Z' WHERE id = {row_a};
+         UPDATE tweets SET archive_directory = 'Tweets/702', archived_at = '2026-12-20T00:00:00Z' WHERE id = {row_b};
+         UPDATE tweets SET archive_directory = '../escape', archived_at = '2026-12-20T00:00:00Z' WHERE id = {row_c};
+         INSERT INTO media_assets (tweet_id, media_index, media_type, local_rel_path, local_state, created_at, updated_at)
+         VALUES ('701', 1, 'photo', 'Tweets/701/01.jpg', 'present', 'now', 'now'),
+                ('702', 1, 'photo', 'Tweets/702/01.jpg', 'present', 'now', 'now');
+         INSERT INTO tg_deliveries (tweet_id, media_asset_id, chat_id, message_id, upload_mode, delivery_state, source, sent_at)
+         VALUES ('701', 1, '-1001', 7010, 'photo', 'active', 'bot_push', 'now'),
+                ('702', 2, '-1001', 7020, 'photo', 'active', 'bot_push', 'now');"
+    ))
+    .unwrap();
+
+    // 1. Delete DB record only (preserve local folder).
+    let res_db_only =
+        super::delete_archived_tweets_at(&db, &archive_root, &["701".to_owned()], false).unwrap();
+    assert_eq!(res_db_only.deleted_tweets, 1);
+    assert_eq!(res_db_only.deleted_directories, 0);
+    assert!(dir_a.exists());
+    assert!(!db.is_tweet_archived("701").unwrap());
+
+    // 2. Delete DB record + local folder, and safely skip path escape.
+    let res_with_files = super::delete_archived_tweets_at(
+        &db,
+        &archive_root,
+        &["702".to_owned(), "703".to_owned()],
+        true,
+    )
+    .unwrap();
+    assert_eq!(res_with_files.deleted_tweets, 2);
+    assert_eq!(res_with_files.deleted_directories, 1);
+    assert_eq!(res_with_files.skipped_unsafe_paths, 1);
+    assert!(!dir_b.exists());
+    assert!(!db.is_tweet_archived("702").unwrap());
+    assert!(!db.is_tweet_archived("703").unwrap());
+
+    let _ = std::fs::remove_dir_all(root);
+}
