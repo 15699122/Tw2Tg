@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import "../src/dom-extractor.js";
+import "../src/content-panel-state.js";
+import "../src/content-panel-view.js";
 import "../src/content-panel.js";
 
 const {

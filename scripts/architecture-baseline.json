@@ -1594,7 +1594,7 @@
     "desktop/src/components/archive-migration-card.tsx": {
       "category": "frontend-source",
       "lines": 366,
-      "sha256": "758fcc88267acbf8d5acef4d0873f8cca83239f4db0dcb741b81bc4b8cfa3b01"
+      "sha256": "be1ef162d508fca2845e35d5a154419c383117f03d7d8f7715498824f2945444"
     },
     "desktop/src/components/auto-tag-rules-panel.tsx": {
       "category": "frontend-source",
@@ -2201,10 +2201,20 @@
       "lines": 36,
       "sha256": "1d3384fcdd54b66b8b9640f5cdb0fff8f7fcb46058a38a24f58e4c730979bc4a"
     },
+    "extension/src/content-panel-state.js": {
+      "category": "frontend-source",
+      "lines": 305,
+      "sha256": "52a2a801919717a2b0db27fed7203840adc47bca073b5ff86af0634efe2af516"
+    },
+    "extension/src/content-panel-view.js": {
+      "category": "frontend-source",
+      "lines": 494,
+      "sha256": "ea05c2da5d4c98565f2b4159994a773538f64d0ab719312b0dbc1b110fd073c0"
+    },
     "extension/src/content-panel.js": {
       "category": "frontend-source",
-      "lines": 1284,
-      "sha256": "67ea49ebe2607a8afcb1039f00969f734df7a5ee75255600fb5924e532d72ffc"
+      "lines": 622,
+      "sha256": "85c0e8c3ba4845f1563e35b4bb76bdee7781bba2ca107ff83dc66fa9dbf3d326"
     },
     "extension/src/content.js": {
       "category": "frontend-source",
@@ -2263,8 +2273,8 @@
     },
     "extension/tests/panel_selection.test.js": {
       "category": "frontend-source",
-      "lines": 398,
-      "sha256": "5e5f536763c96ccd0ec03159adf3558ae2749588bc223b47a2f1d1819cde02b1"
+      "lines": 400,
+      "sha256": "b4b601cb4888d195e7d0be724cfde1c8b958fa02310e7ae39d23eec3c968a668"
     },
     "scripts/check-architecture.mjs": {
       "category": "frontend-source",
