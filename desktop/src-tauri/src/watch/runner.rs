@@ -1,0 +1,408 @@
+//! Watch execution runner: reuses the existing account-batch discovery and
+//! dispatch pipeline, proxy settings, and cookie resolution without leaking
+//! credentials into logs or events.
+
+use std::sync::Mutex;
+use std::time::Duration;
+
+use tauri::{AppHandle, Manager};
+use xarchive_sidecar_supervisor::SidecarSupervisor;
+use xarchive_storage::{
+    CreateAccountBatch, Database, FileStore, WatchTargetRecord, pick_newer_tweet_id,
+};
+
+use crate::RuntimeState;
+use crate::batch::{BatchFilters, discovery_request, dispatch_batch_pass, run_account_discovery};
+use crate::commands::settings::{
+    read_downloader_settings, read_output_settings, snapshot_downloader_settings,
+    validate_output_settings,
+};
+use crate::config::WatchConfig;
+use crate::executor::CancellationToken;
+
+use super::policy::compute_since_cutoff;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WatchRunOutcome {
+    Succeeded {
+        batch_id: Option<String>,
+        discovered_count: u64,
+        new_enqueued_count: u64,
+        latest_tweet_id: Option<String>,
+    },
+    Failed {
+        batch_id: Option<String>,
+        error_code: Option<String>,
+        error_message: String,
+    },
+}
+
+pub trait WatchRunner: Send + Sync {
+    fn execute_target(
+        &self,
+        database: &Database,
+        target: &WatchTargetRecord,
+        config: &WatchConfig,
+        cancellation: &CancellationToken,
+    ) -> WatchRunOutcome;
+}
+
+pub struct ProductionWatchRunner {
+    app: AppHandle,
+}
+
+impl ProductionWatchRunner {
+    pub fn new(app: AppHandle) -> Self {
+        Self { app }
+    }
+}
+
+struct RuntimeExecutionSnapshot {
+    database_path: std::path::PathBuf,
+    files: FileStore,
+    service: crate::executor::ArchiveApplicationService,
+    sidecar_program: String,
+    sidecar_args: Vec<String>,
+    sidecar_env: Vec<(String, String)>,
+    sidecar_env_remove: Vec<String>,
+    discovery_timeout: Duration,
+    use_aria2: bool,
+    aria2_program: Option<String>,
+    gallery_dl_program: Option<String>,
+    download_setup_required: bool,
+}
+
+impl ProductionWatchRunner {
+    fn snapshot_runtime(&self) -> Result<RuntimeExecutionSnapshot, String> {
+        let state_mutex = self.app.state::<Mutex<RuntimeState>>();
+        let ws_session = {
+            let state = state_mutex
+                .lock()
+                .map_err(|_| "runtime state lock poisoned".to_owned())?;
+            state
+                .websocket_server
+                .as_ref()
+                .map(|server| server.session.clone())
+        };
+        if let Some(session) = ws_session {
+            let _ = session.request_live_cookies(Duration::from_millis(1500));
+        }
+        let state = state_mutex
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        let paths = crate::portable::PortablePaths::from_root(state.portable_root.clone());
+        let program =
+            crate::portable::resolve_config_path(&paths.root, &state.config.sidecar.worker);
+        if !program.is_file() {
+            return Err("XArchive Sidecar worker was not found".to_owned());
+        }
+        let files = FileStore::with_staging_root(
+            state.download_root.clone(),
+            state.cache_root.join("staging"),
+        )
+        .map_err(|error| error.to_string())?;
+        Ok(RuntimeExecutionSnapshot {
+            database_path: state.executor.database_path().to_path_buf(),
+            files,
+            service: state.executor.service(),
+            sidecar_program: program.display().to_string(),
+            sidecar_args: crate::runtime::sidecar_runtime_args(&paths.root, &state.config),
+            sidecar_env: state.config.network.sidecar_env(),
+            sidecar_env_remove: state.config.network.sidecar_env_remove(),
+            discovery_timeout: Duration::from_secs(
+                state.config.network.discovery_timeout_seconds.max(1),
+            ),
+            use_aria2: state.config.download.use_aria2,
+            aria2_program: state.executor.aria2_program().map(str::to_owned),
+            gallery_dl_program: state.executor.gallery_dl_program().map(str::to_owned),
+            download_setup_required: state.download_setup_required,
+        })
+    }
+}
+
+impl WatchRunner for ProductionWatchRunner {
+    fn execute_target(
+        &self,
+        database: &Database,
+        target: &WatchTargetRecord,
+        config: &WatchConfig,
+        cancellation: &CancellationToken,
+    ) -> WatchRunOutcome {
+        let snapshot = match self.snapshot_runtime() {
+            Ok(snapshot) => snapshot,
+            Err(message) => {
+                return WatchRunOutcome::Failed {
+                    batch_id: None,
+                    error_code: Some("WATCH_RUNTIME_UNAVAILABLE".to_owned()),
+                    error_message: message,
+                };
+            }
+        };
+        if snapshot.download_setup_required {
+            return WatchRunOutcome::Failed {
+                batch_id: None,
+                error_code: Some("DOWNLOAD_SETUP_REQUIRED".to_owned()),
+                error_message: "尚未配置下载目录，无法执行定时巡检。".to_owned(),
+            };
+        }
+
+        let batch_id = format!(
+            "watch-{}-{}",
+            target.username,
+            crate::runtime::timestamp_marker()
+        );
+        let since = compute_since_cutoff(
+            target.last_checked_at.as_deref(),
+            config.lookback_buffer_minutes,
+        );
+        let filters = BatchFilters {
+            include_reposts: target.include_reposts,
+            include_without_media: target.include_without_media,
+            since,
+            until: None,
+            limit: Some(config.max_tweets_per_run),
+            media_kind: target.media_kind.clone(),
+            tags: target.tags.clone(),
+        };
+        let filters_json = match filters.to_json() {
+            Ok(json) => json,
+            Err(error) => {
+                return WatchRunOutcome::Failed {
+                    batch_id: None,
+                    error_code: Some("WATCH_FILTERS_INVALID".to_owned()),
+                    error_message: error,
+                };
+            }
+        };
+        let output_settings = match read_output_settings(database) {
+            Ok(settings) => settings,
+            Err(error) => {
+                return WatchRunOutcome::Failed {
+                    batch_id: None,
+                    error_code: Some("WATCH_OUTPUT_SETTINGS_ERROR".to_owned()),
+                    error_message: error,
+                };
+            }
+        };
+        if let Err(error) = validate_output_settings(&output_settings) {
+            return WatchRunOutcome::Failed {
+                batch_id: None,
+                error_code: Some("WATCH_OUTPUT_SETTINGS_ERROR".to_owned()),
+                error_message: error,
+            };
+        }
+        let tool_compatibility = if snapshot.use_aria2 {
+            let aria2 = match snapshot
+                .aria2_program
+                .as_deref()
+                .map(|p| crate::production::resolved_tool_version(p, &["--version"]))
+                .transpose()
+            {
+                Ok(version) => version,
+                Err(error) => {
+                    return WatchRunOutcome::Failed {
+                        batch_id: None,
+                        error_code: Some("TOOL_VERSION_ERROR".to_owned()),
+                        error_message: error,
+                    };
+                }
+            };
+            crate::executor::ToolCompatibility {
+                aria2,
+                gallery_dl: None,
+            }
+        } else {
+            let gallery_dl = match snapshot
+                .gallery_dl_program
+                .as_deref()
+                .map(|p| crate::production::resolved_tool_version(p, &["--version"]))
+                .transpose()
+            {
+                Ok(version) => version,
+                Err(error) => {
+                    return WatchRunOutcome::Failed {
+                        batch_id: None,
+                        error_code: Some("TOOL_VERSION_ERROR".to_owned()),
+                        error_message: error,
+                    };
+                }
+            };
+            crate::executor::ToolCompatibility {
+                aria2: None,
+                gallery_dl,
+            }
+        };
+        let downloader_arguments_json = match read_downloader_settings(database)
+            .and_then(|settings| {
+                snapshot_downloader_settings(&settings, snapshot.use_aria2, tool_compatibility)
+            })
+            .and_then(|snap| serde_json::to_string(&snap).map_err(|e| e.to_string()))
+        {
+            Ok(json) => json,
+            Err(error) => {
+                return WatchRunOutcome::Failed {
+                    batch_id: None,
+                    error_code: Some("WATCH_DOWNLOADER_SETTINGS_ERROR".to_owned()),
+                    error_message: error,
+                };
+            }
+        };
+
+        let batch_record = CreateAccountBatch {
+            id: &batch_id,
+            username: &target.username,
+            profile_url: &target.profile_url,
+            browser: target.browser.as_deref(),
+            profile: target.profile.as_deref(),
+            filters_json: &filters_json,
+            output_settings: &output_settings,
+            downloader_arguments_json: &downloader_arguments_json,
+        };
+        let create_result = match crate::executor::MetadataOutputSettings::read(database) {
+            Ok(Some(metadata_settings)) => {
+                let snapshot_json =
+                    serde_json::json!({"schema_version":4,"settings":metadata_settings})
+                        .to_string();
+                database.create_account_batch_with_metadata_snapshot(batch_record, &snapshot_json)
+            }
+            Ok(None) => database.create_account_batch(batch_record),
+            Err(error) => {
+                return WatchRunOutcome::Failed {
+                    batch_id: None,
+                    error_code: Some("WATCH_METADATA_SETTINGS_ERROR".to_owned()),
+                    error_message: error,
+                };
+            }
+        };
+        if let Err(error) = create_result {
+            return WatchRunOutcome::Failed {
+                batch_id: None,
+                error_code: Some("WATCH_BATCH_CREATE_FAILED".to_owned()),
+                error_message: error.to_string(),
+            };
+        }
+
+        let batch = match database.account_batch(&batch_id) {
+            Ok(Some(batch)) => batch,
+            Ok(None) => {
+                return WatchRunOutcome::Failed {
+                    batch_id: Some(batch_id),
+                    error_code: Some("WATCH_BATCH_MISSING".to_owned()),
+                    error_message: "created watch batch could not be read".to_owned(),
+                };
+            }
+            Err(error) => {
+                return WatchRunOutcome::Failed {
+                    batch_id: Some(batch_id),
+                    error_code: Some("WATCH_STORAGE_ERROR".to_owned()),
+                    error_message: error.to_string(),
+                };
+            }
+        };
+
+        let arg_refs = snapshot
+            .sidecar_args
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>();
+        let mut supervisor = match SidecarSupervisor::spawn_ready_v2_with_environment(
+            &snapshot.sidecar_program,
+            &arg_refs,
+            &xarchive_sidecar_supervisor::ChildProcessEnvironment::new(
+                snapshot.sidecar_env,
+                snapshot.sidecar_env_remove,
+            ),
+            Duration::from_secs(5),
+        ) {
+            Ok(supervisor) => supervisor,
+            Err(error) => {
+                let message = error.to_string();
+                let _ = database.set_account_batch_error(
+                    &batch_id,
+                    Some("SIDECAR_START_FAILED"),
+                    Some(&message),
+                );
+                let _ = database.set_account_batch_discovery_state(&batch_id, "FAILED");
+                let _ = database.set_account_batch_state(&batch_id, "FAILED");
+                return WatchRunOutcome::Failed {
+                    batch_id: Some(batch_id),
+                    error_code: Some("SIDECAR_START_FAILED".to_owned()),
+                    error_message: message,
+                };
+            }
+        };
+
+        let request = discovery_request(&batch);
+        let discovery = match run_account_discovery(
+            database,
+            &mut supervisor,
+            &request,
+            cancellation,
+            snapshot.discovery_timeout,
+        ) {
+            Ok(summary) => summary,
+            Err(error) => {
+                let batch_after = database.account_batch(&batch_id).ok().flatten();
+                let error_code = batch_after
+                    .as_ref()
+                    .and_then(|b| b.last_error_code.clone())
+                    .or_else(|| Some("DISCOVERY_FAILED".to_owned()));
+                let error_message = batch_after
+                    .and_then(|b| b.last_error_message)
+                    .unwrap_or(error);
+                return WatchRunOutcome::Failed {
+                    batch_id: Some(batch_id),
+                    error_code,
+                    error_message,
+                };
+            }
+        };
+        drop(supervisor);
+
+        let mut latest_tweet_id: Option<String> = None;
+        if let Ok(candidates) = database.list_batch_candidates(&batch_id, None, 512) {
+            for candidate in &candidates {
+                latest_tweet_id =
+                    pick_newer_tweet_id(latest_tweet_id.as_deref(), Some(&candidate.tweet_id));
+            }
+        }
+
+        let dispatch_limit = config.max_tweets_per_run.max(1);
+        let pass = match dispatch_batch_pass(
+            database,
+            &snapshot.files,
+            &snapshot.service,
+            &snapshot.database_path,
+            &batch_id,
+            dispatch_limit,
+        ) {
+            Ok(pass) => pass,
+            Err(error) => {
+                let _ = database.set_account_batch_error(
+                    &batch_id,
+                    Some("BATCH_DISPATCH_FAILED"),
+                    Some(&error),
+                );
+                let _ = database.set_account_batch_state(&batch_id, "FAILED");
+                return WatchRunOutcome::Failed {
+                    batch_id: Some(batch_id),
+                    error_code: Some("BATCH_DISPATCH_FAILED".to_owned()),
+                    error_message: error,
+                };
+            }
+        };
+
+        // Mark watch batch completed once new candidates have been handed off to
+        // the durable executor queue so it does not stay ACTIVE forever.
+        if !pass.completed {
+            let _ = database.set_account_batch_state(&batch_id, "COMPLETED");
+        }
+
+        WatchRunOutcome::Succeeded {
+            batch_id: Some(batch_id),
+            discovered_count: discovery.candidates_found,
+            new_enqueued_count: pass.submitted,
+            latest_tweet_id,
+        }
+    }
+}

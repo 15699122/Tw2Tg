@@ -903,8 +903,8 @@
     },
     "desktop/src-tauri/src/batch.rs": {
       "category": "rust-desktop",
-      "lines": 89,
-      "sha256": "c74100a34a777943ad94fdde3b8fb6a0f2d4b4efe0064b14fce2dbbd4587725e"
+      "lines": 92,
+      "sha256": "8bb2acf613b50721bb8b2370d8b6906137faa1b2f405427e032f9ca16bf12412"
     },
     "desktop/src-tauri/src/batch/d1_batch_tests.rs": {
       "category": "rust-desktop-tests",
@@ -918,13 +918,13 @@
     },
     "desktop/src-tauri/src/batch/dispatch.rs": {
       "category": "rust-desktop",
-      "lines": 469,
-      "sha256": "34f6207111c83826fd11fe8b994ddfaa244beb3662ea1fd528f84826e375e624"
+      "lines": 470,
+      "sha256": "a91a8d5f3cbab9ad2e85af4687cddd52a68f13122b0e755f882f510ba8182bf4"
     },
     "desktop/src-tauri/src/batch/selection.rs": {
       "category": "rust-desktop",
-      "lines": 360,
-      "sha256": "1a275d9ac23dcd25b87cdd836fdcf73b71fc65e47ebceec1bad580785611f7e0"
+      "lines": 372,
+      "sha256": "304a6517824ae77dea3d1152c215d0e8319b0eeedfe0777c399760aaeff1944a"
     },
     "desktop/src-tauri/src/batch/submission.rs": {
       "category": "rust-desktop",
@@ -953,8 +953,8 @@
     },
     "desktop/src-tauri/src/commands.rs": {
       "category": "rust-desktop",
-      "lines": 83,
-      "sha256": "be0c09ca816d375c072fe34c386c05168322712a02f9c73277fd484f142f0929"
+      "lines": 84,
+      "sha256": "d17302d601313fb7b5dfb7b0bc96987149dcf7ece5c9063cb583dc68bb0abd6e"
     },
     "desktop/src-tauri/src/commands/app.rs": {
       "category": "rust-desktop",
@@ -1133,8 +1133,13 @@
     },
     "desktop/src-tauri/src/commands/ts_export_tests.rs": {
       "category": "rust-desktop-tests",
-      "lines": 87,
-      "sha256": "e603584b7372c6e96e9d427260412f02c1cf299eb05083ec0c9185e1d7e4341f"
+      "lines": 98,
+      "sha256": "a3a27f39c4079cdf3ed6e04110f68bcd99602bd200f4b0695ef5f8bf6b76458f"
+    },
+    "desktop/src-tauri/src/commands/watch.rs": {
+      "category": "rust-desktop",
+      "lines": 192,
+      "sha256": "3d787261973582a7a09697909d0a75c31b79ff7f5c6cbafd92465e3a275b8a26"
     },
     "desktop/src-tauri/src/components.rs": {
       "category": "rust-desktop",
@@ -1328,8 +1333,8 @@
     },
     "desktop/src-tauri/src/lib.rs": {
       "category": "rust-desktop",
-      "lines": 471,
-      "sha256": "bc1074067991bd1d86bdb4a0e5b970300b8d67bcafe13ed023320dc220d02617"
+      "lines": 492,
+      "sha256": "6357d99ff3e43977e8727165eaab44ea3e3a0f0672b956a21a270c341bc615a2"
     },
     "desktop/src-tauri/src/logging.rs": {
       "category": "rust-desktop",
@@ -1540,6 +1545,31 @@
       "category": "rust-desktop",
       "lines": 697,
       "sha256": "f17cebeacabbecadf7f1b9dda7b820ef4c3667810de21443200612ef7fa8f382"
+    },
+    "desktop/src-tauri/src/watch/mod.rs": {
+      "category": "rust-desktop",
+      "lines": 186,
+      "sha256": "2ee9f0e902d728e47787985ddf2164e40d69a9c0e81a3170163cbe5014f3df08"
+    },
+    "desktop/src-tauri/src/watch/policy.rs": {
+      "category": "rust-desktop",
+      "lines": 165,
+      "sha256": "40a549b8ee2920873e45d3cde8607abd3a6a9277d7df8f071506e94787278720"
+    },
+    "desktop/src-tauri/src/watch/runner.rs": {
+      "category": "rust-desktop",
+      "lines": 408,
+      "sha256": "0b6726ceec0b8a3134bde8660f5605ce41330dc80d05288b066293768a0ff40e"
+    },
+    "desktop/src-tauri/src/watch/scheduler.rs": {
+      "category": "rust-desktop",
+      "lines": 791,
+      "sha256": "a5cd91b48cbdb9a6f7c88ad6a4c3b402fce0d3b958b738ca8ce14372e0331257"
+    },
+    "desktop/src-tauri/src/watch/tests.rs": {
+      "category": "rust-desktop-tests",
+      "lines": 453,
+      "sha256": "f4f56ce537a6b8c0e2fb0f3fa0d25b62968f6c023985c8915f94232c728fd0a5"
     },
     "desktop/src-tauri/src/websocket_transport.rs": {
       "category": "rust-desktop",
@@ -2161,6 +2191,11 @@
       "lines": 3,
       "sha256": "d05b467bd77ecea226001194674e6594366b75de4f333b916f1b801b33fdbba9"
     },
+    "desktop/src/types/generated/TriggerWatchNowResult.ts": {
+      "category": "frontend-source",
+      "lines": 4,
+      "sha256": "e8377002bd243ad9ee88a212ceea62d07536d7ae79cba0276be3f695be1b1e7b"
+    },
     "desktop/src/types/generated/UpdateChannel.ts": {
       "category": "frontend-source",
       "lines": 3,
@@ -2176,15 +2211,45 @@
       "lines": 6,
       "sha256": "f7d723aa76cd9eab649c1b5e293219eef278e73c095116592ed7e0e501a28fc9"
     },
+    "desktop/src/types/generated/UpsertWatchTargetRequest.ts": {
+      "category": "frontend-source",
+      "lines": 3,
+      "sha256": "531eefb28323fffef4d0986dcdb9156578d29607d343b28619ae95574954ff15"
+    },
     "desktop/src/types/generated/VerifiedTelegramCapability.ts": {
       "category": "frontend-source",
       "lines": 15,
       "sha256": "0c1634229947b32ff1c0e25db7933f6a352d4ca49418481de9dcb8861141c62d"
     },
+    "desktop/src/types/generated/WatchConfig.ts": {
+      "category": "frontend-source",
+      "lines": 6,
+      "sha256": "2fe5bcc82ffc7e95363e5c93174262b1050249520449b5fcf8154ab9a7f77018"
+    },
+    "desktop/src/types/generated/WatchRunDto.ts": {
+      "category": "frontend-source",
+      "lines": 3,
+      "sha256": "e60353c26e48d8e980ebb5d3dd1ed8e1e7629a2296ba712a90001d0a4a80956c"
+    },
+    "desktop/src/types/generated/WatchRunEvent.ts": {
+      "category": "frontend-source",
+      "lines": 3,
+      "sha256": "c5b072b4f661e88e2d9ef1b8ce870d42970acc3ff23dc30f9f48fd6083a620c5"
+    },
+    "desktop/src/types/generated/WatchRuntimeStatus.ts": {
+      "category": "frontend-source",
+      "lines": 8,
+      "sha256": "fa8e999f732045097f0c048321779012d5ba826257be6736f3ea2d7008e12da8"
+    },
+    "desktop/src/types/generated/WatchTargetDto.ts": {
+      "category": "frontend-source",
+      "lines": 3,
+      "sha256": "15c2e4136f327ba5637e31445e394b4e79637ceb1a064cde26ba5ca3dbc937c9"
+    },
     "desktop/src/types/generated/index.ts": {
       "category": "frontend-source",
-      "lines": 75,
-      "sha256": "e8c250ca1a89d6e4d394d088d854f20f647a26f3153afe1b29853e3854e944cb"
+      "lines": 82,
+      "sha256": "31f41232c2b8d3c6c698230ce9b6e573428b243e022ce22d11bca9887cc6d7aa"
     },
     "extension/options.js": {
       "category": "frontend-source",

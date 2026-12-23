@@ -26,6 +26,7 @@ pub(crate) mod telegram;
 pub(crate) mod telegram_tag_sync;
 #[cfg(test)]
 mod ts_export_tests;
+pub(crate) mod watch;
 
 fn bounded_diagnostic(value: &str, limit: usize) -> String {
     value.chars().take(limit).collect()

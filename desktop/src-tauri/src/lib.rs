@@ -25,6 +25,7 @@ mod telegram_send;
 mod telegram_worker;
 pub(crate) mod transport;
 mod updater;
+mod watch;
 mod websocket_transport;
 #[cfg(windows)]
 mod windows_credentials;
@@ -83,6 +84,8 @@ pub fn run() {
         state.telegram_sender_error = Some(error);
     }
     let initial_watch_config = state.config.reconcile_watch.clone();
+    let initial_polling_watch_config = state.config.watch.clone();
+    let watch_database_path = state.executor.database_path().to_path_buf();
     let runtime_state = Mutex::new(state);
     let reconcile_watcher = reconcile_watcher::ReconcileWatcher::new(initial_watch_config);
     let builder = tauri::Builder::default();
@@ -102,10 +105,17 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .manage(runtime_state)
         .manage(reconcile_watcher)
-        .setup(|app| {
+        .setup(move |app| {
             use tauri::Manager;
             let watcher = app.state::<reconcile_watcher::ReconcileWatcher>();
             watcher.start_if_enabled(app.handle().clone());
+            let watch_scheduler = watch::WatchScheduler::new_production(
+                app.handle().clone(),
+                initial_polling_watch_config,
+                watch_database_path,
+            );
+            watch_scheduler.start_if_enabled();
+            app.manage(watch_scheduler);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -201,6 +211,14 @@ pub fn run() {
             commands::batches::resume_account_batch,
             commands::batches::cancel_account_batch,
             commands::batches::retry_account_batch,
+            commands::watch::list_watch_targets,
+            commands::watch::upsert_watch_target,
+            commands::watch::delete_watch_target,
+            commands::watch::toggle_watch_target,
+            commands::watch::trigger_watch_target_now,
+            commands::watch::list_watch_runs,
+            commands::watch::get_watch_runtime_status,
+            commands::watch::update_watch_settings,
             commands::extension::register_native_host,
             commands::extension::unregister_native_host,
             commands::sidecar::start_sidecar,
@@ -261,6 +279,9 @@ pub fn run() {
                 if let Some(watcher) = app_handle.try_state::<reconcile_watcher::ReconcileWatcher>()
                 {
                     watcher.stop_thread();
+                }
+                if let Some(scheduler) = app_handle.try_state::<watch::WatchScheduler>() {
+                    scheduler.stop();
                 }
                 if let Some(state_mutex) = app_handle.try_state::<Mutex<RuntimeState>>()
                     && let Ok(mut state) = state_mutex.lock()

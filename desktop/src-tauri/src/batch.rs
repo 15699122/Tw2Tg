@@ -58,7 +58,10 @@ pub(crate) use discovery::{
     persist_discovered_candidates, run_account_discovery,
 };
 #[allow(unused_imports)]
-pub(crate) use selection::{BatchFilters, candidate_archive_request, select_dispatch_candidates};
+pub(crate) use selection::{
+    BatchFilters, candidate_archive_request, candidate_archive_request_with_tags,
+    select_dispatch_candidates,
+};
 // The submission contract stays available to the parent and to `dispatch` at its
 // original private reach.
 #[allow(unused_imports)]

@@ -25,7 +25,7 @@ use xarchive_storage::{Database, FileStore};
 use crate::executor::CancellationToken;
 
 use super::{
-    BatchFilters, candidate_archive_request, discovery_request, inherited_execution_spec,
+    BatchFilters, candidate_archive_request_with_tags, discovery_request, inherited_execution_spec,
     metadata_batch_settings, run_account_discovery, select_dispatch_candidates, storage_error,
     truncate_message,
 };
@@ -96,10 +96,11 @@ pub(crate) fn dispatch_batch_pass(
     let pending = select_dispatch_candidates(database, files, batch_id, &filters, limit)?;
     let mut submitted = 0;
     for candidate in pending {
-        let request = candidate_archive_request(
+        let request = candidate_archive_request_with_tags(
             &candidate,
             batch.browser.as_deref(),
             batch.profile.as_deref(),
+            &filters.tags,
         )?;
         let mut prepared = crate::executor::ArchiveJobSubmissionAdapter
             .prepare(

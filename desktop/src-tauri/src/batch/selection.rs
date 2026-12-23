@@ -55,6 +55,9 @@ pub struct BatchFilters {
     /// Optional media type filter ("media" | "photo" | "video"); None / "all" allows any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub media_kind: Option<String>,
+    /// Optional tags attached to every candidate archived by this batch (used by Watch mode).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }
 
 impl BatchFilters {
@@ -328,6 +331,15 @@ pub(crate) fn candidate_archive_request(
     browser: Option<&str>,
     profile: Option<&str>,
 ) -> Result<crate::ArchiveTweetRequest, String> {
+    candidate_archive_request_with_tags(candidate, browser, profile, &[])
+}
+
+pub(crate) fn candidate_archive_request_with_tags(
+    candidate: &BatchCandidateRecord,
+    browser: Option<&str>,
+    profile: Option<&str>,
+    tags: &[String],
+) -> Result<crate::ArchiveTweetRequest, String> {
     let tweet = xarchive_protocol::BrowserTweet {
         tweet_id: candidate.tweet_id.clone(),
         url: candidate.url.clone(),
@@ -338,7 +350,7 @@ pub(crate) fn candidate_archive_request(
         tweet_type: candidate.tweet_type.clone(),
         reply_to: None,
         quoted_tweet: None,
-        tags: Vec::new(),
+        tags: tags.to_vec(),
     };
     xarchive_protocol::BrowserRequest::ArchiveRequest {
         protocol_version: xarchive_protocol::PROTOCOL_VERSION,

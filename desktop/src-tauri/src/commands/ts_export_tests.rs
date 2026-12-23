@@ -25,12 +25,16 @@ use crate::commands::telegram_tag_sync::{
 };
 use crate::config::{
     CredentialRotationResumePolicy, LogLevel, TelegramConfig, TelegramSettings,
-    VerifiedTelegramCapability,
+    VerifiedTelegramCapability, WatchConfig,
 };
 use crate::reconcile_watcher::{
     ReconcileExportDetectedEvent, ReconcileWatchConfig, ReconcileWatchStatus,
 };
 use crate::updater::{DownloadedUpdateResult, UpdateChannel, UpdateCheckResult};
+use crate::watch::{
+    TriggerWatchNowResult, UpsertWatchTargetRequest, WatchRunDto, WatchRunEvent,
+    WatchRuntimeStatus, WatchTargetDto,
+};
 use ts_rs::{Config, TS};
 use xarchive_core::{ReconcileReport, ReconcileRetryCandidate};
 
@@ -84,4 +88,11 @@ fn export_ts_types() {
     LibraryPurgePreview::export_all(&cfg).expect("export LibraryPurgePreview");
     LibraryPurgeResult::export_all(&cfg).expect("export LibraryPurgeResult");
     LibraryDeleteResult::export_all(&cfg).expect("export LibraryDeleteResult");
+    WatchConfig::export_all(&cfg).expect("export WatchConfig");
+    WatchTargetDto::export_all(&cfg).expect("export WatchTargetDto");
+    UpsertWatchTargetRequest::export_all(&cfg).expect("export UpsertWatchTargetRequest");
+    WatchRunDto::export_all(&cfg).expect("export WatchRunDto");
+    WatchRuntimeStatus::export_all(&cfg).expect("export WatchRuntimeStatus");
+    WatchRunEvent::export_all(&cfg).expect("export WatchRunEvent");
+    TriggerWatchNowResult::export_all(&cfg).expect("export TriggerWatchNowResult");
 }
