@@ -140,6 +140,7 @@ pub fn run() {
             commands::reconcile_actions::update_reconcile_watch_config,
             commands::reconcile_actions::scan_reconcile_watch_dir_now,
             commands::app::get_app_status,
+            commands::app::save_update_channel,
             commands::app::check_for_updates,
             commands::app::download_verified_update,
             commands::app::open_update_folder,
@@ -345,6 +346,7 @@ mod tests {
             logging_level: state.config.logging.effective_level().as_str().to_owned(),
             max_log_files: state.config.logging.max_files,
             use_aria2: state.config.download.use_aria2,
+            update_channel: state.config.update.effective_channel(),
         };
         assert_eq!(status.executor, "ready");
         assert!(

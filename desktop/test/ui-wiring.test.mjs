@@ -1152,3 +1152,13 @@ test("open_tweet_url and telegram tag sync commands are wired end to end", () =>
   assert.match(tagPanelSource, /invoke\("preview_telegram_tag_sync"/);
   assert.match(tagPanelSource, /invoke\("sync_telegram_tags"/);
 });
+
+test("updater channel switching is wired end to end", () => {
+  const hostSource = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
+
+  assert.match(hostSource, /commands::app::save_update_channel/);
+  assert.match(mainSource, /invoke\("save_update_channel"/);
+  assert.match(mainSource, /invoke\("check_for_updates", \{ channel: updateChannel \}\)/);
+  assert.match(settingsSource, /saveUpdateChannel/);
+  assert.match(settingsSource, /update-channel-option/);
+});

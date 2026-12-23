@@ -104,6 +104,8 @@ function App() {
   const [bootstrap, setBootstrap] = useState(null);
   const [pendingBatchPrefill, setPendingBatchPrefill] = useState(null);
   const [updateInfo, setUpdateInfo] = useState(null);
+  const [updateChannel, setUpdateChannel] = useState("stable");
+  const [updateChannelBusy, setUpdateChannelBusy] = useState(false);
   const [updateChecking, setUpdateChecking] = useState(false);
   const [updateDownloading, setUpdateDownloading] = useState(false);
   const [updateDownloaded, setUpdateDownloaded] = useState(null);
@@ -221,7 +223,7 @@ function App() {
   };
 
   const setError = (key, label, reason) => setErrors((current) => ({ ...current, [key]: errorText(label, reason) })); const clearError = (key) => setErrors((current) => ({ ...current, [key]: "" }));
-  const refreshStatus = () => { clearError("status"); return invoke("get_app_status").then((next) => { setStatus(next); setLoggingLevel(next.logging_level || "info"); setMaxLogFiles(next.max_log_files || 5); }).catch((reason) => setError("status", "系统状态加载失败", reason)); };
+  const refreshStatus = () => { clearError("status"); return invoke("get_app_status").then((next) => { setStatus(next); setLoggingLevel(next.logging_level || "info"); setMaxLogFiles(next.max_log_files || 5); if (next.update_channel) setUpdateChannel(next.update_channel); }).catch((reason) => setError("status", "系统状态加载失败", reason)); };
   const refreshJobs = () => { clearError("jobs"); return Promise.all([invoke("list_jobs", { limit: 20 }), invoke("get_job_metrics"), invoke("get_queue_pause_state").catch(() => null)]).then(([nextJobs, nextMetrics, pauseState]) => { setJobs(nextJobs); setMetrics(nextMetrics); completionNotifierRef.current?.observeJobs?.(nextJobs); if (pauseState) completionNotifierRef.current?.observeQueuePause?.(pauseState); }).catch((reason) => setError("jobs", "任务列表加载失败", reason)); };
   const refreshDownloadPage = (offset = downloadsPage * 20, statusFilter = jobsStatusFilter) => {
     setDownloadPageLoading(true);
@@ -414,10 +416,34 @@ function App() {
   const refreshProxy = () => Promise.all([invoke("get_network_settings").then((next) => { setProxySettings(next); setProxyMode(next.proxy_mode); }), invoke("get_system_proxy_status").then(setProxySystem)]).catch((reason) => setProxyMessage(`代理设置加载失败：${String(reason)}`));
   const saveProxy = () => { setProxyBusy(true); setProxyMessage(""); invoke("save_network_settings", { settings: { proxy_mode: proxyMode ?? proxySettings?.proxy_mode ?? "system", proxy: proxyValue } }).then((next) => { setProxySettings(next); setProxyMode(next.proxy_mode); setProxyValue(""); setProxyMessage("代理设置已保存，传输已重建；Extension 状态已刷新。"); void refreshExtension(); }).catch((reason) => setProxyMessage(`代理设置保存失败：${String(reason)}`)).finally(() => setProxyBusy(false)); };
   const inspectProxy = (url) => { setProxyBusy(true); setProxyMessage(""); invoke("inspect_proxy_route", { url }).then((next) => { setProxyRoute(next); if (next && next.system) setProxySystem(next.system); }).catch((reason) => setProxyMessage(`路由检测失败：${String(reason)}`)).finally(() => setProxyBusy(false)); };
+  const saveUpdateChannel = (nextChannel) => {
+    if (nextChannel === updateChannel || updateChannelBusy) return;
+    const previous = updateChannel;
+    setUpdateChannel(nextChannel);
+    setUpdateChannelBusy(true);
+    setUpdateInfo(null);
+    setUpdateDownloaded(null);
+    setUpdateMessage("");
+    invoke("save_update_channel", { channel: nextChannel })
+      .then((nextStatus) => {
+        setStatus(nextStatus);
+        if (nextStatus?.update_channel) setUpdateChannel(nextStatus.update_channel);
+        setUpdateMessage(
+          nextChannel === "beta"
+            ? "已切换至预览版 (Beta) 更新通道。"
+            : "已切换至正式版 (Stable) 更新通道。",
+        );
+      })
+      .catch((reason) => {
+        setUpdateChannel(previous);
+        setUpdateMessage(`更新通道保存失败：${String(reason)}`);
+      })
+      .finally(() => setUpdateChannelBusy(false));
+  };
   const checkForUpdates = () => {
     setUpdateChecking(true);
     setUpdateMessage("");
-    invoke("check_for_updates")
+    invoke("check_for_updates", { channel: updateChannel })
       .then((info) => {
         setUpdateInfo(info);
         setUpdateMessage(info.update_available ? `发现新版本 v${info.latest_version}。` : `当前 v${info.current_version} 已是最新版本。`);
@@ -650,6 +676,9 @@ function App() {
               proxyDiagnoseUrl={proxyDiagnoseUrl}
               setProxyDiagnoseUrl={setProxyDiagnoseUrl}
               updateInfo={updateInfo}
+              updateChannel={updateChannel}
+              updateChannelBusy={updateChannelBusy}
+              saveUpdateChannel={saveUpdateChannel}
               updateChecking={updateChecking}
               updateDownloading={updateDownloading}
               updateDownloaded={updateDownloaded}

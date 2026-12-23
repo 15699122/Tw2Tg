@@ -35,6 +35,7 @@ pub struct AppStatus {
     /// Whether the optional aria2 transfer backend is enabled. When false,
     /// gallery-dl downloads the media bytes itself and aria2 never starts.
     pub use_aria2: bool,
+    pub update_channel: crate::updater::UpdateChannel,
 }
 
 #[derive(Debug, Serialize)]
@@ -109,6 +110,7 @@ pub(crate) fn app_status(state: &RuntimeState) -> AppStatus {
         logging_level: state.config.logging.effective_level().as_str().to_owned(),
         max_log_files: state.config.logging.max_files,
         use_aria2: true,
+        update_channel: state.config.update.effective_channel(),
     }
 }
 
@@ -140,18 +142,37 @@ pub(crate) fn get_runtime_health(state: State<'_, Mutex<RuntimeState>>) -> bool 
 }
 
 #[tauri::command]
+pub(crate) fn save_update_channel(
+    state: State<'_, Mutex<RuntimeState>>,
+    channel: crate::updater::UpdateChannel,
+) -> Result<AppStatus, String> {
+    let mut state = state
+        .lock()
+        .map_err(|_| "runtime state lock poisoned".to_owned())?;
+    state.config.update.channel = Some(channel);
+    let paths = crate::portable::PortablePaths::from_root(state.portable_root.clone());
+    state.config.save(&paths)?;
+    crate::commands::migration::maybe_auto_save_migration_snapshot(&mut state, false);
+    Ok(app_status(&state))
+}
+
+#[tauri::command]
 pub(crate) async fn check_for_updates(
     state: State<'_, Mutex<RuntimeState>>,
+    channel: Option<crate::updater::UpdateChannel>,
 ) -> Result<crate::updater::UpdateCheckResult, String> {
-    let network = {
+    let (network, effective_channel) = {
         let state = state
             .lock()
             .map_err(|_| "runtime state lock poisoned".to_owned())?;
-        state.config.network.clone()
+        (
+            state.config.network.clone(),
+            channel.unwrap_or_else(|| state.config.update.effective_channel()),
+        )
     };
     let current_version = env!("CARGO_PKG_VERSION").to_owned();
     tauri::async_runtime::spawn_blocking(move || {
-        crate::updater::check_latest_release(&current_version, &network)
+        crate::updater::check_latest_release(&current_version, effective_channel, &network)
     })
     .await
     .map_err(|error| format!("update check task failed: {error}"))?

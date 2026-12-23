@@ -35,7 +35,8 @@ export default function SettingsPage({
   previewBusy = false, previewMessage = "", previewResult = null, acceptBusy = false, acceptMessage = "", acceptResult = null,
   previewImport = () => {}, acceptImport = () => {},
   proxySettings, proxyMode, proxyValue, setProxyValue, setProxyMode, proxyBusy, proxyMessage, saveProxy, inspectProxy, proxyRoute, proxySystem, proxyDiagnoseUrl, setProxyDiagnoseUrl,
-  updateInfo = null, updateChecking = false, updateDownloading = false, updateDownloaded = null, updateMessage = "", checkForUpdates = () => {}, downloadUpdate = () => {}, openUpdateFolder = () => {},
+  updateInfo = null, updateChannel = "stable", updateChannelBusy = false, saveUpdateChannel = () => {}, updateChecking = false, updateDownloading = false, updateDownloaded = null, updateMessage = "", checkForUpdates = () => {}, downloadUpdate = () => {}, openUpdateFolder = () => {},
+  onMigrationImported = () => {},
   expandedSections, toggleSettingsSection,
 }) {
   return (
@@ -236,6 +237,7 @@ export default function SettingsPage({
             copied={copied}
             expanded={expandedSections.archiveMigration ?? true}
             onToggle={() => toggleSettingsSection("archiveMigration")}
+            onImported={onMigrationImported}
           />
           <SettingsSection id="record-import-settings" title="记录导入" description="导出已归档记录或预览并提交导入记录。" icon="file" expanded={expandedSections.recordImport ?? false} onToggle={() => toggleSettingsSection("recordImport")}>
             <div className="settings-section-content">
@@ -328,13 +330,46 @@ export default function SettingsPage({
               setDiagnoseUrl={setProxyDiagnoseUrl} expanded={expandedSections.proxy ?? false} onToggle={() => toggleSettingsSection("proxy")} />
           <SettingsSection id="update-settings" title="应用更新" description="检测 GitHub Releases 新版本并下载便携更新包。" icon="refresh" expanded={expandedSections.update ?? false} onToggle={() => toggleSettingsSection("update")}>
             <div className="settings-section-content update-settings-content">
+              <div className="update-channel-card">
+                <div className="update-channel-copy">
+                  <div className="update-channel-title">更新通道</div>
+                  <div className="update-channel-desc">
+                    {updateChannel === "beta"
+                      ? "优先接收实验性新特性与先行体验版本"
+                      : "仅接收经过完整验证的正式稳定版本"}
+                  </div>
+                </div>
+                <div className="update-channel-segmented" role="radiogroup" aria-label="更新通道">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={updateChannel === "stable"}
+                    className={`update-channel-option${updateChannel === "stable" ? " is-active" : ""}`}
+                    disabled={updateChannelBusy || updateChecking || updateDownloading}
+                    onClick={() => saveUpdateChannel("stable")}
+                  >
+                    正式版 (Stable)
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={updateChannel === "beta"}
+                    className={`update-channel-option is-beta${updateChannel === "beta" ? " is-active" : ""}`}
+                    disabled={updateChannelBusy || updateChecking || updateDownloading}
+                    onClick={() => saveUpdateChannel("beta")}
+                  >
+                    <span>预览版 (Beta)</span>
+                    <span className="update-channel-dot" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
               <div className="sidecar-status-bar">
                 <div className="sidecar-status-indicator">
                   <span className="bootstrap-catalog-badge">v{status.app_version}</span>
                   <span>下载时会校验 GitHub Releases 提供的 SHA-256 摘要，未通过校验不会保留文件。</span>
                 </div>
                 <div className="sidecar-status-actions">
-                  <Button size="sm" variant="outline" disabled={updateChecking || updateDownloading} onClick={checkForUpdates}>
+                  <Button size="sm" variant="outline" disabled={updateChecking || updateDownloading || updateChannelBusy} onClick={checkForUpdates}>
                     <Icon name="refresh" size={14} />
                     {updateChecking ? "检查中…" : "检查更新"}
                   </Button>
@@ -350,7 +385,11 @@ export default function SettingsPage({
               </div>
               {updateInfo && (
                 <div className="update-result-block">
-                  <div className="settings-help update-latest-line">最新版本：<code className="mono-inline">v{updateInfo.latest_version}</code>（{updateInfo.update_available ? "有可用更新" : "当前已是最新"}）</div>
+                  <div className="settings-help update-latest-line">
+                    最新版本：<code className="mono-inline">v{updateInfo.latest_version}</code>
+                    {updateInfo.is_prerelease && <span className="update-prerelease-pill">Beta</span>}
+                    （{updateInfo.update_available ? "有可用更新" : "当前已是最新"}）
+                  </div>
                   {updateInfo.release_notes && (
                     <div className="release-notes-panel">
                       <ReleaseNotesMarkdown markdown={updateInfo.release_notes} />

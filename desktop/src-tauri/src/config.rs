@@ -904,6 +904,19 @@ impl NotificationConfig {
     }
 }
 
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+pub struct UpdateConfig {
+    #[serde(default)]
+    pub channel: Option<crate::updater::UpdateChannel>,
+}
+
+impl UpdateConfig {
+    pub fn effective_channel(&self) -> crate::updater::UpdateChannel {
+        self.channel
+            .unwrap_or_else(crate::updater::UpdateChannel::default_for_build)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct AppConfig {
     #[serde(default = "default_schema_version")]
@@ -930,6 +943,8 @@ pub struct AppConfig {
     pub notification: NotificationConfig,
     #[serde(default)]
     pub reconcile_watch: crate::reconcile_watcher::ReconcileWatchConfig,
+    #[serde(default)]
+    pub update: UpdateConfig,
 }
 
 fn default_schema_version() -> u32 {
@@ -997,6 +1012,7 @@ impl Default for AppConfig {
             auto_retry: AutoRetryConfig::default(),
             notification: NotificationConfig::default(),
             reconcile_watch: crate::reconcile_watcher::ReconcileWatchConfig::default(),
+            update: UpdateConfig::default(),
         }
     }
 }

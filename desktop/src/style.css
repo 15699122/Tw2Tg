@@ -671,6 +671,21 @@ input::placeholder, textarea::placeholder { font-family: "Segoe UI", "Microsoft 
 .migration-banner-id { font-size: 11px; color: var(--foreground-muted); }
 .migration-banner-text { margin: 4px 0 0; font-size: 12.5px; color: var(--foreground-secondary); }
 .migration-banner-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.update-channel-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-subtle); }
+.update-channel-copy { display: grid; gap: 3px; min-width: 0; }
+.update-channel-title { font-size: 14px; font-weight: 600; color: var(--foreground); line-height: 1.35; }
+.update-channel-desc { font-size: 12.5px; color: var(--foreground-secondary); line-height: 1.45; }
+.update-channel-segmented { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-muted); }
+.update-channel-option { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 7px; padding: 6px 12px; background: transparent; color: var(--foreground-secondary); font-size: 12.5px; font-weight: 550; line-height: 1; cursor: pointer; transition: color 140ms ease, background-color 140ms ease, box-shadow 140ms ease; }
+.update-channel-option:hover:not(:disabled):not(.is-active) { color: var(--foreground); }
+.update-channel-option:disabled { opacity: 0.55; cursor: not-allowed; }
+.update-channel-option.is-active { background: var(--surface); color: var(--foreground); font-weight: 600; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08); }
+.update-channel-option.is-beta.is-active { color: #d97706; }
+[data-theme="dark"] .update-channel-option.is-beta.is-active { color: #fbbf24; }
+.update-channel-dot { width: 6px; height: 6px; border-radius: 999px; background: #f59e0b; opacity: 0.45; transition: opacity 140ms ease; }
+.update-channel-option.is-beta.is-active .update-channel-dot { opacity: 1; }
+.update-prerelease-pill { display: inline-flex; align-items: center; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: rgba(245, 158, 11, 0.14); color: #d97706; font-size: 11px; font-weight: 600; vertical-align: middle; }
+[data-theme="dark"] .update-prerelease-pill { color: #fbbf24; }
 .migration-status-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .migration-status-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .migration-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: var(--surface-subtle); }

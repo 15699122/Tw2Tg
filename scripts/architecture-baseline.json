@@ -902,8 +902,8 @@
     },
     "desktop/src-tauri/src/commands/app.rs": {
       "category": "rust-desktop",
-      "lines": 222,
-      "sha256": "a8ee33ffd733659d9a890b5861ae8d80e5fccffef6d41adf1e5a8636561b7e05"
+      "lines": 243,
+      "sha256": "23493ce345c404e6f676e34368f79a1b427b638e94a3de400eb742aa9dbb1602"
     },
     "desktop/src-tauri/src/commands/archive.rs": {
       "category": "rust-desktop",
@@ -1077,8 +1077,8 @@
     },
     "desktop/src-tauri/src/config.rs": {
       "category": "rust-desktop",
-      "lines": 1175,
-      "sha256": "21b8276f59771d86e6192b4997f64dcab71a8cdcaa69a4592498b2a693489e28"
+      "lines": 1191,
+      "sha256": "d8e5616d411e799256d9a31e9170f0d049771e4569020ec787f8b46c72376d78"
     },
     "desktop/src-tauri/src/config/exchange.rs": {
       "category": "rust-desktop",
@@ -1230,8 +1230,8 @@
     },
     "desktop/src-tauri/src/lib.rs": {
       "category": "rust-desktop",
-      "lines": 468,
-      "sha256": "d6d6d976722cabdf0fa910666f888eb8046f8e0e364831e94a0d07b448c3a043"
+      "lines": 470,
+      "sha256": "ab88c2c756a38d1035f68299e74456b3679b9e7ae3a57f4062e02ecfdccd2b79"
     },
     "desktop/src-tauri/src/logging.rs": {
       "category": "rust-desktop",
@@ -1440,8 +1440,8 @@
     },
     "desktop/src-tauri/src/updater.rs": {
       "category": "rust-desktop",
-      "lines": 371,
-      "sha256": "b334346696f551963389c36d56e164911daf81cf2b628ff8efec610ab8c8251d"
+      "lines": 695,
+      "sha256": "a4c03133acc8beafab897b23ae28b8782a3e4774589544930430c1e0271becd0"
     },
     "desktop/src-tauri/src/websocket_transport.rs": {
       "category": "rust-desktop",
@@ -1670,8 +1670,8 @@
     },
     "desktop/src/main.jsx": {
       "category": "frontend-source",
-      "lines": 714,
-      "sha256": "1d3fc25779cedf6d88c9366d024751bc7b434b9658e25bc8e0759552d2d04129"
+      "lines": 743,
+      "sha256": "74d417f4178136fb0c7ceb9b27c7ffb40aa730a93a1bce0b8d07bb5d07b32106"
     },
     "desktop/src/pages/batches-page.jsx": {
       "category": "frontend-source",
@@ -1715,8 +1715,8 @@
     },
     "desktop/src/pages/settings-page.jsx": {
       "category": "frontend-source",
-      "lines": 465,
-      "sha256": "3b4a587cd7ea7ce0b622c0eae393ce346983d7a7becc439b7066fd1bf82c1138"
+      "lines": 504,
+      "sha256": "f04758e3c574d3f1f3a3fb8196ce71a31bf7d08021cebf652112a58c35d4579c"
     },
     "desktop/src/pages/shared.jsx": {
       "category": "frontend-source",
