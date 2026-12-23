@@ -1,11 +1,12 @@
 # desktop-config
 
-- **Path / entry:** `desktop/src-tauri/src/config.rs` plus test modules
+- **Path / entry:** `desktop/src-tauri/src/config/mod.rs` with submodules
+  `config/{network,telegram,policies,exchange}.rs` plus test modules
   `config/tests/{exchange,logging,network_proxy,telegram,paths}.rs`.
 - **Responsibility:** define `AppConfig` and its sub-sections, the configuration
   exchange contract (export/parse/preview/persist), log level precedence, network
   and proxy settings, Telegram credential handling and portable path derivation.
-- **Owner:** Cross-platform Owner. `config.rs` carries shared configuration
+- **Owner:** Cross-platform Owner. `config/` carries shared configuration
   behaviour, so it belongs to Linux under `docs/development/platform-ownership.md`.
   Windows-specific resolver and secret-store integration remains Windows-owned and
   was not touched by this change.

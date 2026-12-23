@@ -1,6 +1,7 @@
 # desktop-archive
 
-- **Path / entry:** `desktop/src-tauri/src/archive.rs` plus test modules
+- **Path / entry:** `desktop/src-tauri/src/archive/mod.rs` with submodules
+  `archive/{execution,publication,helpers}.rs` plus test modules
   `archive/completion_tests/{completion_settings,attempt_staging,writer_drain}.rs`.
 - **Responsibility:** turn a verified Sidecar archive execution into a durable
   publication: collect attempt facts, freeze them into a move-only pending value,
@@ -17,8 +18,9 @@
   `ArchiveExecutionContext`, `ArchiveExecutionJob`, `merge_browser_relationships`,
   `capture_completed_intent`) are untouched.
 - **Boundary that must not move:** the pending value carries the Storage half plus
-  the process owners so publication facts can never be replayed. This is why the
-  production code stays in one file and only tests were classified.
+  the process owners so publication facts can never be replayed. Publication
+  ownership stays isolated in `archive/publication.rs` with `pub(super)`-only
+  internal test visibility; no external field or method was widened.
 - **State and ownership:** the value owns one `ArchiveService` and one
   `SidecarSupervisor`; it is not cloneable and not reconstructible from facts.
 - **Failure behaviour:** unchanged. `PUBLICATION_ALREADY_PUBLISHED`,

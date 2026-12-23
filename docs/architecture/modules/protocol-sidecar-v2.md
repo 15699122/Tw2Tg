@@ -1,6 +1,7 @@
 # protocol-sidecar-v2
 
-- **Path / entry:** `crates/xarchive-protocol/src/sidecar_v2.rs` plus test modules
+- **Path / entry:** `crates/xarchive-protocol/src/sidecar_v2/mod.rs` with
+  submodules `sidecar_v2/{types,frames,validation}.rs` plus test modules
   `sidecar_v2/tests/{extract,discovery,download,rejection,fixtures}.rs`.
 - **Responsibility:** define and validate the v2 Sidecar command/event contract
   between the Desktop sidecar supervisor and the extraction process.
