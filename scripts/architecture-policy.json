@@ -6,13 +6,25 @@
       "id": "rust-library",
       "description": "Shared Rust crate sources, including their inline test modules.",
       "globs": ["crates/*/src/**/*.rs"],
-      "limitLines": 3000
+      "limitLines": 1000
+    },
+    {
+      "id": "rust-desktop-tests",
+      "description": "Dedicated Desktop Rust test modules under src/.",
+      "globs": [
+        "desktop/src-tauri/src/**/tests/**/*.rs",
+        "desktop/src-tauri/src/**/*_tests/**/*.rs",
+        "desktop/src-tauri/src/**/tests.rs",
+        "desktop/src-tauri/src/**/tests_*.rs",
+        "desktop/src-tauri/src/**/*_tests.rs"
+      ],
+      "limitLines": 2500
     },
     {
       "id": "rust-desktop",
-      "description": "Desktop crate sources, including their inline test modules.",
+      "description": "Desktop crate production sources.",
       "globs": ["desktop/src-tauri/src/**/*.rs"],
-      "limitLines": 4000
+      "limitLines": 1000
     },
     {
       "id": "frontend-source",
@@ -32,7 +44,7 @@
       "id": "python-sidecar",
       "description": "Sidecar Python modules.",
       "globs": ["sidecar/src/**/*.py"],
-      "limitLines": 1500
+      "limitLines": 1000
     }
   ],
   "dependencyRules": [
