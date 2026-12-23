@@ -1855,8 +1855,8 @@
     },
     "extension/popup.js": {
       "category": "frontend-source",
-      "lines": 193,
-      "sha256": "bced713274fc67ece0653e4d2d84eae5a26ed43b381aef5c93c935e64c62e037"
+      "lines": 211,
+      "sha256": "47efe956a01d7ffb8da111cfb8239bbfc2c3d559527b42cf8eaf14c16c649d80"
     },
     "extension/src/background.js": {
       "category": "frontend-source",

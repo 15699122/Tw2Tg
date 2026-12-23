@@ -36,8 +36,8 @@
           <button class="secondary-button" id="trigger-select-all" type="button">全选筛选结果</button>
           <button class="secondary-button" id="trigger-auto-scroll" type="button">自动滚动收集</button>
         </div>
-        <button class="secondary-button full-width" id="send-account-batch" type="button" hidden>发送账号批量抓取到 Desktop</button>
-        <p class="message" id="action-feedback" role="status">在 X / Twitter 页面可直接打开悬浮批量助手进行多选、筛选与推送。</p>
+        <button class="secondary-button full-width" id="send-account-batch" type="button" hidden>发送该账号批量抓取到 Desktop</button>
+        <p class="message" id="action-feedback" role="status" hidden></p>
       </div>
     </section>
 
@@ -74,7 +74,6 @@
           <span class="checkbox-box" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
           <span>全选与滚动收集时跳过转帖与已归档</span>
         </label>
-        <p class="hint-inline">修改后自动保存并同步到当前 X 页面的悬浮批量助手。</p>
       </div>
     </section>
 
@@ -85,11 +84,11 @@
         </div>
         <dl class="status-list">
           <div><dt>通信通道</dt><dd id="channel">—</dd></div>
-          <div><dt>WebSocket</dt><dd id="websocket-state">—</dd></div>
-          <div><dt>当前页面</dt><dd id="page-state">—</dd></div>
+          <div><dt>连接状态</dt><dd class="dd-mono" id="websocket-state">—</dd></div>
+          <div><dt>当前页面</dt><dd class="dd-mono" id="page-state">—</dd></div>
         </dl>
         <p class="message" id="message" role="status">正在读取扩展状态…</p>
-        <button class="primary-button" id="reconnect" type="button">重新连接</button>
+        <button class="secondary-button full-width" id="reconnect" type="button">重新连接</button>
       </div>
 
       <div class="quick-status" aria-label="功能状态">
@@ -98,7 +97,7 @@
       </div>
     </section>
 
-    <p class="hint">在 X 帖子或 /media 缩略图点击“保存”可单条归档；使用悬浮助手可批量筛选推送。</p>
+    <p class="hint">在 X 帖子或 /media 缩略图点“保存”可单条归档，或打开悬浮助手批量推送。</p>
   </main>
   <script type="module" src="popup.js"></script>
 </body>

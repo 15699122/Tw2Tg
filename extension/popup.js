@@ -71,8 +71,17 @@ function render(status, page) {
   activeProfile = supported ? extractProfileFromUrl(page?.url) : null;
   $("#page-state").textContent = activeProfile ? `@${activeProfile.username}` : supported ? "X / Twitter 页面" : "非归档页面";
   $("#profile-badge").textContent = activeProfile ? `@${activeProfile.username}` : supported ? "X 时间线" : "未在 X 页面";
-  $("#page-action").textContent = supported ? "可用" : "不可用";
-  $("#desktop-action").textContent = connected ? "可用" : status?.channel === "native" ? "Native Messaging" : "等待连接";
+  const pageAction = $("#page-action");
+  pageAction.textContent = supported ? "可用" : "不可用";
+  pageAction.className = supported ? "ok" : "";
+  const desktopAction = $("#desktop-action");
+  desktopAction.textContent = connected ? "可用" : status?.channel === "native" ? "Native Messaging" : "等待连接";
+  desktopAction.className = connected ? "ok" : "";
+
+  const reconnectBtn = $("#reconnect");
+  if (reconnectBtn) {
+    reconnectBtn.className = connected ? "secondary-button full-width" : "primary-button";
+  }
 
   $("#toggle-floating-panel").disabled = !supported;
   $("#trigger-select-all").disabled = !supported;
@@ -80,9 +89,11 @@ function render(status, page) {
   const batchBtn = $("#send-account-batch");
   if (activeProfile) {
     batchBtn.hidden = false;
-    batchBtn.textContent = `发送 @${activeProfile.username} 账号批量抓取到 Desktop`;
+    batchBtn.textContent = "发送该账号批量抓取到 Desktop";
+    batchBtn.title = `发送 @${activeProfile.username} 账号批量抓取到 Desktop`;
   } else {
     batchBtn.hidden = true;
+    batchBtn.title = "";
   }
 
   if (status?.websocket?.enabled === false) {
@@ -97,13 +108,20 @@ function render(status, page) {
   document.querySelectorAll(".dot").forEach((dot) => { dot.className = `dot ${connected ? "ok" : "warn"}`; });
 }
 
+function setActionFeedback(text) {
+  const el = $("#action-feedback");
+  if (!el) return;
+  el.textContent = text;
+  el.hidden = !text;
+}
+
 async function sendToActiveTab(message, successText) {
   if (!activeTab?.id) return;
   try {
     await chrome.tabs.sendMessage(activeTab.id, message);
-    $("#action-feedback").textContent = successText;
+    setActionFeedback(successText);
   } catch {
-    $("#action-feedback").textContent = "请刷新当前 X 页面后再试。";
+    setActionFeedback("请刷新当前 X 页面后再试。");
   }
 }
 
@@ -149,7 +167,7 @@ $("#send-account-batch").addEventListener("click", async () => {
   if (!activeProfile) return;
   const btn = $("#send-account-batch");
   btn.disabled = true;
-  $("#action-feedback").textContent = `正在发送 @${activeProfile.username} 到 Desktop…`;
+  setActionFeedback(`正在发送 @${activeProfile.username} 到 Desktop…`);
   try {
     await send({
       type: "account_batch_request",
@@ -166,9 +184,9 @@ $("#send-account-batch").addEventListener("click", async () => {
           ? currentPrefs.mediaKind
           : undefined,
     });
-    $("#action-feedback").textContent = `已发送 @${activeProfile.username} 及默认筛选条件到 Desktop。`;
+    setActionFeedback(`已发送 @${activeProfile.username} 及默认筛选条件到 Desktop。`);
   } catch {
-    $("#action-feedback").textContent = "发送失败，请确认 Desktop 已连接。";
+    setActionFeedback("发送失败，请确认 Desktop 已连接。");
   } finally {
     btn.disabled = false;
   }
