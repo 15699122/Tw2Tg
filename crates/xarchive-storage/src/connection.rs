@@ -42,6 +42,7 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0024_auto_tag_rule_routing.sql"),
     include_str!("../migrations/0025_tweets_fts5.sql"),
     include_str!("../migrations/0026_media_content_dedup.sql"),
+    include_str!("../migrations/0027_watch_subscriptions.sql"),
 ];
 
 /// Open a database file and bring it up to the current schema version.

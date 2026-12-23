@@ -15,6 +15,7 @@ mod database {
     pub mod telegram_outbox;
     pub mod tweets;
     pub mod users;
+    pub mod watch;
 }
 mod archive_completeness;
 pub mod asset_scanner;
@@ -73,6 +74,11 @@ pub use database::library::{
     ArchivedLibraryPage, ArchivedQuotedRef, ArchivedTweetContext, AuthorStorageStat,
     KnownBatchAccount, LibraryStorageStats, PurgeCandidateMediaItem, PurgeCandidateTweet,
     TelegramLibraryFilter,
+};
+pub use database::watch::{
+    MAX_WATCH_TARGET_INTERVAL_MINUTES, MIN_WATCH_TARGET_INTERVAL_MINUTES, NewWatchRun,
+    UpsertWatchTarget, WATCH_RUNS_RETENTION_LIMIT, WatchRunRecord, WatchTargetRecord,
+    WatchTargetRunUpdate, normalize_watch_username, pick_newer_tweet_id,
 };
 pub use error::StorageError;
 pub use file_store::{DedupOutcome, FileStore};

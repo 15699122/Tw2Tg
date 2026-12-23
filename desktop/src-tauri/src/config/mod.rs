@@ -8,6 +8,7 @@ mod exchange;
 mod network;
 mod policies;
 mod telegram;
+mod watch;
 
 #[allow(unused_imports)]
 pub(crate) use exchange::{
@@ -28,6 +29,18 @@ pub use policies::{
 pub use telegram::{
     CredentialRotationResumePolicy, TELEGRAM_BOT_TOKEN_KEY, TelegramConfig, TelegramSettings,
     VerifiedTelegramCapability, telegram_max_upload_bytes,
+};
+#[allow(unused_imports)]
+pub use watch::{
+    DEFAULT_WATCH_BACKOFF_BASE_MINUTES, DEFAULT_WATCH_INTERVAL_MINUTES,
+    DEFAULT_WATCH_JITTER_RATIO_PERCENT, DEFAULT_WATCH_LOOKBACK_BUFFER_MINUTES,
+    DEFAULT_WATCH_MAX_CONSECUTIVE_FAILURES, DEFAULT_WATCH_MAX_TWEETS_PER_RUN,
+    DEFAULT_WATCH_STARTUP_DELAY_SECONDS, MAX_WATCH_BACKOFF_BASE_MINUTES,
+    MAX_WATCH_INTERVAL_MINUTES, MAX_WATCH_JITTER_RATIO_PERCENT, MAX_WATCH_LOOKBACK_BUFFER_MINUTES,
+    MAX_WATCH_MAX_CONSECUTIVE_FAILURES, MAX_WATCH_MAX_TWEETS_PER_RUN,
+    MAX_WATCH_STARTUP_DELAY_SECONDS, MIN_WATCH_BACKOFF_BASE_MINUTES, MIN_WATCH_INTERVAL_MINUTES,
+    MIN_WATCH_MAX_CONSECUTIVE_FAILURES, MIN_WATCH_MAX_TWEETS_PER_RUN,
+    MIN_WATCH_STARTUP_DELAY_SECONDS, WatchConfig,
 };
 
 pub const DEFAULT_LOG_MAX_FILES: usize = 5;
@@ -213,6 +226,8 @@ pub struct AppConfig {
     #[serde(default)]
     pub reconcile_watch: crate::reconcile_watcher::ReconcileWatchConfig,
     #[serde(default)]
+    pub watch: WatchConfig,
+    #[serde(default)]
     pub update: UpdateConfig,
 }
 
@@ -281,6 +296,7 @@ impl Default for AppConfig {
             auto_retry: AutoRetryConfig::default(),
             notification: NotificationConfig::default(),
             reconcile_watch: crate::reconcile_watcher::ReconcileWatchConfig::default(),
+            watch: WatchConfig::default(),
             update: UpdateConfig::default(),
         }
     }
@@ -320,6 +336,7 @@ impl AppConfig {
         self.auto_retry.validate()?;
         self.notification.validate()?;
         self.reconcile_watch.validate()?;
+        self.watch.validate()?;
         Ok(())
     }
 
@@ -405,6 +422,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(&paths.config_dir);
         assert_eq!(error, None, "the document must load cleanly");
         config
+    }
+
+    #[test]
+    fn watch_config_defaults_are_backward_compatible() {
+        let config = load_document("schema_version: 1\n");
+        assert_eq!(config.watch, WatchConfig::default());
+        assert!(!config.watch.enabled);
     }
 
     #[test]
