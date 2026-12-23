@@ -1132,3 +1132,22 @@ test("single terminal job permanent deletion is wired end to end", () => {
   assert.match(mainSource, /invoke\("get_job_metrics"\)\.catch\(\(\) => null\)/);
   assert.match(mainSource, /if \(nextMetrics\) setMetrics\(nextMetrics\)/);
 });
+
+test("open_tweet_url and telegram tag sync commands are wired end to end", () => {
+  const hostSource = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
+  const jobsCommandSource = readFileSync(new URL("../src-tauri/src/commands/jobs.rs", import.meta.url), "utf8");
+  const iconSource = readFileSync(new URL("../src/components/icon.jsx", import.meta.url), "utf8");
+  const tagPanelSource = readFileSync(new URL("../src/components/auto-tag-rules-panel.jsx", import.meta.url), "utf8");
+
+  assert.match(hostSource, /commands::jobs::open_tweet_url/);
+  assert.match(jobsCommandSource, /pub\(crate\) fn validate_tweet_external_url/);
+  assert.match(jobsCommandSource, /pub\(crate\) fn open_tweet_url/);
+  assert.match(iconSource, /externalLink:/);
+  assert.match(jobsSource, /buildOriginalTweetUrl/);
+  assert.match(jobsSource, /invoke\("open_tweet_url", \{ url \}\)/);
+
+  assert.match(hostSource, /commands::telegram_tag_sync::preview_telegram_tag_sync/);
+  assert.match(hostSource, /commands::telegram_tag_sync::sync_telegram_tags/);
+  assert.match(tagPanelSource, /invoke\("preview_telegram_tag_sync"/);
+  assert.match(tagPanelSource, /invoke\("sync_telegram_tags"/);
+});

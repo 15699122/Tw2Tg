@@ -520,6 +520,9 @@ input::placeholder, textarea::placeholder { font-family: "Segoe UI", "Microsoft 
 .library-tag-chip.is-active { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); }
 .library-batch-bar { padding: 8px 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-subtle); font-size: 12px; }
 .library-rule-list, .library-audit-list, .library-context-chain { display: grid; gap: 8px; }
+.library-tg-sync-box { display: grid; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.library-tg-sync-head strong { display: block; font-size: 13px; font-weight: 600; color: var(--foreground); }
+.library-tg-sync-head .library-muted-note { margin: 4px 0 0; }
 .library-rule-row, .library-audit-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-subtle); }
 .library-rule-info { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .library-rule-arrow { color: var(--foreground-muted); font-size: 12px; }
@@ -588,7 +591,10 @@ input::placeholder, textarea::placeholder { font-family: "Segoe UI", "Microsoft 
 .telegram-card-header { padding: 16px 20px; border-bottom: 1px solid var(--border); }
 .telegram-card-content { padding: 18px 20px; display: grid; gap: 14px; }
 .telegram-card-content .config-card-footer { margin: 4px -20px -18px; }
-.telegram-endpoint-row { display: grid; grid-template-columns: 4fr 8fr; gap: 14px; }
+.telegram-endpoint-row { display: grid; grid-template-columns: 4fr 8fr; align-items: start; gap: 14px; }
+.telegram-api-base-row { display: flex; align-items: center; gap: 8px; }
+.telegram-api-base-row input { flex: 1; min-width: 0; }
+.telegram-api-base-row .ui-button { flex: none; min-height: 38px; }
 .telegram-form-section { display: grid; gap: 14px; margin-top: 14px; transition: opacity 150ms ease; }
 .telegram-form-section.is-dimmed, .notification-toggle-row.is-dimmed { opacity: 0.5; }
 .telegram-risk-label { color: var(--warning); font-weight: 500; }

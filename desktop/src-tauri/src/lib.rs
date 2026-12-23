@@ -126,6 +126,8 @@ pub fn run() {
             commands::telegram::enqueue_unsent_telegram_sends,
             commands::telegram::inspect_confirmed_telegram_local_media,
             commands::telegram::purge_confirmed_telegram_local_media,
+            commands::telegram_tag_sync::preview_telegram_tag_sync,
+            commands::telegram_tag_sync::sync_telegram_tags,
             commands::reconcile::reconcile_from_desktop_json,
             commands::reconcile::list_reconcile_runs,
             commands::reconcile::list_reconcile_issues,

@@ -196,7 +196,17 @@ pub fn normalize_telegram_hashtag(tag: &str) -> Option<String> {
     }
 }
 
-fn format_hashtag_line(tags: &[&str]) -> Option<String> {
+fn auto_author_hashtag(display_name: Option<&str>, username: Option<&str>) -> Option<String> {
+    display_name
+        .and_then(normalize_telegram_hashtag)
+        .or_else(|| username.and_then(normalize_telegram_hashtag))
+}
+
+fn format_hashtag_line(
+    tags: &[&str],
+    display_name: Option<&str>,
+    username: Option<&str>,
+) -> Option<String> {
     let mut seen = Vec::new();
     for tag in tags {
         if let Some(norm) = normalize_telegram_hashtag(tag)
@@ -206,6 +216,13 @@ fn format_hashtag_line(tags: &[&str]) -> Option<String> {
         {
             seen.push(norm);
         }
+    }
+    if let Some(author_tag) = auto_author_hashtag(display_name, username)
+        && !seen
+            .iter()
+            .any(|existing: &String| existing.eq_ignore_ascii_case(&author_tag))
+    {
+        seen.push(author_tag);
     }
     if seen.is_empty() {
         None
@@ -233,7 +250,7 @@ pub fn format_metadata(input: &MetadataInput<'_>) -> String {
     }
     output.push_str("\n\n");
     output.push_str(input.text.trim());
-    if let Some(tag_line) = format_hashtag_line(input.tags) {
+    if let Some(tag_line) = format_hashtag_line(input.tags, input.display_name, input.username) {
         output.push_str("\n\n");
         output.push_str(&tag_line);
     }
@@ -462,7 +479,7 @@ mod tests {
         };
         assert_eq!(
             format_metadata(&base),
-            "Display Name (@username)\nhttps://x.com/i/status/123456789\n\n推文正文内容"
+            "Display Name (@username)\nhttps://x.com/i/status/123456789\n\n推文正文内容\n\n#Display_Name"
         );
         assert_eq!(
             format_metadata(&MetadataInput {
@@ -483,7 +500,7 @@ mod tests {
                     created_at: Some(utc_input),
                     ..base
                 }),
-                "Display Name (@username)\nhttps://x.com/i/status/123456789\n发布时间：2026-12-15 12:34 UTC\n\n推文正文内容",
+                "Display Name (@username)\nhttps://x.com/i/status/123456789\n发布时间：2026-12-15 12:34 UTC\n\n推文正文内容\n\n#Display_Name",
                 "input={utc_input}"
             );
         }
@@ -493,35 +510,35 @@ mod tests {
                 created_at: Some("2026-12-15T20:34:56+08:00"),
                 ..base
             }),
-            "Display Name (@username)\nhttps://x.com/i/status/123456789\n发布时间：2026-12-15 20:34 UTC+08:00\n\n推文正文内容"
+            "Display Name (@username)\nhttps://x.com/i/status/123456789\n发布时间：2026-12-15 20:34 UTC+08:00\n\n推文正文内容\n\n#Display_Name"
         );
         assert_eq!(
             format_metadata(&MetadataInput {
                 created_at: Some("2026-12-15T07:34:56.123-0500"),
                 ..base
             }),
-            "Display Name (@username)\nhttps://x.com/i/status/123456789\n发布时间：2026-12-15 07:34 UTC-05:00\n\n推文正文内容"
+            "Display Name (@username)\nhttps://x.com/i/status/123456789\n发布时间：2026-12-15 07:34 UTC-05:00\n\n推文正文内容\n\n#Display_Name"
         );
         assert_eq!(
             format_metadata(&MetadataInput {
                 created_at: Some("2026-12-15 12:34:56"),
                 ..base
             }),
-            "Display Name (@username)\nhttps://x.com/i/status/123456789\n发布时间：2026-12-15 12:34\n\n推文正文内容"
+            "Display Name (@username)\nhttps://x.com/i/status/123456789\n发布时间：2026-12-15 12:34\n\n推文正文内容\n\n#Display_Name"
         );
         assert_eq!(
             format_metadata(&MetadataInput {
                 created_at: Some("  Mon Dec 15 12:34:56 +0000 2026  "),
                 ..base
             }),
-            "Display Name (@username)\nhttps://x.com/i/status/123456789\n发布时间：Mon Dec 15 12:34:56 +0000 2026\n\n推文正文内容"
+            "Display Name (@username)\nhttps://x.com/i/status/123456789\n发布时间：Mon Dec 15 12:34:56 +0000 2026\n\n推文正文内容\n\n#Display_Name"
         );
         assert_eq!(
             format_metadata(&MetadataInput {
                 created_at: Some("  2026年12月15日  "),
                 ..base
             }),
-            "Display Name (@username)\nhttps://x.com/i/status/123456789\n发布时间：2026年12月15日\n\n推文正文内容"
+            "Display Name (@username)\nhttps://x.com/i/status/123456789\n发布时间：2026年12月15日\n\n推文正文内容\n\n#Display_Name"
         );
     }
 
@@ -716,5 +733,69 @@ mod tests {
         assert!(fitted.contains("#航天 #NASA"));
         assert!(fitted.contains("https://x.com/NASA/status/99"));
         assert!(fitted.contains('…'));
+    }
+
+    #[test]
+    fn auto_adds_author_hashtag_and_falls_back_to_username() {
+        let formatted = format_metadata(&MetadataInput {
+            tweet_id: "2134900927001739307",
+            url: "https://x.com/i/status/2134900927001739307",
+            username: Some("czhdfjfd"),
+            display_name: Some("czh"),
+            created_at: Some("2026-12-21 06:37"),
+            text: "🍊🐟",
+            tags: &[],
+        });
+        assert_eq!(
+            formatted,
+            "czh (@czhdfjfd)\nhttps://x.com/i/status/2134900927001739307\n发布时间：2026-12-21 06:37\n\n🍊🐟\n\n#czh"
+        );
+
+        // Emoji-only display name falls back to username.
+        let fallback = format_metadata(&MetadataInput {
+            tweet_id: "100",
+            url: "https://x.com/i/status/100",
+            username: Some("czhdfjfd"),
+            display_name: Some("🍊🐟"),
+            created_at: None,
+            text: "hi",
+            tags: &[],
+        });
+        assert!(fallback.ends_with("\n\n#czhdfjfd"));
+
+        // Case-insensitive deduplication when author tag already exists.
+        let dedup = format_metadata(&MetadataInput {
+            tweet_id: "101",
+            url: "https://x.com/i/status/101",
+            username: Some("czhdfjfd"),
+            display_name: Some("czh"),
+            created_at: None,
+            text: "hi",
+            tags: &["CZH", "插画"],
+        });
+        assert!(dedup.ends_with("\n\n#CZH #插画"));
+
+        // Missing or punctuation-only author names emit no trailing hashtag.
+        let missing = format_metadata(&MetadataInput {
+            tweet_id: "102",
+            url: "https://x.com/i/status/102",
+            username: None,
+            display_name: None,
+            created_at: None,
+            text: "hi",
+            tags: &[],
+        });
+        assert!(!missing.contains('#'));
+
+        let empty_author = format_metadata(&MetadataInput {
+            tweet_id: "103",
+            url: "https://x.com/i/status/103",
+            username: Some("!!!"),
+            display_name: Some("   "),
+            created_at: None,
+            text: "hi",
+            tags: &[],
+        });
+        assert!(!empty_author.contains('#'));
     }
 }

@@ -50,6 +50,9 @@ export default function AutoTagRulesPanel({ rules, onRefresh, onMessage, onClose
   const [messageThreadId, setMessageThreadId] = useState("");
   const [busy, setBusy] = useState(false);
   const [previewCount, setPreviewCount] = useState(null);
+  const [syncUsername, setSyncUsername] = useState("");
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncPreview, setSyncPreview] = useState(null);
 
   const selectedMeta = RULE_KINDS.find((item) => item.key === kind) || RULE_KINDS[0];
 
@@ -136,6 +139,51 @@ export default function AutoTagRulesPanel({ rules, onRefresh, onMessage, onClose
     }
   };
 
+  const handlePreviewTelegramSync = async () => {
+    setSyncBusy(true);
+    try {
+      const result = await invoke("preview_telegram_tag_sync", {
+        username: syncUsername.trim() || null,
+        onlyWithTags: true,
+      });
+      setSyncPreview(result);
+    } catch (reason) {
+      onMessage(`预览 Telegram 补标签失败：${String(reason)}`);
+    } finally {
+      setSyncBusy(false);
+    }
+  };
+
+  const handleSyncTelegramTags = async () => {
+    setSyncBusy(true);
+    try {
+      const report = await invoke("sync_telegram_tags", {
+        request: {
+          username: syncUsername.trim() || null,
+          only_with_tags: true,
+          reapply_rules_first: true,
+          force: false,
+        },
+      });
+      await onRefresh(true);
+      setSyncPreview(null);
+      const parts = [
+        `原地更新 ${report.updated} 条`,
+        report.unchanged > 0 ? `内容无变化 ${report.unchanged} 条` : null,
+        report.skipped_already_synced > 0 ? `已同步跳过 ${report.skipped_already_synced} 条` : null,
+        report.failed > 0 ? `失败 ${report.failed} 条` : null,
+        report.rate_limited
+          ? `触发限流暂停${report.retry_after_seconds ? `（建议 ${report.retry_after_seconds}s 后继续）` : ""}`
+          : null,
+      ].filter(Boolean);
+      onMessage(`Telegram 补标签完成：${parts.join("，")}。`);
+    } catch (reason) {
+      onMessage(`Telegram 补标签失败：${String(reason)}`);
+    } finally {
+      setSyncBusy(false);
+    }
+  };
+
   return (
     <Card className="library-rules-card">
       <CardHeader>
@@ -143,7 +191,7 @@ export default function AutoTagRulesPanel({ rules, onRefresh, onMessage, onClose
           <div>
             <CardTitle>自动标签规则</CardTitle>
             <CardDescription>
-              归档落盘时自动按规则打标；也可一键重应用到历史已归档推文。
+              归档落盘与推送 Telegram 时自动按规则附加 <code>#</code> 标签；也可一键应用到历史归档或原地补写已发频道消息。
             </CardDescription>
           </div>
           <div className="library-inline-actions">
@@ -250,6 +298,67 @@ export default function AutoTagRulesPanel({ rules, onRefresh, onMessage, onClose
             ))}
           </div>
         )}
+
+        <div className="library-tg-sync-box">
+          <div className="library-tg-sync-head">
+            <div>
+              <strong>已发 Telegram 消息补标签</strong>
+              <p className="library-muted-note">
+                基于已核验的 <code>message_id</code> 原地更新频道文案，不重发媒体文件；新推送与补传消息已自动附带 <code>#</code> 标签。
+              </p>
+            </div>
+          </div>
+          <div className="library-rule-form">
+            <input
+              type="text"
+              value={syncUsername}
+              onChange={(event) => {
+                setSyncUsername(event.target.value);
+                setSyncPreview(null);
+              }}
+              placeholder="按博主 @用户名筛选（留空则同步全部带标签消息）"
+              className="library-input library-input-grow"
+              disabled={syncBusy}
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={handlePreviewTelegramSync}
+              disabled={syncBusy}
+            >
+              {syncBusy ? "处理中…" : "预览待补消息"}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleSyncTelegramTags}
+              disabled={syncBusy}
+            >
+              {syncBusy ? "正在同步…" : "同步补标签到 Telegram"}
+            </Button>
+          </div>
+          {syncPreview && (
+            <p className="library-muted-note">
+              {syncPreview.configured_chat_id ? (
+                <>
+                  频道 <code>{syncPreview.configured_chat_id}</code>：共{" "}
+                  <strong>{syncPreview.total_targets}</strong> 条已核验带标签消息，待补写{" "}
+                  <strong>{syncPreview.pending_targets}</strong> 条，已是最新{" "}
+                  <strong>{syncPreview.already_synced_targets}</strong> 条。
+                  {syncPreview.legacy_unverified_count > 0 && (
+                    <>
+                      {" "}另有 <strong>{syncPreview.legacy_unverified_count}</strong> 条历史消息尚无{" "}
+                      <code>message_id</code>，可先在「对账体检」导入 <code>result.json</code> 回填后再补标签。
+                    </>
+                  )}
+                </>
+              ) : (
+                "尚未配置目标 Telegram Chat ID，请先前往 Telegram 页面完成配置。"
+              )}
+            </p>
+          )}
+        </div>
       </CardContent>
     </Card>
   );

@@ -634,8 +634,8 @@
     },
     "crates/xarchive-telegram/src/formatting.rs": {
       "category": "rust-library",
-      "lines": 720,
-      "sha256": "7469db0c9dcb0a9f4be6ceb6c336741fae0163686a3baa4853758bc622edd067"
+      "lines": 801,
+      "sha256": "cef208740159b51cd55061ff39913e2567e8d6934c016d6471c9e382a7dfe276"
     },
     "crates/xarchive-telegram/src/lib.rs": {
       "category": "rust-library",
@@ -897,8 +897,8 @@
     },
     "desktop/src-tauri/src/commands.rs": {
       "category": "rust-desktop",
-      "lines": 79,
-      "sha256": "21eef27b43a94a57889793035c1335dbf09ce3cc7daca727bdc69cb401fb1c88"
+      "lines": 80,
+      "sha256": "24f3d893b0adc54e8b4c7fa317cb8b261147732b304a898fcd1de939eac15bfc"
     },
     "desktop/src-tauri/src/commands/app.rs": {
       "category": "rust-desktop",
@@ -977,8 +977,8 @@
     },
     "desktop/src-tauri/src/commands/reconcile_actions.rs": {
       "category": "rust-desktop",
-      "lines": 486,
-      "sha256": "dcf6a2f7492a59cf8935d307787cbe86e998005278f5cca8116f96a2d19224dd"
+      "lines": 492,
+      "sha256": "d8856c99c77ecfcac0255d8e8ff8f49d92dc9752d66854175988c61b29607f97"
     },
     "desktop/src-tauri/src/commands/reconcile_actions_tests.rs": {
       "category": "rust-desktop",
@@ -1064,6 +1064,11 @@
       "category": "rust-desktop",
       "lines": 959,
       "sha256": "ae24640161e68674728daa11554ef4254309674a2529e92b863512acba9793cb"
+    },
+    "desktop/src-tauri/src/commands/telegram_tag_sync.rs": {
+      "category": "rust-desktop",
+      "lines": 603,
+      "sha256": "61ab13c8eb5b6bc952ee27d7af928b385a2bd911136ee928c3103a756cfaf800"
     },
     "desktop/src-tauri/src/components.rs": {
       "category": "rust-desktop",
@@ -1225,8 +1230,8 @@
     },
     "desktop/src-tauri/src/lib.rs": {
       "category": "rust-desktop",
-      "lines": 466,
-      "sha256": "f075df13825f9054753d4d20c15e24117a933ed18ae99688855dcfd7fc51a844"
+      "lines": 468,
+      "sha256": "d6d6d976722cabdf0fa910666f888eb8046f8e0e364831e94a0d07b448c3a043"
     },
     "desktop/src-tauri/src/logging.rs": {
       "category": "rust-desktop",
@@ -1505,8 +1510,8 @@
     },
     "desktop/src/components/auto-tag-rules-panel.jsx": {
       "category": "frontend-source",
-      "lines": 256,
-      "sha256": "cda3b159f7bea3e02c30c36931aa1d2fa7b8087c137dd40c69816a057aa9a9a4"
+      "lines": 365,
+      "sha256": "528771dab7c61ec9f8e475e1b53b4451777e8fc63c5bd3b662831ee75dee50d5"
     },
     "desktop/src/components/connection-status.jsx": {
       "category": "frontend-source",

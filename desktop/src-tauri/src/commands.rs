@@ -22,6 +22,7 @@ pub(crate) fn open_batch_database(state: &RuntimeState) -> Result<Database, Stri
 }
 
 pub(crate) mod telegram;
+pub(crate) mod telegram_tag_sync;
 
 fn bounded_diagnostic(value: &str, limit: usize) -> String {
     value.chars().take(limit).collect()

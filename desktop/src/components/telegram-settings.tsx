@@ -181,7 +181,7 @@ export default function TelegramSettings() {
                   </div>
                   <div className="settings-field">
                     <label htmlFor="telegram-api-base">API 地址</label>
-                    <div className="library-inline-actions">
+                    <div className="telegram-api-base-row">
                       <input
                         id="telegram-api-base"
                         className="mono-input"

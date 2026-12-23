@@ -106,6 +106,12 @@ fn format_tweet_caption(database: &Database, tweet_id: &str) -> Option<String> {
         detail.card.username.as_deref().unwrap_or("i"),
         detail.card.tweet_id
     );
+    let tags = database
+        .tweet_row_id(tweet_id)
+        .ok()
+        .and_then(|row_id| database.list_tweet_tags(row_id).ok())
+        .unwrap_or_default();
+    let tag_refs: Vec<&str> = tags.iter().map(String::as_str).collect();
     let text = xarchive_telegram::format_metadata(&xarchive_telegram::MetadataInput {
         tweet_id: &detail.card.tweet_id,
         url: &url,
@@ -113,7 +119,7 @@ fn format_tweet_caption(database: &Database, tweet_id: &str) -> Option<String> {
         display_name: detail.card.display_name.as_deref(),
         created_at: detail.card.created_at.as_deref(),
         text: detail.card.text.as_deref().unwrap_or(""),
-        tags: &[],
+        tags: &tag_refs,
     });
     if text.trim().is_empty() {
         None
