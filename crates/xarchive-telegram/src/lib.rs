@@ -138,9 +138,9 @@ fn validate_key(key: &str) -> Result<(), SecretStoreError> {
 
 pub use crate::contract::{
     BotToken, EditMessageCaptionRequest, EditMessageTextRequest, EndpointMode, MediaGroupItem,
-    SendMediaGroupRequest, SendMessageRequest, SendPhotoRequest, SendVideoRequest,
-    TELEGRAM_CLOUD_API_BASE, TelegramDeliveredMessage, TelegramEndpoint, TelegramError,
-    TelegramRequest, TelegramResponse, TelegramTransport, verify_bot_identity,
+    SendDocumentRequest, SendMediaGroupRequest, SendMessageRequest, SendPhotoRequest,
+    SendVideoRequest, TELEGRAM_CLOUD_API_BASE, TelegramDeliveredMessage, TelegramEndpoint,
+    TelegramError, TelegramRequest, TelegramResponse, TelegramTransport, verify_bot_identity,
 };
 
 pub use crate::delivery::{

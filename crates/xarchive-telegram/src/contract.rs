@@ -79,6 +79,15 @@ pub struct SendVideoRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SendDocumentRequest {
+    pub chat_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message_thread_id: Option<i64>,
+    pub document: String,
+    pub caption: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MediaGroupItem {
     #[serde(rename = "type")]
     pub media_type: String,
@@ -118,6 +127,7 @@ pub enum TelegramRequest {
     Message(SendMessageRequest),
     Photo(SendPhotoRequest),
     Video(SendVideoRequest),
+    Document(SendDocumentRequest),
     MediaGroup(SendMediaGroupRequest),
     EditMessageCaption(EditMessageCaptionRequest),
     EditMessageText(EditMessageTextRequest),

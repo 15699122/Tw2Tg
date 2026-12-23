@@ -927,6 +927,81 @@ fn a_cached_photo_is_sent_by_identifier_without_a_body() {
 }
 
 #[test]
+fn a_cached_document_is_reused_without_upload_and_isolated_from_photo() {
+    let database = Database::open_in_memory().expect("database");
+    let tweet_id = tweet_row(&database, "doc-cache");
+    let config = configured();
+    let mut doc_item = photo_plan("doc-1", "sha-shared-content");
+    doc_item.media_kind = MediaKind::Document;
+    let photo_item = photo_plan("photo-1", "sha-shared-content");
+
+    // 1. Cache miss -> upload -> extract document.file_id and store in file_cache.
+    let doc_key = cache_key("bot-a", &doc_item).expect("doc cache key");
+    let photo_key = cache_key("bot-a", &photo_item).expect("photo cache key");
+    assert_ne!(
+        doc_key, photo_key,
+        "Photo and Document keys must stay isolated"
+    );
+
+    let doc_payload = SendPayload::Media {
+        chat_id: config.chat_id.clone(),
+        message_thread_id: config.message_thread_id,
+        items: vec![doc_item.clone()],
+    };
+    let success = SendAttemptSuccess {
+        telegram_message_id: "41".into(),
+        results_json: Some(r#"{"file_ids":["cached-doc-id"]}"#.into()),
+    };
+    store_confirmed_files(
+        &database,
+        "bot-a",
+        &doc_payload,
+        &success,
+        "2026-10-01T00:00:00Z",
+    )
+    .expect("store document file_id");
+    assert_eq!(
+        cached_file_id(&database, "bot-a", &doc_item)
+            .expect("lookup doc")
+            .map(|entry| entry.file_id),
+        Some("cached-doc-id".to_owned())
+    );
+    assert_eq!(
+        cached_file_id(&database, "bot-a", &photo_item).expect("lookup photo"),
+        None,
+        "storing a Document file_id must not populate Photo cache"
+    );
+
+    // 2. Second send hits cache and calls sendDocument without multipart/form-data.
+    let intent = test_intent(&config, tweet_id, "archive", None, vec![doc_item.clone()]);
+    let ids = queue_archive_sends(&database, &intent, "2026-10-01T00:00:01Z").expect("queue");
+    let (address, server) = confirmed_server(
+        r#"{"ok":true,"result":{"message_id":42,"document":{"file_id":"cached-doc-id"}}}"#,
+    );
+    let transport = ReqwestTelegramTransport::with_test_endpoint(address).expect("transport");
+    let summary = block_on(run_due_sends(
+        &database,
+        &transport,
+        &BotToken::new("1234:TEST").expect("token"),
+        &config,
+        "bot-a",
+        "2026-10-01T00:00:02Z",
+        |entry| (entry.id == ids[0]).then(|| doc_payload.clone()),
+        |_, _| {},
+    ))
+    .expect("run");
+    assert_eq!(summary.sent, 1);
+
+    let request = String::from_utf8_lossy(&server.join().expect("server")).to_ascii_lowercase();
+    assert!(request.contains("senddocument"), "{request}");
+    assert!(request.contains("cached-doc-id"), "{request}");
+    assert!(
+        !request.contains("multipart/form-data"),
+        "a cached document identifier needs no upload body: {request}"
+    );
+}
+
+#[test]
 fn a_media_plan_without_a_resolvable_payload_needs_a_new_plan() {
     let database = Database::open_in_memory().expect("database");
     let tweet_id = tweet_row(&database, "queue");

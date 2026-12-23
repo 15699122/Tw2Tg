@@ -341,6 +341,14 @@ pub(crate) fn request_payload(
                 serde_json::to_value(request).map_err(json_error)?,
             ))
         }
+        TelegramRequest::Document(request) => {
+            validate_chat_id(&request.chat_id)?;
+            validate_thread_id(request.message_thread_id)?;
+            Ok((
+                "sendDocument",
+                serde_json::to_value(request).map_err(json_error)?,
+            ))
+        }
         TelegramRequest::MediaGroup(request) => {
             validate_chat_id(&request.chat_id)?;
             validate_thread_id(request.message_thread_id)?;

@@ -619,8 +619,8 @@
     },
     "crates/xarchive-telegram/src/contract.rs": {
       "category": "rust-library",
-      "lines": 581,
-      "sha256": "140be3e7e09e0eff2322ce2974fb6ddd8948ff3ed115423916999807cd35746a"
+      "lines": 591,
+      "sha256": "4e770b5ae8a20487cc20d27fe657fc4356508572e7f9065a375c8f2988f08401"
     },
     "crates/xarchive-telegram/src/delivery.rs": {
       "category": "rust-library",
@@ -640,7 +640,7 @@
     "crates/xarchive-telegram/src/lib.rs": {
       "category": "rust-library",
       "lines": 236,
-      "sha256": "98ffcf1e083ea085326910e03704c6058db8c3584fbad12f898c863bbd4a6035"
+      "sha256": "b8d7ee40616418d36491a47964c947bc840d6f0a285d07e6c5f35a7443a96113"
     },
     "crates/xarchive-telegram/src/outbox.rs": {
       "category": "rust-library",
@@ -694,8 +694,8 @@
     },
     "crates/xarchive-telegram/src/transport.rs": {
       "category": "rust-library",
-      "lines": 420,
-      "sha256": "1a29bd8e4360bf2941209368c9301d4a48b864f2bbf9469a2221285b1bf5621c"
+      "lines": 428,
+      "sha256": "64d7744857debd797b324fccb9d4bfb41f466afe887ef4e0b2d35952bc68607d"
     },
     "crates/xarchive-telegram/src/upload/album.rs": {
       "category": "rust-library",
@@ -1380,8 +1380,8 @@
     },
     "desktop/src-tauri/src/telegram_send/delivery.rs": {
       "category": "rust-desktop",
-      "lines": 402,
-      "sha256": "f8db89ddec2c0a40a54e823ab6ce23ffb15c4f5cf747ede626e75536a8ce5c62"
+      "lines": 407,
+      "sha256": "aad0a51043f49f243d3bd19d66031739c2fd32c314139caba4118cec6ac1e472"
     },
     "desktop/src-tauri/src/telegram_send/intent_planning.rs": {
       "category": "rust-desktop",
@@ -1410,8 +1410,8 @@
     },
     "desktop/src-tauri/src/telegram_send/tests_delivery.rs": {
       "category": "rust-desktop",
-      "lines": 1204,
-      "sha256": "1ccb2585af792d65a57a427a57437dc9b5517202b8e74204a8208072ee36841f"
+      "lines": 1279,
+      "sha256": "27f0711e587c0cc0f8cf1819fd044345a4ba63c4f56c503269b83c792b07c62e"
     },
     "desktop/src-tauri/src/telegram_worker.rs": {
       "category": "rust-desktop",

@@ -22,9 +22,9 @@ use xarchive_storage::Database;
 use xarchive_telegram::{
     AlbumItemUpload, BotToken, CachedFileId, CancellationToken, FileCacheKey, FileIdCacheStore,
     MediaKind, PlannedMediaItem, RequestProgress, ReqwestTelegramTransport, SendAttemptError,
-    SendAttemptSuccess, SendMessageRequest, SendPayload, SendPhotoRequest, SendVideoRequest,
-    TELEGRAM_FILE_CACHE_VERSION, TelegramError, TelegramRequest, TelegramTransport, UploadRequest,
-    UploadStage, UploadTimeouts, is_invalid_file_id_error,
+    SendAttemptSuccess, SendDocumentRequest, SendMessageRequest, SendPayload, SendPhotoRequest,
+    SendVideoRequest, TELEGRAM_FILE_CACHE_VERSION, TelegramError, TelegramRequest,
+    TelegramTransport, UploadRequest, UploadStage, UploadTimeouts, is_invalid_file_id_error,
 };
 
 use crate::config::TelegramConfig;
@@ -267,7 +267,12 @@ fn cached_media_request(
             video: file_id.to_owned(),
             caption: item.caption.clone(),
         })),
-        MediaKind::Document => None,
+        MediaKind::Document => Some(TelegramRequest::Document(SendDocumentRequest {
+            chat_id: chat_id.to_owned(),
+            message_thread_id,
+            document: file_id.to_owned(),
+            caption: item.caption.clone(),
+        })),
     }
 }
 
