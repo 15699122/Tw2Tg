@@ -14,11 +14,13 @@ import { PageHeader } from "./shared.jsx";
 const PAGE_SIZE = 24;
 
 function formatMediaBadge(item) {
+  const count = item.media_count ?? 0;
+  if (count === 0) return "纯文本";
   const kinds = Array.isArray(item.media_kinds) ? item.media_kinds : [];
   const hasVideo = kinds.some((k) => k === "video" || k === "animated_gif" || k === "gif");
   const hasPhoto = kinds.some((k) => k === "photo" || k === "image");
   const kindLabel = hasVideo && hasPhoto ? "图文/视频" : hasVideo ? "视频" : hasPhoto ? "图片" : "媒体";
-  return `${kindLabel} · ${item.media_count ?? 0}`;
+  return `${kindLabel} · ${count}`;
 }
 
 function formatCardDate(item) {
@@ -380,7 +382,7 @@ export default function LibraryPage() {
               <Button
                 type="button"
                 size="sm"
-                variant="ghost"
+                variant="outline"
                 disabled={telegramBusy}
                 onClick={handleEnqueueAllUnsentTelegram}
               >
@@ -560,6 +562,7 @@ export default function LibraryPage() {
               <Button
                 type="button"
                 size="sm"
+                variant={batchTagInput.trim() ? "default" : "outline"}
                 disabled={!batchTagInput.trim()}
                 onClick={async () => {
                   await handleAddTag(selectedIds, batchTagInput);
@@ -583,20 +586,38 @@ export default function LibraryPage() {
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="default"
                 disabled={telegramBusy}
                 onClick={() => handleManualTelegramSend(selectedIds)}
               >
                 {telegramBusy ? "推送中…" : `推送选中至 Telegram (${selectedIds.length})`}
               </Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setSelectedIds([])}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="library-batch-cancel"
+                onClick={() => setSelectedIds([])}
+              >
                 取消选择
               </Button>
             </div>
           )}
 
           {error && <p className="settings-message-error">{error}</p>}
-          {actionMessage && <p className="library-muted-note">{actionMessage}</p>}
+          {actionMessage && (
+            <div className="library-action-notice" role="status">
+              <span>{actionMessage}</span>
+              <button
+                type="button"
+                className="library-action-notice-close"
+                aria-label="关闭提示"
+                onClick={() => setActionMessage("")}
+              >
+                <Icon name="x" size={12} />
+              </button>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -742,7 +763,9 @@ export default function LibraryPage() {
                     {!item.preview_path && <Badge variant="secondary">{formatMediaBadge(item)}</Badge>}
                   </div>
                   {item.local_media_purged_at && (
-                    <Badge variant="outline">已推送至 Telegram，本地文件已清理</Badge>
+                    <Badge variant="outline" className="library-card-purged-badge">
+                      已推送至 Telegram，本地文件已清理
+                    </Badge>
                   )}
                   <CardDescription className="library-card-meta" title={`Tweet ${item.tweet_id}`}>
                     {cardMeta}

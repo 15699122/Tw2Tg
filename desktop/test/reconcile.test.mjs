@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  formatMiddleEllipsisPath,
   formatReconcileError,
   parseDuplicatePayload,
   parseIssuePayload,
@@ -141,11 +142,18 @@ test("Reconcile UI components wire dry-run protection, native drag-drop, confirm
   const summaryBar = readFileSync(new URL("../src/components/reconcile-summary-bar.jsx", import.meta.url), "utf8");
   assert.match(summaryBar, /预览模式 · 未写入数据库/);
   assert.match(summaryBar, /直接以此文件正式执行/);
+  assert.match(summaryBar, /reconcile-kpi-strip/);
+  assert.match(summaryBar, /当前已选/);
+  assert.doesNotMatch(summaryBar, /metric-icon/);
 
   const importPanel = readFileSync(new URL("../src/components/reconcile-import-panel.jsx", import.meta.url), "utf8");
   assert.match(importPanel, /subscribeNativeDragDrop/);
   assert.match(importPanel, /ChatExport_\*/);
   assert.match(importPanel, /预检预览 \(Dry Run\)/);
+  assert.match(importPanel, /CardFooter/);
+  assert.match(importPanel, /reconcile-watch-subfields-disabled/);
+  assert.match(importPanel, /reconcile-disclosure/);
+  assert.doesNotMatch(importPanel, /reconcile-dropzone-icon/);
 
   const issuesPanel = readFileSync(new URL("../src/components/reconcile-issues-panel.jsx", import.meta.url), "utf8");
   assert.match(issuesPanel, /请先正式执行对账后再处理差异/);
@@ -157,4 +165,20 @@ test("Reconcile UI components wire dry-run protection, native drag-drop, confirm
   assert.match(page, /enqueueReconcileRetryJobs/);
   assert.match(page, /listenReconcileExportDetected/);
   assert.match(page, /legacy_unverified_count/);
+  assert.match(page, /reconcile-banner-close/);
+
+  const tagPanel = readFileSync(new URL("../src/components/auto-tag-rules-panel.jsx", import.meta.url), "utf8");
+  assert.match(tagPanel, /preview_telegram_tag_sync/);
+  assert.match(tagPanel, /sync_telegram_tags/);
+});
+
+test("formatMiddleEllipsisPath preserves trailing result.json filename for long Windows paths", () => {
+  const shortPath = "D:\\Exports\\result.json";
+  assert.equal(formatMiddleEllipsisPath(shortPath, 48), shortPath);
+
+  const longPath = "E:\\Shiraishi\\Downloads\\AyuGram Desktop\\ChatExport_2026-12-18\\result.json";
+  const formatted = formatMiddleEllipsisPath(longPath, 48);
+  assert.ok(formatted.length <= 48, `expected <= 48 chars, got ${formatted.length}: ${formatted}`);
+  assert.ok(formatted.endsWith("\\result.json"), `expected trailing filename preserved: ${formatted}`);
+  assert.ok(formatted.includes("..."), `expected middle ellipsis: ${formatted}`);
 });

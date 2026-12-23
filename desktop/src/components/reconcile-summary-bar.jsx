@@ -5,12 +5,25 @@ import Icon from "./icon.jsx";
 import { formatTime } from "../pages/shared.jsx";
 
 const KPI_DEFS = [
-  { key: "missing", label: "漏传", icon: "download", accent: "red", field: "missing_count" },
-  { key: "partial_album", label: "残缺相册", icon: "library", accent: "warning", field: "partial_count" },
-  { key: "duplicate", label: "重复上传", icon: "copy", accent: "warning", field: "duplicate_count" },
-  { key: "orphan_remote", label: "远端孤儿", icon: "info", accent: "default", field: "orphan_count" },
-  { key: "missing_local", label: "本地巡检", icon: "folder", accent: "red", field: "missing_local_count" },
+  { key: "missing", label: "漏传", tone: "red", field: "missing_count" },
+  { key: "partial_album", label: "残缺相册", tone: "amber", field: "partial_count" },
+  { key: "duplicate", label: "重复上传", tone: "amber", field: "duplicate_count" },
+  { key: "orphan_remote", label: "远端孤儿", tone: "amber", field: "orphan_count" },
+  { key: "missing_local", label: "本地巡检", tone: "red", field: "missing_local_count" },
 ];
+
+function MetaStatItem({ label, value }) {
+  const num = Number(value ?? 0);
+  const isZero = Number.isFinite(num) && num === 0;
+  return (
+    <span className="reconcile-meta-item">
+      <span className="reconcile-meta-label">{label}</span>
+      <strong className={`reconcile-meta-value ${isZero ? "reconcile-meta-value-zero" : ""}`}>
+        {value ?? 0}
+      </strong>
+    </span>
+  );
+}
 
 export default function ReconcileSummaryBar({
   activeReport,
@@ -47,51 +60,58 @@ export default function ReconcileSummaryBar({
         </div>
       )}
 
-      <div className="reconcile-kpi-grid">
-        {KPI_DEFS.map((item) => {
-          const value = Number(counts[item.field] ?? 0);
-          const isSelected = activeTab === item.key;
-          return (
-            <button
-              key={item.key}
-              type="button"
-              className={`reconcile-kpi-btn ${isSelected ? "reconcile-kpi-btn-active" : ""}`}
-              onClick={() => onSelectTab(item.key)}
-            >
-              <Card
-                className={`metric-card metric-${item.accent} ${value === 0 ? "metric-zero" : ""}`}
+      <Card className="reconcile-kpi-strip">
+        <div className="reconcile-kpi-grid" role="group" aria-label="按差异类型筛选">
+          {KPI_DEFS.map((item) => {
+            const value = Number(counts[item.field] ?? 0);
+            const isSelected = activeTab === item.key;
+            const toneClass = value > 0 ? `metric-${item.tone}` : "";
+            return (
+              <button
+                key={item.key}
+                type="button"
+                aria-pressed={isSelected}
+                className={`reconcile-kpi-cell ${toneClass} ${value === 0 ? "reconcile-kpi-zero" : ""} ${isSelected ? "reconcile-kpi-cell-active" : ""}`}
+                onClick={() => onSelectTab(item.key)}
               >
-                <div className="metric-top">
+                <span className="batch-kpi-label">
+                  <i className="kpi-dot" aria-hidden="true" />
                   <span>{item.label}</span>
-                  <span className="metric-icon">
-                    <Icon name={item.icon} size={15} />
-                  </span>
-                </div>
+                </span>
                 <strong>{value}</strong>
-                <small>{value === 0 ? "无异常" : "点击筛选明细"}</small>
-              </Card>
-            </button>
-          );
-        })}
-      </div>
+                <small>{isSelected ? "当前已选" : value === 0 ? "无异常" : "点击筛选明细"}</small>
+              </button>
+            );
+          })}
+        </div>
+      </Card>
 
       <div className="reconcile-meta-strip">
         <div className="reconcile-meta-stats">
           {activeReport ? (
             <>
-              <span>远端扫描消息：<strong>{activeReport.remote_messages_scanned ?? 0}</strong></span>
-              <span>回填历史推文：<strong>{activeReport.legacy_tweets_backfilled ?? 0}</strong></span>
-              <span>新入账投递：<strong>{activeReport.deliveries_backfilled ?? 0}</strong></span>
-              <span>标记远端已删：<strong>{activeReport.deliveries_marked_deleted ?? 0}</strong></span>
+              <MetaStatItem label="远端扫描消息" value={activeReport.remote_messages_scanned ?? 0} />
+              <MetaStatItem label="回填历史推文" value={activeReport.legacy_tweets_backfilled ?? 0} />
+              <MetaStatItem label="新入账投递" value={activeReport.deliveries_backfilled ?? 0} />
+              <MetaStatItem label="标记远端已删" value={activeReport.deliveries_marked_deleted ?? 0} />
             </>
           ) : activeRunSummary ? (
             <>
-              <span>批次 #{activeRunSummary.id}</span>
-              <span>来源：<strong>{activeRunSummary.source_label || "result.json"}</strong></span>
-              <span>执行时间：<strong>{formatTime(activeRunSummary.created_at)}</strong></span>
+              <span className="reconcile-meta-item">
+                <span className="reconcile-meta-label">批次</span>
+                <strong className="reconcile-meta-value">#{activeRunSummary.id}</strong>
+              </span>
+              <span className="reconcile-meta-item">
+                <span className="reconcile-meta-label">来源</span>
+                <strong className="reconcile-meta-value">{activeRunSummary.source_label || "result.json"}</strong>
+              </span>
+              <span className="reconcile-meta-item">
+                <span className="reconcile-meta-label">执行时间</span>
+                <strong className="reconcile-meta-value">{formatTime(activeRunSummary.created_at)}</strong>
+              </span>
             </>
           ) : (
-            <span>尚无对账批次记录，请先导入 result.json 执行首次体检。</span>
+            <span className="reconcile-meta-label">尚无对账批次记录，请先导入 result.json 执行首次体检。</span>
           )}
         </div>
 

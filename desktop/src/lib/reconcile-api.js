@@ -258,3 +258,31 @@ export function summarizeRetrySelection(issues) {
     issueIds: retryable.map((item) => item.id).filter((id) => Number.isFinite(Number(id))),
   };
 }
+
+export function formatMiddleEllipsisPath(filePath, maxLength = 48) {
+  const raw = String(filePath || "").trim();
+  if (!raw || raw.length <= maxLength) return raw;
+  const sep = raw.includes("\\") ? "\\" : "/";
+  const parts = raw.split(/[\\/]+/).filter(Boolean);
+  if (parts.length >= 3) {
+    const root = raw.startsWith("/") ? `/${parts[0]}` : parts[0];
+    const tailTwo = `${parts[parts.length - 2]}${sep}${parts[parts.length - 1]}`;
+    const candidateTwo = `${root}${sep}...${sep}${tailTwo}`;
+    if (candidateTwo.length <= maxLength) {
+      return candidateTwo;
+    }
+    const fileName = parts[parts.length - 1];
+    const tailOne = `${sep}...${sep}${fileName}`;
+    const headBudget = maxLength - tailOne.length;
+    if (headBudget >= root.length) {
+      const prefix = raw.slice(0, headBudget).replace(/[\\/]+$/, "");
+      return `${prefix}${tailOne}`;
+    }
+    if (fileName.length + 4 <= maxLength) {
+      return `...${sep}${fileName}`;
+    }
+  }
+  const keepTail = Math.max(12, Math.floor((maxLength - 3) * 0.55));
+  const keepHead = Math.max(4, maxLength - 3 - keepTail);
+  return `${raw.slice(0, keepHead)}...${raw.slice(-keepTail)}`;
+}

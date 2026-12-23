@@ -52,6 +52,7 @@ export default function ReconcilePage({ onOpenJobs }) {
   const [noticeMessage, setNoticeMessage] = useState("");
   const [detectedEvent, setDetectedEvent] = useState(null);
   const [showJumpJobs, setShowJumpJobs] = useState(false);
+  const [dismissedLegacyBanner, setDismissedLegacyBanner] = useState(false);
 
   const loadRunIssues = useCallback(async (runId) => {
     if (!runId) {
@@ -128,7 +129,6 @@ export default function ReconcilePage({ onOpenJobs }) {
       setActiveReport(report);
       if (report.dry_run || report.run_id == null) {
         setIssues(mapReportIssuesToDtos(report));
-        setNoticeMessage("Dry Run 预检完成，结果仅用于预览，尚未写入数据库。");
       } else {
         setSelectedRunId(report.run_id);
         await refreshAll(report.run_id);
@@ -300,25 +300,37 @@ export default function ReconcilePage({ onOpenJobs }) {
       />
 
       <div className="reconcile-page-stack">
-        {overview?.legacy_unverified_count > 0 && (
+        {overview?.legacy_unverified_count > 0 && !dismissedLegacyBanner && (
           <div className="reconcile-info-banner" role="status">
-            <Icon name="info" size={16} />
-            <span>
-              检测到 <strong>{overview.legacy_unverified_count}</strong> 条 v0.4.x
-              历史已推送归档尚无 <code>message_id</code>，导入一次 Telegram Desktop 纯元数据{" "}
-              <code>result.json</code> 即可自动回填映射。
-            </span>
+            <div className="reconcile-banner-main">
+              <Icon name="info" size={16} />
+              <span>
+                检测到 <strong>{overview.legacy_unverified_count}</strong> 条 v0.4.x
+                历史已推送归档尚无 <code>message_id</code>，导入一次 Telegram Desktop 纯元数据{" "}
+                <code>result.json</code> 即可自动回填映射。
+              </span>
+            </div>
+            <button
+              type="button"
+              className="reconcile-banner-close"
+              aria-label="关闭历史回填提示"
+              onClick={() => setDismissedLegacyBanner(true)}
+            >
+              <Icon name="x" size={14} />
+            </button>
           </div>
         )}
 
         {overview?.queue_is_rate_limited && (
           <div className="reconcile-warn-banner" role="status">
-            <Icon name="bell" size={16} />
-            <span>
-              当前推送队列处于限流暂停期
-              {overview.rate_limit_resume_at ? `（预计恢复：${overview.rate_limit_resume_at}）` : ""}
-              ，现在注入的补传任务将进入暂停队列等待恢复，不会触发额外 429 限流。
-            </span>
+            <div className="reconcile-banner-main">
+              <Icon name="bell" size={16} />
+              <span>
+                当前推送队列处于限流暂停期
+                {overview.rate_limit_resume_at ? `（预计恢复：${overview.rate_limit_resume_at}）` : ""}
+                ，现在注入的补传任务将进入暂停队列等待恢复，不会触发额外 429 限流。
+              </span>
+            </div>
           </div>
         )}
 
@@ -374,12 +386,28 @@ export default function ReconcilePage({ onOpenJobs }) {
 
         {noticeMessage && (
           <div className="reconcile-notice-banner" role="status">
-            <span>{noticeMessage}</span>
-            {showJumpJobs && onOpenJobs && (
-              <Button size="sm" variant="outline" onClick={onOpenJobs}>
-                前往任务记录
-              </Button>
-            )}
+            <div className="reconcile-banner-main">
+              <Icon name="check" size={16} />
+              <span>{noticeMessage}</span>
+            </div>
+            <div className="reconcile-banner-actions">
+              {showJumpJobs && onOpenJobs && (
+                <Button size="sm" variant="outline" onClick={onOpenJobs}>
+                  前往任务记录
+                </Button>
+              )}
+              <button
+                type="button"
+                className="reconcile-banner-close"
+                aria-label="关闭通知"
+                onClick={() => {
+                  setNoticeMessage("");
+                  setShowJumpJobs(false);
+                }}
+              >
+                <Icon name="x" size={14} />
+              </button>
+            </div>
           </div>
         )}
 

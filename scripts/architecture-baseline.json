@@ -1530,8 +1530,8 @@
     },
     "desktop/src/components/icon.jsx": {
       "category": "frontend-source",
-      "lines": 63,
-      "sha256": "460ac7709223e67aca5b8dfe46c16a28023388cbc93f17b6c1b8877632a35236"
+      "lines": 64,
+      "sha256": "969bb13785f00f88661b7234f5d7d80ce88f3cb0886b7cfa1cedbefe4760cf27"
     },
     "desktop/src/components/library-context-panel.jsx": {
       "category": "frontend-source",
@@ -1550,8 +1550,8 @@
     },
     "desktop/src/components/reconcile-import-panel.jsx": {
       "category": "frontend-source",
-      "lines": 391,
-      "sha256": "b885ffa7dda8de0347054da57307bffbe1f0e53063e8b88602ec5f5dc86ec8cb"
+      "lines": 429,
+      "sha256": "aa736a40068d60cd317392150c33de4d6f1d1b09285ae5026752b083ffd5647e"
     },
     "desktop/src/components/reconcile-issues-panel.jsx": {
       "category": "frontend-source",
@@ -1560,8 +1560,8 @@
     },
     "desktop/src/components/reconcile-summary-bar.jsx": {
       "category": "frontend-source",
-      "lines": 120,
-      "sha256": "4a6b188187287ed4fd973f67cc854acfa8f71e30b09aa31771f652dd7dd0241e"
+      "lines": 140,
+      "sha256": "04151190f1f2e6eacc677b2552af55a9726d2d0721645b145453d49cd573526f"
     },
     "desktop/src/components/settings-section.jsx": {
       "category": "frontend-source",
@@ -1635,8 +1635,8 @@
     },
     "desktop/src/lib/reconcile-api.js": {
       "category": "frontend-source",
-      "lines": 260,
-      "sha256": "a3d95acb021846bd819cab2af9087d0b78c34d6a8d6e8cd623f29270bc65db2e"
+      "lines": 288,
+      "sha256": "1a5bacaf6e4d695a971dcde091d9cd8206b59d1f11696d68f74c9dd7980bdece"
     },
     "desktop/src/lib/record-import.js": {
       "category": "frontend-source",
@@ -1695,8 +1695,8 @@
     },
     "desktop/src/pages/library-page.jsx": {
       "category": "frontend-source",
-      "lines": 844,
-      "sha256": "8cee37548d2fe6bdc3f4855069f9cff3f914c8a060dbd987d607a84c5e0dee3c"
+      "lines": 867,
+      "sha256": "60331f9f435dc57f16918d7aefeda08cb34a5e492f21f6c5716bbd29de0bcfa8"
     },
     "desktop/src/pages/logs-page.jsx": {
       "category": "frontend-source",
@@ -1710,8 +1710,8 @@
     },
     "desktop/src/pages/reconcile-page.jsx": {
       "category": "frontend-source",
-      "lines": 428,
-      "sha256": "af13a93b7d4d3cb9617de8a8908ff3c3037a9c45fcf672e703f63f15cce0c1d1"
+      "lines": 456,
+      "sha256": "04d5ac575c20e1cc71eeafbfec84b1d5cc2c0396c6c028e803c2a16f3e080f11"
     },
     "desktop/src/pages/settings-page.jsx": {
       "category": "frontend-source",

@@ -1143,6 +1143,7 @@ test("open_tweet_url and telegram tag sync commands are wired end to end", () =>
   assert.match(jobsCommandSource, /pub\(crate\) fn validate_tweet_external_url/);
   assert.match(jobsCommandSource, /pub\(crate\) fn open_tweet_url/);
   assert.match(iconSource, /externalLink:/);
+  assert.match(iconSource, /x:/);
   assert.match(jobsSource, /buildOriginalTweetUrl/);
   assert.match(jobsSource, /invoke\("open_tweet_url", \{ url \}\)/);
 
