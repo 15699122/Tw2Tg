@@ -1,21 +1,39 @@
-import React, { useState } from "react";
+import { useState } from "react";
+import type { FormEvent, ReactElement } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import type {
+  AutoTagApplyReport,
+  AutoTagRule,
+  TelegramTagSyncPreview,
+  TelegramTagSyncReport,
+  TelegramTagSyncRequest,
+} from "../types/generated/index.ts";
 
-const RULE_KINDS = [
+interface RuleKindMeta {
+  key: string;
+  label: string;
+  placeholder: string;
+}
+
+const RULE_KINDS: readonly RuleKindMeta[] = [
   { key: "username", label: "作者 @用户名", placeholder: "例如 alice 或 @alice" },
   { key: "text_contains", label: "正文包含", placeholder: "例如 release（不区分大小写）" },
   { key: "text_regex", label: "正文正则", placeholder: "例如 launch\\s+202\\d" },
   { key: "media_type", label: "媒体类型", placeholder: "photo / video / animated_gif" },
 ];
 
-function formatKindLabel(kind) {
+function formatKindLabel(kind: string): string {
   return RULE_KINDS.find((item) => item.key === kind)?.label || kind;
 }
 
-function validateRouteInput(chatIdRaw, threadIdRaw) {
+type RouteValidationResult =
+  | { ok: false; error: string }
+  | { ok: true; targetChatId: string | null; messageThreadId: number | null };
+
+function validateRouteInput(chatIdRaw: string, threadIdRaw: string): RouteValidationResult {
   const chatId = chatIdRaw.trim();
   if (chatId) {
     if (chatId.length > 128 || /[\s\u0000-\u001f\u007f]/.test(chatId)) {
@@ -28,7 +46,7 @@ function validateRouteInput(chatIdRaw, threadIdRaw) {
     }
   }
   const threadText = threadIdRaw.trim();
-  let threadId = null;
+  let threadId: number | null = null;
   if (threadText) {
     if (!/^\d+$/.test(threadText) || Number(threadText) <= 0) {
       return { ok: false, error: "Topic ID 须为正整数。" };
@@ -42,21 +60,33 @@ function validateRouteInput(chatIdRaw, threadIdRaw) {
   };
 }
 
-export default function AutoTagRulesPanel({ rules, onRefresh, onMessage, onClose }) {
+export interface AutoTagRulesPanelProps {
+  rules: readonly AutoTagRule[];
+  onRefresh: (refreshLibrary?: boolean) => void | Promise<void>;
+  onMessage: (message: string) => void;
+  onClose: () => void;
+}
+
+export default function AutoTagRulesPanel({
+  rules,
+  onRefresh,
+  onMessage,
+  onClose,
+}: AutoTagRulesPanelProps): ReactElement {
   const [kind, setKind] = useState("username");
   const [pattern, setPattern] = useState("");
   const [tag, setTag] = useState("");
   const [targetChatId, setTargetChatId] = useState("");
   const [messageThreadId, setMessageThreadId] = useState("");
   const [busy, setBusy] = useState(false);
-  const [previewCount, setPreviewCount] = useState(null);
+  const [previewCount, setPreviewCount] = useState<number | null>(null);
   const [syncUsername, setSyncUsername] = useState("");
   const [syncBusy, setSyncBusy] = useState(false);
-  const [syncPreview, setSyncPreview] = useState(null);
+  const [syncPreview, setSyncPreview] = useState<TelegramTagSyncPreview | null>(null);
 
   const selectedMeta = RULE_KINDS.find((item) => item.key === kind) || RULE_KINDS[0];
 
-  const handleAdd = async (event) => {
+  const handleAdd = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!pattern.trim() || !tag.trim()) return;
     const route = validateRouteInput(targetChatId, messageThreadId);
@@ -80,7 +110,7 @@ export default function AutoTagRulesPanel({ rules, onRefresh, onMessage, onClose
       setMessageThreadId("");
       await onRefresh();
       onMessage("已新增自动标签规则。");
-    } catch (reason) {
+    } catch (reason: unknown) {
       onMessage(`新增规则失败：${String(reason)}`);
     } finally {
       setBusy(false);
@@ -91,33 +121,33 @@ export default function AutoTagRulesPanel({ rules, onRefresh, onMessage, onClose
     if (!pattern.trim()) return;
     setBusy(true);
     try {
-      const count = await invoke("preview_auto_tag_rule", { kind, pattern: pattern.trim() });
+      const count = await invoke<number>("preview_auto_tag_rule", { kind, pattern: pattern.trim() });
       setPreviewCount(count);
-    } catch (reason) {
+    } catch (reason: unknown) {
       onMessage(`规则预览失败：${String(reason)}`);
     } finally {
       setBusy(false);
     }
   };
 
-  const handleToggle = async (rule) => {
+  const handleToggle = async (rule: AutoTagRule) => {
     setBusy(true);
     try {
       await invoke("set_auto_tag_rule_enabled", { id: rule.id, enabled: !rule.enabled });
       await onRefresh();
-    } catch (reason) {
+    } catch (reason: unknown) {
       onMessage(`更新规则失败：${String(reason)}`);
     } finally {
       setBusy(false);
     }
   };
 
-  const handleDelete = async (rule) => {
+  const handleDelete = async (rule: AutoTagRule) => {
     setBusy(true);
     try {
       await invoke("delete_auto_tag_rule", { id: rule.id });
       await onRefresh();
-    } catch (reason) {
+    } catch (reason: unknown) {
       onMessage(`删除规则失败：${String(reason)}`);
     } finally {
       setBusy(false);
@@ -127,12 +157,12 @@ export default function AutoTagRulesPanel({ rules, onRefresh, onMessage, onClose
   const handleReapply = async () => {
     setBusy(true);
     try {
-      const report = await invoke("reapply_auto_tag_rules");
+      const report = await invoke<AutoTagApplyReport>("reapply_auto_tag_rules");
       await onRefresh(true);
       onMessage(
         `规则重应用完成：扫描 ${report.scanned} 条，命中 ${report.matched} 条，新增打标 ${report.attached} 次。`,
       );
-    } catch (reason) {
+    } catch (reason: unknown) {
       onMessage(`重应用规则失败：${String(reason)}`);
     } finally {
       setBusy(false);
@@ -142,12 +172,12 @@ export default function AutoTagRulesPanel({ rules, onRefresh, onMessage, onClose
   const handlePreviewTelegramSync = async () => {
     setSyncBusy(true);
     try {
-      const result = await invoke("preview_telegram_tag_sync", {
+      const result = await invoke<TelegramTagSyncPreview>("preview_telegram_tag_sync", {
         username: syncUsername.trim() || null,
         onlyWithTags: true,
       });
       setSyncPreview(result);
-    } catch (reason) {
+    } catch (reason: unknown) {
       onMessage(`预览 Telegram 补标签失败：${String(reason)}`);
     } finally {
       setSyncBusy(false);
@@ -157,14 +187,14 @@ export default function AutoTagRulesPanel({ rules, onRefresh, onMessage, onClose
   const handleSyncTelegramTags = async () => {
     setSyncBusy(true);
     try {
-      const report = await invoke("sync_telegram_tags", {
-        request: {
-          username: syncUsername.trim() || null,
-          only_with_tags: true,
-          reapply_rules_first: true,
-          force: false,
-        },
-      });
+      const request: TelegramTagSyncRequest = {
+        username: syncUsername.trim() || null,
+        only_with_tags: true,
+        reapply_rules_first: true,
+        force: false,
+        limit: null,
+      };
+      const report = await invoke<TelegramTagSyncReport>("sync_telegram_tags", { request });
       await onRefresh(true);
       setSyncPreview(null);
       const parts = [
@@ -177,7 +207,7 @@ export default function AutoTagRulesPanel({ rules, onRefresh, onMessage, onClose
           : null,
       ].filter(Boolean);
       onMessage(`Telegram 补标签完成：${parts.join("，")}。`);
-    } catch (reason) {
+    } catch (reason: unknown) {
       onMessage(`Telegram 补标签失败：${String(reason)}`);
     } finally {
       setSyncBusy(false);

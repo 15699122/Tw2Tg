@@ -1,3 +1,5 @@
+import type { ReactElement } from "react";
+
 const PATHS = {
   archive: "M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z",
   activity:
@@ -41,9 +43,16 @@ const PATHS = {
   externalLink: "M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
   trash: "M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6",
   x: "M18 6 6 18M6 6l12 12",
-};
+} as const;
 
-export default function Icon({ name, size = 16 }) {
+export type IconName = keyof typeof PATHS;
+
+export interface IconProps {
+  name: IconName;
+  size?: number;
+}
+
+export default function Icon({ name, size = 16 }: IconProps): ReactElement {
   const path = PATHS[name] || PATHS.info;
   const dimension = Number.isFinite(size) ? size : 16;
   return (

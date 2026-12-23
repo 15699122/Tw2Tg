@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
+import type { ReactElement } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Badge } from "./ui/badge";
+import type { BadgeVariant } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
-import Icon from "./icon.jsx";
+import Icon from "./icon.tsx";
 import { EmptyState } from "../pages/shared.tsx";
 import {
   ISSUE_TYPE_LABELS,
@@ -11,10 +13,24 @@ import {
   parseIssuePayload,
   summarizeRetrySelection,
 } from "../lib/reconcile-api.ts";
+import type {
+  ReconcileIssueType,
+  ReconcileResolution,
+  RetrySelectionSummary,
+} from "../lib/reconcile-api.ts";
+import type { ReconcileIssueDto, ReconcileIssueItem } from "../types/generated/index.ts";
 
 const PAGE_SIZE = 50;
 
-const TABS = [
+export type ReconcileTabKey = "all" | ReconcileIssueType;
+export type ReconcileDisplayIssue = ReconcileIssueDto | ReconcileIssueItem;
+
+interface TabDef {
+  key: ReconcileTabKey;
+  label: string;
+}
+
+const TABS: readonly TabDef[] = [
   { key: "all", label: "全部" },
   { key: "missing", label: "漏传" },
   { key: "partial_album", label: "残缺相册" },
@@ -25,7 +41,7 @@ const TABS = [
 
 const DRY_RUN_TOOLTIP = "请先正式执行对账后再处理差异";
 
-function formatUnixDate(unix) {
+function formatUnixDate(unix: number | null | undefined): string {
   if (!unix) return "—";
   const d = new Date(unix * 1000);
   if (Number.isNaN(d.getTime())) return "—";
@@ -38,7 +54,7 @@ function formatUnixDate(unix) {
   }).format(d);
 }
 
-function resolutionBadgeVariant(resolution) {
+function resolutionBadgeVariant(resolution: string): BadgeVariant {
   switch (resolution) {
     case "resolved":
       return "success";
@@ -51,7 +67,21 @@ function resolutionBadgeVariant(resolution) {
   }
 }
 
-async function copyText(value) {
+function issueTypeLabel(issueType: string): string {
+  if (issueType in ISSUE_TYPE_LABELS) {
+    return ISSUE_TYPE_LABELS[issueType as ReconcileIssueType];
+  }
+  return issueType;
+}
+
+function resolutionLabel(resolution: string): string {
+  if (resolution in RESOLUTION_LABELS) {
+    return RESOLUTION_LABELS[resolution as ReconcileResolution];
+  }
+  return resolution;
+}
+
+async function copyText(value: string | null | undefined): Promise<boolean> {
   const text = String(value || "").trim();
   if (!text) return false;
   try {
@@ -67,6 +97,20 @@ async function copyText(value) {
   }
 }
 
+export interface ReconcileIssuesPanelProps {
+  issues: readonly ReconcileDisplayIssue[];
+  activeTab: string;
+  onSelectTab: (tab: ReconcileTabKey) => void;
+  resolutionFilter: string;
+  onSelectResolutionFilter: (resolution: string) => void;
+  isDryRun: boolean;
+  busy: boolean;
+  queueIsRateLimited: boolean;
+  rateLimitResumeAt?: string | null;
+  onEnqueueRetry: (issueIds: number[]) => void | Promise<void>;
+  onUpdateResolution: (issueIds: number[], resolution: string) => void | Promise<void>;
+}
+
 export default function ReconcileIssuesPanel({
   issues,
   activeTab,
@@ -79,15 +123,15 @@ export default function ReconcileIssuesPanel({
   rateLimitResumeAt,
   onEnqueueRetry,
   onUpdateResolution,
-}) {
+}: ReconcileIssuesPanelProps): ReactElement {
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(0);
-  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const [copiedKey, setCopiedKey] = useState("");
-  const [confirmRetryIssues, setConfirmRetryIssues] = useState(null);
+  const [confirmRetryIssues, setConfirmRetryIssues] = useState<RetrySelectionSummary | null>(null);
 
-  const tabCounts = useMemo(() => {
-    const counts = {
+  const tabCounts = useMemo<Record<ReconcileTabKey, number>>(() => {
+    const counts: Record<ReconcileTabKey, number> = {
       all: 0,
       missing: 0,
       partial_album: 0,
@@ -99,8 +143,8 @@ export default function ReconcileIssuesPanel({
       const res = item.resolution || "open";
       if (resolutionFilter !== "all" && res !== resolutionFilter) continue;
       counts.all += 1;
-      if (Object.prototype.hasOwnProperty.call(counts, item.issue_type)) {
-        counts[item.issue_type] += 1;
+      if (item.issue_type in counts && item.issue_type !== "all") {
+        counts[item.issue_type as ReconcileIssueType] += 1;
       }
     }
     return counts;
@@ -140,7 +184,7 @@ export default function ReconcileIssuesPanel({
   const pageItems = filteredIssues.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
   const selectedList = useMemo(
-    () => filteredIssues.filter((item) => selectedIds.has(item.id)),
+    () => filteredIssues.filter((item) => item.id != null && selectedIds.has(item.id)),
     [filteredIssues, selectedIds],
   );
   const selectedRetrySummary = useMemo(
@@ -149,21 +193,26 @@ export default function ReconcileIssuesPanel({
   );
 
   const allPageSelected =
-    pageItems.length > 0 && pageItems.every((item) => selectedIds.has(item.id));
+    pageItems.length > 0 && pageItems.every((item) => item.id != null && selectedIds.has(item.id));
 
   const toggleSelectAllPage = () => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (allPageSelected) {
-        for (const item of pageItems) next.delete(item.id);
+        for (const item of pageItems) {
+          if (item.id != null) next.delete(item.id);
+        }
       } else {
-        for (const item of pageItems) next.add(item.id);
+        for (const item of pageItems) {
+          if (item.id != null) next.add(item.id);
+        }
       }
       return next;
     });
   };
 
-  const toggleSelectOne = (id) => {
+  const toggleSelectOne = (id: number | null | undefined) => {
+    if (id == null) return;
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -172,7 +221,7 @@ export default function ReconcileIssuesPanel({
     });
   };
 
-  const handleCopy = async (key, text) => {
+  const handleCopy = async (key: string, text: string) => {
     if (await copyText(text)) {
       setCopiedKey(key);
       window.setTimeout(() => {
@@ -181,7 +230,7 @@ export default function ReconcileIssuesPanel({
     }
   };
 
-  const handleOpenTweetFolder = async (tweetId) => {
+  const handleOpenTweetFolder = async (tweetId: string | null | undefined) => {
     if (!tweetId) return;
     try {
       await invoke("open_archived_tweet_folder", { tweetId });
@@ -190,7 +239,7 @@ export default function ReconcileIssuesPanel({
     }
   };
 
-  const openConfirmRetry = (itemsToRetry) => {
+  const openConfirmRetry = (itemsToRetry: readonly ReconcileDisplayIssue[]) => {
     if (isDryRun) return;
     const summary = summarizeRetrySelection(itemsToRetry);
     if (summary.issueCount === 0) return;
@@ -201,12 +250,12 @@ export default function ReconcileIssuesPanel({
     if (!confirmRetryIssues) return;
     const ids = confirmRetryIssues.issueIds;
     setConfirmRetryIssues(null);
-    onEnqueueRetry(ids);
+    void onEnqueueRetry(ids);
   };
 
   const selectedNumericIds = selectedList
     .map((item) => item.id)
-    .filter((id) => Number.isFinite(Number(id)));
+    .filter((id): id is number => typeof id === "number" && Number.isFinite(id));
 
   const hasAnyIssuesOverall = (issues || []).length > 0;
 
@@ -388,7 +437,7 @@ export default function ReconcileIssuesPanel({
                 const parsed = parseIssuePayload(issue);
                 const rowKey = issue.id ?? `${issue.issue_type}-${issue.tweet_id || idx}-${idx}`;
                 const resolution = issue.resolution || "open";
-                const checked = selectedIds.has(issue.id);
+                const checked = issue.id != null && selectedIds.has(issue.id);
 
                 return (
                   <li key={rowKey} className="reconcile-issue-row">
@@ -405,7 +454,7 @@ export default function ReconcileIssuesPanel({
                     <div className="reconcile-issue-main">
                       <div className="reconcile-issue-title-line">
                         <Badge variant="secondary">
-                          {ISSUE_TYPE_LABELS[issue.issue_type] || issue.issue_type}
+                          {issueTypeLabel(issue.issue_type)}
                         </Badge>
                         {issue.tweet_id ? (
                           <strong className="job-tweet-id">Tweet {issue.tweet_id}</strong>
@@ -413,7 +462,7 @@ export default function ReconcileIssuesPanel({
                           <strong>无推文锚点</strong>
                         )}
                         <Badge variant={resolutionBadgeVariant(resolution)}>
-                          {RESOLUTION_LABELS[resolution] || resolution}
+                          {resolutionLabel(resolution)}
                         </Badge>
                       </div>
 
@@ -505,7 +554,7 @@ export default function ReconcileIssuesPanel({
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => handleCopy(`path-${rowKey}`, parsed.localRelPath)}
+                              onClick={() => handleCopy(`path-${rowKey}`, parsed.localRelPath ?? "")}
                             >
                               {copiedKey === `path-${rowKey}` ? "已复制" : "复制路径"}
                             </Button>

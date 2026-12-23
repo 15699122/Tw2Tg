@@ -1,12 +1,12 @@
-import { Toggle } from "../components/ui/toggle.jsx";
+import { Toggle } from "../components/ui/toggle.tsx";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Alert, EmptyState, PageHeader, formatTime } from "./shared.tsx";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../components/ui/card";
-import { DatePicker } from "../components/ui/date-picker.jsx";
-import Icon from "../components/icon.jsx";
+import { DatePicker } from "../components/ui/date-picker.tsx";
+import Icon from "../components/icon.tsx";
 
 const EMPTY_FILTERS = { include_reposts: false, include_without_media: false, since: null, until: null, limit: null };
 const CANDIDATE_FILTERS = [

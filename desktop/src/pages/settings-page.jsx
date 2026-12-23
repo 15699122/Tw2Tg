@@ -1,15 +1,15 @@
 import { Button } from "../components/ui/button";
-import Icon from "../components/icon.jsx";
-import CopyablePath from "../components/copyable-path.jsx";
-import SettingsSection from "../components/settings-section.jsx";
-import { Toggle } from "../components/ui/toggle.jsx";
+import Icon from "../components/icon.tsx";
+import CopyablePath from "../components/copyable-path.tsx";
+import SettingsSection from "../components/settings-section.tsx";
+import { Toggle } from "../components/ui/toggle.tsx";
 import {
   PROXY_MODES, proxyCoverageText, proxyModeOption, proxyStatusText,
   proxyChildCoverageText, systemProxyRows, validateManualProxy,
 } from "../lib/ui-state.ts";
 import { PageHeader, Alert, StatusRow, statusMessageClass } from "./shared.tsx";
-import { ComponentBootstrapStatus } from "../components/connection-status.jsx";
-import ArchiveMigrationCard from "../components/archive-migration-card.jsx";
+import { ComponentBootstrapStatus } from "../components/connection-status.tsx";
+import ArchiveMigrationCard from "../components/archive-migration-card.tsx";
 import { RecordImportPanels } from "./preview-accept-page.jsx";
 import { ReleaseNotesMarkdown } from "../lib/release-notes.tsx";
 

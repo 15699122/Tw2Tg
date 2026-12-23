@@ -26,7 +26,7 @@ test("unknown, confirmed and inflight outcomes cannot be automatically retried o
 });
 test("settings and task surfaces wire registered commands without persistent token storage", () => {
   const settings = readFileSync(new URL("../src/components/telegram-settings.tsx", import.meta.url), "utf8");
-  const jobs = readFileSync(new URL("../src/components/telegram-job-state.jsx", import.meta.url), "utf8");
+  const jobs = readFileSync(new URL("../src/components/telegram-job-state.tsx", import.meta.url), "utf8");
   const backend = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
   for (const command of ["get_telegram_settings", "save_telegram_settings", "migrate_telegram_endpoint", "replace_telegram_credential", "delete_telegram_credential", "confirm_telegram_resume", "start_telegram_sender", "stop_telegram_sender", "inspect_telegram_connection"]) {
     assert.ok(settings.includes(`"${command}"`), `settings: ${command}`);

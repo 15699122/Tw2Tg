@@ -3,12 +3,12 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
-import { DatePicker } from "../components/ui/date-picker.jsx";
-import AutoTagRulesPanel from "../components/auto-tag-rules-panel.jsx";
-import LibraryStorageCard from "../components/library-storage-card.jsx";
-import Icon from "../components/icon.jsx";
-import LibraryContextPanel from "../components/library-context-panel.jsx";
-import LibraryLightbox, { isImageMedia } from "../components/library-lightbox.jsx";
+import { DatePicker } from "../components/ui/date-picker.tsx";
+import AutoTagRulesPanel from "../components/auto-tag-rules-panel.tsx";
+import LibraryStorageCard from "../components/library-storage-card.tsx";
+import Icon from "../components/icon.tsx";
+import LibraryContextPanel from "../components/library-context-panel.tsx";
+import LibraryLightbox, { isImageMedia } from "../components/library-lightbox.tsx";
 import { PageHeader } from "./shared.tsx";
 
 const PAGE_SIZE = 24;

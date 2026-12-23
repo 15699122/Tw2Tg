@@ -1,18 +1,24 @@
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { ReactElement } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import type {
+  LibraryPurgePreview,
+  LibraryPurgeResult,
+  LibraryStorageStats,
+} from "../types/generated/index.ts";
 
 const RETENTION_OPTIONS = [
   { days: 0, label: "0 天（全部已确认）" },
   { days: 7, label: "7 天" },
   { days: 30, label: "30 天（推荐）" },
   { days: 90, label: "90 天" },
-];
+] as const;
 
-function formatBytes(bytes) {
+function formatBytes(bytes: number | null | undefined): string {
   const value = Number(bytes || 0);
   if (value < 1024) return `${value} B`;
   if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
@@ -20,31 +26,44 @@ function formatBytes(bytes) {
   return `${(value / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-export default function LibraryStorageCard({ onRefreshLibrary, onMessage, onClose }) {
-  const [stats, setStats] = useState(null);
+export interface LibraryStorageCardProps {
+  onRefreshLibrary?: (resetPage?: boolean) => void | Promise<void>;
+  onMessage: (message: string) => void;
+  onClose: () => void;
+}
+
+export default function LibraryStorageCard({
+  onRefreshLibrary,
+  onMessage,
+  onClose,
+}: LibraryStorageCardProps): ReactElement {
+  const [stats, setStats] = useState<LibraryStorageStats | null>(null);
   const [minAgeDays, setMinAgeDays] = useState(30);
-  const [preview, setPreview] = useState(null);
+  const [preview, setPreview] = useState<LibraryPurgePreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [purging, setPurging] = useState(false);
 
-  const loadStatsAndPreview = useCallback(async (days) => {
-    setLoading(true);
-    try {
-      const [nextStats, nextPreview] = await Promise.all([
-        invoke("get_library_storage_stats"),
-        invoke("preview_library_purge", { minAgeDays: days }),
-      ]);
-      setStats(nextStats);
-      setPreview(nextPreview);
-    } catch (reason) {
-      onMessage(`读取空间统计失败：${String(reason)}`);
-    } finally {
-      setLoading(false);
-    }
-  }, [onMessage]);
+  const loadStatsAndPreview = useCallback(
+    async (days: number) => {
+      setLoading(true);
+      try {
+        const [nextStats, nextPreview] = await Promise.all([
+          invoke<LibraryStorageStats>("get_library_storage_stats"),
+          invoke<LibraryPurgePreview>("preview_library_purge", { minAgeDays: days }),
+        ]);
+        setStats(nextStats);
+        setPreview(nextPreview);
+      } catch (reason: unknown) {
+        onMessage(`读取空间统计失败：${String(reason)}`);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [onMessage],
+  );
 
   useEffect(() => {
-    loadStatsAndPreview(minAgeDays);
+    void loadStatsAndPreview(minAgeDays);
   }, [loadStatsAndPreview, minAgeDays]);
 
   const handlePurge = async () => {
@@ -55,7 +74,7 @@ export default function LibraryStorageCard({ onRefreshLibrary, onMessage, onClos
     if (!confirmed) return;
     setPurging(true);
     try {
-      const result = await invoke("execute_library_purge", { minAgeDays });
+      const result = await invoke<LibraryPurgeResult>("execute_library_purge", { minAgeDays });
       onMessage(
         `空间瘦身完成：清理 ${result.purged_tweets} 条推文 / ${result.deleted_files} 个本地原文件，释放 ${formatBytes(result.freed_bytes)}。`,
       );
@@ -63,7 +82,7 @@ export default function LibraryStorageCard({ onRefreshLibrary, onMessage, onClos
       if (onRefreshLibrary) {
         await onRefreshLibrary(true);
       }
-    } catch (reason) {
+    } catch (reason: unknown) {
       onMessage(`执行瘦身失败：${String(reason)}`);
     } finally {
       setPurging(false);

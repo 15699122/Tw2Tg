@@ -1591,125 +1591,110 @@
       "lines": 110,
       "sha256": "f395597dec853fdaffa7d01ac220681fc777461b01e3d276cec8adda10701e5c"
     },
-    "desktop/src/components/archive-migration-card.jsx": {
+    "desktop/src/components/archive-migration-card.tsx": {
       "category": "frontend-source",
-      "lines": 328,
-      "sha256": "7f2a451b139f4420f04caefeaa18ab7b7ac9c30847983fd71b0470832e175267"
+      "lines": 366,
+      "sha256": "758fcc88267acbf8d5acef4d0873f8cca83239f4db0dcb741b81bc4b8cfa3b01"
     },
-    "desktop/src/components/auto-tag-rules-panel.jsx": {
+    "desktop/src/components/auto-tag-rules-panel.tsx": {
       "category": "frontend-source",
-      "lines": 365,
-      "sha256": "528771dab7c61ec9f8e475e1b53b4451777e8fc63c5bd3b662831ee75dee50d5"
+      "lines": 395,
+      "sha256": "d010e57c3599c6ca40280cc46bde0a7570c64004f3cd12dc14983f03c34e5dc4"
     },
-    "desktop/src/components/connection-status.jsx": {
+    "desktop/src/components/connection-status.tsx": {
       "category": "frontend-source",
-      "lines": 59,
-      "sha256": "9c1b2149e0f521f5f3c690b9bdfd42a3df13ab36834bd05f4795115aa201516a"
+      "lines": 118,
+      "sha256": "25a21311670ce740f6e2d0b88c243735f07e0c443b1136b75eb9b8149dd47ff0"
     },
-    "desktop/src/components/copyable-path.jsx": {
+    "desktop/src/components/copyable-path.tsx": {
       "category": "frontend-source",
-      "lines": 26,
-      "sha256": "658f97b311a1310570aa7c5b459177e84827f33acbcb8e23b2f60fab9bfdb427"
+      "lines": 47,
+      "sha256": "3579013ebc9c5caf8d1f2f20b6678c7546f872dfdee9cc5bb682cd07603b15e1"
     },
-    "desktop/src/components/error-boundary.jsx": {
-      "category": "frontend-source",
-      "lines": 51,
-      "sha256": "18edffd2854b4dae1a2bb2ae7936d24965bc270363af055135606fb83f79628a"
-    },
-    "desktop/src/components/icon.jsx": {
-      "category": "frontend-source",
-      "lines": 66,
-      "sha256": "e624161a049a561f3eed6b0428b4a7048549b24131d28107a51c43e34d5f024b"
-    },
-    "desktop/src/components/library-context-panel.jsx": {
-      "category": "frontend-source",
-      "lines": 236,
-      "sha256": "c70d5693645c32f71908a1c266917629265af07c0804e04bc76355423c92d7aa"
-    },
-    "desktop/src/components/library-lightbox.jsx": {
-      "category": "frontend-source",
-      "lines": 110,
-      "sha256": "8ee7648d5458a41d18357500334636726de567ffc4a3fb62b90186bbd75aca63"
-    },
-    "desktop/src/components/library-storage-card.jsx": {
-      "category": "frontend-source",
-      "lines": 163,
-      "sha256": "0020aff15cf4aec9114547dd410177b0a4d71ae3d02f2634fcb0bb15cc4ad33e"
-    },
-    "desktop/src/components/reconcile-import-panel.jsx": {
-      "category": "frontend-source",
-      "lines": 429,
-      "sha256": "c3482998e638df81138581cabf6b29dab43122cb40ac259608f592ac18ea2f2c"
-    },
-    "desktop/src/components/reconcile-issues-panel.jsx": {
-      "category": "frontend-source",
-      "lines": 534,
-      "sha256": "90eeeb36fe856e5e3f22c2ba0d78694ff16d826c616a6c1f7488853fb04dff15"
-    },
-    "desktop/src/components/reconcile-summary-bar.jsx": {
-      "category": "frontend-source",
-      "lines": 140,
-      "sha256": "fb1c42a59f59220d807260ea2d78aa7f0fd9c01d09f872e7a0953715336bdd24"
-    },
-    "desktop/src/components/settings-section.jsx": {
+    "desktop/src/components/error-boundary.tsx": {
       "category": "frontend-source",
       "lines": 61,
-      "sha256": "522d1bf3ff4f691e3ee8b1edfa6d539e7d25c1610713fbf7d9439c4ecafb7706"
+      "sha256": "6755b0cd4b9b2d5cacdf67cbf59ec83384ca2baf2d8ec9b38260bcda9f25a291"
     },
-    "desktop/src/components/telegram-job-state.jsx": {
+    "desktop/src/components/icon.tsx": {
       "category": "frontend-source",
-      "lines": 48,
-      "sha256": "98fd641de44c0e3ea6c49c679c054589da71cd5f408257e9471193a7e780dd24"
+      "lines": 75,
+      "sha256": "2bc7b5a69aeea1576681929e60485bac5653bd22d61ffcc28306dd1e67ec9f80"
+    },
+    "desktop/src/components/library-context-panel.tsx": {
+      "category": "frontend-source",
+      "lines": 288,
+      "sha256": "f8c199896ecd5ef9d9a2bf6d97b8ab9d55a26354c7fcbc7ab293dd0258fea754"
+    },
+    "desktop/src/components/library-lightbox.tsx": {
+      "category": "frontend-source",
+      "lines": 129,
+      "sha256": "2f41742ddc01330b315f5fb6718ea45bbbd2a51b025f505082e5cb712fa7ab24"
+    },
+    "desktop/src/components/library-storage-card.tsx": {
+      "category": "frontend-source",
+      "lines": 182,
+      "sha256": "0fc7895b27a0b9d2ebee5b19f33dc80db7d87ba5d1f801758ce31aa42ab616dd"
+    },
+    "desktop/src/components/reconcile-import-panel.tsx": {
+      "category": "frontend-source",
+      "lines": 450,
+      "sha256": "ba87b4a860c92e9190560a4ebaf814ed7e467bed55e5703e9c2736067a35a254"
+    },
+    "desktop/src/components/reconcile-issues-panel.tsx": {
+      "category": "frontend-source",
+      "lines": 583,
+      "sha256": "310678d774252d68440b10a34ceaea3adaa2e338e6f423991efa4b39cde9fd58"
+    },
+    "desktop/src/components/reconcile-summary-bar.tsx": {
+      "category": "frontend-source",
+      "lines": 175,
+      "sha256": "1d20a4e294bd3174e99aa20ef60ebfdda92e17995699d30f0c7d4f0235c47a00"
+    },
+    "desktop/src/components/settings-section.tsx": {
+      "category": "frontend-source",
+      "lines": 84,
+      "sha256": "febf5cdc056732099ebd2e64746634af83cf29d98c3488570864a2ce0e0e445b"
+    },
+    "desktop/src/components/telegram-job-state.tsx": {
+      "category": "frontend-source",
+      "lines": 96,
+      "sha256": "47d617c4e2f8c2460808840b0b587c40424d2fcae8a29f5f4649e4838d141368"
     },
     "desktop/src/components/telegram-settings.tsx": {
       "category": "frontend-source",
       "lines": 375,
-      "sha256": "8ccc0b99728226f9898794cb0f8535b901d96b0aea9839c5288cdac0ec5f8f0e"
+      "sha256": "543b66495aa6a61b16c6da9077813497b28979f408f80247791a1b62ba8bc8ab"
     },
-    "desktop/src/components/ui/badge.jsx": {
+    "desktop/src/components/ui/badge.tsx": {
       "category": "frontend-source",
-      "lines": 15,
-      "sha256": "533a1f8bc804a747c9c2c4382024c8b500a4f29dcd7e912f0523670c3a15dc2e"
+      "lines": 27,
+      "sha256": "9851254360badf2312a33d6120c8492fd95308fd820b0cb6b4c0fecda0df62d6"
     },
-    "desktop/src/components/ui/button.d.ts": {
+    "desktop/src/components/ui/button.tsx": {
       "category": "frontend-source",
-      "lines": 8,
-      "sha256": "5130d359f45cf46b2c0112e3694b50af83204c9dc343f5c572805dc971a4466f"
+      "lines": 35,
+      "sha256": "1c9d37a347dfae32b7473c7fb9126324b21c0f81de3262c995b5d6ff2127dd8c"
     },
-    "desktop/src/components/ui/button.jsx": {
+    "desktop/src/components/ui/card.tsx": {
       "category": "frontend-source",
-      "lines": 22,
-      "sha256": "193a6771f7ee8c3eb88d7296c952f7b55c9d6bddea19cd46327ecd9c481d6598"
+      "lines": 32,
+      "sha256": "168c68176f476bab11dbff35c74e0938428626cbefc90b7e35fa9ac4d931ae2f"
     },
-    "desktop/src/components/ui/card.d.ts": {
+    "desktop/src/components/ui/date-picker.tsx": {
       "category": "frontend-source",
-      "lines": 8,
-      "sha256": "79e22121269a04d766c196219e490829f7089443a68c3c1873d63eabb7c08dc6"
+      "lines": 203,
+      "sha256": "5f8d0400961893f57d70bfcba15e48de7b5940674a29d7e5c2e1280e30a7a293"
     },
-    "desktop/src/components/ui/card.jsx": {
-      "category": "frontend-source",
-      "lines": 26,
-      "sha256": "5009f9c4468a0a6e5f9e5f1064112cab3fe872f1aa38c6af4e92cf5aeb75140e"
-    },
-    "desktop/src/components/ui/date-picker.jsx": {
-      "category": "frontend-source",
-      "lines": 171,
-      "sha256": "962f905530f0ba47a0dea3db273a233b635a165592088ff1f113ea15a1cbc1e2"
-    },
-    "desktop/src/components/ui/separator.jsx": {
+    "desktop/src/components/ui/separator.tsx": {
       "category": "frontend-source",
       "lines": 6,
-      "sha256": "947fce3e0191814ca984af7c350352f6c016d1bbcd1145ba6bbb86a05cdfe518"
+      "sha256": "db158aa175f38bf1b6abdc803fdfc66b40c25d0c7a0169a3c0757d929cdb3f14"
     },
-    "desktop/src/components/ui/toggle.d.ts": {
+    "desktop/src/components/ui/toggle.tsx": {
       "category": "frontend-source",
-      "lines": 13,
-      "sha256": "be89d326b00a4dd793741dcf7e5d29ceef9ace7f23e4fe65eb80064cf6010cd6"
-    },
-    "desktop/src/components/ui/toggle.jsx": {
-      "category": "frontend-source",
-      "lines": 25,
-      "sha256": "6e2719233e7b5f88de039d334c0cebce34e45fc77ce27a2f58847b2c0d24cf00"
+      "lines": 56,
+      "sha256": "53cfb725b1c721f8ca367ed56ffa787439758f0910414bdb3ed9e123ab659fc5"
     },
     "desktop/src/lib/log-lines.ts": {
       "category": "frontend-source",
@@ -1759,37 +1744,37 @@
     "desktop/src/main.jsx": {
       "category": "frontend-source",
       "lines": 751,
-      "sha256": "6a62062b919a60f53356989eab08cf505a4cba9c8b13562e7510f32463b718a3"
+      "sha256": "9e16dc9c1a5267718ff8a4c8577b695f38e87f2ca57161329312fd4677da5c81"
     },
     "desktop/src/pages/batches-page.jsx": {
       "category": "frontend-source",
       "lines": 783,
-      "sha256": "155ff4f82bac49b471105e3559b1255b8bcb96d5252cac064422a2ecb76458a6"
+      "sha256": "0bbba7409cd68855160f095910ea74efb2daec2626ba6110f7154ef47f236ef3"
     },
     "desktop/src/pages/dashboard-page.jsx": {
       "category": "frontend-source",
       "lines": 17,
-      "sha256": "3aeca9c7722fdec3e1ae5c2bf894103d43b2376c85df86de1b828755ca338668"
+      "sha256": "c0fea72e7d5ede06ddcdb181134951854646b92961cb1b8a613701138c2823d6"
     },
     "desktop/src/pages/download-config-page.jsx": {
       "category": "frontend-source",
       "lines": 253,
-      "sha256": "bff1585e975005ebe2327225d4d077169b0b61372b1901594a21d073c5c855fd"
+      "sha256": "1db9f272dad2ca320493bfbbcb678acfac6049fbd182eca97ac1b08ec36207d3"
     },
     "desktop/src/pages/download-jobs-page.jsx": {
       "category": "frontend-source",
       "lines": 455,
-      "sha256": "fdfeae02e989913b2436a0de322b84d93b0e50d2a4354054c8f2fdf8d2559852"
+      "sha256": "3ef37c065c01e20be13ca881343141a2804179068c11efc06d10d60bb6c33d62"
     },
     "desktop/src/pages/library-page.jsx": {
       "category": "frontend-source",
       "lines": 867,
-      "sha256": "310af16eaf78f8fd130510f2772eee08dce895c60cfa78830ea2ee469af5e68e"
+      "sha256": "ab83cfe921c7b9cad21e1baf3ef8158c04eaa77e4c651ad7efd862c92cfb4cfd"
     },
     "desktop/src/pages/logs-page.jsx": {
       "category": "frontend-source",
       "lines": 129,
-      "sha256": "b8cd9c1c3abb80106329ccdd49463596c41d81f953e7e8b4692ad6b1b21b022c"
+      "sha256": "67b16d4a57737dc8b4d37966474d0a310460e3c6153a6050a46d3b19f8450dc7"
     },
     "desktop/src/pages/preview-accept-page.jsx": {
       "category": "frontend-source",
@@ -1799,22 +1784,22 @@
     "desktop/src/pages/reconcile-page.jsx": {
       "category": "frontend-source",
       "lines": 456,
-      "sha256": "7f88d5cfea2bfef8436270def7021e8d743148ad3fb9e0931d66ef1105fcc4a3"
+      "sha256": "0c673d1ed628bc75655668e98f4e23f935db9f793fa998d55cf1a2bf4980882d"
     },
     "desktop/src/pages/settings-page.jsx": {
       "category": "frontend-source",
       "lines": 504,
-      "sha256": "6f0cb90e2a36f3abca7b42bea4eeca9bfe1256084ce8cd54ef50e361851e1b1c"
+      "sha256": "7af9e06b4838619a50aa7377487e5177a9c17af11db903eb4fca9b449a47eeb7"
     },
     "desktop/src/pages/shared.tsx": {
       "category": "frontend-source",
       "lines": 268,
-      "sha256": "11f49b70558bb68df23619029ab6eac4286a283c1a5ea9b45be13c30800eb646"
+      "sha256": "48c81b8af655f84f6131a6a0f65ebdca4da56b98ee77990c71b52fd5a58c21db"
     },
     "desktop/src/pages/storage-page.jsx": {
       "category": "frontend-source",
       "lines": 29,
-      "sha256": "d5e9b17e348498109e430a23ae615ee2c63fb46f1fee9d4dc113a7efc64a3e91"
+      "sha256": "ee3e3bf0ed6426218985cd3b8493ff0af8cc292106ad455bcf0cd4519c13182c"
     },
     "desktop/src/pages/telegram-page.jsx": {
       "category": "frontend-source",

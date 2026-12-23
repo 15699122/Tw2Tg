@@ -1,13 +1,34 @@
 import { useEffect, useRef, useState } from "react";
-import Icon from "../icon.jsx";
+import type { ReactElement } from "react";
+import Icon from "../icon.tsx";
 
-const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
+const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"] as const;
 
-export function formatIsoDate(year, monthIndex, day) {
+export interface ParsedIsoDate {
+  year: number;
+  monthIndex: number;
+  day: number;
+}
+
+export interface CalendarCell {
+  day: number;
+  iso: string;
+}
+
+export interface DatePickerProps {
+  id?: string;
+  value?: string;
+  min?: string;
+  max?: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+}
+
+export function formatIsoDate(year: number, monthIndex: number, day: number): string {
   return `${String(year).padStart(4, "0")}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-export function parseIsoDate(value) {
+export function parseIsoDate(value: unknown): ParsedIsoDate | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || "").trim());
   if (!match) return null;
   const year = Number(match[1]);
@@ -20,17 +41,17 @@ export function parseIsoDate(value) {
   return { year, monthIndex, day };
 }
 
-export function isDateDisabled(iso, min, max) {
+export function isDateDisabled(iso: string, min?: string, max?: string): boolean {
   if (!iso) return false;
   if (min && iso < min) return true;
   if (max && iso > max) return true;
   return false;
 }
 
-export function buildCalendarCells(year, monthIndex) {
+export function buildCalendarCells(year: number, monthIndex: number): Array<CalendarCell | null> {
   const firstDay = new Date(year, monthIndex, 1).getDay();
   const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
-  const cells = [];
+  const cells: Array<CalendarCell | null> = [];
   for (let i = 0; i < firstDay; i += 1) {
     cells.push(null);
   }
@@ -40,8 +61,15 @@ export function buildCalendarCells(year, monthIndex) {
   return cells;
 }
 
-export function DatePicker({ id, value = "", min, max, onChange, placeholder = "YYYY-MM-DD" }) {
-  const containerRef = useRef(null);
+export function DatePicker({
+  id,
+  value = "",
+  min,
+  max,
+  onChange,
+  placeholder = "YYYY-MM-DD",
+}: DatePickerProps): ReactElement {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const parsed = parseIsoDate(value);
   const now = new Date();
   const [open, setOpen] = useState(false);
@@ -57,12 +85,16 @@ export function DatePicker({ id, value = "", min, max, onChange, placeholder = "
 
   useEffect(() => {
     if (!open) return undefined;
-    const handlePointerDown = (event) => {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        containerRef.current &&
+        event.target instanceof Node &&
+        !containerRef.current.contains(event.target)
+      ) {
         setOpen(false);
       }
     };
-    const handleKeyDown = (event) => {
+    const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
     };
     document.addEventListener("mousedown", handlePointerDown);
@@ -73,7 +105,7 @@ export function DatePicker({ id, value = "", min, max, onChange, placeholder = "
     };
   }, [open]);
 
-  const shiftMonth = (delta) => {
+  const shiftMonth = (delta: number) => {
     const next = new Date(viewYear, viewMonth + delta, 1);
     setViewYear(next.getFullYear());
     setViewMonth(next.getMonth());

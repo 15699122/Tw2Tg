@@ -13,9 +13,9 @@ import {
   shouldSendDesktopToast,
 } from "./lib/notifications.ts";
 import { Separator } from "./components/ui/separator";
-import Icon from "./components/icon.jsx";
-import ConnectionStatus, { ExtensionConnectionStatus } from "./components/connection-status.jsx";
-import { ComponentBootstrapStatus } from "./components/connection-status.jsx";
+import Icon from "./components/icon.tsx";
+import ConnectionStatus, { ExtensionConnectionStatus } from "./components/connection-status.tsx";
+import { ComponentBootstrapStatus } from "./components/connection-status.tsx";
 import DashboardPage from "./pages/dashboard-page.jsx";
 import BatchesPage from "./pages/batches-page.jsx";
 import LibraryPage from "./pages/library-page.jsx";
@@ -25,11 +25,11 @@ import DownloadConfigPage from "./pages/download-config-page.jsx";
 import TelegramPage from "./pages/telegram-page.jsx";
 import ReconcilePage from "./pages/reconcile-page.jsx";
 import StoragePage from "./pages/storage-page.jsx";
-import { ArchiveMigrationBanner } from "./components/archive-migration-card.jsx";
+import { ArchiveMigrationBanner } from "./components/archive-migration-card.tsx";
 import { PageBannerContext } from "./pages/shared.tsx";
 import PreviewAcceptPage from "./pages/preview-accept-page.jsx";
 import LogsPage from "./pages/logs-page.jsx";
-import ErrorBoundary from "./components/error-boundary.jsx";
+import ErrorBoundary from "./components/error-boundary.tsx";
 import "./style.css";
 
 installFrontendBootstrap();

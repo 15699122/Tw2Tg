@@ -2,7 +2,8 @@ import { createContext, useContext } from "react";
 import type { KeyboardEvent, ReactElement, ReactNode } from "react";
 import { Badge } from "../components/ui/badge";
 import { Card } from "../components/ui/card";
-import Icon from "../components/icon.jsx";
+import Icon from "../components/icon.tsx";
+import type { IconName } from "../components/icon.tsx";
 import type { JobSummary } from "../types/generated/index.ts";
 
 export const statusLabels: Record<string, string> = {
@@ -83,7 +84,7 @@ export interface MetricCardProps {
   label: ReactNode;
   value: string | number;
   detail?: ReactNode;
-  icon: string;
+  icon: IconName;
   accent?: string;
 }
 
@@ -110,7 +111,7 @@ export function MetricCard({
 }
 
 export interface StatusRowProps {
-  icon: string;
+  icon: IconName;
   label: ReactNode;
   detail?: ReactNode;
   ready?: boolean;
@@ -189,7 +190,6 @@ export function JobRow({ job, onOpen, index = -1 }: JobRowProps): ReactElement {
         {formatTime(job.created_at)}
       </time>
       <Badge
-        className=""
         variant={
           job.state === "COMPLETE"
             ? "success"
@@ -213,7 +213,7 @@ export function JobRow({ job, onOpen, index = -1 }: JobRowProps): ReactElement {
 }
 
 export interface EmptyStateProps {
-  icon?: string;
+  icon?: IconName;
   title: ReactNode;
   detail?: ReactNode;
 }

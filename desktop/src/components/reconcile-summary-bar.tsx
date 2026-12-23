@@ -1,10 +1,27 @@
+import type { ReactElement } from "react";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
-import Icon from "./icon.jsx";
+import Icon from "./icon.tsx";
 import { formatTime } from "../pages/shared.tsx";
+import type { ReconcileIssueType } from "../lib/reconcile-api.ts";
+import type { ReconcileReport, ReconcileRunSummary } from "../types/generated/index.ts";
 
-const KPI_DEFS = [
+type CountField =
+  | "missing_count"
+  | "partial_count"
+  | "duplicate_count"
+  | "orphan_count"
+  | "missing_local_count";
+
+interface KpiDef {
+  key: ReconcileIssueType;
+  label: string;
+  tone: "red" | "amber";
+  field: CountField;
+}
+
+const KPI_DEFS: readonly KpiDef[] = [
   { key: "missing", label: "漏传", tone: "red", field: "missing_count" },
   { key: "partial_album", label: "残缺相册", tone: "amber", field: "partial_count" },
   { key: "duplicate", label: "重复上传", tone: "amber", field: "duplicate_count" },
@@ -12,7 +29,12 @@ const KPI_DEFS = [
   { key: "missing_local", label: "本地巡检", tone: "red", field: "missing_local_count" },
 ];
 
-function MetaStatItem({ label, value }) {
+interface MetaStatItemProps {
+  label: string;
+  value?: number | null;
+}
+
+function MetaStatItem({ label, value }: MetaStatItemProps): ReactElement {
   const num = Number(value ?? 0);
   const isZero = Number.isFinite(num) && num === 0;
   return (
@@ -23,6 +45,19 @@ function MetaStatItem({ label, value }) {
       </strong>
     </span>
   );
+}
+
+export interface ReconcileSummaryBarProps {
+  activeReport: ReconcileReport | null;
+  activeRunSummary: ReconcileRunSummary | null;
+  runs: readonly ReconcileRunSummary[];
+  selectedRunId: number | null;
+  onSelectRun: (runId: number) => void;
+  activeTab: string;
+  onSelectTab: (tab: ReconcileIssueType) => void;
+  isDryRun: boolean;
+  busy: boolean;
+  onPromoteDryRun: () => void;
 }
 
 export default function ReconcileSummaryBar({
@@ -36,8 +71,8 @@ export default function ReconcileSummaryBar({
   isDryRun,
   busy,
   onPromoteDryRun,
-}) {
-  const counts = activeReport || activeRunSummary || {
+}: ReconcileSummaryBarProps): ReactElement {
+  const counts: Record<CountField, number> = activeReport || activeRunSummary || {
     missing_count: 0,
     partial_count: 0,
     duplicate_count: 0,

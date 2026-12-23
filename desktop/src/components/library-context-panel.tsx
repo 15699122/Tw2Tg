@@ -1,15 +1,47 @@
-import React, { useState } from "react";
+import { useState } from "react";
+import type { FormEvent, ReactElement } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
-import Icon from "./icon.jsx";
-import { isImageMedia, isVideoMedia } from "./library-lightbox.jsx";
+import Icon from "./icon.tsx";
+import { isImageMedia, isVideoMedia } from "./library-lightbox.tsx";
+import type {
+  ArchivedLibraryDetail,
+  ArchivedLibraryMediaItem,
+} from "../types/generated/index.ts";
 
-function ContextMiniCard({ item, roleLabel, onSelect }) {
-  const thumb = item.preview_path && isImageMedia({ relative_path: item.preview_path, full_path: item.preview_path })
-    ? convertFileSrc(item.preview_path)
-    : "";
+export type LibraryMediaItem = ArchivedLibraryMediaItem & {
+  full_path?: string | null;
+};
+
+export type LibraryTweetDetail = Omit<ArchivedLibraryDetail, "media"> & {
+  media: LibraryMediaItem[];
+  preview_path?: string | null;
+  telegram_message_link?: string | null;
+};
+
+export interface LibraryTweetContext {
+  ancestors: LibraryTweetDetail[];
+  missing_ancestor_id: string | null;
+  replies: LibraryTweetDetail[];
+  quoted: {
+    tweet_id: string;
+    detail: LibraryTweetDetail | null;
+  } | null;
+}
+
+interface ContextMiniCardProps {
+  item: LibraryTweetDetail;
+  roleLabel: string;
+  onSelect: (tweetId: string) => void;
+}
+
+function ContextMiniCard({ item, roleLabel, onSelect }: ContextMiniCardProps): ReactElement {
+  const thumb =
+    item.preview_path && isImageMedia({ relative_path: item.preview_path, full_path: item.preview_path })
+      ? convertFileSrc(item.preview_path)
+      : "";
   return (
     <button
       type="button"
@@ -33,6 +65,21 @@ function ContextMiniCard({ item, roleLabel, onSelect }) {
   );
 }
 
+export interface LibraryContextPanelProps {
+  detail: LibraryTweetDetail | null;
+  context: LibraryTweetContext | null;
+  contextLoading: boolean;
+  onClose: () => void;
+  onSelectTweet: (tweetId: string) => void;
+  onOpenFolder: (archiveDirectory: string) => void;
+  onCopyLink: (detail: LibraryTweetDetail) => void;
+  onPushToTelegram?: (tweetIds: string[]) => void;
+  onRedownloadLocal?: (details: LibraryTweetDetail[]) => void;
+  onOpenLightbox: (media: LibraryMediaItem[], index: number) => void;
+  onAddTag: (tweetId: string, tag: string) => void | Promise<void>;
+  onRemoveTag: (tweetId: string, tag: string) => void | Promise<void>;
+}
+
 export default function LibraryContextPanel({
   detail,
   context,
@@ -46,13 +93,13 @@ export default function LibraryContextPanel({
   onOpenLightbox,
   onAddTag,
   onRemoveTag,
-}) {
+}: LibraryContextPanelProps): ReactElement | null {
   const [newTag, setNewTag] = useState("");
   const [tagBusy, setTagBusy] = useState(false);
 
   if (!detail) return null;
 
-  const submitTag = async (event) => {
+  const submitTag = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const cleaned = newTag.trim();
     if (!cleaned) return;
@@ -217,7 +264,12 @@ export default function LibraryContextPanel({
             </Button>
           )}
           {detail.local_media_purged_at && detail.telegram_message_link && (
-            <Button type="button" size="sm" variant="outline" onClick={() => window.open(detail.telegram_message_link, "_blank", "noopener,noreferrer")}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => window.open(detail.telegram_message_link ?? "", "_blank", "noopener,noreferrer")}
+            >
               打开 Telegram 消息
             </Button>
           )}

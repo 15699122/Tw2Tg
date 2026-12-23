@@ -1,21 +1,34 @@
 import { useEffect, useState } from "react";
+import type { ReactElement } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
-import { Toggle } from "./ui/toggle.jsx";
-import CopyablePath from "./copyable-path.jsx";
-import Icon from "./icon.jsx";
-import SettingsSection from "./settings-section.jsx";
+import type { BadgeVariant } from "./ui/badge";
+import { Toggle } from "./ui/toggle.tsx";
+import CopyablePath from "./copyable-path.tsx";
+import Icon from "./icon.tsx";
+import SettingsSection from "./settings-section.tsx";
 import { Alert, formatTime, statusMessageClass } from "../pages/shared.tsx";
+import type {
+  MigrationImportOutcome,
+  MigrationInspectionResult,
+  MigrationNotice,
+  MigrationSnapshotSummary,
+} from "../types/generated/index.ts";
 
-function formatBytes(bytes) {
+function formatBytes(bytes: number | null | undefined): string {
   const value = Number(bytes || 0);
   if (value < 1024) return `${value} B`;
   if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
   return `${(value / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-const STATUS_BADGES = {
+interface StatusBadgeMeta {
+  label: string;
+  variant: BadgeVariant;
+}
+
+const STATUS_BADGES: Record<string, StatusBadgeMeta> = {
   already_imported: { label: "已同步", variant: "success" },
   empty_target: { label: "可自动恢复", variant: "default" },
   has_updates: { label: "可合并导入", variant: "warning" },
@@ -24,10 +37,18 @@ const STATUS_BADGES = {
   invalid: { label: "快照校验异常", variant: "destructive" },
 };
 
-function formatMigrationSummary(summaryText, isAuto) {
+function formatMigrationSummary(summaryText: string | null | undefined, isAuto: boolean): string {
   const raw = String(summaryText || "").trim();
   if (!isAuto) return raw;
   return raw.replace(/^已从下载目录(?:自动)?恢复[：:\s]*/, "已恢复 ");
+}
+
+export interface ArchiveMigrationBannerProps {
+  notice: MigrationNotice | null;
+  busy?: boolean;
+  onMerge?: () => void;
+  onDismiss?: (ignoreSnapshot: boolean) => void;
+  onOpenLibrary?: (() => void) | null;
 }
 
 export function ArchiveMigrationBanner({
@@ -36,7 +57,7 @@ export function ArchiveMigrationBanner({
   onMerge = () => {},
   onDismiss = () => {},
   onOpenLibrary = null,
-}) {
+}: ArchiveMigrationBannerProps): ReactElement | null {
   if (!notice) return null;
   const isAuto = notice.kind === "auto_imported";
   const summaryText = formatMigrationSummary(notice.summary_text, isAuto);
@@ -90,6 +111,15 @@ export function ArchiveMigrationBanner({
   );
 }
 
+export interface ArchiveMigrationCardProps {
+  archiveRoot?: string;
+  copyPath?: (key: string, value: string) => void;
+  copied?: string;
+  expanded?: boolean;
+  onToggle?: (() => void) | null;
+  onImported?: (outcome: MigrationImportOutcome) => void;
+}
+
 export default function ArchiveMigrationCard({
   archiveRoot = "",
   copyPath = () => {},
@@ -97,8 +127,8 @@ export default function ArchiveMigrationCard({
   expanded = true,
   onToggle = null,
   onImported = () => {},
-}) {
-  const [inspection, setInspection] = useState(null);
+}: ArchiveMigrationCardProps): ReactElement {
+  const [inspection, setInspection] = useState<MigrationInspectionResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -108,17 +138,21 @@ export default function ArchiveMigrationCard({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  const refreshInspection = async (autoSelectSecrets = false) => {
+  const refreshInspection = async (
+    autoSelectSecrets = false,
+  ): Promise<MigrationInspectionResult | null> => {
     setLoading(true);
     setError("");
     try {
-      const next = await invoke("inspect_archive_migration_snapshot", { directory: null });
+      const next = await invoke<MigrationInspectionResult>("inspect_archive_migration_snapshot", {
+        directory: null,
+      });
       setInspection(next);
       if (autoSelectSecrets && next?.has_companion_secrets) {
         setIncludeSecrets(true);
       }
       return next;
-    } catch (reason) {
+    } catch (reason: unknown) {
       setError(`读取迁移快照状态失败：${String(reason)}`);
       return null;
     } finally {
@@ -136,7 +170,9 @@ export default function ArchiveMigrationCard({
     setMessage("");
     setError("");
     try {
-      const summary = await invoke("save_archive_migration_snapshot", { includeSecrets });
+      const summary = await invoke<MigrationSnapshotSummary>("save_archive_migration_snapshot", {
+        includeSecrets,
+      });
       const next = await refreshInspection(false);
       const secretsNote = includeSecrets
         ? next?.has_companion_secrets
@@ -146,7 +182,7 @@ export default function ArchiveMigrationCard({
       setMessage(
         `已保存迁移快照 ${summary.snapshot_id}（${summary.tweet_count} 条推文 · ${summary.tag_count} 个标签 · ${summary.auto_tag_rule_count} 条规则${secretsNote}）。`,
       );
-    } catch (reason) {
+    } catch (reason: unknown) {
       setError(`保存迁移快照失败：${String(reason)}`);
     } finally {
       setSaving(false);
@@ -158,34 +194,36 @@ export default function ArchiveMigrationCard({
     setMessage("");
     setError("");
     try {
-      const outcome = await invoke("import_archive_migration_snapshot", {
+      const outcome = await invoke<MigrationImportOutcome>("import_archive_migration_snapshot", {
         directory: null,
         importSecrets: includeSecrets,
       });
       setMessage(outcome.telegram_token_note || outcome.summary_text || "迁移快照导入完成。");
       await refreshInspection(false);
       onImported(outcome);
-    } catch (reason) {
+    } catch (reason: unknown) {
       setError(`导入迁移快照失败：${String(reason)}`);
     } finally {
       setImporting(false);
     }
   };
 
-  const handleAutoSyncChange = async (checked) => {
+  const handleAutoSyncChange = async (checked: boolean) => {
     setAutoSyncBusy(true);
     setError("");
     try {
       await invoke("set_archive_migration_auto_sync", { enabled: Boolean(checked) });
-      setInspection((current) => (current ? { ...current, auto_sync_enabled: Boolean(checked) } : current));
-    } catch (reason) {
+      setInspection((current) =>
+        current ? { ...current, auto_sync_enabled: Boolean(checked) } : current,
+      );
+    } catch (reason: unknown) {
       setError(`更新自动同步设置失败：${String(reason)}`);
     } finally {
       setAutoSyncBusy(false);
     }
   };
 
-  const badge = STATUS_BADGES[inspection?.status] || STATUS_BADGES.missing;
+  const badge = (inspection?.status ? STATUS_BADGES[inspection.status] : undefined) || STATUS_BADGES.missing;
   const summary = inspection?.summary || null;
   const isSyncedWithAutoSync =
     inspection?.status === "already_imported" && (inspection?.auto_sync_enabled ?? true);

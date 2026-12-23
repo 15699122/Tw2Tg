@@ -1,22 +1,43 @@
 import { useEffect, useState } from "react";
+import type { ReactElement } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Badge } from "./ui/badge";
+import type { BadgeVariant } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./ui/card";
 import { Toggle } from "./ui/toggle";
-import Icon from "./icon.jsx";
+import Icon from "./icon.tsx";
 import { formatMiddleEllipsisPath, subscribeNativeDragDrop } from "../lib/reconcile-api.ts";
+import type {
+  ReconcileDesktopJsonRequest,
+  ReconcileScope,
+  ReconcileWatchConfig,
+  ReconcileWatchStatus,
+} from "../types/generated/index.ts";
 
-function dateInputToUnixStart(value) {
+function dateInputToUnixStart(value: string): number | null {
   if (!value) return null;
   const ms = Date.parse(`${value}T00:00:00Z`);
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
 }
 
-function dateInputToUnixEnd(value) {
+function dateInputToUnixEnd(value: string): number | null {
   if (!value) return null;
   const ms = Date.parse(`${value}T23:59:59Z`);
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
+}
+
+export interface ReconcileImportPanelProps {
+  selectedPath: string;
+  onSelectPath: (path: string) => void;
+  configuredChatId?: string | null;
+  busy: boolean;
+  onRunReconcile: (request: ReconcileDesktopJsonRequest) => void | Promise<void>;
+  watchConfig?: ReconcileWatchConfig | null;
+  watchStatus?: ReconcileWatchStatus | null;
+  watchBusy: boolean;
+  onSaveWatchConfig: (config: ReconcileWatchConfig) => void | Promise<void>;
+  onScanWatchDirNow: () => void | Promise<void>;
 }
 
 export default function ReconcileImportPanel({
@@ -30,10 +51,10 @@ export default function ReconcileImportPanel({
   watchBusy,
   onSaveWatchConfig,
   onScanWatchDirNow,
-}) {
+}: ReconcileImportPanelProps): ReactElement {
   const [dragActive, setDragActive] = useState(false);
   const [dropWarning, setDropWarning] = useState("");
-  const [scopeKind, setScopeKind] = useState("full");
+  const [scopeKind, setScopeKind] = useState<"full" | "partial">("full");
   const [minDate, setMinDate] = useState("");
   const [maxDate, setMaxDate] = useState("");
   const [includeLocalDiskCheck, setIncludeLocalDiskCheck] = useState(true);
@@ -55,7 +76,7 @@ export default function ReconcileImportPanel({
   }, [watchConfig]);
 
   useEffect(() => {
-    let unlisten = null;
+    let unlisten: (() => void) | null = null;
     let disposed = false;
     void subscribeNativeDragDrop({
       onHoverChange: (hovering) => {
@@ -96,7 +117,7 @@ export default function ReconcileImportPanel({
       if (typeof picked === "string" && picked.trim()) {
         onSelectPath(picked.trim());
       }
-    } catch (error) {
+    } catch (error: unknown) {
       setDropWarning(`文件选择失败：${String(error)}`);
     }
   };
@@ -111,13 +132,13 @@ export default function ReconcileImportPanel({
       if (typeof picked === "string" && picked.trim()) {
         setDraftWatchDir(picked.trim());
       }
-    } catch (error) {
+    } catch (error: unknown) {
       setDropWarning(`目录选择失败：${String(error)}`);
     }
   };
 
-  const buildRequest = (dryRun) => {
-    const scope =
+  const buildRequest = (dryRun: boolean): ReconcileDesktopJsonRequest => {
+    const scope: ReconcileScope =
       scopeKind === "partial"
         ? {
             kind: "partial",
@@ -138,7 +159,7 @@ export default function ReconcileImportPanel({
   };
 
   const handleSaveWatch = () => {
-    onSaveWatchConfig({
+    void onSaveWatchConfig({
       watch_enabled: draftWatchEnabled,
       watch_dir: draftWatchDir.trim() || null,
       watch_mode: draftWatchMode,
@@ -146,7 +167,7 @@ export default function ReconcileImportPanel({
     });
   };
 
-  const watchBadgeVariant =
+  const watchBadgeVariant: BadgeVariant =
     watchStatus?.state === "watching"
       ? "success"
       : watchStatus?.state === "error"
@@ -218,7 +239,7 @@ export default function ReconcileImportPanel({
               <select
                 id="reconcile-scope"
                 value={scopeKind}
-                onChange={(e) => setScopeKind(e.target.value)}
+                onChange={(e) => setScopeKind(e.target.value === "partial" ? "partial" : "full")}
                 disabled={busy}
               >
                 <option value="full">全量导出 (Full)</option>

@@ -1,10 +1,10 @@
-import { Toggle } from "./ui/toggle.jsx";
+import { Toggle } from "./ui/toggle.tsx";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
-import Icon from "./icon.jsx";
+import Icon from "./icon.tsx";
 import {
   DEFAULT_TELEGRAM_API_BASE,
   telegramSettingsInput,

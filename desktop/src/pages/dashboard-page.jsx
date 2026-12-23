@@ -1,7 +1,7 @@
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
-import Icon from "../components/icon.jsx";
+import Icon from "../components/icon.tsx";
 import { PageHeader, Alert, JobRow, EmptyJobs, LoadingJobs } from "./shared.tsx";
 import { extensionSidebarState } from "../lib/ui-state.ts";
 

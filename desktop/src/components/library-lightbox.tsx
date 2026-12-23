@@ -1,28 +1,47 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
+import type { ReactElement } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { Button } from "./ui/button";
 
-export function isVideoMedia(item) {
+export interface MediaLikeItem {
+  media_type?: string | null;
+  relative_path?: string | null;
+  full_path?: string | null;
+}
+
+export interface LibraryLightboxProps {
+  items: readonly MediaLikeItem[];
+  index: number;
+  onIndexChange: (index: number) => void;
+  onClose: () => void;
+}
+
+export function isVideoMedia(item: MediaLikeItem | null | undefined): boolean {
   if (!item) return false;
   const kind = String(item.media_type || "").toLowerCase();
   if (kind === "video" || kind === "animated_gif" || kind === "gif") return true;
   return /\.(mp4|webm|mov|m4v)$/i.test(item.relative_path || item.full_path || "");
 }
 
-export function isImageMedia(item) {
+export function isImageMedia(item: MediaLikeItem | null | undefined): boolean {
   if (!item) return false;
   const kind = String(item.media_type || "").toLowerCase();
   if (kind === "photo" || kind === "image") return true;
   return /\.(jpg|jpeg|png|webp|gif)$/i.test(item.relative_path || item.full_path || "");
 }
 
-export default function LibraryLightbox({ items, index, onIndexChange, onClose }) {
+export default function LibraryLightbox({
+  items,
+  index,
+  onIndexChange,
+  onClose,
+}: LibraryLightboxProps): ReactElement | null {
   const active = Array.isArray(items) && index >= 0 && index < items.length ? items[index] : null;
   const count = Array.isArray(items) ? items.length : 0;
 
   useEffect(() => {
     if (!active) return undefined;
-    const onKeyDown = (event) => {
+    const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
         onClose();
@@ -99,7 +118,7 @@ export default function LibraryLightbox({ items, index, onIndexChange, onClose }
             <img
               key={src}
               src={src}
-              alt={active.relative_path}
+              alt={active.relative_path ?? ""}
               className="library-lightbox-media"
             />
           )}

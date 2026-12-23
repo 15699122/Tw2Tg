@@ -139,14 +139,14 @@ test("Reconcile UI components wire dry-run protection, native drag-drop, confirm
   assert.match(main, /import ReconcilePage from "\.\/pages\/reconcile-page\.jsx"/);
   assert.match(main, /label="对账体检"/);
 
-  const summaryBar = readFileSync(new URL("../src/components/reconcile-summary-bar.jsx", import.meta.url), "utf8");
+  const summaryBar = readFileSync(new URL("../src/components/reconcile-summary-bar.tsx", import.meta.url), "utf8");
   assert.match(summaryBar, /预览模式 · 未写入数据库/);
   assert.match(summaryBar, /直接以此文件正式执行/);
   assert.match(summaryBar, /reconcile-kpi-strip/);
   assert.match(summaryBar, /当前已选/);
   assert.doesNotMatch(summaryBar, /metric-icon/);
 
-  const importPanel = readFileSync(new URL("../src/components/reconcile-import-panel.jsx", import.meta.url), "utf8");
+  const importPanel = readFileSync(new URL("../src/components/reconcile-import-panel.tsx", import.meta.url), "utf8");
   assert.match(importPanel, /subscribeNativeDragDrop/);
   assert.match(importPanel, /ChatExport_\*/);
   assert.match(importPanel, /预检预览 \(Dry Run\)/);
@@ -155,7 +155,7 @@ test("Reconcile UI components wire dry-run protection, native drag-drop, confirm
   assert.match(importPanel, /reconcile-disclosure/);
   assert.doesNotMatch(importPanel, /reconcile-dropzone-icon/);
 
-  const issuesPanel = readFileSync(new URL("../src/components/reconcile-issues-panel.jsx", import.meta.url), "utf8");
+  const issuesPanel = readFileSync(new URL("../src/components/reconcile-issues-panel.tsx", import.meta.url), "utf8");
   assert.match(issuesPanel, /请先正式执行对账后再处理差异/);
   assert.match(issuesPanel, /复制多余 message_id/);
   assert.match(issuesPanel, /role="dialog"/);
@@ -167,7 +167,7 @@ test("Reconcile UI components wire dry-run protection, native drag-drop, confirm
   assert.match(page, /legacy_unverified_count/);
   assert.match(page, /reconcile-banner-close/);
 
-  const tagPanel = readFileSync(new URL("../src/components/auto-tag-rules-panel.jsx", import.meta.url), "utf8");
+  const tagPanel = readFileSync(new URL("../src/components/auto-tag-rules-panel.tsx", import.meta.url), "utf8");
   assert.match(tagPanel, /preview_telegram_tag_sync/);
   assert.match(tagPanel, /sync_telegram_tags/);
 });

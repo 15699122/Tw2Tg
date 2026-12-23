@@ -588,7 +588,7 @@ test("download history pagination keeps the displayed page within the current re
 });
 
 test("settings sections use accessible disclosure buttons and preserve service navigation", () => {
-  const component = readFileSync(new URL("../src/components/settings-section.jsx", import.meta.url), "utf8");
+  const component = readFileSync(new URL("../src/components/settings-section.tsx", import.meta.url), "utf8");
   assert.match(component, /aria-expanded=\{expandedState\}/);
   assert.match(component, /aria-controls=\{contentId\}/);
   assert.match(component, /hidden=\{!expandedState\}/);
@@ -649,7 +649,7 @@ test("dashboard status navigation and detail labels use the shared state mapping
 });
 
 test("Extension uses a puzzle icon distinct from the network proxy globe", () => {
-  const icons = readFileSync(new URL("../src/components/icon.jsx", import.meta.url), "utf8");
+  const icons = readFileSync(new URL("../src/components/icon.tsx", import.meta.url), "utf8");
   assert.match(settingsSource, /title="浏览器 Extension"[^>]*icon="extension"/);
   assert.match(settingsSource, /title="网络代理"[^>]*icon="browser"/);
   assert.match(icons, /extension:\s*"[^"]*a2\.5 2\.5 0 1 1[^"]*"/);
@@ -657,7 +657,7 @@ test("Extension uses a puzzle icon distinct from the network proxy globe", () =>
 
 test("Telegram settings follow shared form styling and preserve their dedicated icon", () => {
   const telegram = readFileSync(new URL("../src/components/telegram-settings.tsx", import.meta.url), "utf8");
-  const icons = readFileSync(new URL("../src/components/icon.jsx", import.meta.url), "utf8");
+  const icons = readFileSync(new URL("../src/components/icon.tsx", import.meta.url), "utf8");
   assert.match(telegram, /className="telegram-page-stack"/);
   assert.match(icons, /telegram:/);
   assert.match(telegram, /className="settings-fields telegram-settings-grid"/);
@@ -715,7 +715,7 @@ test("application icon assets cover every size Windows requests", () => {
 });
 
 test("the dashboard navigation icon is distinct from the sidecar waveform", () => {
-  const iconSource = readFileSync(new URL("../src/components/icon.jsx", import.meta.url), "utf8");
+  const iconSource = readFileSync(new URL("../src/components/icon.tsx", import.meta.url), "utf8");
   const dashboard = iconSource.match(/dashboard:\s*\n?\s*"([^"]+)"/)?.[1] ?? "";
   const activity = iconSource.match(/activity:\s*\n?\s*"([^"]+)"/)?.[1] ?? "";
   assert.ok(dashboard, "a dashboard icon path is registered");
@@ -900,7 +900,7 @@ test("download config groups its panels and keeps action rows left-aligned", () 
 });
 
 test("Bootstrap and Telegram statuses carry semantic framing", () => {
-  const connection = readFileSync(new URL("../src/components/connection-status.jsx", import.meta.url), "utf8");
+  const connection = readFileSync(new URL("../src/components/connection-status.tsx", import.meta.url), "utf8");
   // A ready catalog kept the dashed "missing" border.
   assert.match(connection, /className=\{`dependency-status\$\{ready \? "" : " dependency-missing"\}`\}/);
   assert.match(connection, /catalog <code>\{bootstrap\.catalog_version\}<\/code>/);
@@ -964,7 +964,7 @@ test("form widths follow the two-column or full-width standard", () => {
 });
 
 test("a page with a single panel renders it as a static card", () => {
-  const component = readFileSync(new URL("../src/components/settings-section.jsx", import.meta.url), "utf8");
+  const component = readFileSync(new URL("../src/components/settings-section.tsx", import.meta.url), "utf8");
   assert.match(component, /const collapsible = typeof onToggle === "function"/);
   assert.match(component, /collapsible \? Boolean\(expanded\) : true/);
   assert.match(component, /settings-panel-static/);
@@ -1028,7 +1028,7 @@ test("micro-polish: toggle-to-help gap, error-to-button gap, aria2c code and pat
 
 test("dark-mode contrast, sidebar mono parity, and updater Markdown stay wired safely", () => {
   const settingsSource = readFileSync(new URL("../src/pages/settings-page.jsx", import.meta.url), "utf8");
-  const connectionSource = readFileSync(new URL("../src/components/connection-status.jsx", import.meta.url), "utf8");
+  const connectionSource = readFileSync(new URL("../src/components/connection-status.tsx", import.meta.url), "utf8");
   const releaseNotesSource = readFileSync(new URL("../src/lib/release-notes.tsx", import.meta.url), "utf8");
   assert.match(styleSource, /\.topbar \{[^}]*position: sticky; top: 0/);
   assert.match(styleSource, /\.sidebar-footer \{[^}]*border-top: 1px solid var\(--border\)/);
@@ -1094,15 +1094,15 @@ test("batches page supports media-only ('media') filter option, prefill sync, an
 });
 
 test("archive migration card and auto-import banner are wired across settings, storage, main, and styles", () => {
-  const migrationCardSource = readFileSync(new URL("../src/components/archive-migration-card.jsx", import.meta.url), "utf8");
+  const migrationCardSource = readFileSync(new URL("../src/components/archive-migration-card.tsx", import.meta.url), "utf8");
   const settingsSource = readFileSync(new URL("../src/pages/settings-page.jsx", import.meta.url), "utf8");
   const storageSource = readFileSync(new URL("../src/pages/storage-page.jsx", import.meta.url), "utf8");
 
   assert.match(migrationCardSource, /title="下载目录完整迁移"/);
-  assert.match(migrationCardSource, /invoke\("inspect_archive_migration_snapshot"/);
-  assert.match(migrationCardSource, /invoke\("save_archive_migration_snapshot"/);
-  assert.match(migrationCardSource, /invoke\("import_archive_migration_snapshot"/);
-  assert.match(migrationCardSource, /invoke\("set_archive_migration_auto_sync"/);
+  assert.match(migrationCardSource, /invoke(?:<[^>]+>)?\("inspect_archive_migration_snapshot"/);
+  assert.match(migrationCardSource, /invoke(?:<[^>]+>)?\("save_archive_migration_snapshot"/);
+  assert.match(migrationCardSource, /invoke(?:<[^>]+>)?\("import_archive_migration_snapshot"/);
+  assert.match(migrationCardSource, /invoke(?:<[^>]+>)?\("set_archive_migration_auto_sync"/);
   assert.match(migrationCardSource, /立即保存到下载目录/);
   assert.match(migrationCardSource, /从下载目录导入/);
   assert.match(migrationCardSource, /export function ArchiveMigrationBanner/);
@@ -1121,7 +1121,7 @@ test("archive migration card and auto-import banner are wired across settings, s
 test("single terminal job permanent deletion is wired end to end", () => {
   const hostSource = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
   const jobsCommandSource = readFileSync(new URL("../src-tauri/src/commands/jobs.rs", import.meta.url), "utf8");
-  const iconSource = readFileSync(new URL("../src/components/icon.jsx", import.meta.url), "utf8");
+  const iconSource = readFileSync(new URL("../src/components/icon.tsx", import.meta.url), "utf8");
 
   assert.match(hostSource, /commands::jobs::delete_terminal_job/);
   assert.match(jobsCommandSource, /pub\(crate\) fn delete_terminal_job/);
@@ -1136,8 +1136,8 @@ test("single terminal job permanent deletion is wired end to end", () => {
 test("open_tweet_url and telegram tag sync commands are wired end to end", () => {
   const hostSource = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
   const jobsCommandSource = readFileSync(new URL("../src-tauri/src/commands/jobs.rs", import.meta.url), "utf8");
-  const iconSource = readFileSync(new URL("../src/components/icon.jsx", import.meta.url), "utf8");
-  const tagPanelSource = readFileSync(new URL("../src/components/auto-tag-rules-panel.jsx", import.meta.url), "utf8");
+  const iconSource = readFileSync(new URL("../src/components/icon.tsx", import.meta.url), "utf8");
+  const tagPanelSource = readFileSync(new URL("../src/components/auto-tag-rules-panel.tsx", import.meta.url), "utf8");
 
   assert.match(hostSource, /commands::jobs::open_tweet_url/);
   assert.match(jobsCommandSource, /pub\(crate\) fn validate_tweet_external_url/);
@@ -1149,13 +1149,13 @@ test("open_tweet_url and telegram tag sync commands are wired end to end", () =>
 
   assert.match(hostSource, /commands::telegram_tag_sync::preview_telegram_tag_sync/);
   assert.match(hostSource, /commands::telegram_tag_sync::sync_telegram_tags/);
-  assert.match(tagPanelSource, /invoke\("preview_telegram_tag_sync"/);
-  assert.match(tagPanelSource, /invoke\("sync_telegram_tags"/);
+  assert.match(tagPanelSource, /invoke(?:<[^>]+>)?\("preview_telegram_tag_sync"/);
+  assert.match(tagPanelSource, /invoke(?:<[^>]+>)?\("sync_telegram_tags"/);
 });
 
 test("updater channel switching and opt-in migration secrets are wired end to end", () => {
   const hostSource = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
-  const migrationCardSource = readFileSync(new URL("../src/components/archive-migration-card.jsx", import.meta.url), "utf8");
+  const migrationCardSource = readFileSync(new URL("../src/components/archive-migration-card.tsx", import.meta.url), "utf8");
   const sharedSource = readFileSync(new URL("../src/pages/shared.tsx", import.meta.url), "utf8");
 
   assert.match(hostSource, /commands::app::save_update_channel/);

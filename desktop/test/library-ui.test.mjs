@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const libraryPage = readFileSync(new URL("../src/pages/library-page.jsx", import.meta.url), "utf8");
-const contextPanel = readFileSync(new URL("../src/components/library-context-panel.jsx", import.meta.url), "utf8");
-const rulesPanel = readFileSync(new URL("../src/components/auto-tag-rules-panel.jsx", import.meta.url), "utf8");
-const lightbox = readFileSync(new URL("../src/components/library-lightbox.jsx", import.meta.url), "utf8");
+const contextPanel = readFileSync(new URL("../src/components/library-context-panel.tsx", import.meta.url), "utf8");
+const rulesPanel = readFileSync(new URL("../src/components/auto-tag-rules-panel.tsx", import.meta.url), "utf8");
+const lightbox = readFileSync(new URL("../src/components/library-lightbox.tsx", import.meta.url), "utf8");
 const styleCss = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
 const tauriConf = JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8"));
 const cargoToml = readFileSync(new URL("../src-tauri/Cargo.toml", import.meta.url), "utf8");
@@ -30,7 +30,7 @@ test("library page wires context, multi-tag filters, batch tag edits, and rules 
 });
 
 test("library storage card wires stats, preview, and confirmed purge commands", () => {
-  const storageCard = readFileSync(new URL("../src/components/library-storage-card.jsx", import.meta.url), "utf8");
+  const storageCard = readFileSync(new URL("../src/components/library-storage-card.tsx", import.meta.url), "utf8");
   const backend = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
   for (const cmd of [
     "get_library_storage_stats",

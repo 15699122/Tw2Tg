@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
-import Icon from "../components/icon.jsx";
-import ReconcileImportPanel from "../components/reconcile-import-panel.jsx";
-import ReconcileSummaryBar from "../components/reconcile-summary-bar.jsx";
-import ReconcileIssuesPanel from "../components/reconcile-issues-panel.jsx";
+import Icon from "../components/icon.tsx";
+import ReconcileImportPanel from "../components/reconcile-import-panel.tsx";
+import ReconcileSummaryBar from "../components/reconcile-summary-bar.tsx";
+import ReconcileIssuesPanel from "../components/reconcile-issues-panel.tsx";
 import { Alert, PageHeader } from "./shared.tsx";
 import "../reconcile.css";
 import {

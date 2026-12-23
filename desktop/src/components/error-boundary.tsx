@@ -1,7 +1,17 @@
 import React from "react";
+import type { ErrorInfo, ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "./ui/button";
 import { emitFrontendEvent } from "../bootstrap.ts";
+
+export interface ErrorBoundaryProps {
+  children?: ReactNode;
+  setPage?: (page: string) => void;
+}
+
+interface ErrorBoundaryState {
+  error: Error | null;
+}
 
 /**
  * Page-level error boundary. A runtime error inside one page must never blank
@@ -9,17 +19,17 @@ import { emitFrontendEvent } from "../bootstrap.ts";
  * actionable error panel with retry / back-to-dashboard / copy-details actions
  * instead.
  */
-export default class ErrorBoundary extends React.Component {
-  constructor(props) {
-    super(props);
-    this.state = { error: null };
-  }
+export default class ErrorBoundary extends React.Component<
+  ErrorBoundaryProps,
+  ErrorBoundaryState
+> {
+  state: ErrorBoundaryState = { error: null };
 
-  static getDerivedStateFromError(error) {
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return { error };
   }
 
-  componentDidCatch(error, info) {
+  componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error("[xarchive] page render error:", error, info?.componentStack);
     emitFrontendEvent("react_render_error", {
       message: error?.message || error,
@@ -27,7 +37,7 @@ export default class ErrorBoundary extends React.Component {
     });
   }
 
-  render() {
+  render(): ReactNode {
     const { error } = this.state;
     if (!error) {
       return this.props.children;
