@@ -60,3 +60,10 @@ desktop/src-tauri/job-1.lock
 
 # Unexpected ts-rs default export output
 **/bindings/
+
+# Local build, packaging, runtime logs, and validation outputs
+desktop/logs/
+dist-portable/
+sidecar/build/
+sidecar/xarchive-downloader/
+validation-artifacts/
