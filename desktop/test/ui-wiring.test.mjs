@@ -1153,12 +1153,19 @@ test("open_tweet_url and telegram tag sync commands are wired end to end", () =>
   assert.match(tagPanelSource, /invoke\("sync_telegram_tags"/);
 });
 
-test("updater channel switching is wired end to end", () => {
+test("updater channel switching and opt-in migration secrets are wired end to end", () => {
   const hostSource = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
+  const migrationCardSource = readFileSync(new URL("../src/components/archive-migration-card.jsx", import.meta.url), "utf8");
+  const sharedSource = readFileSync(new URL("../src/pages/shared.jsx", import.meta.url), "utf8");
 
   assert.match(hostSource, /commands::app::save_update_channel/);
   assert.match(mainSource, /invoke\("save_update_channel"/);
   assert.match(mainSource, /invoke\("check_for_updates", \{ channel: updateChannel \}\)/);
   assert.match(settingsSource, /saveUpdateChannel/);
   assert.match(settingsSource, /update-channel-option/);
+
+  assert.match(sharedSource, /export const PageBannerContext/);
+  assert.match(mainSource, /PageBannerContext\.Provider/);
+  assert.match(mainSource, /onMigrationImported=\{refreshAll\}/);
+  assert.match(migrationCardSource, /includeSecrets/);
 });

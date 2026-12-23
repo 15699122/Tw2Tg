@@ -52,6 +52,7 @@ pub(crate) struct MigrationInspectionResult {
     pub archive_root: String,
     pub snapshot_path: String,
     pub auto_sync_enabled: bool,
+    pub has_companion_secrets: bool,
     pub summary: Option<MigrationSnapshotSummary>,
     pub error: Option<String>,
 }
@@ -61,6 +62,8 @@ pub(crate) struct MigrationImportOutcome {
     pub report: MigrationImportReport,
     pub rebuilt_from_tweets_count: u64,
     pub telegram_enabled: bool,
+    pub telegram_token_imported: bool,
+    pub telegram_token_note: Option<String>,
     pub summary_text: String,
 }
 
@@ -98,7 +101,9 @@ pub(crate) fn build_migration_settings_from_config(config: &AppConfig) -> Migrat
                 xarchive_telegram::EndpointMode::Cloud => "cloud".to_owned(),
                 xarchive_telegram::EndpointMode::Local => "local".to_owned(),
             },
-            api_base: config.telegram.api_base.clone(),
+            api_base: xarchive_core::redact_query_secrets(&xarchive_core::redact_url_credentials(
+                &config.telegram.api_base,
+            )),
             chat_id: config.telegram.chat_id.clone(),
             message_thread_id: config.telegram.message_thread_id,
             auto_send_on_archive: config.telegram.auto_send_on_archive,
@@ -286,12 +291,15 @@ fn inspect_at(
         .display()
         .to_string();
     let auto_sync_enabled = database.migration_auto_sync_enabled().unwrap_or(true);
+    let has_companion_secrets =
+        crate::commands::migration_secrets::has_companion_secrets(archive_root);
     if !archive_root.is_dir() {
         return Ok(MigrationInspectionResult {
             status: "missing".to_owned(),
             archive_root: archive_root.display().to_string(),
             snapshot_path,
             auto_sync_enabled,
+            has_companion_secrets: false,
             summary: None,
             error: None,
         });
@@ -302,6 +310,7 @@ fn inspect_at(
             archive_root: archive_root.display().to_string(),
             snapshot_path,
             auto_sync_enabled,
+            has_companion_secrets,
             summary: None,
             error: None,
         }),
@@ -339,6 +348,7 @@ fn inspect_at(
                 archive_root: archive_root.display().to_string(),
                 snapshot_path,
                 auto_sync_enabled,
+                has_companion_secrets,
                 summary: Some(summary),
                 error: None,
             })
@@ -348,6 +358,7 @@ fn inspect_at(
             archive_root: archive_root.display().to_string(),
             snapshot_path,
             auto_sync_enabled,
+            has_companion_secrets,
             summary: None,
             error: Some(error.to_string()),
         }),
@@ -407,6 +418,8 @@ pub(crate) fn import_snapshot_into_state(
         report,
         rebuilt_from_tweets_count,
         telegram_enabled,
+        telegram_token_imported: false,
+        telegram_token_note: None,
         summary_text,
     })
 }
@@ -492,11 +505,21 @@ pub(crate) fn detect_and_maybe_auto_import(state: &mut RuntimeState) {
 #[tauri::command]
 pub(crate) fn save_archive_migration_snapshot(
     state: State<'_, Mutex<RuntimeState>>,
+    include_secrets: Option<bool>,
 ) -> Result<MigrationSnapshotSummary, String> {
     let mut state = state
         .lock()
         .map_err(|_| "runtime state lock poisoned".to_owned())?;
-    save_snapshot_for_state(&mut state)
+    let summary = save_snapshot_for_state(&mut state)?;
+    if include_secrets.unwrap_or(false) {
+        let token = crate::commands::migration_secrets::read_active_telegram_bot_token(&state)?;
+        let _ = crate::commands::migration_secrets::write_companion_secrets(
+            &state.download_root,
+            token,
+            &crate::clock::now_iso(),
+        )?;
+    }
+    Ok(summary)
 }
 
 #[tauri::command]
@@ -518,21 +541,99 @@ pub(crate) fn inspect_archive_migration_snapshot(
 }
 
 #[tauri::command]
-pub(crate) fn import_archive_migration_snapshot(
+pub(crate) async fn import_archive_migration_snapshot(
     state: State<'_, Mutex<RuntimeState>>,
     directory: Option<String>,
+    import_secrets: Option<bool>,
 ) -> Result<MigrationImportOutcome, String> {
-    let mut state = state
-        .lock()
-        .map_err(|_| "runtime state lock poisoned".to_owned())?;
-    let target_dir = directory
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| state.download_root.clone());
-    let outcome = import_snapshot_into_state(&mut state, &target_dir)?;
-    state.migration_notice = None;
+    let (mut outcome, secret_import_plan, has_companion) = {
+        let mut state = state
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        let target_dir = directory
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| state.download_root.clone());
+        let outcome = import_snapshot_into_state(&mut state, &target_dir)?;
+        state.migration_notice = None;
+        let has_companion = crate::commands::migration_secrets::has_companion_secrets(&target_dir);
+        let plan = if import_secrets.unwrap_or(false) {
+            match crate::commands::migration_secrets::read_companion_secrets(&target_dir)?
+                .and_then(|s| s.telegram_bot_token)
+                .map(|value| value.trim().to_owned())
+                .filter(|value| !value.is_empty())
+            {
+                Some(raw_token) => {
+                    let paths =
+                        crate::portable::PortablePaths::from_root(state.portable_root.clone());
+                    let db_path = state.config.database_path(&paths);
+                    Some((
+                        state.telegram_secrets.clone(),
+                        db_path,
+                        state.config.telegram.clone(),
+                        state.telegram_proxy(),
+                        raw_token,
+                    ))
+                }
+                None => None,
+            }
+        } else {
+            None
+        };
+        (outcome, plan, has_companion)
+    };
+
+    let wants_secrets = import_secrets.unwrap_or(false);
+    if let Some((Some(mut store), db_path, tg_config, proxy_result, raw_token)) = secret_import_plan
+    {
+        match proxy_result {
+            Err(proxy_err) => {
+                outcome.telegram_token_note = Some(format!(
+                    "快照已导入，但 Telegram 代理配置解析失败，未能校验 Bot Token：{proxy_err}"
+                ));
+            }
+            Ok(proxy) => {
+                let res = tauri::async_runtime::spawn_blocking(move || {
+                    crate::commands::migration_secrets::activate_imported_telegram_bot_token(
+                        &mut store, &db_path, &tg_config, proxy, &raw_token,
+                    )
+                })
+                .await
+                .map_err(|e| format!("Bot Token 导入任务异常：{e}"))?;
+                match res {
+                    Ok(_) => {
+                        outcome.telegram_token_imported = true;
+                        outcome
+                            .summary_text
+                            .push_str(" 已同步导入并激活 Telegram Bot Token。");
+                        if let Ok(mut guard) = state.lock() {
+                            let _ = guard.restart_telegram_sender();
+                        }
+                    }
+                    Err(error) => {
+                        outcome.telegram_token_note =
+                            Some(format!("快照已导入，但 Bot Token 校验失败：{error}"));
+                    }
+                }
+            }
+        }
+    } else if secret_import_plan.is_some() {
+        outcome.telegram_token_note =
+            Some("快照已导入，但当前平台凭据库不可用，未能写入 Bot Token。".to_owned());
+    } else if wants_secrets {
+        outcome.telegram_token_note = Some(
+            "快照已导入，但下载目录中未找到有效的独立凭据文件（xarchive-secrets.local.json），未导入 Telegram Bot Token。"
+                .to_owned(),
+        );
+    } else if has_companion {
+        outcome.telegram_token_note = Some(
+            "快照已导入；检测到独立凭据文件，如需同步导入 Telegram Bot Token，请开启「包含敏感凭据」开关后再次点击导入。"
+                .to_owned(),
+        );
+    }
+
     Ok(outcome)
 }
 

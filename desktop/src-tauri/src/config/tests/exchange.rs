@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn configuration_exchange_is_strict_and_never_exports_secret_categories() {
     let config = AppConfig::default();
-    let raw = ConfigurationExchange::export(&config).unwrap();
+    let raw = ConfigurationExchange::export_with_secrets(&config, None).unwrap();
     let document = ConfigurationExchange::parse(&raw).unwrap();
     assert_eq!(document.schema_version, 1);
     for forbidden in [

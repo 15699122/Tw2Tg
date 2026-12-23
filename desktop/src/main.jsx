@@ -26,6 +26,7 @@ import TelegramPage from "./pages/telegram-page.jsx";
 import ReconcilePage from "./pages/reconcile-page.jsx";
 import StoragePage from "./pages/storage-page.jsx";
 import { ArchiveMigrationBanner } from "./components/archive-migration-card.jsx";
+import { PageBannerContext } from "./pages/shared.jsx";
 import PreviewAcceptPage from "./pages/preview-accept-page.jsx";
 import LogsPage from "./pages/logs-page.jsx";
 import ErrorBoundary from "./components/error-boundary.jsx";
@@ -380,7 +381,7 @@ function App() {
         setMigrationNotice({
           kind: "auto_imported",
           snapshot_id: outcome.report?.snapshot_id || "",
-          summary_text: outcome.summary_text || "迁移快照已合并导入。",
+          summary_text: outcome.telegram_token_note || outcome.summary_text || "迁移快照已合并导入。",
         });
         return refreshAll();
       })
@@ -484,12 +485,17 @@ function App() {
         initialLoad={initialLoad}
       />
       <main className="main-panel">
-        <ArchiveMigrationBanner
-          notice={migrationNotice}
-          busy={migrationBannerBusy}
-          onMerge={mergeMigrationNotice}
-          onDismiss={dismissMigrationNotice}
-        />
+        <PageBannerContext.Provider
+          value={
+            <ArchiveMigrationBanner
+              notice={migrationNotice}
+              busy={migrationBannerBusy}
+              onMerge={mergeMigrationNotice}
+              onDismiss={dismissMigrationNotice}
+              onOpenLibrary={() => setPage("library")}
+            />
+          }
+        >
         <ErrorBoundary key={page} setPage={setPage}>
           {page === "dashboard" ? (
             <DashboardPage
@@ -686,11 +692,13 @@ function App() {
               checkForUpdates={checkForUpdates}
               downloadUpdate={downloadUpdate}
               openUpdateFolder={openUpdateFolder}
+              onMigrationImported={refreshAll}
               expandedSections={expandedSettings}
               toggleSettingsSection={toggleSettingsSection}
             />
           )}
         </ErrorBoundary>
+        </PageBannerContext.Provider>
       </main>
     </div>
   );

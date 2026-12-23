@@ -11,6 +11,7 @@ pub(crate) mod library;
 pub(crate) mod library_tags;
 pub(crate) mod logs;
 pub(crate) mod migration;
+pub(crate) mod migration_secrets;
 pub(crate) mod reconcile;
 pub(crate) mod reconcile_actions;
 pub(crate) mod records;

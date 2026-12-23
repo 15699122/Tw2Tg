@@ -10,6 +10,15 @@ pub(crate) struct ConfigurationExchange {
     pub schema_version: u32,
     pub kind: String,
     pub settings: ConfigurationExchangeSettings,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secrets: Option<ConfigurationExchangeSecrets>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ConfigurationExchangeSecrets {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub telegram_bot_token: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -209,7 +218,16 @@ impl ConfigurationExchange {
         Ok(document)
     }
 
-    pub fn export(config: &AppConfig) -> Result<String, String> {
+    pub fn export_with_secrets(
+        config: &AppConfig,
+        telegram_bot_token: Option<String>,
+    ) -> Result<String, String> {
+        let secrets = telegram_bot_token
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty())
+            .map(|token| ConfigurationExchangeSecrets {
+                telegram_bot_token: Some(token),
+            });
         serde_json::to_string_pretty(&Self {
             schema_version: 1,
             kind: "tw2tg.configuration".into(),
@@ -222,8 +240,17 @@ impl ConfigurationExchange {
                 log_level: config.logging.level,
                 log_max_files: Some(config.logging.max_files),
             },
+            secrets,
         })
         .map_err(|error| error.to_string())
+    }
+
+    pub fn telegram_bot_token(&self) -> Option<&str> {
+        self.secrets
+            .as_ref()
+            .and_then(|s| s.telegram_bot_token.as_deref())
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
     }
 }
 

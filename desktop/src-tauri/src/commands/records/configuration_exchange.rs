@@ -15,6 +15,7 @@ pub(crate) struct ConfigurationExchangePreviewResponse {
     pub revision: String,
     pub restart_required: bool,
     pub preserved: Vec<String>,
+    pub has_telegram_bot_token: bool,
 }
 
 #[derive(Serialize)]
@@ -22,14 +23,22 @@ pub(crate) struct ConfigurationExchangeApplyResponse {
     pub revision: String,
     pub restart_required: bool,
     pub preserved: Vec<String>,
+    pub telegram_token_imported: bool,
+    pub telegram_token_note: Option<String>,
 }
 
 #[tauri::command]
 pub(crate) fn export_configuration_exchange(
     state: State<'_, Mutex<RuntimeState>>,
+    include_secrets: Option<bool>,
 ) -> Result<String, String> {
     let state = state.lock().map_err(|_| "runtime state lock poisoned")?;
-    crate::config::ConfigurationExchange::export(&state.config)
+    let token = if include_secrets.unwrap_or(false) {
+        crate::commands::migration_secrets::read_active_telegram_bot_token(&state)?
+    } else {
+        None
+    };
+    crate::config::ConfigurationExchange::export_with_secrets(&state.config, token)
 }
 
 #[tauri::command]
@@ -46,6 +55,7 @@ pub(crate) fn preview_configuration_exchange(
         revision: preview.revision,
         restart_required: preview.restart_required,
         preserved: preview.preserved,
+        has_telegram_bot_token: exchange.telegram_bot_token().is_some(),
     })
 }
 
@@ -168,6 +178,7 @@ pub(crate) async fn apply_configuration_exchange(
     state: State<'_, Mutex<RuntimeState>>,
     document: String,
     expected_revision: String,
+    import_secrets: Option<bool>,
 ) -> Result<ConfigurationExchangeApplyResponse, String> {
     #[cfg(not(any(target_os = "linux", windows)))]
     {
@@ -208,25 +219,66 @@ pub(crate) async fn apply_configuration_exchange(
         })
         .await
         .map_err(|error| format!("configuration exchange apply task failed: {error}"))??;
-        let mut state = state.lock().map_err(|_| "runtime state lock poisoned")?;
-        // Commit acceptance: the runtime swap and the durable rename share this
-        // `RuntimeState` lock, and `persist_preview` re-reads durable state, the
-        // expected revision and the cancellation token immediately before it
-        // creates the temporary file. A cancel observed before that point writes
-        // nothing; a cancel after it is never reported as cancelled.
-        let preview = exchange_apply_persist(
-            &exchange,
-            &expected_revision,
-            &mut state.config,
-            &paths,
-            &maintenance,
-            &cancellation,
-        )?;
+        let (preview, secret_import_plan) = {
+            let mut state = state.lock().map_err(|_| "runtime state lock poisoned")?;
+            let preview = exchange_apply_persist(
+                &exchange,
+                &expected_revision,
+                &mut state.config,
+                &paths,
+                &maintenance,
+                &cancellation,
+            )?;
+            let plan = if import_secrets.unwrap_or(false) {
+                exchange.telegram_bot_token().map(|token| {
+                    (
+                        state.telegram_secrets.clone(),
+                        state.executor.database_path().to_owned(),
+                        state.config.telegram.clone(),
+                        state.telegram_proxy().ok().flatten(),
+                        token.to_owned(),
+                    )
+                })
+            } else {
+                None
+            };
+            (preview, plan)
+        };
         drop(maintenance);
+
+        let mut telegram_token_imported = false;
+        let mut telegram_token_note = None;
+        if let Some((Some(mut store), db_path, tg_config, proxy, raw_token)) = secret_import_plan {
+            let res = tauri::async_runtime::spawn_blocking(move || {
+                crate::commands::migration_secrets::activate_imported_telegram_bot_token(
+                    &mut store, &db_path, &tg_config, proxy, &raw_token,
+                )
+            })
+            .await
+            .map_err(|e| format!("Bot Token 导入任务异常：{e}"))?;
+            match res {
+                Ok(_) => {
+                    telegram_token_imported = true;
+                    if let Ok(mut guard) = state.lock() {
+                        let _ = guard.restart_telegram_sender();
+                    }
+                }
+                Err(error) => {
+                    telegram_token_note =
+                        Some(format!("配置已应用，但 Bot Token 校验失败：{error}"));
+                }
+            }
+        } else if secret_import_plan.is_some() {
+            telegram_token_note =
+                Some("配置已应用，但当前平台凭据库不可用，未能写入 Bot Token。".to_owned());
+        }
+
         Ok(ConfigurationExchangeApplyResponse {
             revision: preview.revision,
             restart_required: preview.restart_required,
             preserved: preview.preserved,
+            telegram_token_imported,
+            telegram_token_note,
         })
     }
 }
