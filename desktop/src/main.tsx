@@ -13,6 +13,7 @@ import {
   playNotificationSound,
   shouldSendDesktopToast,
 } from "./lib/notifications.ts";
+import { buildWatchNotification, listenWatchRunCompleted } from "./lib/watch-api.ts";
 import type {
   CompletionNotifier,
   NotificationAudioPayload,
@@ -210,6 +211,7 @@ function App(): ReactElement {
   useEffect(() => {
     notificationSettingsRef.current = notificationSettings;
   }, [notificationSettings]);
+  const dispatchNotificationRef = useRef<((payload: DispatchNotificationPayload) => void) | null>(null);
   const completionNotifierRef = useRef<CompletionNotifier | null>(null);
   if (!completionNotifierRef.current) {
     const dispatchNotification = ({ category, title, body }: DispatchNotificationPayload): void => {
@@ -227,6 +229,7 @@ function App(): ReactElement {
         void invoke("send_desktop_notification", { title, body }).catch(() => {});
       }
     };
+    dispatchNotificationRef.current = dispatchNotification;
     completionNotifierRef.current = createCompletionNotifier({
       debounceMs: 3000,
       onFlush: (count) => {
@@ -253,6 +256,24 @@ function App(): ReactElement {
     });
   }
   useEffect(() => () => completionNotifierRef.current?.dispose?.(), []);
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    void listenWatchRunCompleted((event) => {
+      if (disposed) return;
+      const notification = buildWatchNotification(event);
+      if (notification) {
+        dispatchNotificationRef.current?.(notification);
+      }
+    }).then((dispose) => {
+      if (disposed) dispose();
+      else unlisten = dispose;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
   useEffect(() => {
     const root = document.documentElement;
     applyThemePreference(root, themePreference);

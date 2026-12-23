@@ -9,6 +9,7 @@ import { Button } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../components/ui/card";
 import { DatePicker } from "../components/ui/date-picker.tsx";
 import Icon from "../components/icon.tsx";
+import WatchPanel from "../components/watch-panel.tsx";
 import type { KnownBatchAccount } from "../types/generated/index.ts";
 import type { OutputSettings } from "./settings-page.tsx";
 
@@ -237,6 +238,7 @@ export default function BatchesPage({
   const [showLogPanel, setShowLogPanel] = useState(false);
 
   const [prefillDismissed, setPrefillDismissed] = useState(false);
+  const [activeTab, setActiveTab] = useState<"manual" | "watch">("manual");
   const [lastArchivedAt, setLastArchivedAt] = useState<string | null>(null);
   const [knownAccounts, setKnownAccounts] = useState<KnownBatchAccount[]>([]);
   const [selectedAccounts, setSelectedAccounts] = useState<string[]>([]);
@@ -434,12 +436,40 @@ export default function BatchesPage({
         title="账号归档"
         description="从浏览器扩展一键带入或手动配置 X 账号批量抓取，支持发现进度追踪、筛选控制与候选队列明细。"
         action={
-          <Button variant="outline" size="sm" onClick={onRefresh}>
-            <Icon name="refresh" size={14} />
-            刷新
-          </Button>
+          <div className="batches-header-actions">
+            <div className="batches-subtabs" role="tablist" aria-label="账号归档模式">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "manual"}
+                className={`batches-subtab-btn ${activeTab === "manual" ? "is-active" : ""}`}
+                onClick={() => setActiveTab("manual")}
+              >
+                手动批量归档
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "watch"}
+                className={`batches-subtab-btn ${activeTab === "watch" ? "is-active" : ""}`}
+                onClick={() => setActiveTab("watch")}
+              >
+                定时巡检
+              </button>
+            </div>
+            {activeTab === "manual" && (
+              <Button variant="outline" size="sm" onClick={onRefresh}>
+                <Icon name="refresh" size={14} />
+                刷新
+              </Button>
+            )}
+          </div>
         }
       />
+      {activeTab === "watch" ? (
+        <WatchPanel knownAccounts={knownAccounts} />
+      ) : (
+        <>
       {error && (
         <Alert
           message={
@@ -868,6 +898,8 @@ export default function BatchesPage({
             )}
           </CardContent>
         </Card>
+      )}
+        </>
       )}
     </>
   );

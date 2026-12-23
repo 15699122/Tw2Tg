@@ -1736,6 +1736,11 @@
       "lines": 56,
       "sha256": "53cfb725b1c721f8ca367ed56ffa787439758f0910414bdb3ed9e123ab659fc5"
     },
+    "desktop/src/components/watch-panel.tsx": {
+      "category": "frontend-source",
+      "lines": 829,
+      "sha256": "c67e8d2f86d73bd3fcea3d22cdede146a81e67ed0d326020f816ee14c8c8161e"
+    },
     "desktop/src/lib/log-lines.ts": {
       "category": "frontend-source",
       "lines": 191,
@@ -1781,15 +1786,20 @@
       "lines": 5,
       "sha256": "96605b0027000e5a53fcefbb311f14a73116788bea6c5a52bf355e6e0fd84725"
     },
+    "desktop/src/lib/watch-api.ts": {
+      "category": "frontend-source",
+      "lines": 132,
+      "sha256": "71b2e39cfa36f105b70e7a1a4f3bbafefaad0519e3a3d01ce1684bf36fa20d1c"
+    },
     "desktop/src/main.tsx": {
       "category": "frontend-source",
-      "lines": 853,
-      "sha256": "31e74101221d76f4241aa425e3f6077191c572dc53e1fe5dbd7d7a31a9ddefc1"
+      "lines": 874,
+      "sha256": "3d6dbf3ff3441b37dab013c8ee8eaa251bad41bceb935a7e7da257ed10a9b790"
     },
     "desktop/src/pages/batches-page.tsx": {
       "category": "frontend-source",
-      "lines": 874,
-      "sha256": "151961baf716e74e589d66433d1c8cc45ec55e55169aa1469159e5a03d8ab1ba"
+      "lines": 906,
+      "sha256": "bfce4c499c83bb2d979bcd6eafe44ec95fb9400748b53e7cf69e25a3eccea01f"
     },
     "desktop/src/pages/dashboard-page.tsx": {
       "category": "frontend-source",

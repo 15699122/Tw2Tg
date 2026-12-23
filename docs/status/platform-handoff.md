@@ -1,11 +1,21 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-23, `v0.6.0-pre1` pre-release prep on `dev`, `READY_FOR_PRE_RELEASE_CI`)
+## Resume summary — authoritative cursor (2026-12-23, Phase 11 Watch Mode Batch 1–3 implemented on `dev`, `READY_FOR_BATCH3_COMMIT`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Windows Platform Owner (Phase 11 Scheduled Incremental Polling / Watch Mode implemented on `dev` across 3 atomic batches).
+- Branch: **`dev`** (ahead of `v0.6.0-pre1` baseline `94a947ba`; pre-Phase-11 fixes & polish landed at `baa8ded4` / `8c172a70` with Linux CI Run `51327184435` PASS).
+- Phase 11 progress:
+  - **Batch 1 (`36365a3b`, Linux CI Run `51329144875` PASS)**: SQLite migration `0027_watch_subscriptions.sql`, `xarchive-storage` Watch repository (`watch_targets` + 20-row `watch_runs` retention, `u64` Snowflake watermark, re-enable reset), and global `WatchConfig` (`>= 15` min lower bound).
+  - **Batch 2 (`39d07a31`, Linux CI Run `51331683887` PASS)**: `BatchFilters.tags`, `desktop/src-tauri/src/watch/` single-flight `WatchScheduler` (jitter, exponential backoff, queue-pause cooperation, manual trigger regardless of global switch, auth/failure circuit-breaker, offline `FakeWatchRunner` tests), 8 Tauri commands, 2 events (`watch:status-changed` / `watch:run-completed`), and 7 `ts-rs` generated DTOs (0 `bigint`).
+  - **Batch 3 (uncommitted, awaiting confirmation)**: `desktop/src/lib/watch-api.ts`, `desktop/src/components/watch-panel.tsx`, `batches-page.tsx` sub-tabs, root-level `watch:run-completed` desktop notifications (silent on empty runs), and `desktop/test/watch-ui.test.mjs`.
+- Next action: commit & push Phase 11 Batch 3 to `origin dev` after confirmation and verify `Linux CI` green to close Phase 11.
+
+### Previous cursor (2026-12-23, `v0.6.0-pre1` pre-release prep on `dev`, `READY_FOR_PRE_RELEASE_CI`)
 
 - Owner: Windows Platform Owner (preparing `v0.6.0-pre1` on `dev` from `0eb34a60`; awaiting confirmation before commit, push, and `pre-release.yml` dispatch).
 - Branch: **`dev`** (source base `0eb34a60`, ahead of `v0.5.0` GA `fca8fce2`).

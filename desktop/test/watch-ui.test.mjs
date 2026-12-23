@@ -1,0 +1,157 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { buildWatchNotification, formatWatchCountdown } from "../src/lib/watch-api.ts";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const desktopRoot = path.resolve(__dirname, "..");
+
+function readDesktopFile(relativePath) {
+  return fs.readFileSync(path.join(desktopRoot, relativePath), "utf8");
+}
+
+test("buildWatchNotification stays silent on empty runs and queue-paused skips", () => {
+  assert.equal(buildWatchNotification(null), null);
+  assert.equal(
+    buildWatchNotification({
+      target_id: "watch-alice",
+      username: "alice",
+      batch_id: "watch-alice-1",
+      trigger_kind: "scheduled",
+      status: "SUCCEEDED",
+      discovered_count: 10,
+      new_enqueued: 0,
+      error_code: null,
+      error_message: null,
+      needs_attention: false,
+      finished_at: "2026-12-23T12:00:00Z",
+    }),
+    null,
+  );
+  assert.equal(
+    buildWatchNotification({
+      target_id: "watch-alice",
+      username: "alice",
+      batch_id: null,
+      trigger_kind: "scheduled",
+      status: "SKIPPED_QUEUE_PAUSED",
+      discovered_count: 0,
+      new_enqueued: 0,
+      error_code: null,
+      error_message: "HTTP 429",
+      needs_attention: false,
+      finished_at: "2026-12-23T12:00:00Z",
+    }),
+    null,
+  );
+});
+
+test("buildWatchNotification emits complete notification when new tweets are enqueued", () => {
+  const payload = buildWatchNotification({
+    target_id: "watch-alice",
+    username: "alice",
+    batch_id: "watch-alice-2",
+    trigger_kind: "scheduled",
+    status: "SUCCEEDED",
+    discovered_count: 5,
+    new_enqueued: 3,
+    error_code: null,
+    error_message: null,
+    needs_attention: false,
+    finished_at: "2026-12-23T12:05:00Z",
+  });
+  assert.ok(payload);
+  assert.equal(payload.category, "complete");
+  assert.match(payload.body, /@alice/);
+  assert.match(payload.body, /3/);
+});
+
+test("buildWatchNotification emits attention notification on auth or circuit-break failure", () => {
+  const authPayload = buildWatchNotification({
+    target_id: "watch-bob",
+    username: "bob",
+    batch_id: "watch-bob-1",
+    trigger_kind: "scheduled",
+    status: "AUTH_PAUSED",
+    discovered_count: 0,
+    new_enqueued: 0,
+    error_code: "AUTH_REQUIRED",
+    error_message: "HTTP 401",
+    needs_attention: true,
+    finished_at: "2026-12-23T12:10:00Z",
+  });
+  assert.ok(authPayload);
+  assert.equal(authPayload.category, "attention");
+  assert.match(authPayload.title, /鉴权失效/);
+  assert.match(authPayload.body, /@bob/);
+
+  const maxFailPayload = buildWatchNotification({
+    target_id: "watch-carol",
+    username: "carol",
+    batch_id: null,
+    trigger_kind: "scheduled",
+    status: "FAILED",
+    discovered_count: 0,
+    new_enqueued: 0,
+    error_code: "NETWORK_TIMEOUT",
+    error_message: "timeout",
+    needs_attention: true,
+    finished_at: "2026-12-23T12:15:00Z",
+  });
+  assert.ok(maxFailPayload);
+  assert.equal(maxFailPayload.category, "attention");
+  assert.match(maxFailPayload.title, /熔断暂停/);
+  assert.match(maxFailPayload.body, /@carol/);
+});
+
+test("formatWatchCountdown formats relative times deterministically", () => {
+  const base = Date.parse("2026-12-23T12:00:00Z");
+  assert.equal(formatWatchCountdown(null, base), "未排程");
+  assert.equal(formatWatchCountdown("2026-12-23T11:59:00Z", base), "即将执行");
+  assert.equal(formatWatchCountdown("2026-12-23T12:00:45Z", base), "45 秒后");
+  assert.equal(formatWatchCountdown("2026-12-23T12:25:00Z", base), "25 分钟后");
+  assert.equal(formatWatchCountdown("2026-12-23T14:30:00Z", base), "2 小时 30 分后");
+  assert.equal(formatWatchCountdown("2026-12-25T14:00:00Z", base), "2 天 2 小时后");
+});
+
+test("Watch API, BatchesPage sub-tabs, and App root notifications are wired cleanly", () => {
+  const apiSource = readDesktopFile("src/lib/watch-api.ts");
+  for (const command of [
+    "list_watch_targets",
+    "upsert_watch_target",
+    "delete_watch_target",
+    "toggle_watch_target",
+    "trigger_watch_target_now",
+    "list_watch_runs",
+    "get_watch_runtime_status",
+    "update_watch_settings",
+  ]) {
+    assert.match(apiSource, new RegExp(`"${command}"`), `watch-api.ts must invoke ${command}`);
+  }
+  assert.match(apiSource, /"watch:status-changed"/);
+  assert.match(apiSource, /"watch:run-completed"/);
+
+  const batchesSource = readDesktopFile("src/pages/batches-page.tsx");
+  assert.match(batchesSource, /import WatchPanel from "\.\.\/components\/watch-panel\.tsx"/);
+  assert.match(batchesSource, /手动批量归档/);
+  assert.match(batchesSource, /定时巡检/);
+  assert.match(batchesSource, /<WatchPanel knownAccounts=\{knownAccounts\} \/>/);
+
+  const mainSource = readDesktopFile("src/main.tsx");
+  assert.match(mainSource, /listenWatchRunCompleted/);
+  assert.match(mainSource, /buildWatchNotification/);
+
+  const watchFiles = [
+    "src/lib/watch-api.ts",
+    "src/components/watch-panel.tsx",
+    "src/pages/batches-page.tsx",
+    "src/main.tsx",
+  ];
+  for (const rel of watchFiles) {
+    const content = readDesktopFile(rel);
+    assert.doesNotMatch(content, /\bas\s+any\b|:\s*any\b|@ts-ignore|@ts-expect-error/, `${rel} must stay strictly typed`);
+  }
+});
