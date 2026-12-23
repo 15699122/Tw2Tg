@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use xarchive_core::JobState;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
 pub struct JobSummary {
     pub job_id: String,
     pub tweet_id: String,
@@ -13,29 +13,36 @@ pub struct JobSummary {
     pub last_error_message: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ts_rs::TS)]
 pub struct JobMetrics {
+    #[ts(type = "number")]
     pub total: u64,
+    #[ts(type = "number")]
     pub active: u64,
+    #[ts(type = "number")]
     pub completed: u64,
+    #[ts(type = "number")]
     pub failed: u64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
 pub struct JobDownloadMetrics {
     pub job_id: String,
     pub backend: Option<String>,
     pub download_started_at: Option<String>,
     pub download_finished_at: Option<String>,
     pub task_finished_at: Option<String>,
+    #[ts(type = "number | null")]
     pub downloaded_bytes: Option<u64>,
+    #[ts(type = "number | null")]
     pub download_duration_ms: Option<u64>,
     pub attempt_count: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
 pub struct PagedJobs {
     pub jobs: Vec<JobSummary>,
+    #[ts(type = "number")]
     pub total: u64,
     pub offset: u32,
     pub limit: u32,

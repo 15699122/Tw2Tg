@@ -16,7 +16,7 @@ const ALLOWED_DOWNLOAD_PREFIXES: [&str; 3] = [
     "https://release-assets.githubusercontent.com/",
 ];
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "lowercase")]
 pub enum UpdateChannel {
     #[default]
@@ -61,7 +61,7 @@ pub(crate) struct GitHubReleaseAsset {
     pub digest: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, ts_rs::TS)]
 pub(crate) struct UpdateCheckResult {
     pub current_version: String,
     pub latest_version: String,
@@ -72,14 +72,16 @@ pub(crate) struct UpdateCheckResult {
     pub release_notes: String,
     pub asset_name: Option<String>,
     pub download_url: Option<String>,
+    #[ts(type = "number | null")]
     pub asset_size: Option<u64>,
     pub sha256_hex: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, ts_rs::TS)]
 pub(crate) struct DownloadedUpdateResult {
     pub path: String,
     pub file_name: String,
+    #[ts(type = "number")]
     pub size_bytes: u64,
     pub sha256_hex: String,
 }

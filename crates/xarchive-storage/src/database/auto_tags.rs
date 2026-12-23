@@ -736,6 +736,13 @@ mod ts_export_tests {
     use super::{
         AutoTagApplyReport, AutoTagRule, TagCount, TelegramCaptionSyncTarget, TelegramRouteTarget,
     };
+    use crate::{
+        ArchivedLibraryCard, ArchivedLibraryDetail, ArchivedLibraryFilter,
+        ArchivedLibraryMediaItem, ArchivedLibraryPage, ArchivedQuotedRef, ArchivedTweetContext,
+        AuthorStorageStat, JobDownloadMetrics, JobMetrics, JobSummary, KnownBatchAccount,
+        LibraryStorageStats, MigrationImportReport, MigrationSnapshotSummary, PagedJobs,
+        TelegramLibraryFilter,
+    };
     use ts_rs::{Config, TS};
 
     #[test]
@@ -747,5 +754,22 @@ mod ts_export_tests {
         AutoTagApplyReport::export_all(&cfg).expect("export AutoTagApplyReport");
         TagCount::export_all(&cfg).expect("export TagCount");
         TelegramCaptionSyncTarget::export_all(&cfg).expect("export TelegramCaptionSyncTarget");
+        JobSummary::export_all(&cfg).expect("export JobSummary");
+        JobMetrics::export_all(&cfg).expect("export JobMetrics");
+        JobDownloadMetrics::export_all(&cfg).expect("export JobDownloadMetrics");
+        PagedJobs::export_all(&cfg).expect("export PagedJobs");
+        MigrationSnapshotSummary::export_all(&cfg).expect("export MigrationSnapshotSummary");
+        MigrationImportReport::export_all(&cfg).expect("export MigrationImportReport");
+        TelegramLibraryFilter::export_all(&cfg).expect("export TelegramLibraryFilter");
+        ArchivedLibraryFilter::export_all(&cfg).expect("export ArchivedLibraryFilter");
+        ArchivedLibraryCard::export_all(&cfg).expect("export ArchivedLibraryCard");
+        ArchivedLibraryMediaItem::export_all(&cfg).expect("export ArchivedLibraryMediaItem");
+        ArchivedLibraryDetail::export_all(&cfg).expect("export ArchivedLibraryDetail");
+        ArchivedLibraryPage::export_all(&cfg).expect("export ArchivedLibraryPage");
+        ArchivedQuotedRef::export_all(&cfg).expect("export ArchivedQuotedRef");
+        ArchivedTweetContext::export_all(&cfg).expect("export ArchivedTweetContext");
+        KnownBatchAccount::export_all(&cfg).expect("export KnownBatchAccount");
+        AuthorStorageStat::export_all(&cfg).expect("export AuthorStorageStat");
+        LibraryStorageStats::export_all(&cfg).expect("export LibraryStorageStats");
     }
 }

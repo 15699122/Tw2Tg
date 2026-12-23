@@ -39,7 +39,7 @@ fn default_include_local_disk_check() -> bool {
     true
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, ts_rs::TS)]
 pub struct ReconcileWatchConfig {
     #[serde(default)]
     pub watch_enabled: bool,
@@ -91,7 +91,7 @@ impl ReconcileWatchConfig {
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, ts_rs::TS)]
 pub struct ReconcileExportDetectedEvent {
     pub result_json_path: String,
     pub detected_at: String,
@@ -100,7 +100,7 @@ pub struct ReconcileExportDetectedEvent {
     pub error: Option<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, ts_rs::TS)]
 pub struct ReconcileWatchStatus {
     pub state: String,
     pub watch_dir: Option<String>,

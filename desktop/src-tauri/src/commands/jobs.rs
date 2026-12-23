@@ -14,7 +14,7 @@ use xarchive_storage::Database;
 
 use crate::RuntimeState;
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ts_rs::TS)]
 pub(crate) struct ListJobsPageRequest {
     pub offset: u32,
     pub limit: u32,

@@ -16,7 +16,7 @@ use crate::batch::BatchFilters;
 use crate::commands::refresh_sidecar_state;
 use crate::components::ComponentBootstrapStatus;
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ts_rs::TS)]
 pub struct AppStatus {
     pub app_name: &'static str,
     pub app_version: &'static str,
@@ -31,6 +31,7 @@ pub struct AppStatus {
     pub download_setup_required: bool,
     pub logs_root: String,
     pub logging_level: String,
+    #[ts(type = "number")]
     pub max_log_files: usize,
     /// Whether the optional aria2 transfer backend is enabled. When false,
     /// gallery-dl downloads the media bytes itself and aria2 never starts.
@@ -38,7 +39,7 @@ pub struct AppStatus {
     pub update_channel: crate::updater::UpdateChannel,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ts_rs::TS)]
 pub struct PortableSetup {
     pub portable_root: String,
     pub download_root: String,
@@ -46,7 +47,7 @@ pub struct PortableSetup {
     pub required: bool,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ts_rs::TS)]
 pub struct GalleryDlInstallation {
     pub found: bool,
     pub version: Option<String>,

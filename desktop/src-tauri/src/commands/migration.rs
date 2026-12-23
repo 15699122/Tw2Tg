@@ -27,25 +27,33 @@ use crate::config::{AppConfig, CredentialRotationResumePolicy, LogLevel};
 
 const AUTO_SAVE_THROTTLE_MS: u128 = 2_000;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub(crate) struct MigrationNotice {
     /// `"auto_imported"` or `"pending_merge"`.
     pub kind: String,
     pub snapshot_id: String,
     pub exported_at: String,
+    #[ts(type = "number")]
     pub tweets_imported: usize,
+    #[ts(type = "number")]
     pub tags_imported: usize,
+    #[ts(type = "number")]
     pub rules_imported: usize,
+    #[ts(type = "number")]
     pub telegram_deliveries_imported: usize,
+    #[ts(type = "number")]
     pub rebuilt_from_tweets_count: u64,
+    #[ts(type = "number")]
     pub snapshot_tweet_count: usize,
+    #[ts(type = "number")]
     pub snapshot_tag_count: usize,
+    #[ts(type = "number")]
     pub snapshot_rule_count: usize,
     pub telegram_enabled: bool,
     pub summary_text: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub(crate) struct MigrationInspectionResult {
     /// `"missing"` | `"empty_target"` | `"already_imported"` | `"has_updates"` | `"ignored"` | `"invalid"`.
     pub status: String,
@@ -57,9 +65,10 @@ pub(crate) struct MigrationInspectionResult {
     pub error: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub(crate) struct MigrationImportOutcome {
     pub report: MigrationImportReport,
+    #[ts(type = "number")]
     pub rebuilt_from_tweets_count: u64,
     pub telegram_enabled: bool,
     pub telegram_token_imported: bool,

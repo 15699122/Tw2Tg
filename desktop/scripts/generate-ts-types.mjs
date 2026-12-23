@@ -55,7 +55,7 @@ runExport("xarchive-desktop", [
   "--manifest-path",
   "desktop/src-tauri/Cargo.toml",
   "--lib",
-  "commands::telegram::ts_export_tests::export_ts_types",
+  "commands::ts_export_tests::export_ts_types",
   "--",
   "--ignored",
   "--nocapture",

@@ -33,7 +33,7 @@ pub const SETTING_MIGRATION_LAST_IMPORTED_ID: &str = "download.migration.last_im
 pub const SETTING_MIGRATION_IGNORED_ID: &str = "download.migration.ignored_snapshot_id";
 pub const SETTING_MIGRATION_AUTO_SYNC: &str = "download.migration.auto_sync";
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 pub struct MigrationSnapshotSummary {
     pub path: String,
     pub schema_version: u32,
@@ -41,24 +41,37 @@ pub struct MigrationSnapshotSummary {
     pub exported_at: String,
     pub snapshot_id: String,
     pub content_sha256: String,
+    #[ts(type = "number")]
     pub size_bytes: u64,
+    #[ts(type = "number")]
     pub tweet_count: usize,
+    #[ts(type = "number")]
     pub tag_count: usize,
+    #[ts(type = "number")]
     pub auto_tag_rule_count: usize,
+    #[ts(type = "number")]
     pub telegram_delivery_count: usize,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 pub struct MigrationImportReport {
     pub snapshot_id: String,
     pub already_imported: bool,
+    #[ts(type = "number")]
     pub tweets_imported: usize,
+    #[ts(type = "number")]
     pub tweets_skipped: usize,
+    #[ts(type = "number")]
     pub tags_imported: usize,
+    #[ts(type = "number")]
     pub rules_imported: usize,
+    #[ts(type = "number")]
     pub telegram_deliveries_imported: usize,
+    #[ts(type = "number")]
     pub media_assets_imported: usize,
+    #[ts(type = "number")]
     pub tg_deliveries_imported: usize,
+    #[ts(type = "number")]
     pub legacy_tg_flagged: usize,
     pub settings_applied: bool,
 }

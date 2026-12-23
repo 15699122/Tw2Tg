@@ -25,7 +25,7 @@ use crate::commands::open_batch_database;
 const DEFAULT_RUN_LIST_LIMIT: usize = 20;
 const MAX_RUN_LIST_LIMIT: usize = 200;
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ts_rs::TS)]
 pub(crate) struct ReconcileDesktopJsonRequest {
     pub result_json_path: String,
     #[serde(default)]
@@ -40,16 +40,22 @@ pub(crate) struct ReconcileDesktopJsonRequest {
     pub allow_chat_id_mismatch: Option<bool>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub(crate) struct ReconcileRunSummary {
+    #[ts(type = "number")]
     pub id: i64,
     pub chat_id: String,
     pub provider_type: String,
     pub source_label: Option<String>,
+    #[ts(type = "number")]
     pub missing_count: i64,
+    #[ts(type = "number")]
     pub partial_count: i64,
+    #[ts(type = "number")]
     pub duplicate_count: i64,
+    #[ts(type = "number")]
     pub orphan_count: i64,
+    #[ts(type = "number")]
     pub missing_local_count: i64,
     pub created_at: String,
 }
@@ -71,13 +77,16 @@ impl ReconcileRunSummary {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub(crate) struct ReconcileIssueDto {
+    #[ts(type = "number")]
     pub id: i64,
+    #[ts(type = "number")]
     pub run_id: i64,
     pub issue_type: String,
     pub tweet_id: Option<String>,
     pub chat_id: String,
+    #[ts(type = "Record<string, unknown> | null")]
     pub payload: serde_json::Value,
     pub resolution: Option<String>,
 }

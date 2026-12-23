@@ -8,23 +8,32 @@ use xarchive_storage::{FileStore, LibraryStorageStats};
 use crate::RuntimeState;
 use crate::commands::open_batch_database;
 
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, ts_rs::TS)]
 pub(crate) struct LibraryPurgePreview {
     pub min_age_days: u32,
     pub cutoff_iso: String,
+    #[ts(type = "number")]
     pub eligible_tweets: u64,
+    #[ts(type = "number")]
     pub existing_files: u64,
+    #[ts(type = "number")]
     pub reclaimable_bytes: u64,
+    #[ts(type = "number")]
     pub skipped_unsafe_paths: u64,
 }
 
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, ts_rs::TS)]
 pub(crate) struct LibraryPurgeResult {
     pub min_age_days: u32,
+    #[ts(type = "number")]
     pub purged_tweets: u64,
+    #[ts(type = "number")]
     pub deleted_files: u64,
+    #[ts(type = "number")]
     pub freed_bytes: u64,
+    #[ts(type = "number")]
     pub skipped_tweets: u64,
+    #[ts(type = "number")]
     pub skipped_unsafe_paths: u64,
 }
 

@@ -67,19 +67,23 @@ impl std::error::Error for ReconcileError {}
 /// the whole history. `Partial` restricts deletion/missing detection strictly
 /// to messages and tweets within the declared bounds so historical records are
 /// never falsely marked `deleted_remote`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ReconcileScope {
     #[default]
     Full,
     Partial {
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(type = "number | null")]
         min_date_unix: Option<i64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(type = "number | null")]
         max_date_unix: Option<i64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(type = "number | null")]
         min_message_id: Option<i64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(type = "number | null")]
         max_message_id: Option<i64>,
     },
 }
@@ -237,37 +241,49 @@ pub struct ReconcileOptions {
 }
 
 /// One structured discrepancy discovered during reconciliation.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 pub struct ReconcileIssueItem {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "number | null")]
     pub id: Option<i64>,
     pub issue_type: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tweet_id: Option<String>,
     pub chat_id: String,
+    #[ts(type = "Record<string, unknown> | null")]
     pub payload: serde_json::Value,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolution: Option<String>,
 }
 
 /// Summary and full issue list produced by one reconciliation run.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 pub struct ReconcileReport {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "number | null")]
     pub run_id: Option<i64>,
     pub chat_id: String,
     pub provider_type: String,
     pub source_label: String,
     pub dry_run: bool,
     pub scope: ReconcileScope,
+    #[ts(type = "number")]
     pub remote_messages_scanned: usize,
+    #[ts(type = "number")]
     pub missing_count: usize,
+    #[ts(type = "number")]
     pub partial_count: usize,
+    #[ts(type = "number")]
     pub duplicate_count: usize,
+    #[ts(type = "number")]
     pub orphan_count: usize,
+    #[ts(type = "number")]
     pub missing_local_count: usize,
+    #[ts(type = "number")]
     pub legacy_tweets_backfilled: usize,
+    #[ts(type = "number")]
     pub deliveries_backfilled: usize,
+    #[ts(type = "number")]
     pub deliveries_marked_deleted: usize,
     pub created_at: String,
     pub issues: Vec<ReconcileIssueItem>,
@@ -275,12 +291,14 @@ pub struct ReconcileReport {
 
 /// Actionable retry item extracted from `missing` / `partial_album` issues for
 /// Batch 3 retry queue integration.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 pub struct ReconcileRetryCandidate {
+    #[ts(type = "number")]
     pub issue_id: i64,
     pub issue_type: String,
     pub tweet_id: String,
     pub chat_id: String,
+    #[ts(type = "Array<number>")]
     pub missing_media_asset_ids: Vec<i64>,
 }
 

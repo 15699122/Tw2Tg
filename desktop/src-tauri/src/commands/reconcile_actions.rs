@@ -30,26 +30,32 @@ use crate::reconcile_watcher::{
     ReconcileExportDetectedEvent, ReconcileWatchConfig, ReconcileWatchStatus, ReconcileWatcher,
 };
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub(crate) struct SkippedMissingLocalItem {
+    #[ts(type = "number")]
     pub issue_id: i64,
     pub tweet_id: String,
+    #[ts(type = "Array<number>")]
     pub media_asset_ids: Vec<i64>,
     pub reason: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub(crate) struct EnqueueReconcileRetryResult {
+    #[ts(type = "number")]
     pub enqueued_count: usize,
+    #[ts(type = "number")]
     pub reused_existing_count: usize,
     pub skipped_missing_local: Vec<SkippedMissingLocalItem>,
+    #[ts(type = "Array<number>")]
     pub queued_job_ids: Vec<i64>,
     pub queue_is_rate_limited: bool,
     pub rate_limit_resume_at: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub(crate) struct ReconcileOverviewDto {
+    #[ts(type = "number")]
     pub legacy_unverified_count: usize,
     pub configured_chat_id: Option<String>,
     pub latest_run: Option<ReconcileRunSummary>,
@@ -59,7 +65,7 @@ pub(crate) struct ReconcileOverviewDto {
     pub watch_status: ReconcileWatchStatus,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub(crate) struct ReconcileWatchScanResult {
     pub detected: bool,
     pub event: Option<ReconcileExportDetectedEvent>,

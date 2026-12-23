@@ -27,7 +27,7 @@ const MAX_SYNC_LIMIT: usize = 1000;
 const DEFAULT_EDIT_PACE_MS: u64 = 350;
 const MAX_FAILED_SAMPLES: usize = 20;
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ts_rs::TS)]
 pub(crate) struct TelegramTagSyncRequest {
     #[serde(default)]
     pub username: Option<String>,
@@ -38,6 +38,7 @@ pub(crate) struct TelegramTagSyncRequest {
     #[serde(default)]
     pub force: bool,
     #[serde(default)]
+    #[ts(type = "number | null")]
     pub limit: Option<usize>,
 }
 
@@ -57,41 +58,54 @@ fn default_true() -> bool {
     true
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub(crate) struct TelegramTagSyncSample {
     pub tweet_id: String,
     pub username: Option<String>,
+    #[ts(type = "number")]
     pub message_id: i64,
     pub tags: Vec<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub(crate) struct TelegramTagSyncPreview {
     pub configured_chat_id: Option<String>,
+    #[ts(type = "number")]
     pub total_targets: usize,
+    #[ts(type = "number")]
     pub pending_targets: usize,
+    #[ts(type = "number")]
     pub already_synced_targets: usize,
+    #[ts(type = "number")]
     pub legacy_unverified_count: usize,
     pub samples: Vec<TelegramTagSyncSample>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub(crate) struct TelegramTagSyncFailure {
     pub tweet_id: String,
+    #[ts(type = "number")]
     pub message_id: i64,
     pub reason: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub(crate) struct TelegramTagSyncReport {
     pub chat_id: String,
+    #[ts(type = "number")]
     pub rules_attached: u64,
+    #[ts(type = "number")]
     pub scanned: usize,
+    #[ts(type = "number")]
     pub updated: usize,
+    #[ts(type = "number")]
     pub unchanged: usize,
+    #[ts(type = "number")]
     pub skipped_already_synced: usize,
+    #[ts(type = "number")]
     pub failed: usize,
     pub rate_limited: bool,
+    #[ts(type = "number | null")]
     pub retry_after_seconds: Option<u64>,
     pub failed_samples: Vec<TelegramTagSyncFailure>,
 }
