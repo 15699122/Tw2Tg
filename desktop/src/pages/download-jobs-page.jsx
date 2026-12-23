@@ -25,6 +25,15 @@ const STATUS_FILTER_OPTIONS = [
 const TERMINAL_STATES = new Set(["COMPLETE", "FAILED", "CANCELLED", "INTERRUPTED", "AUTH_REQUIRED"]);
 const RETRYABLE_STATES = new Set(["FAILED", "CANCELLED", "INTERRUPTED", "AUTH_REQUIRED"]);
 
+function buildOriginalTweetUrl(job) {
+  const direct = String(job?.canonical_url || job?.url || "").trim();
+  if (/^https:\/\/(?:x\.com|twitter\.com|mobile\.twitter\.com)\//i.test(direct)) {
+    return direct;
+  }
+  const tweetId = String(job?.tweet_id || "").trim();
+  return tweetId ? `https://x.com/i/status/${encodeURIComponent(tweetId)}` : "";
+}
+
 /// 归档任务记录页：按添加时间倒序展示任务与下载结果。
 /// 支持状态分类筛选、失败原因直显与展开详情、失败任务手动重试，以及两种清空模式。
 export default function DownloadJobsPage({
@@ -92,6 +101,17 @@ export default function DownloadJobsPage({
       setClearError(`重试任务失败：${String(error)}`);
     } finally {
       setRetryingJobId("");
+    }
+  };
+
+  const handleOpenOriginalTweet = async (job) => {
+    const url = buildOriginalTweetUrl(job);
+    if (!url) return;
+    setClearError("");
+    try {
+      await invoke("open_tweet_url", { url });
+    } catch (error) {
+      setClearError(`打开原推文失败：${String(error)}`);
     }
   };
 
@@ -287,14 +307,39 @@ export default function DownloadJobsPage({
           const isExpanded = expandedJobId === job.job_id || focusedJobId === job.job_id;
           const isTerminal = TERMINAL_STATES.has(job.state);
           const canRetry = RETRYABLE_STATES.has(job.state);
+          const tweetUrl = buildOriginalTweetUrl(job);
           const isConfirmingDelete = confirmDeleteJobId === job.job_id;
           const isDeleting = deletingJobId === job.job_id;
           return <li key={job.job_id} id={`job-detail-${job.job_id}`} className={`download-job-entry${isExpanded ? " is-expanded" : ""}`}>
             <div className="download-job-summary">
               <div className="download-job-summary-main">
                 <div className="download-job-title-line">
-                  <strong>Tweet <span className="job-tweet-id">{job.tweet_id}</span></strong>
-                  <small title={`${job.job_id} · ${typeLabel}`}>{typeLabel}</small>
+                  {tweetUrl ? (
+                    <>
+                      <button
+                        type="button"
+                        className="download-job-tweet-link"
+                        title={`点击在浏览器查看原推文 (${tweetUrl})`}
+                        onClick={() => handleOpenOriginalTweet(job)}
+                      >
+                        <strong>Tweet <span className="job-tweet-id">{job.tweet_id}</span></strong>
+                      </button>
+                      <button
+                        type="button"
+                        className="download-job-source-link"
+                        title={`在浏览器查看${typeLabel} (${tweetUrl})`}
+                        onClick={() => handleOpenOriginalTweet(job)}
+                      >
+                        <span>{typeLabel}</span>
+                        <Icon name="externalLink" size={12} />
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <strong>Tweet <span className="job-tweet-id">{job.tweet_id}</span></strong>
+                      <small title={`${job.job_id} · ${typeLabel}`}>{typeLabel}</small>
+                    </>
+                  )}
                 </div>
                 {errorSummary && (
                   <small className="job-error download-job-error-preview" title={errorSummary}>{errorSummary}</small>
@@ -390,7 +435,15 @@ export default function DownloadJobsPage({
                     {" · "}下载阶段用时：{detail?.download_duration_ms == null ? "未记录" : `${(detail.download_duration_ms / 1000).toFixed(1)} 秒`}
                   </p>
                 </div>
-                <Button variant="ghost" size="sm" onClick={() => toggleExpandJob(job.job_id)}>收起详情</Button>
+                <div className="download-job-detail-actions">
+                  {tweetUrl && (
+                    <Button variant="outline" size="sm" onClick={() => handleOpenOriginalTweet(job)}>
+                      <Icon name="externalLink" size={13} />
+                      查看原推文
+                    </Button>
+                  )}
+                  <Button variant="ghost" size="sm" onClick={() => toggleExpandJob(job.job_id)}>收起详情</Button>
+                </div>
               </div>
             )}
           </li>;

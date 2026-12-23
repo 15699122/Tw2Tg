@@ -171,6 +171,53 @@ pub(crate) fn delete_terminal_job(
     }
 }
 
+pub(crate) fn validate_tweet_external_url(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed.len() > 512
+        || trimmed
+            .chars()
+            .any(|ch| ch.is_whitespace() || ch.is_control())
+    {
+        return Err("无效的推文链接".to_owned());
+    }
+    let allowed = trimmed.starts_with("https://x.com/")
+        || trimmed.starts_with("https://twitter.com/")
+        || trimmed.starts_with("https://mobile.twitter.com/");
+    if !allowed {
+        return Err("仅允许打开 X / Twitter 推文链接".to_owned());
+    }
+    Ok(trimmed.to_owned())
+}
+
+#[tauri::command]
+pub(crate) fn open_tweet_url(url: String) -> Result<(), String> {
+    let validated = validate_tweet_external_url(&url)?;
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut cmd = std::process::Command::new("explorer");
+        cmd.arg(&validated);
+        crate::platform::hide_console_window(&mut cmd);
+        cmd
+    };
+    #[cfg(target_os = "macos")]
+    let mut command = {
+        let mut cmd = std::process::Command::new("open");
+        cmd.arg(&validated);
+        cmd
+    };
+    #[cfg(target_os = "linux")]
+    let mut command = {
+        let mut cmd = std::process::Command::new("xdg-open");
+        cmd.arg(&validated);
+        cmd
+    };
+    command
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("无法在浏览器打开推文链接：{error}"))
+}
+
 #[tauri::command]
 pub(crate) fn mark_orphan_job_interrupted(
     state: State<'_, Mutex<RuntimeState>>,
@@ -191,5 +238,28 @@ pub(crate) fn mark_orphan_job_interrupted(
             .map_err(|error| error.to_string())?
             .mark_orphan_job_interrupted(&job_id, &now)
             .map_err(|error| error.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_tweet_external_url;
+
+    #[test]
+    fn validates_only_x_and_twitter_https_urls() {
+        assert_eq!(
+            validate_tweet_external_url("https://x.com/i/status/2134139161045340672").unwrap(),
+            "https://x.com/i/status/2134139161045340672"
+        );
+        assert!(validate_tweet_external_url("https://twitter.com/user/status/123").is_ok());
+        assert!(validate_tweet_external_url("https://mobile.twitter.com/user/status/123").is_ok());
+        assert!(validate_tweet_external_url("").is_err());
+        assert!(validate_tweet_external_url("http://x.com/i/status/123").is_err());
+        assert!(validate_tweet_external_url("file:///etc/passwd").is_err());
+        assert!(validate_tweet_external_url("javascript:alert(1)").is_err());
+        assert!(validate_tweet_external_url("https://evil.example/status/123").is_err());
+        assert!(validate_tweet_external_url("https://x.com.evil.example/status/123").is_err());
+        assert!(validate_tweet_external_url("https://x.com/i/status/123 && calc").is_err());
+        assert!(validate_tweet_external_url("https://x.com/i/status/123\ncalc").is_err());
     }
 }

@@ -927,8 +927,8 @@
     },
     "desktop/src-tauri/src/commands/jobs.rs": {
       "category": "rust-desktop",
-      "lines": 195,
-      "sha256": "d00e03a9899ec6c7726e92a97bb01caaedeb6eb58fd4ff900a12c81c723aa184"
+      "lines": 265,
+      "sha256": "4e678655dc3452f7092b3651e42d00f86f3aa8483b8763be2029304b3c1b97ab"
     },
     "desktop/src-tauri/src/commands/library/audit_rebuild.rs": {
       "category": "rust-desktop",
@@ -1225,8 +1225,8 @@
     },
     "desktop/src-tauri/src/lib.rs": {
       "category": "rust-desktop",
-      "lines": 465,
-      "sha256": "ef1fec444896b3b7bebd39a8dbaa843720d77fe69519dda10ea313c5c6b5bbad"
+      "lines": 466,
+      "sha256": "f075df13825f9054753d4d20c15e24117a933ed18ae99688855dcfd7fc51a844"
     },
     "desktop/src-tauri/src/logging.rs": {
       "category": "rust-desktop",
@@ -1525,8 +1525,8 @@
     },
     "desktop/src/components/icon.jsx": {
       "category": "frontend-source",
-      "lines": 62,
-      "sha256": "f044476f601e11219bf9d38b6fab00e0c7bfc11f5a5b626fce93809df4a37fa7"
+      "lines": 63,
+      "sha256": "460ac7709223e67aca5b8dfe46c16a28023388cbc93f17b6c1b8877632a35236"
     },
     "desktop/src/components/library-context-panel.jsx": {
       "category": "frontend-source",
@@ -1685,8 +1685,8 @@
     },
     "desktop/src/pages/download-jobs-page.jsx": {
       "category": "frontend-source",
-      "lines": 402,
-      "sha256": "2670e0efe4547e8aa0ae0479a3a7cf61fdc2abc76f96cac69f5e8eda0853c619"
+      "lines": 455,
+      "sha256": "a5e467bb4566d8479746cd5324ced14c975b3ab4759e37da5e60b5fa0f42d967"
     },
     "desktop/src/pages/library-page.jsx": {
       "category": "frontend-source",
