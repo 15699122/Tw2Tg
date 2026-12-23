@@ -590,14 +590,14 @@ fn v050_snapshot_supports_legacy_v04_without_schema_version_v2_cross_dir_and_rej
             .join(ARCHIVE_MIGRATION_MANIFEST_FILE),
     )
     .unwrap();
-    for secret in [
-        "SECRET_BOT_TOKEN",
-        "SECRET_API_HASH_XYZ",
-        "SECRET_SESSION",
-        "TOP_SECRET_PROXY",
+    for (label, sentinel) in [
+        ("bot_token", "SECRET_BOT_TOKEN"),
+        ("api_hash", "SECRET_API_HASH_XYZ"),
+        ("session", "SECRET_SESSION"),
+        ("proxy_password", "TOP_SECRET_PROXY"),
     ] {
-        assert!(!raw_snap.contains(secret), "snapshot leaked {secret}");
-        assert!(!raw_manifest.contains(secret), "manifest leaked {secret}");
+        assert!(!raw_snap.contains(sentinel), "snapshot leaked {label}");
+        assert!(!raw_manifest.contains(sentinel), "manifest leaked {label}");
     }
     let manifest: MigrationManifest = serde_json::from_str(&raw_manifest).unwrap();
     assert_eq!(manifest.schema_version, 2);
