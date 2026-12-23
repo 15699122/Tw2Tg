@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const mainSource = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
+const mainSource = readFileSync(new URL("../src/main.tsx", import.meta.url), "utf8");
 const settingsSource = readFileSync(new URL("../src/pages/settings-page.tsx", import.meta.url), "utf8");
 const jobsSource = readFileSync(new URL("../src/pages/download-jobs-page.tsx", import.meta.url), "utf8");
 const configSource = readFileSync(new URL("../src/pages/download-config-page.tsx", import.meta.url), "utf8");
@@ -26,12 +26,12 @@ test("frontend bootstrap reports startup stages and uncaught failures", () => {
 test("theme preference is persisted through the Rust authority and applied through shared tokens", () => {
   const commandsSource = readFileSync(new URL("../src-tauri/src/commands/settings/appearance.rs", import.meta.url), "utf8");
   const hostSource = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
-  const themeLoad = mainSource.indexOf('invoke("get_theme_preference")');
-  const reactMount = mainSource.indexOf("createRoot(document.getElementById(\"root\"))");
+  const themeLoad = mainSource.search(/invoke(?:<[^>]+>)?\("get_theme_preference"\)/);
+  const reactMount = mainSource.search(/createRoot\(/);
   assert.ok(themeLoad >= 0 && reactMount > themeLoad, "theme preference must load before React mounts");
   assert.match(mainSource, /Promise\.race\(\[themePreferenceRead, themePreferenceTimeout\]\)/);
   assert.match(mainSource, /loadThemePreference\([\s\S]*Promise\.race\(\[themePreferenceRead, themePreferenceTimeout\]\)/);
-  assert.match(mainSource, /invoke\("save_theme_preference", \{ theme \}\)/);
+  assert.match(mainSource, /invoke(?:<[^>]+>)?\("save_theme_preference", \{ theme \}\)/);
   assert.match(mainSource, /applyThemePreference\(root, themePreference\)/);
   assert.match(settingsSource, /value: "system", label: "系统"/);
   assert.match(settingsSource, /value: "light", label: "浅色"/);
@@ -216,10 +216,10 @@ test("account batch page wires durable controls", () => {
   assert.match(mainSource, /invoke\("create_account_batch"/);
   assert.match(mainSource, /invoke\(command, \{ batchId \}\)/);
   assert.match(mainSource, /window\.setInterval/);
-  assert.match(mainSource, /invoke\("list_jobs", \{ limit: 20 \}\)/);
-  assert.match(mainSource, /invoke\("list_account_batches", \{ limit: 20 \}\)/);
+  assert.match(mainSource, /invoke(?:<[^>]+>)?\("list_jobs", \{ limit: 20 \}\)/);
+  assert.match(mainSource, /invoke(?:<[^>]+>)?\("list_account_batches", \{ limit: 20 \}\)/);
   assert.match(batchesSource, /metadata_output: outputSettings/);
-  assert.match(mainSource, /invoke\("get_metadata_output_settings"\)/);
+  assert.match(mainSource, /invoke(?:<[^>]+>)?\("get_metadata_output_settings"\)/);
   assert.match(mainSource, /window\.clearInterval/);
   assert.match(batchesSource, /pause_account_batch/);
   assert.match(batchesSource, /resume_account_batch/);
@@ -239,7 +239,7 @@ test("main.jsx wires the clipboard command through the Rust backend", () => {
 });
 
 test("main.jsx loads the real sidecar path instead of a static label", () => {
-  assert.match(mainSource, /invoke\("get_sidecar_path"/);
+  assert.match(mainSource, /invoke(?:<[^>]+>)?\("get_sidecar_path"/);
   assert.match(settingsSource, /CopyablePath label="gallery-dl 可执行文件"/);
   assert.doesNotMatch(mainSource, /便携目录 \/ sidecar \/ gallery-dl/);
 });
@@ -255,7 +255,7 @@ test("main.jsx routes the sidebar extension state through the explicit mapping",
   assert.match(mainSource, /ExtensionConnectionStatus/);
   assert.match(
     mainSource,
-    /function Sidebar\(\{[^}]*extension, extensionBusy, initialLoad[^}]*\}\)/s,
+    /function Sidebar\(\{[^}]*extension, extensionBusy, initialLoad[^}]*\}(?::\s*\w+)?\)/s,
   );
   assert.match(mainSource, /<ExtensionConnectionStatus[^>]*checking=\{extensionBusy\}/);
   assert.doesNotMatch(mainSource, /loading=\{initialLoad \|\| extension\.browser_connection === "unknown"\}/);
@@ -268,7 +268,7 @@ test("ui-state.js keeps the extension state contract local", () => {
 });
 
 test("settings page exposes executable selection and the external Extension source", () => {
-  assert.match(mainSource, /invoke\("save_gallery_dl_path"/);
+  assert.match(mainSource, /invoke(?:<[^>]+>)?\("save_gallery_dl_path"/);
   assert.match(mainSource, /validate_gallery_dl_path/);
   assert.match(mainSource, /@tauri-apps\/plugin-dialog/);
   assert.doesNotMatch(mainSource, /invoke\("import_extension_directory"/);
@@ -291,7 +291,7 @@ test("download config page keeps aria2 actions without an editable path input", 
 });
 
 test("settings page exposes the Core Bootstrap status boundary", () => {
-  assert.match(mainSource, /invoke\("get_component_bootstrap_status"/);
+  assert.match(mainSource, /invoke(?:<[^>]+>)?\("get_component_bootstrap_status"/);
   assert.match(settingsSource, /Core Bootstrap/);
   assert.match(settingsSource, /固定 catalog 校验的本地组件版本/);
 });
@@ -426,7 +426,7 @@ test("archive directory chooser persists through the registered backend command"
   const entry = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
   assert.match(mainSource, /const chooseArchiveDirectory = async/);
   assert.match(mainSource, /await open\(\{ multiple: false, directory: true \}\)/);
-  assert.match(mainSource, /await invoke\("set_archive_directory", \{ directory: path \}\)/);
+  assert.match(mainSource, /await invoke(?:<[^>]+>)?\("set_archive_directory", \{ directory: path \}\)/);
   assert.match(mainSource, /finally \{ setArchiveBusy\(false\)/);
   assert.match(storageSource, /onClick=\{chooseArchiveDirectory\}/);
   assert.match(mainSource, /已有文件未移动/);
@@ -557,15 +557,15 @@ test("download history pagination and dashboard summary navigation are wired", (
   assert.match(jobsSource, /disabled=\{jobsLoading \|\| jobsPage <= 0\}/);
   assert.match(jobsSource, /setJobsPage\(jobsPage - 1\)/);
   assert.match(jobsSource, /setJobsPage\(jobsPage \+ 1\)/);
-  assert.match(mainSource, /invoke\("list_jobs_page", \{ request: \{ offset, limit: 20, status_filter: filterParam \} \}\)/);
+  assert.match(mainSource, /invoke(?:<[^>]+>)?\("list_jobs_page", \{ request: \{ offset, limit: 20, status_filter: filterParam \} \}\)/);
   assert.match(mainSource, /setJobsPage=\{\(next\) => \{ setDownloadsPage\(next\); void refreshDownloadPage\(next \* 20, jobsStatusFilter\); \}\}/);
   assert.match(mainSource, /onShowAllJobs=\{\(\) => openJobsWithFilter\("all"\)\}/);
   assert.match(mainSource, /onFilterJobs=\{openJobsWithFilter\}/);
   assert.match(mainSource, /openDownloadJob=\{openDownloadJob\}/);
-  assert.match(mainSource, /invoke\("get_job_download_metrics", \{ jobId \}\)/);
+  assert.match(mainSource, /invoke(?:<[^>]+>)?\("get_job_download_metrics", \{ jobId \}\)/);
   assert.match(mainSource, /setDownloadsPage\(0\);[\s\S]*?setPage\("downloads"\)/);
   assert.match(sharedSource, /onOpen\(job\.job_id, index\)/);
-  assert.match(mainSource, /invoke\("get_job_history_index", \{ jobId \}\)/);
+  assert.match(mainSource, /invoke(?:<[^>]+>)?\("get_job_history_index", \{ jobId \}\)/);
   assert.match(mainSource, /Math\.floor\(historyIndex \/ 20\)/);
   assert.match(mainSource, /result\.jobs\.some\(\(job\) => job\.job_id === jobId\)/);
   const commandSource = readFileSync(new URL("../src-tauri/src/commands/jobs.rs", import.meta.url), "utf8");
@@ -593,9 +593,9 @@ test("settings sections use accessible disclosure buttons and preserve service n
   assert.match(component, /aria-controls=\{contentId\}/);
   assert.match(component, /hidden=\{!expandedState\}/);
   assert.match(component, /settings-panel-toggle/);
-  assert.match(mainSource, /const openSettingsSection = \(key\) => \{/);
+  assert.match(mainSource, /const openSettingsSection = \(key(?::\s*string)?\)(?::\s*void)? => \{/);
   assert.match(mainSource, /setExpandedSettings\(\(current\) => \(\{ \.\.\.current, \[key\]: true \}\)\)/);
-  assert.match(mainSource, /section\.querySelector\("\.settings-panel-toggle"\) \|\| section\)\.focus\(/);
+  assert.match(mainSource, /section\.querySelector(?:<[^>]+>)?\("\.settings-panel-toggle"\) \|\| section\)\.focus\(/);
   assert.match(mainSource, /onClick=\{\(\) => openSettingsSection\("sidecar"\)\}/);
   assert.match(mainSource, /onClick=\{\(\) => openSettingsSection\("extension"\)\}/);
   assert.match(mainSource, /setPage\("downloads"\); void refreshDownloadPage\(\)/);
@@ -1081,8 +1081,8 @@ test("batches page styles error alerts, crisp disabled outline buttons, neutral 
   assert.match(styleSource, /input::placeholder, textarea::placeholder \{/);
   assert.match(styleSource, /\.logs-search-field \{[^}]*flex: 1 1 280px/);
   assert.match(styleSource, /\.log-viewport \{[^}]*scrollbar-width: thin/);
-  assert.match(mainSource, /invoke\("get_cookies_file_path"\)/);
-  assert.match(mainSource, /invoke\("save_cookies_file_path"/);
+  assert.match(mainSource, /invoke(?:<[^>]+>)?\("get_cookies_file_path"\)/);
+  assert.match(mainSource, /invoke(?:<[^>]+>)?\("save_cookies_file_path"/);
 });
 
 test("batches page supports media-only ('media') filter option, prefill sync, and submit payload", () => {
@@ -1112,7 +1112,7 @@ test("archive migration card and auto-import banner are wired across settings, s
   assert.match(settingsSource, /<ArchiveMigrationCard/);
   assert.match(storageSource, /<ArchiveMigrationCard/);
   assert.match(mainSource, /<ArchiveMigrationBanner/);
-  assert.match(mainSource, /invoke\("get_archive_migration_notice"\)/);
+  assert.match(mainSource, /invoke(?:<[^>]+>)?\("get_archive_migration_notice"\)/);
   assert.match(mainSource, /invoke\("dismiss_archive_migration_notice"/);
   assert.match(styleSource, /\.migration-banner \{/);
   assert.match(styleSource, /\.migration-kpi-grid \{/);
@@ -1129,7 +1129,7 @@ test("single terminal job permanent deletion is wired end to end", () => {
   assert.match(jobsSource, /invoke(?:<[^>]+>)?\("delete_terminal_job", \{ jobId: job\.job_id \}\)/);
   assert.match(jobsSource, /download-job-delete-btn/);
   assert.match(jobsSource, /download-job-delete-confirm/);
-  assert.match(mainSource, /invoke\("get_job_metrics"\)\.catch\(\(\) => null\)/);
+  assert.match(mainSource, /invoke(?:<[^>]+>)?\("get_job_metrics"\)\.catch\(\(\) => null\)/);
   assert.match(mainSource, /if \(nextMetrics\) setMetrics\(nextMetrics\)/);
 });
 
@@ -1159,8 +1159,8 @@ test("updater channel switching and opt-in migration secrets are wired end to en
   const sharedSource = readFileSync(new URL("../src/pages/shared.tsx", import.meta.url), "utf8");
 
   assert.match(hostSource, /commands::app::save_update_channel/);
-  assert.match(mainSource, /invoke\("save_update_channel"/);
-  assert.match(mainSource, /invoke\("check_for_updates", \{ channel: updateChannel \}\)/);
+  assert.match(mainSource, /invoke(?:<[^>]+>)?\("save_update_channel"/);
+  assert.match(mainSource, /invoke(?:<[^>]+>)?\("check_for_updates", \{ channel: updateChannel \}\)/);
   assert.match(settingsSource, /saveUpdateChannel/);
   assert.match(settingsSource, /update-channel-option/);
 

@@ -24,15 +24,15 @@ test("record import cancellation is distinguished from maintenance errors", () =
 });
 
 test("both input setters invalidate preview and acceptance state", () => {
-  const source = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/main.tsx", import.meta.url), "utf8");
   for (const [prop, setter] of [["setRecordsJson", "setRecordsJson"], ["setImportArchiveRoot", "setArchiveRoot"]]) {
     assert.match(source, new RegExp(`${prop}=\\{\\(value\\) => \\{ ${setter}\\(value\\); setPreviewResult\\(null\\); setAcceptResult\\(null\\);`));
   }
 });
 
 test("Tauri invocations use camelCase arguments and acceptance carries preview revision", () => {
-  const source = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
-  assert.match(source, /invoke\("preview_record_import", \{ recordsJson, archiveRoot \}\)/);
+  const source = readFileSync(new URL("../src/main.tsx", import.meta.url), "utf8");
+  assert.match(source, /invoke(?:<[^>]+>)?\("preview_record_import", \{ recordsJson, archiveRoot \}\)/);
   assert.match(source, /expectedRevision: previewResult\.revision/);
   assert.doesNotMatch(source, /records_json: recordsJson/);
 });
@@ -45,7 +45,7 @@ test("record exchange page exposes canonical exports and cancellable acceptance"
 });
 test("configuration exchange apply wait is cancellable end to end", () => {
   const page = readFileSync(new URL("../src/pages/download-config-page.tsx", import.meta.url), "utf8");
-  const main = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
+  const main = readFileSync(new URL("../src/main.tsx", import.meta.url), "utf8");
   const backend = readFileSync(new URL("../src-tauri/src/commands/records/configuration_exchange.rs", import.meta.url), "utf8");
   const config = readFileSync(new URL("../src-tauri/src/config/exchange.rs", import.meta.url), "utf8");
   const lib = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
@@ -101,7 +101,7 @@ test("apply and cancel messages cannot overwrite a settled result", () => {
 });
 
 test("main.jsx guards apply and cancel results by attempt", () => {
-  const source = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/main.tsx", import.meta.url), "utf8");
   // The guard has to exist in the real handler, not only in the helper.
   assert.match(source, /exchangeAttempt\.current !== attempt/);
   assert.match(source, /configurationExchangeApplyMessage\(reason\)/);

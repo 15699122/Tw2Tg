@@ -44,7 +44,7 @@ function formatMigrationSummary(summaryText: string | null | undefined, isAuto: 
 }
 
 export interface ArchiveMigrationBannerProps {
-  notice: MigrationNotice | null;
+  notice: Pick<MigrationNotice, "kind" | "snapshot_id" | "summary_text"> | null;
   busy?: boolean;
   onMerge?: () => void;
   onDismiss?: (ignoreSnapshot: boolean) => void;

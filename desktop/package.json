@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "dev:tauri": "tauri dev",
-    "check": "vite build",
+    "check": "npm run typecheck && vite build",
     "test": "node --test",
     "typecheck": "tsc --noEmit",
     "gen:types": "node scripts/generate-ts-types.mjs",

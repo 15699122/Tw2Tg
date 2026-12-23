@@ -96,6 +96,7 @@ export interface SettingsPageProps {
   registerNativeHost: () => void;
   unregisterNativeHost: () => void;
   isWindows: boolean;
+  sidecarPath?: string;
   galleryDlPath?: string | null;
   cookiesFilePath?: string;
   cookiesFileBusy?: boolean;
@@ -112,7 +113,7 @@ export interface SettingsPageProps {
   settingsMessage?: string;
   saveSettings: () => void;
   folderBusy?: boolean;
-  openFolder?: () => void;
+  openFolder?: (command: string, key: string, label: string) => void;
   themePreference?: ThemePreference;
   saveThemePreference?: (preference: ThemePreference) => void;
   themeBusy?: boolean;

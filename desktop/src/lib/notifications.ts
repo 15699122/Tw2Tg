@@ -42,7 +42,8 @@ export interface ObservableJob {
 }
 
 export interface ObservableBatch {
-  batch_id: string;
+  batch_id?: string;
+  id?: string;
   state: string;
   username?: string | null;
 }

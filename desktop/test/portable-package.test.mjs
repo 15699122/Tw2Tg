@@ -361,7 +361,7 @@ test("product version sources stay aligned", () => {
   assert.equal(JSON.parse(read("desktop/package.json")).version, workspaceVersion[1]);
   // The dashboard sidebar renders a placeholder version until `get_app_status`
   // answers; a stale literal there is the mismatch Windows batch 6 reported.
-  const dashboardSource = read("desktop/src/main.jsx");
+  const dashboardSource = read("desktop/src/main.tsx");
   assert.match(dashboardSource, new RegExp(`app_version: "${workspaceVersion[1]}"`));
 });
 

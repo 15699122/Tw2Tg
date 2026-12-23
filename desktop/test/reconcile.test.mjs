@@ -135,7 +135,7 @@ test("summarizeRetrySelection counts only retryable missing and partial_album is
 });
 
 test("Reconcile UI components wire dry-run protection, native drag-drop, confirmation dialog, and sidebar nav", () => {
-  const main = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
+  const main = readFileSync(new URL("../src/main.tsx", import.meta.url), "utf8");
   assert.match(main, /import ReconcilePage from "\.\/pages\/reconcile-page\.tsx"/);
   assert.match(main, /label="对账体检"/);
 

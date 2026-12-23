@@ -1703,8 +1703,8 @@
     },
     "desktop/src/lib/notifications.ts": {
       "category": "frontend-source",
-      "lines": 299,
-      "sha256": "4a945a08c5be97f420b5352c73a0dbee9b07f9705cb1996c42a7180711b774c6"
+      "lines": 300,
+      "sha256": "1c52add800f4aad96c46a520aa125fe86003e87a522a80b06706f1c95e621210"
     },
     "desktop/src/lib/reconcile-api.ts": {
       "category": "frontend-source",
@@ -1741,10 +1741,10 @@
       "lines": 5,
       "sha256": "96605b0027000e5a53fcefbb311f14a73116788bea6c5a52bf355e6e0fd84725"
     },
-    "desktop/src/main.jsx": {
+    "desktop/src/main.tsx": {
       "category": "frontend-source",
-      "lines": 751,
-      "sha256": "efeef69478e42e99889c45ee61cf9c8c2f3006e60be325717f602fa216cfa58d"
+      "lines": 846,
+      "sha256": "a5971096a6a2583d819792d014a1042645c4351c648d4a319aca6bb67e2e9348"
     },
     "desktop/src/pages/batches-page.tsx": {
       "category": "frontend-source",
@@ -1788,8 +1788,8 @@
     },
     "desktop/src/pages/settings-page.tsx": {
       "category": "frontend-source",
-      "lines": 1284,
-      "sha256": "9e9488b1d9ad72757ebaf485e22463af23034fe5cd909c90d95ce0d83373fad4"
+      "lines": 1285,
+      "sha256": "e8d4ecd1923a419029852126564615269b2bc91a7eb6547aafed029adc389c2e"
     },
     "desktop/src/pages/shared.tsx": {
       "category": "frontend-source",

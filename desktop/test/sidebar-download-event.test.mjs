@@ -5,11 +5,11 @@ import {transform} from 'esbuild';
 import React from 'react';
 
 test('sidebar downloads and SQLite events invoke the supplied page refresh', async () => {
-  const source=readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');
+  const source=readFileSync(new URL('../src/main.tsx',import.meta.url),'utf8');
   const call=source.slice(source.indexOf('<Sidebar'),source.indexOf('<main className="main-panel">'));
 
   const body=source.slice(source.indexOf('function Sidebar('),source.indexOf('function NavItem('));
-  const compiled=await transform(body,{loader:'jsx',jsxFactory:'React.createElement'});
+  const compiled=await transform(body,{loader:'tsx',jsxFactory:'React.createElement'});
   const stub=()=>null;
   const Sidebar=new Function('React','Icon','Separator','NavItem','ConnectionStatus','ExtensionConnectionStatus',compiled.code+';return Sidebar;')(React,stub,stub,stub,stub,stub);
   const actions=[];
