@@ -38,13 +38,13 @@ test("Tauri invocations use camelCase arguments and acceptance carries preview r
 });
 
 test("record exchange page exposes canonical exports and cancellable acceptance", () => {
-  const source = readFileSync(new URL("../src/pages/preview-accept-page.jsx", import.meta.url), "utf8");
-  assert.match(source, /invoke\("export_record_exchange", \{ jobId: exportJobId, format, kind: exportKind, archiveRoot, tweetId: exportTweetId, batchId: exportBatchId \}\)/);
+  const source = readFileSync(new URL("../src/pages/preview-accept-page.tsx", import.meta.url), "utf8");
+  assert.match(source, /invoke(?:<[^>]+>)?\("export_record_exchange",\s*\{\s*jobId:\s*exportJobId,\s*format,\s*kind:\s*exportKind,\s*archiveRoot,\s*tweetId:\s*exportTweetId,\s*batchId:\s*exportBatchId,?\s*\}\)/);
   assert.match(source, /invoke\("cancel_record_import"\)/);
   assert.match(source, /\$\{exportKind\}-records\.\$\{format\}/);
 });
 test("configuration exchange apply wait is cancellable end to end", () => {
-  const page = readFileSync(new URL("../src/pages/download-config-page.jsx", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../src/pages/download-config-page.tsx", import.meta.url), "utf8");
   const main = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
   const backend = readFileSync(new URL("../src-tauri/src/commands/records/configuration_exchange.rs", import.meta.url), "utf8");
   const config = readFileSync(new URL("../src-tauri/src/config/exchange.rs", import.meta.url), "utf8");

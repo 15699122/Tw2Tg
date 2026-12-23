@@ -14,7 +14,7 @@ test("DatePicker uses pure design tokens without native date inputs or blue link
 });
 
 test("BatchesPage uses DatePicker and sans-serif inputs for handle/URL fields", () => {
-  const batches = readFileSync(new URL("../src/pages/batches-page.jsx", import.meta.url), "utf8");
+  const batches = readFileSync(new URL("../src/pages/batches-page.tsx", import.meta.url), "utf8");
   assert.match(batches, /<DatePicker id="batch-since"/);
   assert.match(batches, /<DatePicker id="batch-until"/);
   assert.doesNotMatch(batches, /type="date"/);

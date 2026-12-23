@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { ReactElement } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
@@ -6,6 +7,10 @@ import Icon from "../components/icon.tsx";
 import ReconcileImportPanel from "../components/reconcile-import-panel.tsx";
 import ReconcileSummaryBar from "../components/reconcile-summary-bar.tsx";
 import ReconcileIssuesPanel from "../components/reconcile-issues-panel.tsx";
+import type {
+  ReconcileDisplayIssue,
+  ReconcileTabKey,
+} from "../components/reconcile-issues-panel.tsx";
 import { Alert, PageHeader } from "./shared.tsx";
 import "../reconcile.css";
 import {
@@ -21,10 +26,27 @@ import {
   updateReconcileIssueResolution,
   updateReconcileWatchConfig,
 } from "../lib/reconcile-api.ts";
+import type { ReconcileResolution } from "../lib/reconcile-api.ts";
+import type {
+  ReconcileDesktopJsonRequest,
+  ReconcileExportDetectedEvent,
+  ReconcileIssueItem,
+  ReconcileOverviewDto,
+  ReconcileReport,
+  ReconcileRunSummary,
+  ReconcileWatchConfig,
+} from "../types/generated/index.ts";
 
-function mapReportIssuesToDtos(report) {
+type PreviewIssueItem = ReconcileIssueItem & {
+  id: null;
+  run_id: number | null;
+  _previewIndex: number;
+};
+
+function mapReportIssuesToDtos(report: ReconcileReport | null): PreviewIssueItem[] {
   if (!report || !Array.isArray(report.issues)) return [];
   return report.issues.map((item, idx) => ({
+    ...item,
     id: null,
     run_id: report.run_id ?? null,
     issue_type: item.issue_type,
@@ -36,25 +58,29 @@ function mapReportIssuesToDtos(report) {
   }));
 }
 
-export default function ReconcilePage({ onOpenJobs }) {
-  const [overview, setOverview] = useState(null);
-  const [runs, setRuns] = useState([]);
-  const [selectedRunId, setSelectedRunId] = useState(null);
+export interface ReconcilePageProps {
+  onOpenJobs?: () => void;
+}
+
+export default function ReconcilePage({ onOpenJobs }: ReconcilePageProps): ReactElement {
+  const [overview, setOverview] = useState<ReconcileOverviewDto | null>(null);
+  const [runs, setRuns] = useState<ReconcileRunSummary[]>([]);
+  const [selectedRunId, setSelectedRunId] = useState<number | null>(null);
   const [selectedPath, setSelectedPath] = useState("");
-  const [lastRequest, setLastRequest] = useState(null);
-  const [activeReport, setActiveReport] = useState(null);
-  const [issues, setIssues] = useState([]);
-  const [activeTab, setActiveTab] = useState("all");
-  const [resolutionFilter, setResolutionFilter] = useState("open");
+  const [lastRequest, setLastRequest] = useState<ReconcileDesktopJsonRequest | null>(null);
+  const [activeReport, setActiveReport] = useState<ReconcileReport | null>(null);
+  const [issues, setIssues] = useState<ReconcileDisplayIssue[]>([]);
+  const [activeTab, setActiveTab] = useState<ReconcileTabKey>("all");
+  const [resolutionFilter, setResolutionFilter] = useState<string>("open");
   const [busy, setBusy] = useState(false);
   const [watchBusy, setWatchBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [noticeMessage, setNoticeMessage] = useState("");
-  const [detectedEvent, setDetectedEvent] = useState(null);
+  const [detectedEvent, setDetectedEvent] = useState<ReconcileExportDetectedEvent | null>(null);
   const [showJumpJobs, setShowJumpJobs] = useState(false);
   const [dismissedLegacyBanner, setDismissedLegacyBanner] = useState(false);
 
-  const loadRunIssues = useCallback(async (runId) => {
+  const loadRunIssues = useCallback(async (runId: number | null): Promise<void> => {
     if (!runId) {
       setIssues([]);
       return;
@@ -62,41 +88,44 @@ export default function ReconcilePage({ onOpenJobs }) {
     try {
       const list = await listReconcileIssues({ runId, issueType: null, resolution: null });
       setIssues(Array.isArray(list) ? list : []);
-    } catch (error) {
+    } catch (error: unknown) {
       setErrorMessage(formatReconcileError(error));
     }
   }, []);
 
-  const refreshAll = useCallback(async (preferredRunId = null) => {
-    try {
-      const [ov, runList] = await Promise.all([
-        getReconcileOverview(),
-        listReconcileRuns(30),
-      ]);
-      setOverview(ov);
-      const safeRuns = Array.isArray(runList) ? runList : [];
-      setRuns(safeRuns);
-      if (ov?.watch_status?.latest_event) {
-        setDetectedEvent((prev) => prev || ov.watch_status.latest_event);
+  const refreshAll = useCallback(
+    async (preferredRunId: number | null = null): Promise<void> => {
+      try {
+        const [ov, runList] = await Promise.all([
+          getReconcileOverview(),
+          listReconcileRuns(30),
+        ]);
+        setOverview(ov);
+        const safeRuns = Array.isArray(runList) ? runList : [];
+        setRuns(safeRuns);
+        if (ov?.watch_status?.latest_event) {
+          setDetectedEvent((prev) => prev || ov.watch_status.latest_event);
+        }
+        const nextRunId = preferredRunId ?? ov?.latest_run?.id ?? safeRuns[0]?.id ?? null;
+        setSelectedRunId(nextRunId);
+        if (nextRunId) {
+          await loadRunIssues(nextRunId);
+        } else {
+          setIssues([]);
+        }
+      } catch (error: unknown) {
+        setErrorMessage(formatReconcileError(error));
       }
-      const nextRunId = preferredRunId ?? ov?.latest_run?.id ?? safeRuns[0]?.id ?? null;
-      setSelectedRunId(nextRunId);
-      if (nextRunId) {
-        await loadRunIssues(nextRunId);
-      } else {
-        setIssues([]);
-      }
-    } catch (error) {
-      setErrorMessage(formatReconcileError(error));
-    }
-  }, [loadRunIssues]);
+    },
+    [loadRunIssues],
+  );
 
   useEffect(() => {
     void refreshAll();
   }, [refreshAll]);
 
   useEffect(() => {
-    let unlisten = null;
+    let unlisten: (() => void) | null = null;
     let disposed = false;
     void listenReconcileExportDetected((payload) => {
       if (disposed || !payload) return;
@@ -118,7 +147,7 @@ export default function ReconcilePage({ onOpenJobs }) {
     };
   }, [refreshAll]);
 
-  const handleRunReconcile = async (request) => {
+  const handleRunReconcile = async (request: ReconcileDesktopJsonRequest): Promise<void> => {
     setBusy(true);
     setErrorMessage("");
     setNoticeMessage("");
@@ -136,24 +165,27 @@ export default function ReconcilePage({ onOpenJobs }) {
           `对账完成（批次 #${report.run_id}）：回填 ${report.legacy_tweets_backfilled} 条历史推文，新入账 ${report.deliveries_backfilled} 条投递。`,
         );
       }
-    } catch (error) {
+    } catch (error: unknown) {
       setErrorMessage(formatReconcileError(error));
     } finally {
       setBusy(false);
     }
   };
 
-  const handlePromoteDryRun = () => {
-    const base = lastRequest || {
+  const handlePromoteDryRun = (): void => {
+    const base: ReconcileDesktopJsonRequest = lastRequest || {
       result_json_path: selectedPath,
+      expected_chat_id: null,
+      allow_chat_id_mismatch: false,
       scope: { kind: "full" },
       include_local_disk_check: true,
+      dry_run: false,
     };
     if (!base.result_json_path) return;
     void handleRunReconcile({ ...base, dry_run: false });
   };
 
-  const handleSelectRun = async (runId) => {
+  const handleSelectRun = async (runId: number): Promise<void> => {
     setActiveReport(null);
     setSelectedRunId(runId);
     setErrorMessage("");
@@ -161,7 +193,7 @@ export default function ReconcilePage({ onOpenJobs }) {
     await loadRunIssues(runId);
   };
 
-  const handleExportReport = async (format) => {
+  const handleExportReport = async (format: "json" | "csv"): Promise<void> => {
     if (!selectedRunId) return;
     setErrorMessage("");
     try {
@@ -178,36 +210,43 @@ export default function ReconcilePage({ onOpenJobs }) {
         outputPath,
       });
       setNoticeMessage(`报告已导出至：${saved}`);
-    } catch (error) {
+    } catch (error: unknown) {
       setErrorMessage(`导出失败：${formatReconcileError(error)}`);
     }
   };
 
-  const handleUpdateResolution = async (issueIds, resolution) => {
+  const handleUpdateResolution = async (
+    issueIds: number[],
+    resolution: string,
+  ): Promise<void> => {
     if (!issueIds || issueIds.length === 0) return;
+    if (resolution !== "open" && resolution !== "ignored" && resolution !== "resolved") return;
+    const validResolution: ReconcileResolution = resolution;
     setBusy(true);
     setErrorMessage("");
     try {
-      const updated = await updateReconcileIssueResolution(issueIds, resolution);
+      const updated = await updateReconcileIssueResolution(issueIds, validResolution);
       setNoticeMessage(`已更新 ${updated} 条差异状态。`);
       if (selectedRunId) await loadRunIssues(selectedRunId);
-    } catch (error) {
+    } catch (error: unknown) {
       setErrorMessage(formatReconcileError(error));
     } finally {
       setBusy(false);
     }
   };
 
-  const handleEnqueueRetry = async (issueIds) => {
+  const handleEnqueueRetry = async (issueIds: number[]): Promise<void> => {
     if (!selectedRunId || !issueIds || issueIds.length === 0) return;
     setBusy(true);
     setErrorMessage("");
     setNoticeMessage("");
     try {
       const res = await enqueueReconcileRetryJobs(selectedRunId, issueIds);
-      const parts = [];
+      const parts: string[] = [];
       if (res.enqueued_count > 0) parts.push(`新入队 ${res.enqueued_count} 条推文`);
-      if (res.reused_existing_count > 0) parts.push(`复用已有队列任务 ${res.reused_existing_count} 条`);
+      if (res.reused_existing_count > 0) {
+        parts.push(`复用已有队列任务 ${res.reused_existing_count} 条`);
+      }
       if (res.skipped_missing_local?.length > 0) {
         parts.push(`跳过 ${res.skipped_missing_local.length} 项本地缺失文件`);
       }
@@ -216,35 +255,37 @@ export default function ReconcilePage({ onOpenJobs }) {
           `当前处于限流暂停期${res.rate_limit_resume_at ? `（预计 ${res.rate_limit_resume_at} 恢复）` : ""}`,
         );
       }
-      setNoticeMessage(parts.length > 0 ? `补传调度完成：${parts.join("；")}。` : "未产生新的补传任务。");
+      setNoticeMessage(
+        parts.length > 0 ? `补传调度完成：${parts.join("；")}。` : "未产生新的补传任务。",
+      );
       setShowJumpJobs(res.enqueued_count > 0 || res.reused_existing_count > 0);
       await refreshAll(selectedRunId);
-    } catch (error) {
+    } catch (error: unknown) {
       setErrorMessage(formatReconcileError(error));
     } finally {
       setBusy(false);
     }
   };
 
-  const handleSaveWatchConfig = async (config) => {
+  const handleSaveWatchConfig = async (config: ReconcileWatchConfig): Promise<void> => {
     setWatchBusy(true);
     setErrorMessage("");
     try {
       const nextStatus = await updateReconcileWatchConfig(config);
       setOverview((prev) =>
-        prev
-          ? { ...prev, watch_config: config, watch_status: nextStatus }
-          : prev,
+        prev ? { ...prev, watch_config: config, watch_status: nextStatus } : prev,
       );
-      setNoticeMessage(config.watch_enabled ? "已开启导出目录自动监听。" : "已关闭导出目录自动监听。");
-    } catch (error) {
+      setNoticeMessage(
+        config.watch_enabled ? "已开启导出目录自动监听。" : "已关闭导出目录自动监听。",
+      );
+    } catch (error: unknown) {
       setErrorMessage(formatReconcileError(error));
     } finally {
       setWatchBusy(false);
     }
   };
 
-  const handleScanWatchDirNow = async () => {
+  const handleScanWatchDirNow = async (): Promise<void> => {
     setWatchBusy(true);
     setErrorMessage("");
     try {
@@ -257,7 +298,7 @@ export default function ReconcilePage({ onOpenJobs }) {
       } else {
         setNoticeMessage("扫描完成，目录中未发现新的有效 result.json 文件。");
       }
-    } catch (error) {
+    } catch (error: unknown) {
       setErrorMessage(formatReconcileError(error));
     } finally {
       setWatchBusy(false);
@@ -265,8 +306,7 @@ export default function ReconcilePage({ onOpenJobs }) {
   };
 
   const isDryRun = Boolean(activeReport && (activeReport.dry_run || activeReport.run_id == null));
-  const activeRunSummary =
-    runs.find((r) => r.id === selectedRunId) || overview?.latest_run || null;
+  const activeRunSummary = runs.find((r) => r.id === selectedRunId) || overview?.latest_run || null;
 
   return (
     <>
@@ -283,7 +323,7 @@ export default function ReconcilePage({ onOpenJobs }) {
               variant="outline"
               size="sm"
               disabled={!selectedRunId || isDryRun || busy}
-              onClick={() => handleExportReport("json")}
+              onClick={() => void handleExportReport("json")}
             >
               导出 JSON
             </Button>
@@ -291,7 +331,7 @@ export default function ReconcilePage({ onOpenJobs }) {
               variant="outline"
               size="sm"
               disabled={!selectedRunId || isDryRun || busy}
-              onClick={() => handleExportReport("csv")}
+              onClick={() => void handleExportReport("csv")}
             >
               导出 CSV
             </Button>
@@ -300,12 +340,12 @@ export default function ReconcilePage({ onOpenJobs }) {
       />
 
       <div className="reconcile-page-stack">
-        {overview?.legacy_unverified_count > 0 && !dismissedLegacyBanner && (
+        {(overview?.legacy_unverified_count ?? 0) > 0 && !dismissedLegacyBanner && (
           <div className="reconcile-info-banner" role="status">
             <div className="reconcile-banner-main">
               <Icon name="info" size={16} />
               <span>
-                检测到 <strong>{overview.legacy_unverified_count}</strong> 条 v0.4.x
+                检测到 <strong>{overview?.legacy_unverified_count}</strong> 条 v0.4.x
                 历史已推送归档尚无 <code>message_id</code>，导入一次 Telegram Desktop 纯元数据{" "}
                 <code>result.json</code> 即可自动回填映射。
               </span>
@@ -327,7 +367,9 @@ export default function ReconcilePage({ onOpenJobs }) {
               <Icon name="bell" size={16} />
               <span>
                 当前推送队列处于限流暂停期
-                {overview.rate_limit_resume_at ? `（预计恢复：${overview.rate_limit_resume_at}）` : ""}
+                {overview.rate_limit_resume_at
+                  ? `（预计恢复：${overview.rate_limit_resume_at}）`
+                  : ""}
                 ，现在注入的补传任务将进入暂停队列等待恢复，不会触发额外 429 限流。
               </span>
             </div>
@@ -342,7 +384,9 @@ export default function ReconcilePage({ onOpenJobs }) {
               </Badge>
               <code>{detectedEvent.result_json_path}</code>
               {detectedEvent.error && (
-                <span className="reconcile-detect-err">{formatReconcileError(detectedEvent.error)}</span>
+                <span className="reconcile-detect-err">
+                  {formatReconcileError(detectedEvent.error)}
+                </span>
               )}
             </div>
             <div className="reconcile-banner-actions">
@@ -351,8 +395,10 @@ export default function ReconcilePage({ onOpenJobs }) {
                 variant="outline"
                 disabled={busy}
                 onClick={() =>
-                  handleRunReconcile({
+                  void handleRunReconcile({
                     result_json_path: detectedEvent.result_json_path,
+                    expected_chat_id: null,
+                    allow_chat_id_mismatch: false,
                     scope: { kind: "full" },
                     include_local_disk_check: true,
                     dry_run: true,
@@ -365,8 +411,10 @@ export default function ReconcilePage({ onOpenJobs }) {
                 size="sm"
                 disabled={busy}
                 onClick={() =>
-                  handleRunReconcile({
+                  void handleRunReconcile({
                     result_json_path: detectedEvent.result_json_path,
+                    expected_chat_id: null,
+                    allow_chat_id_mismatch: false,
                     scope: { kind: "full" },
                     include_local_disk_check: true,
                     dry_run: false,
@@ -429,7 +477,7 @@ export default function ReconcilePage({ onOpenJobs }) {
           activeRunSummary={activeRunSummary}
           runs={runs}
           selectedRunId={selectedRunId}
-          onSelectRun={handleSelectRun}
+          onSelectRun={(runId) => void handleSelectRun(runId)}
           activeTab={activeTab}
           onSelectTab={setActiveTab}
           isDryRun={isDryRun}

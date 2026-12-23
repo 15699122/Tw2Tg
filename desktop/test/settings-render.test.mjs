@@ -8,10 +8,10 @@ test("settings render with the system proxy summary and editable diagnosis URL",
     stdin: { contents: `
       import React from 'react';
       import { renderToStaticMarkup } from 'react-dom/server';
-      import SettingsPage from './src/pages/settings-page.jsx';
-      import DownloadConfigPage from './src/pages/download-config-page.jsx';
-      import DownloadJobsPage from './src/pages/download-jobs-page.jsx';
-      import StoragePage from './src/pages/storage-page.jsx';
+      import SettingsPage from './src/pages/settings-page.tsx';
+      import DownloadConfigPage from './src/pages/download-config-page.tsx';
+      import DownloadJobsPage from './src/pages/download-jobs-page.tsx';
+      import StoragePage from './src/pages/storage-page.tsx';
       export const html = renderToStaticMarkup(React.createElement(SettingsPage, {
         status: {}, errors: {}, extension: {}, expandedSections: {output: true, proxy: true},
         galleryDlMessage: '', proxySettings: {proxy_mode: 'system'},
@@ -91,7 +91,7 @@ test("download settings render the Windows aria2 manager or a non-Windows explan
     stdin: { contents: `
       import React from 'react';
       import { renderToStaticMarkup } from 'react-dom/server';
-      import DownloadConfigPage from './src/pages/download-config-page.jsx';
+      import DownloadConfigPage from './src/pages/download-config-page.tsx';
       const props = {
         errors: {}, expandedSections: {transfer: true, aria2: true},
         aria2: {found: false},
@@ -150,7 +150,7 @@ test("record import page renders inside cards with a mono root field", async () 
     stdin: { contents: `
       import React from 'react';
       import { renderToStaticMarkup } from 'react-dom/server';
-      import PreviewAcceptPage from './src/pages/preview-accept-page.jsx';
+      import PreviewAcceptPage from './src/pages/preview-accept-page.tsx';
       export const html = renderToStaticMarkup(React.createElement(PreviewAcceptPage, {
         recordsJson: '{"schema_version":1,"kind":"tw2tg.download-records","records":[]}',
         archiveRoot: 'D:/Archive',

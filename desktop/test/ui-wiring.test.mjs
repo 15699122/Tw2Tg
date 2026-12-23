@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const mainSource = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
-const settingsSource = readFileSync(new URL("../src/pages/settings-page.jsx", import.meta.url), "utf8");
-const jobsSource = readFileSync(new URL("../src/pages/download-jobs-page.jsx", import.meta.url), "utf8");
-const configSource = readFileSync(new URL("../src/pages/download-config-page.jsx", import.meta.url), "utf8");
-const storageSource = readFileSync(new URL("../src/pages/storage-page.jsx", import.meta.url), "utf8");
+const settingsSource = readFileSync(new URL("../src/pages/settings-page.tsx", import.meta.url), "utf8");
+const jobsSource = readFileSync(new URL("../src/pages/download-jobs-page.tsx", import.meta.url), "utf8");
+const configSource = readFileSync(new URL("../src/pages/download-config-page.tsx", import.meta.url), "utf8");
+const storageSource = readFileSync(new URL("../src/pages/storage-page.tsx", import.meta.url), "utf8");
 const uiStateSource = readFileSync(new URL("../src/lib/ui-state.ts", import.meta.url), "utf8");
 const bootstrapSource = readFileSync(new URL("../src/bootstrap.ts", import.meta.url), "utf8");
 const indexSource = readFileSync(new URL("../index.html", import.meta.url), "utf8");
@@ -211,7 +211,7 @@ test("Linux Edge banner helper keeps the service limitation explicit", () => {
 });
 
 test("account batch page wires durable controls", () => {
-  const batchesSource = readFileSync(new URL("../src/pages/batches-page.jsx", import.meta.url), "utf8");
+  const batchesSource = readFileSync(new URL("../src/pages/batches-page.tsx", import.meta.url), "utf8");
   assert.match(mainSource, /BatchesPage/);
   assert.match(mainSource, /invoke\("create_account_batch"/);
   assert.match(mainSource, /invoke\(command, \{ batchId \}\)/);
@@ -297,7 +297,7 @@ test("settings page exposes the Core Bootstrap status boundary", () => {
 });
 
 test("dashboard and shared status layout expose the intended UI contracts", () => {
-  const dashboardSource = readFileSync(new URL("../src/pages/dashboard-page.jsx", import.meta.url), "utf8");
+  const dashboardSource = readFileSync(new URL("../src/pages/dashboard-page.tsx", import.meta.url), "utf8");
   const sharedSource = readFileSync(new URL("../src/pages/shared.tsx", import.meta.url), "utf8");
   assert.equal((dashboardSource.match(/batch-kpi-cell/g) || []).length, 4);
   assert.match(sharedSource, /className="status-copy"/);
@@ -367,10 +367,10 @@ test("re-syncing the display filter only happens when the backend level changes"
   assert.equal(effectiveLevelChanged("", "debug"), true);
   // WQ-LOGS-020-02 must not regress: the page state and its initialisation both
   // have to come from the backend value rather than a literal `info`.
-  const logsPage = readFileSync(new URL("../src/pages/logs-page.jsx", import.meta.url), "utf8");
+  const logsPage = readFileSync(new URL("../src/pages/logs-page.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(logsPage, /useState\("info"\)/);
-  assert.match(logsPage, /useState\(\(\) => displayLogLevel\(loggingLevel\)\)/);
-  assert.match(logsPage, /LogsPage\(\{ loggingLevel \}\)/);
+  assert.match(logsPage, /useState(?:<[^>]+>)?\(\(\) => displayLogLevel\(loggingLevel\)\)/);
+  assert.match(logsPage, /LogsPage\(\{ loggingLevel \}(?::\s*\w+)?\)/);
   assert.match(mainSource, /<LogsPage loggingLevel=\{status\.logging_level\} \/>/);
 });
 
@@ -389,7 +389,7 @@ test("logs panel keeps deliberate spacing from the page description", () => {
   // Dashboard and Settings spacing must stay untouched.
   const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
   assert.match(css, /\.logs-page-panel \{ margin-top: 24px; \}/);
-  const logsPage = readFileSync(new URL("../src/pages/logs-page.jsx", import.meta.url), "utf8");
+  const logsPage = readFileSync(new URL("../src/pages/logs-page.tsx", import.meta.url), "utf8");
   assert.match(logsPage, /className="logs-panel logs-page-panel"/);
 });
 
@@ -503,17 +503,17 @@ test("settings sections render in order with proxy last and downloads split out"
   assert.match(configSource, /id="download-location-settings"/);
   assert.match(configSource, /expanded=\{expandedSections\.aria2 \?\? false\}/);
   // Moved, not duplicated: exactly one ProxySettings render remains.
-  assert.equal((settingsSource.match(/<ProxySettings /g) ?? []).length, 1);
-  assert.match(settingsSource, /function ProxySettings\(\{[^}]*expanded, onToggle[^}]*\}\)/);
-  assert.match(settingsSource, /<SettingsSection id="proxy-settings"[^>]*expanded=\{expanded\} onToggle=\{onToggle\}/);
-  const proxyIndex = pageBody.indexOf("<ProxySettings ");
+  assert.equal((settingsSource.match(/<ProxySettings[\s]/g) ?? []).length, 1);
+  assert.match(settingsSource, /function ProxySettings\(\{[\s\S]*?expanded,[\s\S]*?onToggle[\s\S]*?\}(?::\s*\w+)?\)/);
+  assert.match(settingsSource, /<SettingsSection[\s\S]*?id="proxy-settings"[\s\S]*?expanded=\{expanded\}[\s\S]*?onToggle=\{onToggle\}/);
+  const proxyIndex = pageBody.indexOf("<ProxySettings");
   const containerIndex = pageBody.indexOf("settings-layout-secondary");
   assert.ok(proxyIndex > containerIndex, "ProxySettings renders inside the trailing settings container");
 });
 
 test("the split pages are selected by navigation and forward their own controls", () => {
-  assert.match(mainSource, /import DownloadJobsPage from "\.\/pages\/download-jobs-page\.jsx"/);
-  assert.match(mainSource, /import DownloadConfigPage from "\.\/pages\/download-config-page\.jsx"/);
+  assert.match(mainSource, /import DownloadJobsPage from "\.\/pages\/download-jobs-page\.tsx"/);
+  assert.match(mainSource, /import DownloadConfigPage from "\.\/pages\/download-config-page\.tsx"/);
   assert.match(mainSource, /page === "downloads" \? \(\s*<DownloadJobsPage/);
   assert.match(mainSource, /page === "download-config" \? \(\s*<DownloadConfigPage/);
   assert.doesNotMatch(mainSource, /<NavItem[^>]*label="存储"/);
@@ -639,7 +639,7 @@ test("settings status rows can omit redundant icons without changing the default
 });
 
 test("dashboard status navigation and detail labels use the shared state mapping", () => {
-  const dashboard = readFileSync(new URL("../src/pages/dashboard-page.jsx", import.meta.url), "utf8");
+  const dashboard = readFileSync(new URL("../src/pages/dashboard-page.tsx", import.meta.url), "utf8");
   assert.match(dashboard, /extensionSidebarState\(/);
   assert.match(dashboard, /extensionState\.text/);
   assert.match(dashboard, /openSettingsSection\("extension"\)/);
@@ -828,7 +828,7 @@ test("collapsible settings panels are cards", () => {
 
 
 test("dashboard keeps a compact jobs action and a defined detail type scale", () => {
-  const dashboard = readFileSync(new URL("../src/pages/dashboard-page.jsx", import.meta.url), "utf8");
+  const dashboard = readFileSync(new URL("../src/pages/dashboard-page.tsx", import.meta.url), "utf8");
   // The outline button was stretched to the full card width by the column flex.
   assert.match(dashboard, /jobs\.length > 0 && <Button variant="ghost" size="sm" onClick=\{onShowAllJobs\}>查看全部 →<\/Button>/);
   const footer = styleSource.match(/\.jobs-content > \.jobs-footer \{[^}]*\}/)?.[0] ?? "";
@@ -840,8 +840,8 @@ test("dashboard keeps a compact jobs action and a defined detail type scale", ()
 });
 
 test("metric accents stay neutral at zero and the runtime rows are aligned", () => {
-  const dashboard = readFileSync(new URL("../src/pages/dashboard-page.jsx", import.meta.url), "utf8");
-  const batches = readFileSync(new URL("../src/pages/batches-page.jsx", import.meta.url), "utf8");
+  const dashboard = readFileSync(new URL("../src/pages/dashboard-page.tsx", import.meta.url), "utf8");
+  const batches = readFileSync(new URL("../src/pages/batches-page.tsx", import.meta.url), "utf8");
   // A green "0" or a red "0" claims a state that has not happened.
   assert.doesNotMatch(dashboard, /accent="green"/);
   assert.doesNotMatch(dashboard, /accent="red"/);
@@ -863,7 +863,7 @@ test("jobs page hides single-page pagination and keeps refresh in the page heade
 });
 
 test("record import uses cards, mono paths and a secondary export hierarchy", () => {
-  const preview = readFileSync(new URL("../src/pages/preview-accept-page.jsx", import.meta.url), "utf8");
+  const preview = readFileSync(new URL("../src/pages/preview-accept-page.tsx", import.meta.url), "utf8");
   assert.match(preview, /import \{ Card, CardContent, CardDescription, CardHeader, CardTitle \} from "\.\.\/components\/ui\/card"/);
   assert.match(preview, /<CardTitle>导出已归档记录<\/CardTitle>/);
   assert.match(preview, /<CardTitle>导入记录<\/CardTitle>/);
@@ -977,7 +977,7 @@ test("a page with a single panel renders it as a static card", () => {
 
 test("empty states share one centered component", () => {
   const shared = readFileSync(new URL("../src/pages/shared.tsx", import.meta.url), "utf8");
-  const batches = readFileSync(new URL("../src/pages/batches-page.jsx", import.meta.url), "utf8");
+  const batches = readFileSync(new URL("../src/pages/batches-page.tsx", import.meta.url), "utf8");
   assert.match(shared, /export function EmptyState\(\{ icon = "archive", title, detail \}(?::\s*\w+)?\)/);
   assert.match(shared, /export function EmptyJobs\(\)(?::\s*\w+)?\s*\{\s*return\s*\(?\s*<EmptyState[\s\S]*?icon="archive"[\s\S]*?title="还没有归档任务"/);
   // The batch list used a bare left-aligned line inside CardContent.
@@ -1027,7 +1027,7 @@ test("micro-polish: toggle-to-help gap, error-to-button gap, aria2c code and pat
 });
 
 test("dark-mode contrast, sidebar mono parity, and updater Markdown stay wired safely", () => {
-  const settingsSource = readFileSync(new URL("../src/pages/settings-page.jsx", import.meta.url), "utf8");
+  const settingsSource = readFileSync(new URL("../src/pages/settings-page.tsx", import.meta.url), "utf8");
   const connectionSource = readFileSync(new URL("../src/components/connection-status.tsx", import.meta.url), "utf8");
   const releaseNotesSource = readFileSync(new URL("../src/lib/release-notes.tsx", import.meta.url), "utf8");
   assert.match(styleSource, /\.topbar \{[^}]*position: sticky; top: 0/);
@@ -1043,19 +1043,19 @@ test("dark-mode contrast, sidebar mono parity, and updater Markdown stay wired s
 });
 
 test("account batch page defaults Cookie by platform and uses positive import notice", () => {
-  const batchesSource = readFileSync(new URL("../src/pages/batches-page.jsx", import.meta.url), "utf8");
-  assert.match(batchesSource, /export function defaultBrowserCookie\(platform\)/);
+  const batchesSource = readFileSync(new URL("../src/pages/batches-page.tsx", import.meta.url), "utf8");
+  assert.match(batchesSource, /export function defaultBrowserCookie\(platform\??(?::[^)]+)?\)/);
   assert.match(batchesSource, /platform\.toLowerCase\(\) === "windows" \? "edge" : ""/);
-  assert.match(batchesSource, /useState\(\(\) => defaultBrowserCookie\(platform\)\)/);
+  assert.match(batchesSource, /useState(?:<[^>]+>)?\(\(\) => defaultBrowserCookie\(platform\)\)/);
   assert.match(batchesSource, /id="batch-browser"/);
   assert.match(batchesSource, /className="batch-import-notice"/);
   assert.match(mainSource, /platform=\{status\.platform\}/);
 });
 
 test("batches page styles error alerts, crisp disabled outline buttons, neutral selection, and counts FAILED batches", () => {
-  const batchesSource = readFileSync(new URL("../src/pages/batches-page.jsx", import.meta.url), "utf8");
-  assert.match(batchesSource, /export function countFailedBatches\(batches\)/);
-  assert.match(batchesSource, /export function formatBatchError\(code, message\)/);
+  const batchesSource = readFileSync(new URL("../src/pages/batches-page.tsx", import.meta.url), "utf8");
+  assert.match(batchesSource, /export function countFailedBatches\(batches\??(?::[^)]+)?\)/);
+  assert.match(batchesSource, /export function formatBatchError\(code\??(?::[^,]+)?,\s*message\??(?::[^)]+)?\)/);
   assert.match(batchesSource, /formatBatchError\(batch\.last_error_code, batch\.last_error_message\)/);
   assert.match(batchesSource, /batch\.state === "FAILED" \|\| \(batch\.counts\?\.failed \?\? 0\) > 0/);
   assert.match(batchesSource, /<small>批次失败或含失败候选<\/small>/);
@@ -1074,7 +1074,7 @@ test("batches page styles error alerts, crisp disabled outline buttons, neutral 
   assert.doesNotMatch(styleSource, /\.batch-row-selected \{[^}]*var\(--accent\)/);
   assert.doesNotMatch(styleSource, /\.batch-queue-selected-btn \{[^}]*var\(--accent\)/);
 
-  const settingsSource = readFileSync(new URL("../src/pages/settings-page.jsx", import.meta.url), "utf8");
+  const settingsSource = readFileSync(new URL("../src/pages/settings-page.tsx", import.meta.url), "utf8");
   assert.match(settingsSource, /cookies\.txt 文件路径（可选兜底）/);
   assert.match(settingsSource, /<span className="mono-text">gallery-dl<\/span>/);
   assert.match(styleSource, /\.settings-group-heading \{ margin: 28px 0 8px;/);
@@ -1086,7 +1086,7 @@ test("batches page styles error alerts, crisp disabled outline buttons, neutral 
 });
 
 test("batches page supports media-only ('media') filter option, prefill sync, and submit payload", () => {
-  const batchesSource = readFileSync(new URL("../src/pages/batches-page.jsx", import.meta.url), "utf8");
+  const batchesSource = readFileSync(new URL("../src/pages/batches-page.tsx", import.meta.url), "utf8");
   assert.match(batchesSource, /<option value="media">仅媒体（图片\+视频）<\/option>/);
   assert.match(batchesSource, /pendingPrefill\.media_kind === "media"/);
   assert.match(batchesSource, /setIncludeWithoutMedia\(false\)/);
@@ -1095,8 +1095,8 @@ test("batches page supports media-only ('media') filter option, prefill sync, an
 
 test("archive migration card and auto-import banner are wired across settings, storage, main, and styles", () => {
   const migrationCardSource = readFileSync(new URL("../src/components/archive-migration-card.tsx", import.meta.url), "utf8");
-  const settingsSource = readFileSync(new URL("../src/pages/settings-page.jsx", import.meta.url), "utf8");
-  const storageSource = readFileSync(new URL("../src/pages/storage-page.jsx", import.meta.url), "utf8");
+  const settingsSource = readFileSync(new URL("../src/pages/settings-page.tsx", import.meta.url), "utf8");
+  const storageSource = readFileSync(new URL("../src/pages/storage-page.tsx", import.meta.url), "utf8");
 
   assert.match(migrationCardSource, /title="下载目录完整迁移"/);
   assert.match(migrationCardSource, /invoke(?:<[^>]+>)?\("inspect_archive_migration_snapshot"/);
@@ -1126,7 +1126,7 @@ test("single terminal job permanent deletion is wired end to end", () => {
   assert.match(hostSource, /commands::jobs::delete_terminal_job/);
   assert.match(jobsCommandSource, /pub\(crate\) fn delete_terminal_job/);
   assert.match(iconSource, /trash:/);
-  assert.match(jobsSource, /invoke\("delete_terminal_job", \{ jobId: job\.job_id \}\)/);
+  assert.match(jobsSource, /invoke(?:<[^>]+>)?\("delete_terminal_job", \{ jobId: job\.job_id \}\)/);
   assert.match(jobsSource, /download-job-delete-btn/);
   assert.match(jobsSource, /download-job-delete-confirm/);
   assert.match(mainSource, /invoke\("get_job_metrics"\)\.catch\(\(\) => null\)/);

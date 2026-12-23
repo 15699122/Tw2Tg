@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { FormEvent, ReactElement } from "react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
@@ -8,12 +9,77 @@ import AutoTagRulesPanel from "../components/auto-tag-rules-panel.tsx";
 import LibraryStorageCard from "../components/library-storage-card.tsx";
 import Icon from "../components/icon.tsx";
 import LibraryContextPanel from "../components/library-context-panel.tsx";
+import type {
+  LibraryMediaItem,
+  LibraryTweetContext,
+  LibraryTweetDetail,
+} from "../components/library-context-panel.tsx";
 import LibraryLightbox, { isImageMedia } from "../components/library-lightbox.tsx";
 import { PageHeader } from "./shared.tsx";
+import type {
+  ArchivedLibraryCard,
+  ArchivedLibraryPage,
+  AutoTagRule,
+  TagCount,
+} from "../types/generated/index.ts";
 
 const PAGE_SIZE = 24;
 
-function formatMediaBadge(item) {
+type LibraryCardItem = ArchivedLibraryCard & {
+  preview_path?: string | null;
+  telegram_message_link?: string | null;
+};
+
+type LibraryPageData = Omit<ArchivedLibraryPage, "items"> & {
+  items: LibraryCardItem[];
+};
+
+interface IncompleteAuditItem {
+  tweet_id: string;
+  username?: string | null;
+  archive_directory: string;
+  issues: string[];
+}
+
+interface AuditProgress {
+  scanned: number;
+  total: number;
+  deep: boolean;
+}
+
+interface AuditReport {
+  scanned: number;
+  complete: number;
+  total: number;
+  deep: boolean;
+  incomplete: IncompleteAuditItem[];
+  has_more?: boolean;
+}
+
+interface ManualTelegramSendResult {
+  queued: number;
+  skipped: number;
+  failed: number;
+}
+
+interface RebuildIndexResult {
+  scanned: number;
+  imported: number;
+  skipped: number;
+  failed: number;
+}
+
+interface LightboxState {
+  items: LibraryMediaItem[];
+  index: number;
+}
+
+interface TweetLinkTarget {
+  tweet_id: string;
+  username?: string | null;
+}
+
+function formatMediaBadge(item: LibraryCardItem): string {
   const count = item.media_count ?? 0;
   if (count === 0) return "纯文本";
   const kinds = Array.isArray(item.media_kinds) ? item.media_kinds : [];
@@ -23,13 +89,13 @@ function formatMediaBadge(item) {
   return `${kindLabel} · ${count}`;
 }
 
-function formatCardDate(item) {
+function formatCardDate(item: LibraryCardItem): string {
   const raw = item.created_at || item.archived_at || "";
   if (!raw) return "";
   return String(raw).slice(0, 10);
 }
 
-function inferAuthorHandle(item) {
+function inferAuthorHandle(item: LibraryCardItem): string {
   if (item.username) return String(item.username).replace(/^@/, "").trim();
   const dir = String(item.archive_directory || "").replace(/\\/g, "/");
   const match = dir.match(/\/Tweets\/([^/]+)\//i);
@@ -39,17 +105,17 @@ function inferAuthorHandle(item) {
   return "";
 }
 
-function buildTweetUrl(item) {
+function buildTweetUrl(item: TweetLinkTarget): string {
   return item.username
     ? `https://x.com/${item.username}/status/${item.tweet_id}`
     : `https://x.com/i/web/status/${item.tweet_id}`;
 }
 
-export default function LibraryPage() {
+export default function LibraryPage(): ReactElement {
   const [query, setQuery] = useState("");
   const [author, setAuthor] = useState("");
   const [tag, setTag] = useState("");
-  const [selectedTags, setSelectedTags] = useState([]);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [since, setSince] = useState("");
   const [until, setUntil] = useState("");
   const [mediaKind, setMediaKind] = useState("all");
@@ -58,32 +124,38 @@ export default function LibraryPage() {
   const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [data, setData] = useState({ items: [], total: 0, limit: PAGE_SIZE, offset: 0, telegram_unsent_count: 0 });
+  const [data, setData] = useState<LibraryPageData>({
+    items: [],
+    total: 0,
+    limit: PAGE_SIZE,
+    offset: 0,
+    telegram_unsent_count: 0,
+  });
   const [actionMessage, setActionMessage] = useState("");
-  const [availableTags, setAvailableTags] = useState([]);
+  const [availableTags, setAvailableTags] = useState<TagCount[]>([]);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [storageOpen, setStorageOpen] = useState(false);
-  const [rules, setRules] = useState([]);
-  const [selectedIds, setSelectedIds] = useState([]);
+  const [rules, setRules] = useState<AutoTagRule[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [batchTagInput, setBatchTagInput] = useState("");
-  const [cardTagDrafts, setCardTagDrafts] = useState({});
+  const [cardTagDrafts, setCardTagDrafts] = useState<Record<string, string>>({});
   const [auditing, setAuditing] = useState(false);
-  const [auditProgress, setAuditProgress] = useState(null);
-  const [auditReport, setAuditReport] = useState(null);
+  const [auditProgress, setAuditProgress] = useState<AuditProgress | null>(null);
+  const [auditReport, setAuditReport] = useState<AuditReport | null>(null);
   const [requeueBusy, setRequeueBusy] = useState(false);
   const [rebuilding, setRebuilding] = useState(false);
   const auditCancelRef = useRef(false);
-  const [detail, setDetail] = useState(null);
+  const [detail, setDetail] = useState<LibraryTweetDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [context, setContext] = useState(null);
+  const [context, setContext] = useState<LibraryTweetContext | null>(null);
   const [contextLoading, setContextLoading] = useState(false);
-  const [lightbox, setLightbox] = useState(null);
+  const [lightbox, setLightbox] = useState<LightboxState | null>(null);
 
-  const loadTagsAndRules = useCallback(async () => {
+  const loadTagsAndRules = useCallback(async (): Promise<void> => {
     try {
       const [tagCounts, ruleList] = await Promise.all([
-        invoke("list_library_tags"),
-        invoke("list_auto_tag_rules"),
+        invoke<TagCount[]>("list_library_tags"),
+        invoke<AutoTagRule[]>("list_auto_tag_rules"),
       ]);
       setAvailableTags(Array.isArray(tagCounts) ? tagCounts : []);
       setRules(Array.isArray(ruleList) ? ruleList : []);
@@ -103,10 +175,10 @@ export default function LibraryPage() {
       nextSince = since,
       nextUntil = until,
       nextTelegramStatus = telegramStatus,
-    ) => {
+    ): void => {
       setLoading(true);
       setError("");
-      invoke("list_archived_library", {
+      invoke<LibraryPageData>("list_archived_library", {
         request: {
           query: nextQuery.trim() || null,
           username: nextAuthor.trim() || null,
@@ -123,14 +195,14 @@ export default function LibraryPage() {
         .then((result) => {
           setData(result || { items: [], total: 0, limit: PAGE_SIZE, offset: nextOffset, telegram_unsent_count: 0 });
         })
-        .catch((reason) => setError(`归档库加载失败：${String(reason)}`))
+        .catch((reason: unknown) => setError(`归档库加载失败：${String(reason)}`))
         .finally(() => setLoading(false));
     },
     [author, mediaKind, offset, query, selectedTags, since, tag, telegramStatus, until],
   );
 
   useEffect(() => {
-    loadTagsAndRules();
+    void loadTagsAndRules();
   }, [loadTagsAndRules]);
 
   useEffect(() => {
@@ -138,46 +210,48 @@ export default function LibraryPage() {
   }, [offset, mediaKind, selectedTags, telegramStatus]);
 
   const refreshCurrent = useCallback(
-    (reloadLibrary = true) => {
-      loadTagsAndRules();
+    (reloadLibrary = true): void => {
+      void loadTagsAndRules();
       if (reloadLibrary) {
         loadLibrary(offset, query, mediaKind, author, tag, selectedTags, since, until);
       }
       if (detail?.tweet_id) {
-        invoke("get_archived_tweet_detail", { tweetId: detail.tweet_id })
-          .then((updated) => updated && setDetail(updated))
+        invoke<LibraryTweetDetail | null>("get_archived_tweet_detail", { tweetId: detail.tweet_id })
+          .then((updated) => {
+            if (updated) setDetail(updated);
+          })
           .catch(() => {});
       }
     },
     [author, detail?.tweet_id, loadLibrary, loadTagsAndRules, mediaKind, offset, query, selectedTags, since, tag, until],
   );
 
-  const handleSearch = (event) => {
+  const handleSearch = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     setOffset(0);
     loadLibrary(0, query, mediaKind, author, tag, selectedTags, since, until);
   };
 
-  const toggleFilterTag = (name) => {
+  const toggleFilterTag = (name: string): void => {
     setOffset(0);
     setSelectedTags((prev) =>
       prev.includes(name) ? prev.filter((item) => item !== name) : [...prev, name],
     );
   };
 
-  const toggleSelectId = (tweetId) => {
+  const toggleSelectId = (tweetId: string): void => {
     setSelectedIds((prev) =>
       prev.includes(tweetId) ? prev.filter((item) => item !== tweetId) : [...prev, tweetId],
     );
   };
 
-  const handleOpenFolder = (archiveDirectory) => {
+  const handleOpenFolder = (archiveDirectory: string): void => {
     setActionMessage("");
     invoke("open_archived_tweet_folder", { archiveDirectory })
-      .catch((reason) => setActionMessage(`打开目录失败：${String(reason)}`));
+      .catch((reason: unknown) => setActionMessage(`打开目录失败：${String(reason)}`));
   };
 
-  const handleCopyLink = (item) => {
+  const handleCopyLink = (item: TweetLinkTarget): void => {
     const url = buildTweetUrl(item);
     if (navigator?.clipboard?.writeText) {
       navigator.clipboard
@@ -189,18 +263,18 @@ export default function LibraryPage() {
     }
   };
 
-  const handleOpenDetail = async (tweetId) => {
+  const handleOpenDetail = async (tweetId: string): Promise<void> => {
     setDetailLoading(true);
     setContextLoading(true);
     setActionMessage("");
     try {
       const [detailRes, contextRes] = await Promise.all([
-        invoke("get_archived_tweet_detail", { tweetId }),
-        invoke("get_archived_tweet_context", { tweetId }),
+        invoke<LibraryTweetDetail | null>("get_archived_tweet_detail", { tweetId }),
+        invoke<LibraryTweetContext | null>("get_archived_tweet_context", { tweetId }),
       ]);
       setDetail(detailRes || null);
       setContext(contextRes || null);
-    } catch (reason) {
+    } catch (reason: unknown) {
       setActionMessage(`加载详情失败：${String(reason)}`);
     } finally {
       setDetailLoading(false);
@@ -208,42 +282,42 @@ export default function LibraryPage() {
     }
   };
 
-  const handleOpenTweetLightbox = async (tweetId, startIndex = 0) => {
+  const handleOpenTweetLightbox = async (tweetId: string, startIndex = 0): Promise<void> => {
     try {
       const detailRes =
         detail?.tweet_id === tweetId
           ? detail
-          : await invoke("get_archived_tweet_detail", { tweetId });
+          : await invoke<LibraryTweetDetail | null>("get_archived_tweet_detail", { tweetId });
       if (detailRes?.media?.length) {
         setLightbox({ items: detailRes.media, index: startIndex });
       }
-    } catch (reason) {
+    } catch (reason: unknown) {
       setActionMessage(`打开预览失败：${String(reason)}`);
     }
   };
 
-  const handleAddTag = async (tweetIds, tagName) => {
+  const handleAddTag = async (tweetIds: string[], tagName: string): Promise<void> => {
     const cleaned = tagName.trim();
     if (!tweetIds.length || !cleaned) return;
     try {
       await invoke("add_library_tags", { tweetIds, tags: [cleaned] });
       refreshCurrent(true);
-    } catch (reason) {
+    } catch (reason: unknown) {
       setActionMessage(`添加标签失败：${String(reason)}`);
     }
   };
 
-  const handleRemoveTag = async (tweetIds, tagName) => {
+  const handleRemoveTag = async (tweetIds: string[], tagName: string): Promise<void> => {
     if (!tweetIds.length || !tagName) return;
     try {
       await invoke("remove_library_tag", { tweetIds, tag: tagName });
       refreshCurrent(true);
-    } catch (reason) {
+    } catch (reason: unknown) {
       setActionMessage(`移除标签失败：${String(reason)}`);
     }
   };
 
-  const runAudit = async (deep) => {
+  const runAudit = async (deep: boolean): Promise<void> => {
     auditCancelRef.current = false;
     setAuditing(true);
     setActionMessage("");
@@ -252,10 +326,10 @@ export default function LibraryPage() {
     let totalScanned = 0;
     let totalComplete = 0;
     let totalCount = 0;
-    const allIncomplete = [];
+    const allIncomplete: IncompleteAuditItem[] = [];
     try {
       while (!auditCancelRef.current) {
-        const report = await invoke("audit_archive_completeness", {
+        const report = await invoke<AuditReport>("audit_archive_completeness", {
           deep,
           limit: 50,
           offset: nextOffset,
@@ -278,14 +352,14 @@ export default function LibraryPage() {
       setActionMessage(
         `${auditCancelRef.current ? "巡检已取消" : "完整性巡检完成"}（${deep ? "SHA-256 深度" : "快速"}）：已扫描 ${totalScanned}/${totalCount} 条，完整 ${totalComplete} 条，残缺 ${allIncomplete.length} 条。`,
       );
-    } catch (reason) {
+    } catch (reason: unknown) {
       setActionMessage(`完整性巡检失败：${String(reason)}`);
     } finally {
       setAuditing(false);
     }
   };
 
-  const handleRequeueItems = async (items) => {
+  const handleRequeueItems = async (items: readonly TweetLinkTarget[]): Promise<void> => {
     if (!items.length) return;
     setRequeueBusy(true);
     setActionMessage("");
@@ -311,45 +385,45 @@ export default function LibraryPage() {
     );
   };
 
-  const handleManualTelegramSend = async (tweetIds) => {
+  const handleManualTelegramSend = async (tweetIds: string[]): Promise<void> => {
     if (!Array.isArray(tweetIds) || tweetIds.length === 0) return;
     setTelegramBusy(true);
     setActionMessage("");
     try {
-      const res = await invoke("enqueue_manual_telegram_send", { tweetIds });
+      const res = await invoke<ManualTelegramSendResult>("enqueue_manual_telegram_send", { tweetIds });
       setActionMessage(`Telegram 手动补推入队：入队 ${res.queued} 条，跳过 ${res.skipped} 条，失败 ${res.failed} 条。`);
       refreshCurrent(true);
-    } catch (reason) {
+    } catch (reason: unknown) {
       setActionMessage(`Telegram 推送失败：${String(reason)}`);
     } finally {
       setTelegramBusy(false);
     }
   };
 
-  const handleEnqueueAllUnsentTelegram = async () => {
+  const handleEnqueueAllUnsentTelegram = async (): Promise<void> => {
     setTelegramBusy(true);
     setActionMessage("");
     try {
-      const res = await invoke("enqueue_unsent_telegram_sends", { limit: 200 });
+      const res = await invoke<ManualTelegramSendResult>("enqueue_unsent_telegram_sends", { limit: 200 });
       setActionMessage(`一键推送未推送推文完成：入队 ${res.queued} 条，跳过 ${res.skipped} 条，失败 ${res.failed} 条。`);
       refreshCurrent(true);
-    } catch (reason) {
+    } catch (reason: unknown) {
       setActionMessage(`一键推送失败：${String(reason)}`);
     } finally {
       setTelegramBusy(false);
     }
   };
 
-  const handleRebuildIndex = async () => {
+  const handleRebuildIndex = async (): Promise<void> => {
     setRebuilding(true);
     setActionMessage("");
     try {
-      const res = await invoke("rebuild_library_index_from_archive");
+      const res = await invoke<RebuildIndexResult>("rebuild_library_index_from_archive");
       setActionMessage(
         `扫描重建索引完成：发现 ${res.scanned} 条，新增导入 ${res.imported} 条，已存在跳过 ${res.skipped} 条${res.failed ? `，失败 ${res.failed} 条` : ""}。`,
       );
       refreshCurrent(true);
-    } catch (reason) {
+    } catch (reason: unknown) {
       setActionMessage(`扫描重建索引失败：${String(reason)}`);
     } finally {
       setRebuilding(false);
@@ -384,7 +458,7 @@ export default function LibraryPage() {
                 size="sm"
                 variant="outline"
                 disabled={telegramBusy}
-                onClick={handleEnqueueAllUnsentTelegram}
+                onClick={() => void handleEnqueueAllUnsentTelegram()}
               >
                 {telegramBusy ? "入队中…" : "一键推送全部未推送"}
               </Button>
@@ -418,7 +492,7 @@ export default function LibraryPage() {
                       type="button"
                       className="library-tools-item"
                       disabled={loading}
-                      onClick={() => runAudit(false)}
+                      onClick={() => void runAudit(false)}
                     >
                       <span>快速完整性巡检</span>
                     </button>
@@ -426,7 +500,7 @@ export default function LibraryPage() {
                       type="button"
                       className="library-tools-item"
                       disabled={loading}
-                      onClick={() => runAudit(true)}
+                      onClick={() => void runAudit(true)}
                     >
                       <span>SHA-256 深度巡检</span>
                     </button>
@@ -436,7 +510,7 @@ export default function LibraryPage() {
                   type="button"
                   className="library-tools-item"
                   disabled={rebuilding || loading}
-                  onClick={handleRebuildIndex}
+                  onClick={() => void handleRebuildIndex()}
                 >
                   <span>{rebuilding ? "扫描重建中…" : "扫描重建索引"}</span>
                 </button>
@@ -508,20 +582,8 @@ export default function LibraryPage() {
                 placeholder="标签关键字"
                 className="library-input"
               />
-              <DatePicker
-                id="library-since"
-                value={since}
-                max={until || undefined}
-                onChange={setSince}
-                placeholder="起始日期"
-              />
-              <DatePicker
-                id="library-until"
-                value={until}
-                min={since || undefined}
-                onChange={setUntil}
-                placeholder="结束日期"
-              />
+              <DatePicker id="library-since" value={since} max={until || undefined} onChange={setSince} placeholder="起始日期" />
+              <DatePicker id="library-until" value={until} min={since || undefined} onChange={setUntil} placeholder="结束日期" />
             </div>
           </form>
 
@@ -588,17 +650,11 @@ export default function LibraryPage() {
                 size="sm"
                 variant="default"
                 disabled={telegramBusy}
-                onClick={() => handleManualTelegramSend(selectedIds)}
+                onClick={() => void handleManualTelegramSend(selectedIds)}
               >
                 {telegramBusy ? "推送中…" : `推送选中至 Telegram (${selectedIds.length})`}
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="library-batch-cancel"
-                onClick={() => setSelectedIds([])}
-              >
+              <Button type="button" size="sm" variant="ghost" className="library-batch-cancel" onClick={() => setSelectedIds([])}>
                 取消选择
               </Button>
             </div>
@@ -648,7 +704,7 @@ export default function LibraryPage() {
                 </CardTitle>
                 <CardDescription>可一键重新入队补齐缺失或损坏的媒体文件，或打开对应本地目录检查。</CardDescription>
               </div>
-              <Button type="button" size="sm" disabled={requeueBusy} onClick={() => handleRequeueItems(auditReport.incomplete)}>
+              <Button type="button" size="sm" disabled={requeueBusy} onClick={() => void handleRequeueItems(auditReport.incomplete)}>
                 {requeueBusy ? "入队中…" : `一键重新入队补齐 (${auditReport.incomplete.length})`}
               </Button>
             </div>
@@ -662,7 +718,7 @@ export default function LibraryPage() {
                   <div className="library-audit-issue">{item.issues.join("；")}</div>
                 </div>
                 <div className="library-inline-actions">
-                  <Button type="button" size="sm" variant="outline" disabled={requeueBusy} onClick={() => handleRequeueItems([item])}>
+                  <Button type="button" size="sm" variant="outline" disabled={requeueBusy} onClick={() => void handleRequeueItems([item])}>
                     重新入队
                   </Button>
                   <Button type="button" size="sm" variant="ghost" onClick={() => handleOpenFolder(item.archive_directory)}>
@@ -683,11 +739,11 @@ export default function LibraryPage() {
           setDetail(null);
           setContext(null);
         }}
-        onSelectTweet={handleOpenDetail}
+        onSelectTweet={(tweetId) => void handleOpenDetail(tweetId)}
         onOpenFolder={handleOpenFolder}
         onCopyLink={handleCopyLink}
-        onPushToTelegram={handleManualTelegramSend}
-        onRedownloadLocal={handleRequeueItems}
+        onPushToTelegram={(tweetIds) => void handleManualTelegramSend(tweetIds)}
+        onRedownloadLocal={(details) => void handleRequeueItems(details)}
         onOpenLightbox={(items, index) => setLightbox({ items, index })}
         onAddTag={(tweetId, name) => handleAddTag([tweetId], name)}
         onRemoveTag={(tweetId, name) => handleRemoveTag([tweetId], name)}
@@ -704,13 +760,16 @@ export default function LibraryPage() {
       ) : (
         <div className={`library-grid${selectedIds.length > 0 ? " is-batch-mode" : ""}`}>
           {data.items.map((item) => {
-            const isImagePreview = item.preview_path && isImageMedia({ relative_path: item.preview_path, full_path: item.preview_path });
+            const isImagePreview = Boolean(
+              item.preview_path && isImageMedia({ relative_path: item.preview_path, full_path: item.preview_path }),
+            );
             const isSelected = selectedIds.includes(item.tweet_id);
             const draft = cardTagDrafts[item.tweet_id] || "";
             const cardDate = formatCardDate(item);
             const authorHandle = inferAuthorHandle(item);
             const cardTitle = item.display_name || (authorHandle ? `@${authorHandle}` : `Tweet ${item.tweet_id}`);
             const cardMeta = [authorHandle && item.display_name ? `@${authorHandle}` : null, cardDate || null].filter(Boolean).join(" · ") || "已归档";
+            const telegramLink = item.telegram_message_link;
             return (
               <Card key={item.tweet_id} className={`library-card ${isSelected ? "is-selected" : ""}`}>
                 {item.preview_path && (
@@ -718,7 +777,7 @@ export default function LibraryPage() {
                     <button
                       type="button"
                       className="library-card-preview"
-                      onClick={() => handleOpenTweetLightbox(item.tweet_id, 0)}
+                      onClick={() => void handleOpenTweetLightbox(item.tweet_id, 0)}
                       aria-label={`预览 ${item.tweet_id} 媒体`}
                     >
                       {isImagePreview ? (
@@ -781,7 +840,7 @@ export default function LibraryPage() {
                           type="button"
                           className="library-tag-remove"
                           aria-label={`移除标签 ${t}`}
-                          onClick={() => handleRemoveTag([item.tweet_id], t)}
+                          onClick={() => void handleRemoveTag([item.tweet_id], t)}
                         >
                           ×
                         </button>
@@ -809,12 +868,12 @@ export default function LibraryPage() {
                     <div className="library-inline-actions">
                       {item.local_media_purged_at ? (
                         <>
-                          {item.telegram_message_link && (
-                            <Button type="button" size="sm" variant="outline" onClick={() => window.open(item.telegram_message_link, "_blank", "noopener,noreferrer")}>
+                          {telegramLink && (
+                            <Button type="button" size="sm" variant="outline" onClick={() => window.open(telegramLink, "_blank", "noopener,noreferrer")}>
                               打开 Telegram 消息
                             </Button>
                           )}
-                          <Button type="button" size="sm" variant="outline" disabled={requeueBusy} onClick={() => handleRequeueItems([item])}>
+                          <Button type="button" size="sm" variant="outline" disabled={requeueBusy} onClick={() => void handleRequeueItems([item])}>
                             重新下载到本地
                           </Button>
                         </>
@@ -824,7 +883,7 @@ export default function LibraryPage() {
                           打开目录
                         </Button>
                       )}
-                      <Button type="button" size="sm" variant="ghost" disabled={detailLoading} onClick={() => handleOpenDetail(item.tweet_id)}>
+                      <Button type="button" size="sm" variant="ghost" disabled={detailLoading} onClick={() => void handleOpenDetail(item.tweet_id)}>
                         详情
                       </Button>
                     </div>
@@ -856,7 +915,7 @@ export default function LibraryPage() {
       )}
 
       <LibraryLightbox
-        items={lightbox?.items || null}
+        items={lightbox?.items ?? []}
         index={lightbox?.index ?? 0}
         onIndexChange={(nextIndex) => setLightbox((prev) => (prev ? { ...prev, index: nextIndex } : null))}
         onClose={() => setLightbox(null)}

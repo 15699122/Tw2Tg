@@ -1744,67 +1744,67 @@
     "desktop/src/main.jsx": {
       "category": "frontend-source",
       "lines": 751,
-      "sha256": "9e16dc9c1a5267718ff8a4c8577b695f38e87f2ca57161329312fd4677da5c81"
+      "sha256": "efeef69478e42e99889c45ee61cf9c8c2f3006e60be325717f602fa216cfa58d"
     },
-    "desktop/src/pages/batches-page.jsx": {
+    "desktop/src/pages/batches-page.tsx": {
       "category": "frontend-source",
-      "lines": 783,
-      "sha256": "0bbba7409cd68855160f095910ea74efb2daec2626ba6110f7154ef47f236ef3"
+      "lines": 874,
+      "sha256": "151961baf716e74e589d66433d1c8cc45ec55e55169aa1469159e5a03d8ab1ba"
     },
-    "desktop/src/pages/dashboard-page.jsx": {
+    "desktop/src/pages/dashboard-page.tsx": {
       "category": "frontend-source",
-      "lines": 17,
-      "sha256": "c0fea72e7d5ede06ddcdb181134951854646b92961cb1b8a613701138c2823d6"
+      "lines": 324,
+      "sha256": "eb9c7f304f72f7bab6eb8d27fffb4b5ee08a60155715ce6f8fbce95344b69ae5"
     },
-    "desktop/src/pages/download-config-page.jsx": {
+    "desktop/src/pages/download-config-page.tsx": {
       "category": "frontend-source",
-      "lines": 253,
-      "sha256": "1db9f272dad2ca320493bfbbcb678acfac6049fbd182eca97ac1b08ec36207d3"
+      "lines": 647,
+      "sha256": "138eb3917643e6c1547fd8f958b5d7289cbadba70dba2ae5432bd1c2b0d46d56"
     },
-    "desktop/src/pages/download-jobs-page.jsx": {
+    "desktop/src/pages/download-jobs-page.tsx": {
       "category": "frontend-source",
-      "lines": 455,
-      "sha256": "3ef37c065c01e20be13ca881343141a2804179068c11efc06d10d60bb6c33d62"
+      "lines": 690,
+      "sha256": "512fcdfc115d7034d1cc976f7d3442caa351e19f1b603d993fde3d23e11d4733"
     },
-    "desktop/src/pages/library-page.jsx": {
+    "desktop/src/pages/library-page.tsx": {
       "category": "frontend-source",
-      "lines": 867,
-      "sha256": "ab83cfe921c7b9cad21e1baf3ef8158c04eaa77e4c651ad7efd862c92cfb4cfd"
+      "lines": 926,
+      "sha256": "58d5d2ccc5035b6e7f1caf1ef0d1d90df5deac4da4ae4c0a0726ab8d79febe53"
     },
-    "desktop/src/pages/logs-page.jsx": {
+    "desktop/src/pages/logs-page.tsx": {
       "category": "frontend-source",
-      "lines": 129,
-      "sha256": "67b16d4a57737dc8b4d37966474d0a310460e3c6153a6050a46d3b19f8450dc7"
+      "lines": 181,
+      "sha256": "e09d6da2d2acffe54b368049ebccc6dbaaecbc06447d13f6b7ce5586289691fd"
     },
-    "desktop/src/pages/preview-accept-page.jsx": {
+    "desktop/src/pages/preview-accept-page.tsx": {
       "category": "frontend-source",
-      "lines": 266,
-      "sha256": "ed514a20f8f5e31ce1fb8693217e81e7996dd61715b32a264d4fc5104ea98abf"
+      "lines": 347,
+      "sha256": "db8a7e066ea5b532881cbeacb46ba50d18b716e4dd5aa465f1f5c5d69fde2a00"
     },
-    "desktop/src/pages/reconcile-page.jsx": {
-      "category": "frontend-source",
-      "lines": 456,
-      "sha256": "0c673d1ed628bc75655668e98f4e23f935db9f793fa998d55cf1a2bf4980882d"
-    },
-    "desktop/src/pages/settings-page.jsx": {
+    "desktop/src/pages/reconcile-page.tsx": {
       "category": "frontend-source",
       "lines": 504,
-      "sha256": "7af9e06b4838619a50aa7377487e5177a9c17af11db903eb4fca9b449a47eeb7"
+      "sha256": "8284502017d384372315f691f9f2dd3cec52e855d6a088d79d5c9653f3df0940"
+    },
+    "desktop/src/pages/settings-page.tsx": {
+      "category": "frontend-source",
+      "lines": 1284,
+      "sha256": "9e9488b1d9ad72757ebaf485e22463af23034fe5cd909c90d95ce0d83373fad4"
     },
     "desktop/src/pages/shared.tsx": {
       "category": "frontend-source",
       "lines": 268,
       "sha256": "48c81b8af655f84f6131a6a0f65ebdca4da56b98ee77990c71b52fd5a58c21db"
     },
-    "desktop/src/pages/storage-page.jsx": {
+    "desktop/src/pages/storage-page.tsx": {
       "category": "frontend-source",
-      "lines": 29,
-      "sha256": "ee3e3bf0ed6426218985cd3b8493ff0af8cc292106ad455bcf0cd4519c13182c"
+      "lines": 69,
+      "sha256": "f13ae75840fa2aee89171f08785bfe50f28caa532f4d952c8320196890e89812"
     },
-    "desktop/src/pages/telegram-page.jsx": {
+    "desktop/src/pages/telegram-page.tsx": {
       "category": "frontend-source",
-      "lines": 17,
-      "sha256": "d058cb70d16c41edb58d54c1a24e49c65c24459f15359b97c5f3bc3fbcc7167d"
+      "lines": 18,
+      "sha256": "c25fc70a88eea02cf84a7c516f854afd902ffd012f11d49598d0c5c2b9363e26"
     },
     "desktop/src/types/generated/AppStatus.ts": {
       "category": "frontend-source",

@@ -136,7 +136,7 @@ test("summarizeRetrySelection counts only retryable missing and partial_album is
 
 test("Reconcile UI components wire dry-run protection, native drag-drop, confirmation dialog, and sidebar nav", () => {
   const main = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
-  assert.match(main, /import ReconcilePage from "\.\/pages\/reconcile-page\.jsx"/);
+  assert.match(main, /import ReconcilePage from "\.\/pages\/reconcile-page\.tsx"/);
   assert.match(main, /label="对账体检"/);
 
   const summaryBar = readFileSync(new URL("../src/components/reconcile-summary-bar.tsx", import.meta.url), "utf8");
@@ -161,7 +161,7 @@ test("Reconcile UI components wire dry-run protection, native drag-drop, confirm
   assert.match(issuesPanel, /role="dialog"/);
   assert.match(issuesPanel, /确认注入补传队列/);
 
-  const page = readFileSync(new URL("../src/pages/reconcile-page.jsx", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../src/pages/reconcile-page.tsx", import.meta.url), "utf8");
   assert.match(page, /enqueueReconcileRetryJobs/);
   assert.match(page, /listenReconcileExportDetected/);
   assert.match(page, /legacy_unverified_count/);

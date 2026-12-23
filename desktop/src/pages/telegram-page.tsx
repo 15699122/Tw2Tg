@@ -1,7 +1,8 @@
+import type { ReactElement } from "react";
 import TelegramSettings from "../components/telegram-settings.tsx";
 import { PageHeader } from "./shared.tsx";
 
-export default function TelegramPage() {
+export default function TelegramPage(): ReactElement {
   return (
     <>
       <PageHeader

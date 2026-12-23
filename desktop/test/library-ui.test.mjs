@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const libraryPage = readFileSync(new URL("../src/pages/library-page.jsx", import.meta.url), "utf8");
+const libraryPage = readFileSync(new URL("../src/pages/library-page.tsx", import.meta.url), "utf8");
 const contextPanel = readFileSync(new URL("../src/components/library-context-panel.tsx", import.meta.url), "utf8");
 const rulesPanel = readFileSync(new URL("../src/components/auto-tag-rules-panel.tsx", import.meta.url), "utf8");
 const lightbox = readFileSync(new URL("../src/components/library-lightbox.tsx", import.meta.url), "utf8");
@@ -20,7 +20,7 @@ test("library page wires context, multi-tag filters, batch tag edits, and rules 
     "remove_library_tag",
     "list_auto_tag_rules",
   ]) {
-    assert.ok(libraryPage.includes(cmd), `library-page.jsx missing invoke(${cmd})`);
+    assert.ok(libraryPage.includes(cmd), `library-page.tsx missing invoke(${cmd})`);
   }
   assert.match(libraryPage, /tags:\s*nextSelectedTags\.length\s*\?\s*nextSelectedTags\s*:\s*null/);
   assert.match(libraryPage, /<LibraryContextPanel/);

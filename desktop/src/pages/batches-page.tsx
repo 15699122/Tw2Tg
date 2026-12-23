@@ -1,15 +1,114 @@
-import { Toggle } from "../components/ui/toggle.tsx";
 import { useEffect, useState } from "react";
+import type { FormEvent, ReactElement } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { Toggle } from "../components/ui/toggle.tsx";
 import { Alert, EmptyState, PageHeader, formatTime } from "./shared.tsx";
 import { Badge } from "../components/ui/badge";
+import type { BadgeVariant } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../components/ui/card";
 import { DatePicker } from "../components/ui/date-picker.tsx";
 import Icon from "../components/icon.tsx";
+import type { KnownBatchAccount } from "../types/generated/index.ts";
+import type { OutputSettings } from "./settings-page.tsx";
 
-const EMPTY_FILTERS = { include_reposts: false, include_without_media: false, since: null, until: null, limit: null };
-const CANDIDATE_FILTERS = [
+export interface AccountBatchCounts {
+  total: number;
+  pending: number;
+  submitted: number;
+  done: number;
+  skipped: number;
+  failed: number;
+  cancelled: number;
+}
+
+export interface AccountBatchSummary {
+  id: string;
+  username: string;
+  profile_url: string;
+  state: string;
+  discovery_state: string;
+  filters_json?: string | null;
+  counts: AccountBatchCounts;
+  created_at: string;
+  updated_at: string;
+  last_error_code?: string | null;
+  last_error_message?: string | null;
+}
+
+export interface AccountBatchCandidate {
+  tweet_id: string;
+  tweet_type: string;
+  media_count: number;
+  state: string;
+  job_id?: string | null;
+  error_code?: string | null;
+  error_message?: string | null;
+  skip_reason?: string | null;
+}
+
+export interface BatchPrefill {
+  username?: string | null;
+  profile_url?: string | null;
+  since?: string | null;
+  limit?: number | null;
+  include_reposts?: boolean;
+  media_kind?: string | null;
+}
+
+export interface BatchCreateFilters {
+  include_reposts: boolean;
+  include_without_media: boolean;
+  since: string | null;
+  until: string | null;
+  limit: number | null;
+  media_kind?: string | null;
+}
+
+export interface BatchCreatePayload {
+  username: string;
+  profile_url: string;
+  browser: string | null;
+  profile?: string | null;
+  metadata_output?: OutputSettings | null;
+  include_reposts?: boolean;
+  include_without_media?: boolean;
+  media_kind?: string | null;
+  since?: string | null;
+  until?: string | null;
+  limit?: number | null;
+  filters?: BatchCreateFilters;
+}
+
+export type BatchControlCommand =
+  | "pause_account_batch"
+  | "resume_account_batch"
+  | "retry_account_batch"
+  | "cancel_account_batch";
+
+export interface BatchesPageProps {
+  batches: readonly AccountBatchSummary[];
+  loading: boolean;
+  busy: boolean;
+  error?: string;
+  platform?: string;
+  outputSettings?: OutputSettings | null;
+  pendingPrefill?: BatchPrefill | null;
+  onClearPrefill?: () => void;
+  onRefresh: () => void;
+  onCreate: (payload: BatchCreatePayload) => void;
+  onControl: (batchId: string, command: BatchControlCommand) => void;
+}
+
+const EMPTY_FILTERS: BatchCreateFilters = {
+  include_reposts: false,
+  include_without_media: false,
+  since: null,
+  until: null,
+  limit: null,
+};
+
+const CANDIDATE_FILTERS: ReadonlyArray<{ key: string; label: string }> = [
   { key: "ALL", label: "全部" },
   { key: "PENDING", label: "待处理" },
   { key: "SUBMITTED", label: "已提交" },
@@ -18,7 +117,7 @@ const CANDIDATE_FILTERS = [
   { key: "FAILED", label: "失败" },
 ];
 
-function stateVariant(state) {
+function stateVariant(state: string): BadgeVariant {
   return state === "COMPLETED" || state === "DONE"
     ? "success"
     : state === "FAILED"
@@ -28,43 +127,46 @@ function stateVariant(state) {
         : "secondary";
 }
 
-function batchStateLabel(state) {
-  return {
+function batchStateLabel(state: string): string {
+  const labels: Record<string, string> = {
     ACTIVE: "进行中",
     PAUSED: "已暂停",
     COMPLETED: "已完成",
     CANCELLED: "已取消",
     FAILED: "失败",
-  }[state] || state;
+  };
+  return labels[state] || state;
 }
 
-function discoveryStateLabel(state) {
-  return {
+function discoveryStateLabel(state: string): string {
+  const labels: Record<string, string> = {
     PENDING: "等待发现",
     RUNNING: "发现进行中",
     PAUSED: "发现已暂停",
     COMPLETED: "发现已完成",
     FAILED: "发现失败",
-  }[state] || state;
+  };
+  return labels[state] || state;
 }
 
-function candidateStateLabel(state) {
-  return {
+function candidateStateLabel(state: string): string {
+  const labels: Record<string, string> = {
     PENDING: "待处理",
     SUBMITTED: "已提交",
     DONE: "已完成",
     SKIPPED: "已跳过",
     FAILED: "失败",
-  }[state] || state;
+  };
+  return labels[state] || state;
 }
 
-function batchCompletionPercent(batch) {
+function batchCompletionPercent(batch: AccountBatchSummary | null): number | null {
   if (!batch || batch.discovery_state !== "COMPLETED" || batch.counts.total <= 0) return null;
   const settled = batch.counts.done + batch.counts.skipped + batch.counts.failed + batch.counts.cancelled;
   return Math.min(100, Math.round((settled / batch.counts.total) * 100));
 }
 
-export function defaultBrowserCookie(platform) {
+export function defaultBrowserCookie(platform?: string | null): string {
   if (typeof platform === "string" && platform) {
     return platform.toLowerCase() === "windows" ? "edge" : "";
   }
@@ -74,13 +176,13 @@ export function defaultBrowserCookie(platform) {
   return "";
 }
 
-export function countFailedBatches(batches) {
+export function countFailedBatches(batches?: readonly AccountBatchSummary[] | null): number {
   return (batches || []).filter(
     (batch) => batch.state === "FAILED" || (batch.counts?.failed ?? 0) > 0,
   ).length;
 }
 
-export function formatBatchError(code, message) {
+export function formatBatchError(code?: string | null, message?: string | null): string {
   const text = String(message ?? "").trim();
   if (!code) return text;
   const prefix = `${code}:`;
@@ -90,10 +192,10 @@ export function formatBatchError(code, message) {
   return text ? `${code}: ${text}` : code;
 }
 
-export function formatBatchDateRange(filtersJson) {
+export function formatBatchDateRange(filtersJson?: string | null): string {
   if (!filtersJson) return "";
   try {
-    const parsed = JSON.parse(filtersJson);
+    const parsed = JSON.parse(filtersJson) as { since?: string; until?: string } | null;
     const since = parsed?.since || "";
     const until = parsed?.until || "";
     if (since && until) return `${since} ~ ${until}`;
@@ -117,7 +219,7 @@ export default function BatchesPage({
   onRefresh,
   onCreate,
   onControl,
-}) {
+}: BatchesPageProps): ReactElement {
   const [username, setUsername] = useState("");
   const [profileUrl, setProfileUrl] = useState("");
   const [since, setSince] = useState("");
@@ -126,23 +228,23 @@ export default function BatchesPage({
   const [mediaKind, setMediaKind] = useState("all");
   const [includeReposts, setIncludeReposts] = useState(false);
   const [includeWithoutMedia, setIncludeWithoutMedia] = useState(false);
-  const [browserCookie, setBrowserCookie] = useState(() => defaultBrowserCookie(platform));
+  const [browserCookie, setBrowserCookie] = useState<string>(() => defaultBrowserCookie(platform));
   const [selectedBatchId, setSelectedBatchId] = useState("");
   const [candidateFilter, setCandidateFilter] = useState("ALL");
-  const [candidates, setCandidates] = useState([]);
+  const [candidates, setCandidates] = useState<AccountBatchCandidate[]>([]);
   const [candidatesLoading, setCandidatesLoading] = useState(false);
   const [candidatesError, setCandidatesError] = useState("");
   const [showLogPanel, setShowLogPanel] = useState(false);
 
   const [prefillDismissed, setPrefillDismissed] = useState(false);
-  const [lastArchivedAt, setLastArchivedAt] = useState(null);
-  const [knownAccounts, setKnownAccounts] = useState([]);
-  const [selectedAccounts, setSelectedAccounts] = useState([]);
-  const [watchlistQueue, setWatchlistQueue] = useState([]);
+  const [lastArchivedAt, setLastArchivedAt] = useState<string | null>(null);
+  const [knownAccounts, setKnownAccounts] = useState<KnownBatchAccount[]>([]);
+  const [selectedAccounts, setSelectedAccounts] = useState<string[]>([]);
+  const [watchlistQueue, setWatchlistQueue] = useState<KnownBatchAccount[]>([]);
   const [watchlistActive, setWatchlistActive] = useState(false);
 
   useEffect(() => {
-    invoke("list_known_batch_accounts", { limit: 30 })
+    invoke<KnownBatchAccount[]>("list_known_batch_accounts", { limit: 30 })
       .then((list) => setKnownAccounts(Array.isArray(list) ? list : []))
       .catch(() => setKnownAccounts([]));
   }, [batches.length]);
@@ -178,7 +280,7 @@ export default function BatchesPage({
     }
     let cancelled = false;
     const timer = setTimeout(() => {
-      invoke("get_account_last_archived_at", { username: normalized })
+      invoke<string | null>("get_account_last_archived_at", { username: normalized })
         .then((value) => {
           if (!cancelled) setLastArchivedAt(typeof value === "string" && value ? value : null);
         })
@@ -192,7 +294,7 @@ export default function BatchesPage({
     };
   }, [username]);
 
-  const applySinceDaysAgo = (days) => {
+  const applySinceDaysAgo = (days: number): void => {
     if (!days) {
       setSince("");
       setUntil("");
@@ -210,7 +312,11 @@ export default function BatchesPage({
     setUsername(pendingPrefill.username);
     setProfileUrl(pendingPrefill.profile_url || `https://x.com/${pendingPrefill.username}`);
     if (typeof pendingPrefill.since === "string") setSince(pendingPrefill.since);
-    if (Number.isFinite(pendingPrefill.limit) && pendingPrefill.limit > 0) {
+    if (
+      typeof pendingPrefill.limit === "number" &&
+      Number.isFinite(pendingPrefill.limit) &&
+      pendingPrefill.limit > 0
+    ) {
       setLimit(String(pendingPrefill.limit));
     }
     if (typeof pendingPrefill.include_reposts === "boolean") {
@@ -248,7 +354,7 @@ export default function BatchesPage({
     let cancelled = false;
     setCandidatesLoading(true);
     setCandidatesError("");
-    invoke("list_account_batch_candidates", {
+    invoke<AccountBatchCandidate[]>("list_account_batch_candidates", {
       batchId: selectedBatch.id,
       candidateState: candidateFilter === "ALL" ? null : candidateFilter,
       limit: 100,
@@ -256,7 +362,7 @@ export default function BatchesPage({
       .then((rows) => {
         if (!cancelled) setCandidates(Array.isArray(rows) ? rows : []);
       })
-      .catch((reason) => {
+      .catch((reason: unknown) => {
         if (!cancelled) setCandidatesError(`候选队列加载失败：${String(reason)}`);
       })
       .finally(() => {
@@ -274,10 +380,10 @@ export default function BatchesPage({
     candidateFilter,
   ]);
 
-  const handleUsernameChange = (nextValue) => {
+  const handleUsernameChange = (nextValue: string): void => {
     const previousNormalized = username.trim().replace(/^@/, "");
     const nextNormalized = nextValue.trim().replace(/^@/, "");
-    const defaultUrlFor = (handle) => {
+    const defaultUrlFor = (handle: string): string => {
       if (!handle) return "";
       const lower = handle.toLowerCase();
       if (lower === "bookmarks") return "https://x.com/i/bookmarks";
@@ -290,7 +396,7 @@ export default function BatchesPage({
     }
   };
 
-  const submit = (event) => {
+  const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const normalized = username.trim().replace(/^@/, "");
     if (!normalized || !profileUrl.trim()) return;
@@ -319,6 +425,7 @@ export default function BatchesPage({
   const completionPercent = batchCompletionPercent(selectedBatch);
   const completedBatchCount = batches.filter((batch) => batch.state === "COMPLETED").length;
   const failedBatchCount = countFailedBatches(batches);
+  void completionPercent;
 
   return (
     <>
@@ -422,31 +529,15 @@ export default function BatchesPage({
             <div className="batch-form">
               <div className="settings-field batch-field-username">
                 <label htmlFor="batch-username">用户名</label>
-                <input
-                  id="batch-username"
-                  value={username}
-                  onChange={(event) => handleUsernameChange(event.target.value)}
-                  placeholder="@username"
-                  required
-                />
+                <input id="batch-username" value={username} onChange={(event) => handleUsernameChange(event.target.value)} placeholder="@username" required />
               </div>
               <div className="settings-field batch-field-url">
                 <label htmlFor="batch-profile-url">X 主页地址</label>
-                <input
-                  id="batch-profile-url"
-                  value={profileUrl}
-                  onChange={(event) => setProfileUrl(event.target.value)}
-                  placeholder="https://x.com/username"
-                  required
-                />
+                <input id="batch-profile-url" value={profileUrl} onChange={(event) => setProfileUrl(event.target.value)} placeholder="https://x.com/username" required />
               </div>
               <div className="settings-field batch-field-browser">
                 <label htmlFor="batch-browser">Cookie</label>
-                <select
-                  id="batch-browser"
-                  value={browserCookie}
-                  onChange={(event) => setBrowserCookie(event.target.value)}
-                >
+                <select id="batch-browser" value={browserCookie} onChange={(event) => setBrowserCookie(event.target.value)}>
                   <option value="edge">Microsoft Edge</option>
                   <option value="chrome">Google Chrome</option>
                   <option value="firefox">Mozilla Firefox</option>
