@@ -227,8 +227,15 @@ function App() {
     setDownloadPageLoading(true);
     setDownloadPageError("");
     const filterParam = statusFilter && statusFilter !== "all" ? statusFilter : null;
-    return invoke("list_jobs_page", { request: { offset, limit: 20, status_filter: filterParam } })
-      .then((result) => { setDownloadPageData(result); return result; })
+    return Promise.all([
+      invoke("list_jobs_page", { request: { offset, limit: 20, status_filter: filterParam } }),
+      invoke("get_job_metrics").catch(() => null),
+    ])
+      .then(([result, nextMetrics]) => {
+        setDownloadPageData(result);
+        if (nextMetrics) setMetrics(nextMetrics);
+        return result;
+      })
       .catch((reason) => { setDownloadPageError(`下载任务加载失败：${String(reason)}`); return null; })
       .finally(() => setDownloadPageLoading(false));
   };

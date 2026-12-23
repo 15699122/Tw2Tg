@@ -30,6 +30,37 @@ impl Database {
         Ok(deleted as u64)
     }
 
+    /// Permanently delete a single terminal job record (`COMPLETE`, `FAILED`,
+    /// `CANCELLED`, `INTERRUPTED`, `AUTH_REQUIRED`) while refusing to delete
+    /// any active/in-flight job.
+    pub fn delete_terminal_job(&mut self, job_id: &str) -> Result<bool, StorageError> {
+        let tx = self.connection.transaction()?;
+        let is_terminal: Option<String> = tx
+            .query_row(
+                "SELECT state FROM jobs WHERE id = ?1",
+                params![job_id],
+                |row| row.get(0),
+            )
+            .ok();
+        let Some(state) = is_terminal else {
+            return Ok(false);
+        };
+        if !matches!(
+            state.as_str(),
+            "COMPLETE" | "FAILED" | "CANCELLED" | "INTERRUPTED" | "AUTH_REQUIRED"
+        ) {
+            return Ok(false);
+        }
+        tx.execute(
+            "UPDATE batch_candidates SET job_id = NULL WHERE job_id = ?1",
+            params![job_id],
+        )?;
+        tx.execute("DELETE FROM events WHERE job_id = ?1", params![job_id])?;
+        let deleted = tx.execute("DELETE FROM jobs WHERE id = ?1", params![job_id])?;
+        tx.commit()?;
+        Ok(deleted > 0)
+    }
+
     /// Mark a stalled non-terminal job (such as a `recovery refused` orphan) as
     /// `INTERRUPTED` so it no longer stays stuck as downloading and can be cleared.
     pub fn mark_orphan_job_interrupted(
@@ -48,5 +79,78 @@ impl Database {
             params![job_id, now],
         )?;
         Ok(updated > 0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::Database;
+
+    #[test]
+    fn delete_terminal_job_removes_only_target_and_refuses_active() {
+        let mut db = Database::open_in_memory().expect("in-memory db");
+        let now = "2026-12-22T08:00:00Z";
+        let jobs = [
+            ("job-failed", "111", "FAILED"),
+            ("job-complete", "112", "COMPLETE"),
+            ("job-cancelled", "113", "CANCELLED"),
+            ("job-interrupted", "114", "INTERRUPTED"),
+            ("job-auth", "115", "AUTH_REQUIRED"),
+            ("job-queued", "116", "QUEUED"),
+            ("job-active", "117", "DOWNLOADING"),
+        ];
+        for (job_id, tweet_id, state) in jobs {
+            db.connection
+                .execute(
+                    "INSERT INTO tweets (tweet_id, canonical_url, tweet_type, created_at, updated_at)
+                     VALUES (?1, ?2, 'original', ?3, ?3)",
+                    rusqlite::params![tweet_id, format!("https://x.com/i/status/{tweet_id}"), now],
+                )
+                .unwrap();
+            let tweet_row_id = db.connection.last_insert_rowid();
+            db.connection
+                .execute(
+                    "INSERT INTO jobs (id, tweet_id, job_type, state, created_at, updated_at)
+                     VALUES (?1, ?2, 'archive', ?3, ?4, ?4)",
+                    rusqlite::params![job_id, tweet_row_id, state, now],
+                )
+                .unwrap();
+        }
+        db.connection
+            .execute(
+                "INSERT INTO events (job_id, event_type, previous_state, new_state, created_at)
+                 VALUES ('job-failed', 'JOB_STATE_CHANGED', 'DOWNLOADING', 'FAILED', ?1)",
+                [now],
+            )
+            .unwrap();
+
+        assert!(db.delete_terminal_job("job-failed").unwrap());
+        assert!(!db.delete_terminal_job("job-failed").unwrap());
+        assert!(db.delete_terminal_job("job-cancelled").unwrap());
+        assert!(db.delete_terminal_job("job-interrupted").unwrap());
+        assert!(db.delete_terminal_job("job-auth").unwrap());
+        assert!(!db.delete_terminal_job("job-queued").unwrap());
+        assert!(!db.delete_terminal_job("job-active").unwrap());
+        assert!(!db.delete_terminal_job("job-missing").unwrap());
+
+        let event_count: i64 = db
+            .connection
+            .query_row(
+                "SELECT COUNT(*) FROM events WHERE job_id = 'job-failed'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(event_count, 0);
+
+        let remaining: Vec<String> = db
+            .connection
+            .prepare("SELECT id FROM jobs ORDER BY id ASC")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(remaining, vec!["job-active", "job-complete", "job-queued"]);
     }
 }

@@ -1117,3 +1117,18 @@ test("archive migration card and auto-import banner are wired across settings, s
   assert.match(styleSource, /\.migration-banner \{/);
   assert.match(styleSource, /\.migration-kpi-grid \{/);
 });
+
+test("single terminal job permanent deletion is wired end to end", () => {
+  const hostSource = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
+  const jobsCommandSource = readFileSync(new URL("../src-tauri/src/commands/jobs.rs", import.meta.url), "utf8");
+  const iconSource = readFileSync(new URL("../src/components/icon.jsx", import.meta.url), "utf8");
+
+  assert.match(hostSource, /commands::jobs::delete_terminal_job/);
+  assert.match(jobsCommandSource, /pub\(crate\) fn delete_terminal_job/);
+  assert.match(iconSource, /trash:/);
+  assert.match(jobsSource, /invoke\("delete_terminal_job", \{ jobId: job\.job_id \}\)/);
+  assert.match(jobsSource, /download-job-delete-btn/);
+  assert.match(jobsSource, /download-job-delete-confirm/);
+  assert.match(mainSource, /invoke\("get_job_metrics"\)\.catch\(\(\) => null\)/);
+  assert.match(mainSource, /if \(nextMetrics\) setMetrics\(nextMetrics\)/);
+});

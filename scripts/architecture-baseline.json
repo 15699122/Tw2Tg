@@ -301,8 +301,8 @@
     },
     "crates/xarchive-storage/src/database/jobs/cleanup.rs": {
       "category": "rust-library",
-      "lines": 52,
-      "sha256": "1be34da660a945e397bd1ca6d96b315d077d9aeba43dd6d8f74c264871146b29"
+      "lines": 156,
+      "sha256": "a0bf769c37b3a7df16c5b66cf59484b840ecf250e2ad1beff8e8973164c13a4a"
     },
     "crates/xarchive-storage/src/database/jobs/lifecycle.rs": {
       "lines": 520,
@@ -927,8 +927,8 @@
     },
     "desktop/src-tauri/src/commands/jobs.rs": {
       "category": "rust-desktop",
-      "lines": 173,
-      "sha256": "5544967ab55b0306f266a7bd6fdea5efe610e81ae1f940a274e2680c150f5c12"
+      "lines": 195,
+      "sha256": "d00e03a9899ec6c7726e92a97bb01caaedeb6eb58fd4ff900a12c81c723aa184"
     },
     "desktop/src-tauri/src/commands/library/audit_rebuild.rs": {
       "category": "rust-desktop",
@@ -1225,8 +1225,8 @@
     },
     "desktop/src-tauri/src/lib.rs": {
       "category": "rust-desktop",
-      "lines": 464,
-      "sha256": "4ad1b925e196810a4087cb449dce3b0230035896b1c8f23309744a6ac2f13fb1"
+      "lines": 465,
+      "sha256": "ef1fec444896b3b7bebd39a8dbaa843720d77fe69519dda10ea313c5c6b5bbad"
     },
     "desktop/src-tauri/src/logging.rs": {
       "category": "rust-desktop",
@@ -1525,8 +1525,8 @@
     },
     "desktop/src/components/icon.jsx": {
       "category": "frontend-source",
-      "lines": 61,
-      "sha256": "1c5c8e016a5df9f80b72305695d37f576d200b396da146627852426670a6cab6"
+      "lines": 62,
+      "sha256": "f044476f601e11219bf9d38b6fab00e0c7bfc11f5a5b626fce93809df4a37fa7"
     },
     "desktop/src/components/library-context-panel.jsx": {
       "category": "frontend-source",
@@ -1665,8 +1665,8 @@
     },
     "desktop/src/main.jsx": {
       "category": "frontend-source",
-      "lines": 707,
-      "sha256": "3511e8714a81385ed176626ce798e73b81fbfddde2708b8361cd2d4c31329203"
+      "lines": 714,
+      "sha256": "1d3fc25779cedf6d88c9366d024751bc7b434b9658e25bc8e0759552d2d04129"
     },
     "desktop/src/pages/batches-page.jsx": {
       "category": "frontend-source",
@@ -1685,8 +1685,8 @@
     },
     "desktop/src/pages/download-jobs-page.jsx": {
       "category": "frontend-source",
-      "lines": 337,
-      "sha256": "f895f533718b30fc49bee52ab83ce90dc6519d8f848f0eb947e26290be45131f"
+      "lines": 402,
+      "sha256": "2670e0efe4547e8aa0ae0479a3a7cf61fdc2abc76f96cac69f5e8eda0853c619"
     },
     "desktop/src/pages/library-page.jsx": {
       "category": "frontend-source",

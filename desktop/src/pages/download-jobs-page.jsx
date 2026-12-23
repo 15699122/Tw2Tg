@@ -41,6 +41,8 @@ export default function DownloadJobsPage({
   const [queuePause, setQueuePause] = useState(null);
   const [expandedJobId, setExpandedJobId] = useState("");
   const [retryingJobId, setRetryingJobId] = useState("");
+  const [confirmDeleteJobId, setConfirmDeleteJobId] = useState("");
+  const [deletingJobId, setDeletingJobId] = useState("");
 
   useEffect(() => {
     invoke("get_queue_pause_state").then((res) => { if (res) setQueuePause(res); }).catch(() => {});
@@ -90,6 +92,28 @@ export default function DownloadJobsPage({
       setClearError(`重试任务失败：${String(error)}`);
     } finally {
       setRetryingJobId("");
+    }
+  };
+
+  const handleDeleteJob = async (job) => {
+    setDeletingJobId(job.job_id);
+    setClearError("");
+    setClearFeedback("");
+    try {
+      const deleted = await invoke("delete_terminal_job", { jobId: job.job_id });
+      setConfirmDeleteJobId("");
+      if (expandedJobId === job.job_id) setExpandedJobId("");
+      if (focusedJobId === job.job_id) clearFocusedJob();
+      await refreshDownloadPage();
+      if (deleted) {
+        setClearFeedback(`已删除任务记录（Tweet ${job.tweet_id}）。`);
+      } else {
+        setClearError("仅可删除已结束的任务记录（进行中的任务无法直接删除）。");
+      }
+    } catch (error) {
+      setClearError(`删除任务记录失败：${String(error)}`);
+    } finally {
+      setDeletingJobId("");
     }
   };
 
@@ -261,7 +285,10 @@ export default function DownloadJobsPage({
             ? `${job.last_error_code}${job.last_error_message ? `：${job.last_error_message}` : ""}`
             : (job.last_error_message || "");
           const isExpanded = expandedJobId === job.job_id || focusedJobId === job.job_id;
+          const isTerminal = TERMINAL_STATES.has(job.state);
           const canRetry = RETRYABLE_STATES.has(job.state);
+          const isConfirmingDelete = confirmDeleteJobId === job.job_id;
+          const isDeleting = deletingJobId === job.job_id;
           return <li key={job.job_id} id={`job-detail-${job.job_id}`} className={`download-job-entry${isExpanded ? " is-expanded" : ""}`}>
             <div className="download-job-summary">
               <div className="download-job-summary-main">
@@ -308,6 +335,44 @@ export default function DownloadJobsPage({
               >
                 {isExpanded ? "收起" : "详情"}
               </Button>
+              {isTerminal && (
+                isConfirmingDelete ? (
+                  <span className="download-job-delete-confirm">
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      disabled={isDeleting}
+                      onClick={() => handleDeleteJob(job)}
+                    >
+                      {isDeleting ? "…" : "确认"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isDeleting}
+                      onClick={() => setConfirmDeleteJobId("")}
+                    >
+                      取消
+                    </Button>
+                  </span>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="download-job-delete-btn"
+                    title="删除此条任务记录（不删除本地已下载文件）"
+                    aria-label={`删除 Tweet ${job.tweet_id} 任务记录`}
+                    disabled={isDeleting}
+                    onClick={() => setConfirmDeleteJobId(job.job_id)}
+                  >
+                    <Icon name="trash" size={12} />
+                    删除
+                  </Button>
+                )
+              )}
               <Badge variant={job.state === "COMPLETE" ? "success" : job.state === "FAILED" ? "destructive" : job.state === "DOWNLOADING" ? "warning" : "secondary"}><i className="status-pulse" aria-hidden="true" />{statusLabels[job.state] || job.state}</Badge>
             </div>
             {isExpanded && (

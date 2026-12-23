@@ -207,6 +207,7 @@ pub fn run() {
             commands::jobs::get_job_download_metrics,
             commands::jobs::get_job_metrics,
             commands::jobs::clear_terminal_jobs,
+            commands::jobs::delete_terminal_job,
             commands::jobs::mark_orphan_job_interrupted,
             commands::logs::log_frontend_event,
             commands::executor::submit_executor_job,

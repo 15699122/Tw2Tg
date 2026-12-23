@@ -150,6 +150,28 @@ pub(crate) fn clear_terminal_jobs(state: State<'_, Mutex<RuntimeState>>) -> Resu
 }
 
 #[tauri::command]
+pub(crate) fn delete_terminal_job(
+    state: State<'_, Mutex<RuntimeState>>,
+    job_id: String,
+) -> Result<bool, String> {
+    if job_id.trim().is_empty() || job_id.len() > 200 {
+        return Err("invalid job id".to_owned());
+    }
+    let mut state = state
+        .lock()
+        .map_err(|_| "runtime state lock poisoned".to_owned())?;
+    match state.database.as_mut() {
+        Some(database) => database
+            .delete_terminal_job(&job_id)
+            .map_err(|error| error.to_string()),
+        None => Database::open(state.executor.database_path())
+            .map_err(|error| error.to_string())?
+            .delete_terminal_job(&job_id)
+            .map_err(|error| error.to_string()),
+    }
+}
+
+#[tauri::command]
 pub(crate) fn mark_orphan_job_interrupted(
     state: State<'_, Mutex<RuntimeState>>,
     job_id: String,

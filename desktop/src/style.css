@@ -630,6 +630,9 @@ input::placeholder, textarea::placeholder { font-family: "Segoe UI", "Microsoft 
 .download-jobs-table .download-job-facts dd.fact-empty { color: var(--foreground-muted); opacity: 0.45; }
 .download-job-status-cell { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 .download-job-detail-toggle { padding-inline: 8px; color: var(--foreground-secondary); }
+.download-job-delete-btn { padding-inline: 8px; gap: 4px; color: var(--foreground-secondary); }
+.download-job-delete-btn:hover:not(:disabled) { color: var(--danger); }
+.download-job-delete-confirm { display: inline-flex; align-items: center; gap: 2px; }
 .download-job-focused-detail { grid-column: 1 / -1; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-subtle); }
 .download-job-detail-body { display: grid; gap: 8px; min-width: 0; flex: 1; }
 .download-job-error-full { margin: 0; overflow-wrap: anywhere; font-family: var(--font-mono); }
