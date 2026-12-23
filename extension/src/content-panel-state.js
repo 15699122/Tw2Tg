@@ -1,3 +1,4 @@
+// @ts-check
 (function (global) {
   if (typeof document === "undefined" && typeof global.XArchiveContentPanelState !== "undefined") return;
 

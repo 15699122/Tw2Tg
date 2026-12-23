@@ -1,3 +1,4 @@
+// @ts-check
 export const WEBSOCKET_DEFAULT_PORT = 17321;
 export const WEBSOCKET_SETTINGS_KEY = "xarchiveWebSocketSettings";
 export const DEFAULT_WEBSOCKET_SETTINGS = Object.freeze({ enabled: true, mode: "automatic", port: WEBSOCKET_DEFAULT_PORT, token: "" });

@@ -1,3 +1,4 @@
+// @ts-check
 import { pairingErrorMessage } from "./src/browser-pairing.js";
 
 const $ = (selector) => document.querySelector(selector);

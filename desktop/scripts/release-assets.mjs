@@ -128,6 +128,8 @@ const EXCLUDED_EXTENSION_PACKAGE_PATTERNS = [
   /(^|\/)cache\//i,
   /(^|\/)logs?\//i,
   /(^|\/)package(-lock)?\.json$/i,
+  /(^|\/)tsconfig(\..*)?\.json$/i,
+  /\.d\.ts$/i,
   /(^|\/)readme\.md$/i,
   /\.(pem|key|p12|pfx|sops\.json)$/i,
   /\.env(\..*)?$/i,

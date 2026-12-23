@@ -46,6 +46,8 @@ async function writeFixtureExtension(directory, { includeContentCore = true, inc
   }
   await writeFile(join(directory, "tests", "content.test.js"), "// excluded\n");
   await writeFile(join(directory, "package.json"), "{}\n");
+  await writeFile(join(directory, "tsconfig.json"), "{}\n");
+  await writeFile(join(directory, "src", "globals.d.ts"), "// excluded\n");
   await writeFile(join(directory, "xarchive-extension.pem"), "-----BEGIN PRIVATE KEY-----\n");
 }
 

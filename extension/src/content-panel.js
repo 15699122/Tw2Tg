@@ -1,3 +1,4 @@
+// @ts-check
 (function (global) {
   if (typeof document === "undefined" && typeof global.XArchiveContentPanel !== "undefined") return;
 
@@ -48,13 +49,18 @@
     let mediaKind = "all"; // "all" | "media" | "photo" | "video"
     let sincePreset = "all"; // "all" | "7" | "30" | "since_last"
     let limitPreset = 0; // 0 | 20 | 50 | 100
+    /** @type {ReturnType<typeof setInterval> | null} */
     let autoScrollTimer = null;
     let pushing = false;
     let statusMessage = "";
+    /** @type {string | null} */
     let lastClickedId = null;
+    /** @type {Array<{ tweet_id: string }>} */
     let lastFailedTweets = [];
+    /** @type {{ last_archived_at?: string } | null} */
     let accountSummary = null;
     let accountSummaryUser = "";
+    /** @type {string[]} */
     let commonTags = [];
     let commonTagsLoaded = false;
     let tagsSectionOpen = false;
@@ -215,6 +221,7 @@
       }
     }
 
+    /** @type {{ startX: number, startY: number, originLeft: number, originTop: number, moved: boolean } | null} */
     let dragState = null;
     let suppressNextDockClick = false;
     const onPointerMove = (event) => {
@@ -295,7 +302,8 @@
           : `推送完成：成功 ${result?.ok ?? 0}，失败 0`;
       } catch (err) {
         lastFailedTweets = tweets.slice();
-        statusMessage = `推送失败：${err?.message || "请确认 Desktop 已连接"}`;
+        const errMessage = err instanceof Error ? err.message : "";
+        statusMessage = `推送失败：${errMessage || "请确认 Desktop 已连接"}`;
       } finally {
         pushing = false;
         render();

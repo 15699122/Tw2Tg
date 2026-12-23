@@ -1,3 +1,4 @@
+// @ts-check
 import { pairingErrorMessage } from "./src/browser-pairing.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -7,7 +8,9 @@ const DEFAULT_PREFS = { mediaKind: "all", sincePreset: "all", limitPreset: 0, ex
 const RESERVED_ROUTES = new Set(["home", "explore", "notifications", "messages", "i", "search", "settings", "compose", "login", "signup", "tos", "privacy"]);
 const labels = { disabled: "已关闭", unconfigured: "未配置", discovering: "正在查找", connecting: "连接中", connected: "已连接", disconnected: "已断开", auth_failed: "认证失败", auth_timeout: "认证超时", protocol_error: "协议错误", unavailable: "不可用", error: "连接错误" };
 
+/** @type {chrome.tabs.Tab | null} */
 let activeTab = null;
+/** @type {{ username: string, profile_url: string } | null} */
 let activeProfile = null;
 let currentPrefs = { ...DEFAULT_PREFS };
 
@@ -32,13 +35,13 @@ function formatSinceDate(preset) {
 }
 
 function renderPrefs() {
-  document.querySelectorAll("#pref-media-group .pill-btn").forEach((btn) => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("#pref-media-group .pill-btn")).forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.media === currentPrefs.mediaKind);
   });
-  document.querySelectorAll("#pref-since-group .pill-btn").forEach((btn) => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("#pref-since-group .pill-btn")).forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.since === currentPrefs.sincePreset);
   });
-  document.querySelectorAll("#pref-limit-group .pill-btn").forEach((btn) => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("#pref-limit-group .pill-btn")).forEach((btn) => {
     btn.classList.toggle("active", Number(btn.dataset.limit) === Number(currentPrefs.limitPreset));
   });
   const chk = $("#pref-exclude-reposts");
@@ -138,15 +141,15 @@ async function refresh(observeOnly = false) {
   render(status, tab);
 }
 
-document.querySelectorAll(".tab-btn").forEach((btn) => {
+/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".tab-btn")).forEach((btn) => {
   btn.addEventListener("click", () => {
     const target = btn.dataset.tab;
-    document.querySelectorAll(".tab-btn").forEach((b) => {
+    /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".tab-btn")).forEach((b) => {
       const isSelected = b.dataset.tab === target;
       b.classList.toggle("active", isSelected);
       b.setAttribute("aria-selected", String(isSelected));
     });
-    document.querySelectorAll(".tab-pane").forEach((pane) => {
+    /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".tab-pane")).forEach((pane) => {
       pane.classList.toggle("active", pane.dataset.pane === target);
     });
   });
@@ -192,13 +195,13 @@ $("#send-account-batch").addEventListener("click", async () => {
   }
 });
 
-document.querySelectorAll("#pref-media-group .pill-btn").forEach((btn) => {
+/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("#pref-media-group .pill-btn")).forEach((btn) => {
   btn.addEventListener("click", () => saveAndSyncPrefs({ mediaKind: btn.dataset.media }));
 });
-document.querySelectorAll("#pref-since-group .pill-btn").forEach((btn) => {
+/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("#pref-since-group .pill-btn")).forEach((btn) => {
   btn.addEventListener("click", () => saveAndSyncPrefs({ sincePreset: btn.dataset.since }));
 });
-document.querySelectorAll("#pref-limit-group .pill-btn").forEach((btn) => {
+/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("#pref-limit-group .pill-btn")).forEach((btn) => {
   btn.addEventListener("click", () => saveAndSyncPrefs({ limitPreset: Number(btn.dataset.limit) || 0 }));
 });
 $("#pref-exclude-reposts").addEventListener("change", (event) => {

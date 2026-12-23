@@ -1,3 +1,4 @@
+// @ts-check
 (function (global) {
   const dom = global.XArchiveDomExtractor || {};
   const graphql = global.XArchiveGraphqlParser || {};

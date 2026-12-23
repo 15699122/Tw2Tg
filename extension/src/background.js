@@ -1,3 +1,4 @@
+// @ts-check
 import { validBootstrap, validPairingError } from "./browser-pairing.js";
 import { WebSocketBridge } from "./websocket-bridge.js";
 import { normalizeWebSocketSettings } from "./websocket-settings.js";
@@ -110,6 +111,13 @@ export async function readLiveXCookiesTxt(api = globalThis.chrome) {
   }
 }
 
+/**
+ * @param {string} username
+ * @param {string} profileUrl
+ * @param {string} [requestId]
+ * @param {string | null} [cookiesTxt]
+ * @param {{ since?: string, limit?: number, include_reposts?: boolean, media_kind?: string }} [filters]
+ */
 export function createAccountBatchRequest(
   username,
   profileUrl,
@@ -130,7 +138,7 @@ export function createAccountBatchRequest(
   if (typeof filters?.since === "string" && filters.since.trim()) {
     payload.since = filters.since.trim();
   }
-  if (Number.isFinite(filters?.limit) && filters.limit > 0) {
+  if (typeof filters?.limit === "number" && Number.isFinite(filters.limit) && filters.limit > 0) {
     payload.limit = Math.trunc(filters.limit);
   }
   if (typeof filters?.include_reposts === "boolean") {
@@ -373,7 +381,7 @@ export class TransportBridge {
         await failFallback(reply?.error_code || "EXTENSION_NO_TAB", "tab rejected discovery start");
       }
     } catch (error) {
-      await failFallback("EXTENSION_NO_TAB", String(error?.message || error || "tab unreachable"));
+      await failFallback("EXTENSION_NO_TAB", error instanceof Error ? error.message : String(error || "tab unreachable"));
     }
   }
 
@@ -483,6 +491,7 @@ export function normalizeNativeError(error, fallback = "Native Host error") {
 }
 
 export function createBridgeError(error, fallback, code, retryable = true, requestId = null) {
+  /** @type {Error & { code?: string, retryable?: boolean, request_id?: string | null }} */
   const bridgeError = new Error(normalizeNativeError(error, fallback));
   bridgeError.code = code;
   bridgeError.retryable = retryable;

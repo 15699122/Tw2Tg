@@ -1,3 +1,4 @@
+// @ts-check
 const pairingErrorMessages = Object.freeze({
   DESKTOP_NOT_READY: "Desktop 尚未启动或尚未准备就绪。",
   NATIVE_PIPE_UNAVAILABLE: "无法连接 Desktop，请检查它是否启动及本机通信权限。",

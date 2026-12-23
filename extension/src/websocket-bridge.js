@@ -1,3 +1,4 @@
+// @ts-check
 import { validBootstrap } from "./browser-pairing.js";
 import { readWebSocketSettings, writeWebSocketSettings } from "./websocket-settings.js";
 
@@ -23,6 +24,7 @@ export class WebSocketBridge {
     this.onStatusChanged = options.onStatusChanged ?? (() => {});
     this.onCookiesRequest = options.onCookiesRequest ?? null;
     this.onStartAccountBatchDiscovery = options.onStartAccountBatchDiscovery ?? null;
+    this.onStopAccountBatchDiscovery = options.onStopAccountBatchDiscovery ?? null;
     this.settings = { enabled: false, port: 17321, token: "" };
     this.socket = null;
     this.endpointPort = null;
@@ -98,6 +100,7 @@ export class WebSocketBridge {
     this.cancelConnect = cancel;
     const attempt = Promise.resolve().then(async () => {
       if (!this.settings.enabled) { this.state = "disabled"; throw this.error("WebSocket is disabled", "WEBSOCKET_DISABLED", false); }
+      /** @type {{ port: number, ticket: string, request_id?: string } | null} */
       let credentials = null;
       if (this.bootstrap && this.settings.mode !== "legacy") {
         this.state = "discovering";
@@ -281,6 +284,7 @@ export class WebSocketBridge {
   }
 
   error(cause, code, retryable = true, requestId = null) {
+    /** @type {Error & { code?: string, retryable?: boolean, request_id?: string | null }} */
     const result = new Error(String(cause?.message || cause || code));
     result.code = code; result.retryable = retryable; result.request_id = requestId;
     return result;

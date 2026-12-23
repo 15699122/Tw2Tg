@@ -2173,23 +2173,23 @@
     },
     "extension/options.js": {
       "category": "frontend-source",
-      "lines": 38,
-      "sha256": "5c4f1d4966454ccd30454d9f811e5d80cd7289bc1825afbe21d1fa8cfb94dc2c"
+      "lines": 39,
+      "sha256": "640fd6806d66bb713f87c76abdc01970ce5718cdacafc8ca5d2e25038508d926"
     },
     "extension/popup.js": {
       "category": "frontend-source",
-      "lines": 211,
-      "sha256": "47efe956a01d7ffb8da111cfb8239bbfc2c3d559527b42cf8eaf14c16c649d80"
+      "lines": 214,
+      "sha256": "dea3006cce1139ca84e5b3a06b47a3048928169582ec47829f5635c3be02f502"
     },
     "extension/src/background.js": {
       "category": "frontend-source",
-      "lines": 645,
-      "sha256": "a500fc164c715ed15f1ed2f2f096fa2dded7c97836729b16eebca3bf92e2f367"
+      "lines": 654,
+      "sha256": "8ce048085041c0f3613c3d4b09b2bd35ea444de7b395662cad3a0c8f3631875a"
     },
     "extension/src/browser-pairing.js": {
       "category": "frontend-source",
-      "lines": 38,
-      "sha256": "a183451228089e23232932359f8525bb997127bb58a26a9aaaa8d297667df454"
+      "lines": 39,
+      "sha256": "f678c5cb29b5f8fdef620094c0d6d763972098c9a91b9af8a4812c5bd09fee2b"
     },
     "extension/src/button-ui.js": {
       "category": "frontend-source",
@@ -2198,23 +2198,23 @@
     },
     "extension/src/content-core.js": {
       "category": "frontend-source",
-      "lines": 36,
-      "sha256": "1d3384fcdd54b66b8b9640f5cdb0fff8f7fcb46058a38a24f58e4c730979bc4a"
+      "lines": 37,
+      "sha256": "66c376516fdd8569a8f4e0b79d79feb7dbd5c1343d02d0f32e8d9c6b63dfc73b"
     },
     "extension/src/content-panel-state.js": {
       "category": "frontend-source",
-      "lines": 305,
-      "sha256": "52a2a801919717a2b0db27fed7203840adc47bca073b5ff86af0634efe2af516"
+      "lines": 306,
+      "sha256": "675c99f111c47aee2798cdc18559fe5972e01a41e59a9c5e01ae0ecd50b8b6c6"
     },
     "extension/src/content-panel-view.js": {
       "category": "frontend-source",
-      "lines": 494,
-      "sha256": "ea05c2da5d4c98565f2b4159994a773538f64d0ab719312b0dbc1b110fd073c0"
+      "lines": 495,
+      "sha256": "18cf5b7ee9978861ab7a19e1fa6d766aae411f1df278c04bca2a96ec985ebe54"
     },
     "extension/src/content-panel.js": {
       "category": "frontend-source",
-      "lines": 622,
-      "sha256": "85c0e8c3ba4845f1563e35b4bb76bdee7781bba2ca107ff83dc66fa9dbf3d326"
+      "lines": 630,
+      "sha256": "ff71c87d46ee7488393b74d7d91453e9a5406135973a6a45cb70e19bc04ce733"
     },
     "extension/src/content.js": {
       "category": "frontend-source",
@@ -2225,6 +2225,11 @@
       "category": "frontend-source",
       "lines": 555,
       "sha256": "11ea406b69e4c3ef11fd14d82fc72e46d4db864471a40449862b4d0864e2894c"
+    },
+    "extension/src/globals.d.ts": {
+      "category": "frontend-source",
+      "lines": 12,
+      "sha256": "dca2df5cbfa0f39f03cffb04e893a41d9688b44001574b0b5e27ada018f5a455"
     },
     "extension/src/graphql-parser.js": {
       "category": "frontend-source",
@@ -2238,13 +2243,13 @@
     },
     "extension/src/websocket-bridge.js": {
       "category": "frontend-source",
-      "lines": 288,
-      "sha256": "55264417d634d27e761befadb784d03196a3e5d83ea4ac9bae72969ad8c1b606"
+      "lines": 292,
+      "sha256": "4063d32fa74d8bb6bfea983ad49c3214ef3268cbadef9d24fcbb56db844fe4b8"
     },
     "extension/src/websocket-settings.js": {
       "category": "frontend-source",
-      "lines": 32,
-      "sha256": "844c95364e25199df65e762108b51334f1aa44af5207c7113a71fec962fa3764"
+      "lines": 33,
+      "sha256": "8b2ec94ebfac072953d697cf6a87bfc5262c57a18974a29c2104b98c2c9ed44a"
     },
     "extension/tests/background.test.js": {
       "category": "frontend-source",

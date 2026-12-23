@@ -1,3 +1,4 @@
+// @ts-check
 (function (global) {
   if (typeof document === "undefined" && typeof global.XArchiveContentPanelView !== "undefined") return;
 
@@ -427,7 +428,7 @@
       tagsInput.placeholder = "输入标签，用逗号或空格分隔";
       tagsInput.value = extraTagsInput;
       tagsInput.style.cssText = `width:100%;box-sizing:border-box;padding:5px 8px;border-radius:6px;border:1px solid ${t.border};background:transparent;color:${t.text};font-size:11px`;
-      tagsInput.addEventListener("input", (e) => callbacks.onTagsInputChange(e.target.value));
+      tagsInput.addEventListener("input", () => callbacks.onTagsInputChange(tagsInput.value));
       tagsWrap.append(tagsInput);
       if (commonTags.length > 0) {
         const pills = document.createElement("div");
