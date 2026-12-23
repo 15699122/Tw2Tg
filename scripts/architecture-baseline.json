@@ -1744,7 +1744,7 @@
     "desktop/src/main.tsx": {
       "category": "frontend-source",
       "lines": 846,
-      "sha256": "a5971096a6a2583d819792d014a1042645c4351c648d4a319aca6bb67e2e9348"
+      "sha256": "9e36c484df2942858a93b75662b438603a7c98e28fc51271730bae8cd764f623"
     },
     "desktop/src/pages/batches-page.tsx": {
       "category": "frontend-source",

@@ -6210,7 +6210,7 @@ checksum = "ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd"
 
 [[package]]
 name = "xarchive-core"
-version = "0.5.0"
+version = "0.6.0-pre1"
 dependencies = [
  "serde",
  "serde_json",
@@ -6220,7 +6220,7 @@ dependencies = [
 
 [[package]]
 name = "xarchive-desktop"
-version = "0.5.0"
+version = "0.6.0-pre1"
 dependencies = [
  "arboard",
  "fs-id",
@@ -6257,7 +6257,7 @@ dependencies = [
 
 [[package]]
 name = "xarchive-download"
-version = "0.5.0"
+version = "0.6.0-pre1"
 dependencies = [
  "getrandom 0.4.4",
  "nix 0.32.0",
@@ -6270,7 +6270,7 @@ dependencies = [
 
 [[package]]
 name = "xarchive-native-host"
-version = "0.5.0"
+version = "0.6.0-pre1"
 dependencies = [
  "interprocess",
  "serde",
@@ -6280,7 +6280,7 @@ dependencies = [
 
 [[package]]
 name = "xarchive-protocol"
-version = "0.5.0"
+version = "0.6.0-pre1"
 dependencies = [
  "serde",
  "serde_json",
@@ -6289,7 +6289,7 @@ dependencies = [
 
 [[package]]
 name = "xarchive-sidecar-supervisor"
-version = "0.5.0"
+version = "0.6.0-pre1"
 dependencies = [
  "nix 0.29.0",
  "serde_json",
@@ -6300,7 +6300,7 @@ dependencies = [
 
 [[package]]
 name = "xarchive-storage"
-version = "0.5.0"
+version = "0.6.0-pre1"
 dependencies = [
  "regex",
  "rusqlite",
@@ -6316,7 +6316,7 @@ dependencies = [
 
 [[package]]
 name = "xarchive-telegram"
-version = "0.5.0"
+version = "0.6.0-pre1"
 dependencies = [
  "bytes",
  "futures-core",
@@ -6332,7 +6332,7 @@ dependencies = [
 
 [[package]]
 name = "xarchive-win-job-iocp"
-version = "0.5.0"
+version = "0.6.0-pre1"
 dependencies = [
  "firehazard",
  "windows-sys 0.101.0",
@@ -6340,7 +6340,7 @@ dependencies = [
 
 [[package]]
 name = "xarchive-workflow"
-version = "0.5.0"
+version = "0.6.0-pre1"
 dependencies = [
  "atomicwrites",
  "firehazard",

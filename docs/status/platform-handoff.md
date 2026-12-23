@@ -1,11 +1,19 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-22, `v0.5.0` GA release on `main`, `RELEASED`)
+## Resume summary — authoritative cursor (2026-12-23, `v0.6.0-pre1` pre-release prep on `dev`, `READY_FOR_PRE_RELEASE_CI`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Windows Platform Owner (preparing `v0.6.0-pre1` on `dev` from `0eb34a60`; awaiting confirmation before commit, push, and `pre-release.yml` dispatch).
+- Branch: **`dev`** (source base `0eb34a60`, ahead of `v0.5.0` GA `fca8fce2`).
+- Phase 10 status: **COMPLETE** — desktop frontend migrated 100% to TypeScript/TSX (`72` `ts-rs` generated DTO contracts in `desktop/src/types/generated/`, `npm run check` enforces `tsc --noEmit`), Rust production sources all `< 1,000` lines under `scripts/architecture-policy.json`, and non-release `.github/workflows/linux-ci.yml` enabled for `dev`.
+- Release notes: [`docs/release/notes/v0.6.0-pre1.md`](../release/notes/v0.6.0-pre1.md) (Simplified Chinese pre-release notes; `extension/manifest.json` stays decoupled at `0.3.1`, `sidecar/pyproject.toml` stays decoupled at `0.1.0`).
+- Next action: review & commit `v0.6.0-pre1` prep changes to `origin dev`, wait for `Linux CI` green, then dispatch `.github/workflows/pre-release.yml` (`release_tag: v0.6.0-pre1`, `release_title: XArchive v0.6.0-pre1`, `source_ref: dev`) and enter Phase 11 planning.
+
+### Previous cursor (2026-12-22, `v0.5.0` GA release on `main`, `RELEASED`)
 
 - Owner: Windows Platform Owner (authorized to prepare `v0.5.0` release notes, fast-forward merge `dev` to `main`, tag `v0.5.0`, and monitor GA release publication).
 - Branch: **`main`** (fast-forwarded from `dev`; `v0.5.0` tag pushed to trigger `.github/workflows/windows-release.yml`).
