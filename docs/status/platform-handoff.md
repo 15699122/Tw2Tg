@@ -1,19 +1,26 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-23, Phase 11 Watch Mode Batch 1–3 implemented on `dev`, `READY_FOR_BATCH3_COMMIT`)
+## Resume summary — authoritative cursor (2026-12-24, `v0.6.0-pre2` pre-release prep on `dev`, `READY_FOR_PRE_RELEASE_CI`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
+- Owner: Windows Platform Owner (preparing `v0.6.0-pre2` on `dev` from `d1dc2718`; committing and verifying `Linux CI` before dispatching `pre-release.yml`).
+- Branch: **`dev`** (source base `d1dc2718`, ahead of `v0.6.0-pre1` `0cba210f`).
+- Phase 11 status: **COMPLETE** — Batch 1 (`36365a3b`, Linux CI `51329144875` PASS), Batch 2 (`39d07a31`, Linux CI `51331683887` PASS), Batch 3 (`048b8417`, Linux CI `51334278301` PASS), plus Windows containment E2E PID marker race fix (`d1dc2718`, Linux CI `51484436797` PASS).
+- Release notes: [`docs/release/notes/v0.6.0-pre2.md`](../release/notes/v0.6.0-pre2.md) (indexed in [`docs/release/release-history.md`](../release/release-history.md); `extension/manifest.json` stays decoupled at `0.3.1`, `sidecar/pyproject.toml` stays decoupled at `0.1.0`).
+- Next action: push `v0.6.0-pre2` prep commit to `origin dev`, verify `Linux CI` green with 0 annotations, confirm remote has no `v0.6.0-pre2` tag/release conflict, and await explicit confirmation before dispatching `.github/workflows/pre-release.yml`.
+
+### Previous cursor (2026-12-23, Phase 11 Watch Mode Batch 1–3 completed on `dev`)
+
 - Owner: Windows Platform Owner (Phase 11 Scheduled Incremental Polling / Watch Mode implemented on `dev` across 3 atomic batches).
 - Branch: **`dev`** (ahead of `v0.6.0-pre1` baseline `94a947ba`; pre-Phase-11 fixes & polish landed at `baa8ded4` / `8c172a70` with Linux CI Run `51327184435` PASS).
 - Phase 11 progress:
   - **Batch 1 (`36365a3b`, Linux CI Run `51329144875` PASS)**: SQLite migration `0027_watch_subscriptions.sql`, `xarchive-storage` Watch repository (`watch_targets` + 20-row `watch_runs` retention, `u64` Snowflake watermark, re-enable reset), and global `WatchConfig` (`>= 15` min lower bound).
   - **Batch 2 (`39d07a31`, Linux CI Run `51331683887` PASS)**: `BatchFilters.tags`, `desktop/src-tauri/src/watch/` single-flight `WatchScheduler` (jitter, exponential backoff, queue-pause cooperation, manual trigger regardless of global switch, auth/failure circuit-breaker, offline `FakeWatchRunner` tests), 8 Tauri commands, 2 events (`watch:status-changed` / `watch:run-completed`), and 7 `ts-rs` generated DTOs (0 `bigint`).
-  - **Batch 3 (uncommitted, awaiting confirmation)**: `desktop/src/lib/watch-api.ts`, `desktop/src/components/watch-panel.tsx`, `batches-page.tsx` sub-tabs, root-level `watch:run-completed` desktop notifications (silent on empty runs), and `desktop/test/watch-ui.test.mjs`.
-- Next action: commit & push Phase 11 Batch 3 to `origin dev` after confirmation and verify `Linux CI` green to close Phase 11.
+  - **Batch 3 (`048b8417`, Linux CI Run `51334278301` PASS)**: `desktop/src/lib/watch-api.ts`, `desktop/src/components/watch-panel.tsx`, `batches-page.tsx` sub-tabs, root-level `watch:run-completed` desktop notifications (silent on empty runs), and `desktop/test/watch-ui.test.mjs`.
 
 ### Previous cursor (2026-12-23, `v0.6.0-pre1` pre-release prep on `dev`, `READY_FOR_PRE_RELEASE_CI`)
 
