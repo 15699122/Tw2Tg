@@ -1318,8 +1318,8 @@
     },
     "desktop/src-tauri/src/executor/tests/windows_containment_e2e.rs": {
       "category": "rust-desktop-tests",
-      "lines": 672,
-      "sha256": "4266e86dd841ab23a14142f3911397b00e679e7fa41d48ed5d709c31d2455291"
+      "lines": 716,
+      "sha256": "167970c6573fe73d9ee9c68f71718dbecdc22846d589cf5fd9bb398f7e7bc569"
     },
     "desktop/src-tauri/src/executor/tests/windows_output_e2e.rs": {
       "category": "rust-desktop-tests",
@@ -1739,7 +1739,7 @@
     "desktop/src/components/watch-panel.tsx": {
       "category": "frontend-source",
       "lines": 829,
-      "sha256": "c67e8d2f86d73bd3fcea3d22cdede146a81e67ed0d326020f816ee14c8c8161e"
+      "sha256": "199d8d03ea6c670c40983b8b05e36ac3adb5646fd1374a990e45e7737bccb8ee"
     },
     "desktop/src/lib/log-lines.ts": {
       "category": "frontend-source",

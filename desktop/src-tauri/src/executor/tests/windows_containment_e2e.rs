@@ -92,6 +92,51 @@ fn is_windows_pid_alive(python_exe: &Path, pid: u32) -> bool {
     status.success()
 }
 
+fn wait_for_pid_marker(path: &Path, timeout: Duration) -> u32 {
+    let deadline = Instant::now() + timeout;
+    let mut last_content: Option<String> = None;
+    let mut last_error;
+    loop {
+        match std::fs::read_to_string(path) {
+            Ok(content) => {
+                if let Ok(pid) = content.trim().parse::<u32>() {
+                    return pid;
+                }
+                last_content = Some(content);
+                last_error = None;
+            }
+            Err(error) => {
+                let retryable = matches!(
+                    error.kind(),
+                    std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied
+                ) || error.raw_os_error() == Some(32);
+                if !retryable {
+                    panic!(
+                        "failed reading pid marker {} with non-retryable error: {}",
+                        path.display(),
+                        error
+                    );
+                }
+                last_error = Some(error.to_string());
+            }
+        }
+        if Instant::now() >= deadline {
+            let content_summary = match &last_content {
+                Some(content) => format!("{content:?} ({} bytes)", content.len()),
+                None => "<unreadable> (0 bytes)".to_owned(),
+            };
+            panic!(
+                "timed out after {:?} waiting for valid u32 pid in {}: last_content={}, last_error={:?}",
+                timeout,
+                path.display(),
+                content_summary,
+                last_error
+            );
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 #[test]
 fn windows_production_factory_contained_sidecar_drains_grandchild_and_authorizes_publication() {
     use xarchive_workflow::coordination::windows::WindowsCoordinator;
@@ -150,9 +195,12 @@ fn windows_production_factory_contained_sidecar_drains_grandchild_and_authorizes
     let owner = PublicationOwner::for_session(&session);
 
     let script = concat!(
-        "import json, pathlib, subprocess, sys;",
+        "import json, os, pathlib, subprocess, sys;",
         "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']);",
-        "pathlib.Path(sys.argv[1]).write_text(str(child.pid), encoding='utf-8');",
+        "dst = pathlib.Path(sys.argv[1]);",
+        "tmp = dst.with_suffix(dst.suffix + '.tmp');",
+        "f = tmp.open('w', encoding='utf-8'); f.write(str(child.pid)); f.flush(); os.fsync(f.fileno()); f.close();",
+        "os.replace(tmp, dst);",
         "c = json.loads(sys.stdin.readline());",
         "print(json.dumps({",
         "'protocol_version': 2,",
@@ -199,11 +247,7 @@ fn windows_production_factory_contained_sidecar_drains_grandchild_and_authorizes
         )
         .expect("create registered Windows attempt");
 
-    let grandchild_pid: u32 = std::fs::read_to_string(&marker)
-        .expect("grandchild pid marker")
-        .trim()
-        .parse()
-        .expect("parse grandchild pid");
+    let grandchild_pid = wait_for_pid_marker(&marker, Duration::from_secs(5));
     assert!(
         is_windows_pid_alive(&python_exe, grandchild_pid),
         "grandchild process {grandchild_pid} must be alive before drain"
@@ -524,25 +568,25 @@ fn windows_startup_recovery_drains_live_crashed_predecessor_before_prepared_repl
             &python_exe,
             &[
                 "-c",
-                "import os, pathlib, sys, time; pathlib.Path(sys.argv[1]).write_text(str(os.getpid()), encoding='utf-8'); time.sleep(60)",
+                concat!(
+                    "import os, pathlib, sys, time;",
+                    "dst = pathlib.Path(sys.argv[1]);",
+                    "tmp = dst.with_suffix(dst.suffix + '.tmp');",
+                    "f = tmp.open('w', encoding='utf-8'); f.write(str(os.getpid())); f.flush(); os.fsync(f.fileno()); f.close();",
+                    "os.replace(tmp, dst);",
+                    "time.sleep(60)"
+                ),
                 pid_marker.to_str().unwrap(),
             ],
             &[],
             &[],
         )
         .expect("spawn silent writer");
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while !pid_marker.exists() && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        let _ = wait_for_pid_marker(&pid_marker, Duration::from_secs(5));
         // Drop job/owner/session without draining: keeper's inherited handle keeps the job alive.
     }
 
-    let writer_pid: u32 = std::fs::read_to_string(&pid_marker)
-        .expect("writer pid marker")
-        .trim()
-        .parse()
-        .expect("parse writer pid");
+    let writer_pid = wait_for_pid_marker(&pid_marker, Duration::from_secs(5));
     assert!(
         is_windows_pid_alive(&python_exe, writer_pid),
         "writer {writer_pid} must remain alive across owner drop via keeper"
