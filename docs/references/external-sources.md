@@ -126,18 +126,14 @@ Because no code was copied, this is `reference`, not `adapt`. The licence was no
 
 | Field | Value |
 |---|---|
-| Source | WebdriverIO (`@wdio/tauri-service@1.4.0`, `@wdio/native-core@1.2.0`) |
+| Source | WebdriverIO (`@wdio/tauri-service@2.0.0`, `@wdio/native-core@2.0.0`) |
 | Pinned at | pinned versions in `package-lock.json` |
-| Verified | 2026-10-01 — versions pinned; per-package licences resolved from `node_modules` at install time, not re-read here |
-| Use | `patch` |
+| Verified | 2026-12-26 — upgraded to 2.0.0; both upstream defects are fixed natively |
+| Use | `devDependency` (no local patch) |
 | Licence | MIT for the WebdriverIO packages |
-| Obligation | See note below |
+| Obligation | Development/E2E tooling only; never bundled in release artifacts |
 
-[`desktop/scripts/patch-wdio-tauri-service.mjs`](../../desktop/scripts/patch-wdio-tauri-service.mjs) rewrites two files inside the installed dependency tree at `postinstall` to fix an Edge driver version regex and a `shell: true` argument-splitting defect. It touches no product code, assertion, capability or driver version, is idempotent, and only modifies `node_modules`, which is never tracked.
-
-This modifies a locally installed copy, not a redistributed artifact: no patched dependency file is committed to this repository or shipped in a release asset. It therefore does not create a redistribution obligation for this project. It does mean the installed tree differs from the published package, so a future release that bundles `node_modules` would need to disclose the patch.
-
-The upstream defects should still be reported to WebdriverIO so the patch can be removed when fixed.
+Previously, `desktop/scripts/patch-wdio-tauri-service.mjs` patched `@wdio/tauri-service@1.x` and `@wdio/native-core@1.x` at `postinstall` to accept `Microsoft Edge WebDriver` banners and avoid `shell: true` argument splitting on Windows. Both fixes shipped upstream in `2.0.0`, so the local `postinstall` patch script and its `pretest:e2e*` hooks have been removed.
 ### Cline
 
 | Field | Value |

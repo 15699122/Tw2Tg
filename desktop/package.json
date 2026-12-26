@@ -11,11 +11,8 @@
     "typecheck": "tsc --noEmit",
     "gen:types": "node scripts/generate-ts-types.mjs",
     "test:e2e": "wdio run wdio.conf.mjs",
-    "pretest:e2e": "node scripts/patch-wdio-tauri-service.mjs",
     "test:e2e:windows": "wdio run wdio.conf.mjs",
-    "pretest:e2e:windows": "node scripts/patch-wdio-tauri-service.mjs",
     "test:e2e:windows:advanced": "node scripts/run-wdio-advanced.mjs",
-    "pretest:e2e:windows:advanced": "node scripts/patch-wdio-tauri-service.mjs",
     "build": "vite build",
     "build:tauri": "node scripts/build-tauri.mjs",
     "build:tauri:debug": "node scripts/build-tauri-debug.mjs",
@@ -37,8 +34,8 @@
     "@wdio/local-runner": "^9.31.9",
     "@wdio/mocha-framework": "^9.31.9",
     "@wdio/spec-reporter": "^9.31.2",
-    "@wdio/tauri-plugin": "1.5.1",
-    "@wdio/tauri-service": "^1.5.1",
+    "@wdio/tauri-plugin": "2.0.0",
+    "@wdio/tauri-service": "^2.0.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.4"
   }

@@ -182,16 +182,16 @@ test("the release gate uses the direct msedgedriver recipe and an executable dri
   );
 });
 
-test("the WDIO service banner fix is wired for clean installs", () => {
+test("WDIO 2.0 handles Edge driver banners and Windows spawn natively without a postinstall patch", () => {
   const rootPackageSource = readFileSync(new URL("../../package.json", import.meta.url), "utf8");
   const desktopPackageSource = readFileSync(new URL("../package.json", import.meta.url), "utf8");
-  assert.match(rootPackageSource, /"postinstall": "node desktop\/scripts\/patch-wdio-tauri-service\.mjs"/);
-  assert.match(desktopPackageSource, /"pretest:e2e": "node scripts\/patch-wdio-tauri-service\.mjs"/);
-  assert.match(desktopPackageSource, /"pretest:e2e:windows": "node scripts\/patch-wdio-tauri-service\.mjs"/);
-  assert.match(desktopPackageSource, /"pretest:e2e:windows:advanced": "node scripts\/patch-wdio-tauri-service\.mjs"/);
-  const patchScriptSource = readFileSync(new URL("../scripts/patch-wdio-tauri-service.mjs", import.meta.url), "utf8");
-  assert.match(patchScriptSource, /\(\?:MSEdgeDriver\|Microsoft Edge WebDriver\)/);
-  assert.match(patchScriptSource, /already-patched/);
+  assert.doesNotMatch(rootPackageSource, /patch-wdio-tauri-service\.mjs/);
+  assert.doesNotMatch(desktopPackageSource, /patch-wdio-tauri-service\.mjs/);
+  const serviceDistSource = readFileSync(
+    new URL("../node_modules/@wdio/tauri-service/dist/esm/index.js", import.meta.url),
+    "utf8",
+  );
+  assert.match(serviceDistSource, /\(\?:MSEdgeDriver\|Microsoft Edge WebDriver\)/);
 });
 
 test("Windows readiness preflight records the Edge driver banner compatibility", () => {

@@ -2459,7 +2459,7 @@
     "sidecar/src/xarchive_downloader/process.py": {
       "category": "python-sidecar",
       "lines": 87,
-      "sha256": "94817dd456ea8d89486e0605f1feee06e2adad644c0189ad36541577d326b788"
+      "sha256": "521ec8d846f58ade9e9df405b29cfd331014023ebceb33f2bbe9f101cfdbb381"
     },
     "sidecar/src/xarchive_downloader/protocol_v2.py": {
       "category": "python-sidecar",
