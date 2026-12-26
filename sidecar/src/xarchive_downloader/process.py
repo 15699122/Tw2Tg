@@ -70,8 +70,8 @@ def _signal_tree(process: subprocess.Popen, *, force: bool) -> None:
         subprocess.run(
             ["taskkill", "/PID", str(process.pid), "/T", "/F"],
             stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
             check=False,
         )
         return
