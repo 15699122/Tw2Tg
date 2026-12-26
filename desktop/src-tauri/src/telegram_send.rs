@@ -42,8 +42,8 @@ pub use credentials::{
 };
 #[cfg_attr(not(test), allow(unused_imports))]
 pub use intent_planning::{
-    ArchiveSendIntent, queue_archive_sends, queue_persisted_archive_sends,
-    reconcile_archived_send_intents,
+    ArchiveSendIntent, queue_archive_sends, queue_manual_archive_sends,
+    queue_persisted_archive_sends, reconcile_archived_send_intents,
 };
 // Public alias kept at the original path; callers use it as a return type only,
 // so a build without callers reports it as unused just like the other

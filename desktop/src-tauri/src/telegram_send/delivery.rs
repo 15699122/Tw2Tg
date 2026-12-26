@@ -140,7 +140,8 @@ pub(in crate::telegram_send) async fn execute_payload(
                     item,
                 )?);
             }
-            xarchive_telegram::send_media_group_attempt(
+            let stages_first = Arc::clone(&stages);
+            let result = xarchive_telegram::send_media_group_attempt(
                 transport,
                 token,
                 &chat_id,
@@ -148,9 +149,43 @@ pub(in crate::telegram_send) async fn execute_payload(
                 &uploads,
                 &timeouts,
                 &cancellation,
-                move |stage| stages.lock().expect("stages").push(stage),
+                move |stage| stages_first.lock().expect("stages").push(stage),
             )
-            .await
+            .await;
+            match result {
+                Err(err)
+                    if items.iter().any(|item| item.media_kind == MediaKind::Photo)
+                        && is_photo_dimension_or_size_rejection(&err.error) =>
+                {
+                    let doc_uploads = items
+                        .iter()
+                        .map(|item| {
+                            AlbumItemUpload::File(Box::new(UploadRequest {
+                                chat_id: chat_id.clone(),
+                                message_thread_id,
+                                media_kind: MediaKind::Document,
+                                file_path: item.file_path.clone(),
+                                file_name: item.file_name.clone(),
+                                mime_type: item.mime_type.clone(),
+                                caption: item.caption.clone(),
+                                expected_size: item.size_bytes,
+                            }))
+                        })
+                        .collect::<Vec<_>>();
+                    xarchive_telegram::send_media_group_attempt(
+                        transport,
+                        token,
+                        &chat_id,
+                        message_thread_id,
+                        &doc_uploads,
+                        &timeouts,
+                        &cancellation,
+                        move |stage| stages.lock().expect("stages").push(stage),
+                    )
+                    .await
+                }
+                other => other,
+            }
         }
     }
 }
@@ -205,11 +240,48 @@ async fn send_single_media(
         caption: item.caption.clone(),
         expected_size: item.size_bytes,
     };
-    transport
+    let stages_first = Arc::clone(&stages);
+    let result = transport
         .send_upload_attempt(token, &request, timeouts, cancellation, move |stage| {
-            stages.lock().expect("stages").push(stage)
+            stages_first.lock().expect("stages").push(stage)
         })
-        .await
+        .await;
+    match result {
+        Err(err)
+            if item.media_kind == MediaKind::Photo
+                && is_photo_dimension_or_size_rejection(&err.error) =>
+        {
+            let mut fallback = request;
+            fallback.media_kind = MediaKind::Document;
+            transport
+                .send_upload_attempt(token, &fallback, timeouts, cancellation, move |stage| {
+                    stages.lock().expect("stages").push(stage)
+                })
+                .await
+        }
+        other => other,
+    }
+}
+
+/// Telegram `sendPhoto` / `sendMediaGroup(photo)` enforces `width + height <= 10000`,
+/// aspect ratio `<= 20`, and `<= 10 MB`. Oversized photos (e.g. 8K NASA images) fail
+/// with HTTP 400 `PHOTO_INVALID_DIMENSIONS` and should transparently fall back to
+/// `sendDocument` so the full-resolution original file is delivered.
+fn is_photo_dimension_or_size_rejection(error: &TelegramError) -> bool {
+    let TelegramError::Api {
+        code: 400,
+        description,
+        ..
+    } = error
+    else {
+        return false;
+    };
+    let upper = description.to_ascii_uppercase();
+    upper.contains("PHOTO_INVALID_DIMENSIONS")
+        || upper.contains("PHOTO_EXT_INVALID")
+        || upper.contains("PHOTO_SAVE_FILE_INVALID")
+        || upper.contains("IMAGE_PROCESS_FAILED")
+        || upper.contains("FILE_TOO_BIG")
 }
 
 /// The album body item: a cached identifier when available, else the file.

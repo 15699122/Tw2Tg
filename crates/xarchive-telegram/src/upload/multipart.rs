@@ -92,9 +92,15 @@ pub(super) fn map_upload_send_error(error: reqwest::Error) -> TelegramError {
 
 /// Reads a Telegram response under the size bound, then parses and checks it
 /// (`ok: true`, not just the HTTP status).
+///
+/// The Bot API returns JSON error payloads (`ok: false`, `error_code`,
+/// `description`, `parameters.retry_after`) on non-2xx statuses such as 400
+/// and 429, so parse the JSON body before falling back to a bare HTTP status
+/// transport error.
 pub(super) async fn read_bounded_upload_response(
     mut response: reqwest::Response,
 ) -> Result<TelegramResponse, TelegramError> {
+    let status = response.status();
     if let Some(length) = response.content_length()
         && length > TELEGRAM_MAX_RESPONSE_BYTES
     {
@@ -113,18 +119,35 @@ pub(super) async fn read_bounded_upload_response(
         }
         body.extend_from_slice(&chunk);
     }
-    let parsed: TelegramResponse = serde_json::from_slice(&body)
-        .map_err(|_| TelegramError::Transport("invalid Telegram JSON response".to_owned()))?;
-    if !parsed.ok {
-        return Err(TelegramError::Api {
-            code: parsed.error_code.unwrap_or(0),
-            description: parsed
-                .description
-                .unwrap_or_else(|| "Telegram API request failed".to_owned()),
-            parameters: parsed.parameters,
-        });
+    match serde_json::from_slice::<TelegramResponse>(&body) {
+        Ok(parsed) => {
+            if !parsed.ok {
+                return Err(TelegramError::Api {
+                    code: parsed
+                        .error_code
+                        .unwrap_or_else(|| i64::from(status.as_u16())),
+                    description: parsed
+                        .description
+                        .unwrap_or_else(|| "Telegram API request failed".to_owned()),
+                    parameters: parsed.parameters,
+                });
+            }
+            if !status.is_success() {
+                return Err(TelegramError::Transport(format!(
+                    "HTTP status {}",
+                    status.as_u16()
+                )));
+            }
+            Ok(parsed)
+        }
+        Err(_) if status.is_success() => Err(TelegramError::Transport(
+            "invalid Telegram JSON response".to_owned(),
+        )),
+        Err(_) => Err(TelegramError::Transport(format!(
+            "HTTP status {}",
+            status.as_u16()
+        ))),
     }
-    Ok(parsed)
 }
 
 impl ReqwestTelegramTransport {

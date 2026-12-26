@@ -1277,3 +1277,308 @@ fn auto_archive_intent_and_manual_backfill_include_created_at_in_metadata_text()
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn manual_backfill_handles_backslash_media_prior_failed_rows_and_authorizes_claims() {
+    let database = Database::open_in_memory().expect("db");
+    let generation = database
+        .prepare_telegram_credential_generation(
+            "telegram-bot:42",
+            "secret/ref",
+            "2026-12-26T00:00:00Z",
+        )
+        .expect("prepare credential");
+    database
+        .activate_telegram_credential_with_resume(
+            generation,
+            None,
+            "automatic",
+            "2026-12-26T00:00:01Z",
+        )
+        .expect("activate credential");
+    let root = std::env::temp_dir().join(format!(
+        "xarchive_manual_backfill_retry_{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&root);
+    let dir = "author/2026-12-26_999001";
+    std::fs::create_dir_all(root.join(dir).join("media")).expect("create archive dir");
+    std::fs::write(root.join(dir).join("media").join("01.jpg"), b"fake-jpeg").expect("write media");
+
+    let row_id = database
+        .insert_tweet(
+            "999001",
+            "https://x.com/alice/status/999001",
+            "post",
+            "archived",
+            "2026-12-26T00:00:00Z",
+        )
+        .expect("insert tweet");
+    let metadata = xarchive_core::ArchiveMetadata {
+        schema_version: 1,
+        tweet_id: "999001".into(),
+        url: "https://x.com/alice/status/999001".into(),
+        tweet_type: "post".into(),
+        author: xarchive_core::ArchiveAuthor {
+            user_id: None,
+            username: Some("alice".into()),
+            display_name: Some("Alice".into()),
+        },
+        created_at: Some("2026-12-26T00:00:00Z".into()),
+        text: "original text".into(),
+        archived_at: "2026-12-26T00:01:00Z".into(),
+        reply_to: None,
+        quoted_tweet: None,
+        media: vec![xarchive_core::ArchiveMedia {
+            index: 1,
+            media_id: None,
+            media_type: "photo".into(),
+            file: r"media\01.jpg".into(),
+            mime_type: Some("image/jpeg".into()),
+            size_bytes: 9,
+            sha256: "abc".into(),
+        }],
+    };
+    std::fs::write(
+        root.join(dir).join("tweet.json"),
+        serde_json::to_string(&metadata).expect("serialize metadata"),
+    )
+    .expect("write tweet.json");
+    database
+        .update_tweet_metadata(row_id, &metadata, dir)
+        .expect("update metadata");
+
+    // 1. First manual backfill succeeds even with Windows backslash in media file path
+    //    and authorizes the row for claim_due_outbox under telegram-bot:42.
+    let first = crate::commands::telegram::enqueue_manual_tweet_ids_into_outbox(
+        &database,
+        &root,
+        &configured(),
+        &["999001".to_owned()],
+        "2026-12-26T00:02:00Z",
+    )
+    .expect("first manual enqueue");
+    assert_eq!(first.queued, 1);
+    assert_eq!(first.skipped, 0);
+    assert_eq!(first.failed, 0);
+    assert!(first.errors.is_empty());
+
+    // 2. Repeated manual backfill while row is still QUEUED skips without error.
+    let dup = crate::commands::telegram::enqueue_manual_tweet_ids_into_outbox(
+        &database,
+        &root,
+        &configured(),
+        &["999001".to_owned()],
+        "2026-12-26T00:02:05Z",
+    )
+    .expect("duplicate manual enqueue");
+    assert_eq!(dup.queued, 0);
+    assert_eq!(dup.skipped, 1);
+    assert_eq!(dup.failed, 0);
+
+    // 2b. Manual backfill creates a visible `tg-push-*` job in Task History (`pushing`).
+    let metrics_pushing = database.job_metrics().expect("job metrics while pushing");
+    assert_eq!(metrics_pushing.pushing, 1);
+    assert_eq!(metrics_pushing.completed, 0);
+    assert_eq!(metrics_pushing.failed, 0);
+    let pushing_page = database
+        .list_jobs_page_filtered(0, 10, Some("pushing"))
+        .expect("pushing page");
+    assert_eq!(pushing_page.jobs.len(), 1);
+    assert!(pushing_page.jobs[0].job_id.starts_with("tg-push-999001-"));
+    assert_eq!(
+        pushing_page.jobs[0].state,
+        xarchive_core::JobState::TgMediaUploading
+    );
+
+    // 3. Claim succeeds (proving telegram_resume_authorizations was granted), then mark FAILED_PERMANENT.
+    let claimed = xarchive_telegram::TelegramOutboxStore::claim_due_outbox(
+        &database,
+        "telegram-bot:42",
+        "claim-1",
+        "2026-12-26T00:02:10Z",
+        "2026-12-26T00:05:10Z",
+    )
+    .expect("claim due")
+    .expect("row should be claimable");
+    xarchive_telegram::TelegramOutboxStore::record_outbox_failed(
+        &database,
+        "claim-1",
+        Some(400),
+        "bad request",
+        "2026-12-26T00:02:15Z",
+    )
+    .expect("mark failed");
+
+    let metrics_failed = database.job_metrics().expect("job metrics after failure");
+    assert_eq!(metrics_failed.pushing, 0);
+    assert_eq!(metrics_failed.failed, 1);
+    let failed_page = database
+        .list_jobs_page_filtered(0, 10, Some("failed"))
+        .expect("failed page");
+    assert_eq!(failed_page.jobs.len(), 1);
+    assert_eq!(failed_page.jobs[0].last_error_code.as_deref(), Some("400"));
+    assert_eq!(
+        failed_page.jobs[0].last_error_message.as_deref(),
+        Some("bad request")
+    );
+
+    // 4. Modify tweet.json text (changing payload fingerprint) and re-run manual backfill:
+    //    must recover cleanly via manual-retry prefix instead of IdempotencyConflict.
+    let mut updated_meta = metadata.clone();
+    updated_meta.text = "updated text after failure".into();
+    std::fs::write(
+        root.join(dir).join("tweet.json"),
+        serde_json::to_string(&updated_meta).expect("serialize updated metadata"),
+    )
+    .expect("write updated tweet.json");
+
+    let retry = crate::commands::telegram::enqueue_manual_tweet_ids_into_outbox(
+        &database,
+        &root,
+        &configured(),
+        &["999001".to_owned()],
+        "2026-12-26T00:03:00Z",
+    )
+    .expect("retry manual enqueue");
+    assert_eq!(retry.queued, 1);
+    assert_eq!(retry.failed, 0);
+    assert!(retry.errors.is_empty());
+
+    let rows = database
+        .list_outbox_for_tweet("telegram-bot:42", row_id)
+        .expect("outbox rows");
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].id, claimed.id);
+    assert_eq!(
+        rows[0].state,
+        xarchive_telegram::OutboxState::FailedPermanent
+    );
+    assert_eq!(rows[1].state, xarchive_telegram::OutboxState::Queued);
+    assert!(rows[1].idempotency_key.starts_with("manual-retry-"));
+
+    // 4b. Completing the retried outbox transitions the new `tg-push-*` job to COMPLETE.
+    let retry_claimed = xarchive_telegram::TelegramOutboxStore::claim_due_outbox(
+        &database,
+        "telegram-bot:42",
+        "claim-2",
+        "2026-12-26T00:03:10Z",
+        "2026-12-26T00:06:10Z",
+    )
+    .expect("claim retry")
+    .expect("retry row should be claimable");
+    assert_eq!(retry_claimed.id, rows[1].id);
+    xarchive_telegram::TelegramOutboxStore::record_outbox_sent(
+        &database,
+        "claim-2",
+        "tg-msg-999001",
+        None,
+        "2026-12-26T00:03:15Z",
+    )
+    .expect("mark retry sent");
+    let metrics_done = database.job_metrics().expect("job metrics after sent");
+    assert_eq!(metrics_done.pushing, 0);
+    assert_eq!(metrics_done.completed, 1);
+    assert_eq!(metrics_done.failed, 1);
+
+    // 5. Missing tweet ID populates errors with a diagnostic message.
+    let missing = crate::commands::telegram::enqueue_manual_tweet_ids_into_outbox(
+        &database,
+        &root,
+        &configured(),
+        &["nonexistent-tweet".to_owned()],
+        "2026-12-26T00:04:00Z",
+    )
+    .expect("missing tweet enqueue");
+    assert_eq!(missing.failed, 1);
+    assert_eq!(missing.errors.len(), 1);
+    assert!(missing.errors[0].contains("nonexistent-tweet"));
+
+    // 6. Cross-tweet migrated idempotency_key collision: another tweet owns
+    //    `tweet-<row2_id>:media:00` (e.g. after archive migration remapped tweets.id).
+    let row2_id = database
+        .insert_tweet(
+            "999002",
+            "https://x.com/bob/status/999002",
+            "post",
+            "archived",
+            "2026-12-26T00:05:00Z",
+        )
+        .expect("insert tweet 2");
+    let dir2 = "author/2026-12-26_999002";
+    std::fs::create_dir_all(root.join(dir2)).expect("create archive dir 2");
+    std::fs::write(root.join(dir2).join("01.jpg"), b"fake-jpeg-2").expect("write media 2");
+    let metadata2 = xarchive_core::ArchiveMetadata {
+        schema_version: 1,
+        tweet_id: "999002".into(),
+        url: "https://x.com/bob/status/999002".into(),
+        tweet_type: "post".into(),
+        author: xarchive_core::ArchiveAuthor {
+            user_id: None,
+            username: Some("bob".into()),
+            display_name: Some("Bob".into()),
+        },
+        created_at: Some("2026-12-26T00:05:00Z".into()),
+        text: "migrated key collision target".into(),
+        archived_at: "2026-12-26T00:05:00Z".into(),
+        reply_to: None,
+        quoted_tweet: None,
+        media: vec![xarchive_core::ArchiveMedia {
+            index: 1,
+            media_id: None,
+            media_type: "photo".into(),
+            file: "01.jpg".into(),
+            mime_type: Some("image/jpeg".into()),
+            size_bytes: 11,
+            sha256: "def".into(),
+        }],
+    };
+    std::fs::write(
+        root.join(dir2).join("tweet.json"),
+        serde_json::to_string(&metadata2).expect("serialize metadata 2"),
+    )
+    .expect("write tweet 2 json");
+    database
+        .update_tweet_metadata(row2_id, &metadata2, dir2)
+        .expect("update metadata 2");
+
+    // Seed an unrelated outbox row on `row_id` that occupies `tweet-{row2_id}:media:00`.
+    let colliding_entry = xarchive_telegram::plan_text_send(
+        configured().chat_id,
+        configured().message_thread_id,
+        "migrated other tweet",
+        format!("tweet-{row2_id}:media:00"),
+    )
+    .to_outbox_entry(
+        "telegram-bot:42",
+        dir,
+        Some(row_id),
+        1,
+        3,
+        99,
+        "2026-12-26T00:05:01Z",
+    )
+    .expect("colliding entry");
+    database
+        .enqueue_outbox_batch(vec![colliding_entry])
+        .expect("seed colliding row");
+
+    let migrated_push = crate::commands::telegram::enqueue_manual_tweet_ids_into_outbox(
+        &database,
+        &root,
+        &configured(),
+        &["999002".to_owned()],
+        "2026-12-26T00:05:05Z",
+    )
+    .expect("migrated collision enqueue");
+    assert_eq!(migrated_push.queued, 1);
+    assert_eq!(migrated_push.failed, 0);
+    assert!(migrated_push.errors.is_empty());
+    let rows2 = database
+        .list_outbox_for_tweet("telegram-bot:42", row2_id)
+        .expect("outbox rows 2");
+    assert_eq!(rows2.len(), 1);
+    assert!(rows2[0].idempotency_key.starts_with("manual-retry-"));
+
+    let _ = std::fs::remove_dir_all(&root);
+}

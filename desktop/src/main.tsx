@@ -168,17 +168,59 @@ function App(): ReactElement {
     const targetKey = pendingSettingsFocus;
     setPendingSettingsFocus("");
     let innerRaf = 0;
+    let userScrolled = false;
+    let observer: ResizeObserver | null = null;
+    let stopTimer = 0;
+    const mainPanel = document.querySelector<HTMLElement>(".main-panel");
+    const alignTarget = (behavior: ScrollBehavior): boolean => {
+      const section = document.getElementById(`${targetKey}-settings`);
+      if (!section) return false;
+      if (mainPanel) {
+        const topbar = mainPanel.querySelector<HTMLElement>(".topbar");
+        const topOffset = topbar ? topbar.getBoundingClientRect().bottom + 12 : 68;
+        const delta = section.getBoundingClientRect().top - topOffset;
+        const targetTop = Math.max(0, mainPanel.scrollTop + delta);
+        mainPanel.scrollTo({ top: targetTop, behavior });
+      } else {
+        section.scrollIntoView({ block: "start", behavior });
+      }
+      return true;
+    };
+    const cancelRealign = (): void => {
+      userScrolled = true;
+      observer?.disconnect();
+      observer = null;
+    };
+    mainPanel?.addEventListener("wheel", cancelRealign, { passive: true, once: true });
+    mainPanel?.addEventListener("pointerdown", cancelRealign, { passive: true, once: true });
+    window.addEventListener("keydown", cancelRealign, { passive: true, once: true });
     const outerRaf = window.requestAnimationFrame(() => {
       innerRaf = window.requestAnimationFrame(() => {
         const section = document.getElementById(`${targetKey}-settings`);
         if (!section) return;
-        section.scrollIntoView({ block: "start", behavior: "smooth" });
+        alignTarget("smooth");
         (section.querySelector<HTMLElement>(".settings-panel-toggle") || section).focus({ preventScroll: true });
+        const layout = mainPanel?.querySelector<HTMLElement>(".settings-layout");
+        if (layout && typeof ResizeObserver !== "undefined") {
+          observer = new ResizeObserver(() => {
+            if (!userScrolled) alignTarget("auto");
+          });
+          observer.observe(layout);
+          stopTimer = window.setTimeout(() => {
+            observer?.disconnect();
+            observer = null;
+          }, 650);
+        }
       });
     });
     return () => {
       window.cancelAnimationFrame(outerRaf);
       if (innerRaf) window.cancelAnimationFrame(innerRaf);
+      if (stopTimer) window.clearTimeout(stopTimer);
+      observer?.disconnect();
+      mainPanel?.removeEventListener("wheel", cancelRealign);
+      mainPanel?.removeEventListener("pointerdown", cancelRealign);
+      window.removeEventListener("keydown", cancelRealign);
     };
   }, [page, pendingSettingsFocus]);
   const [status, setStatus] = useState<AppStatus>(initialStatus); const [jobs, setJobs] = useState<DownloadJobItem[]>([]); const [metrics, setMetrics] = useState<JobMetrics>({ total: 0, active: 0, downloading: 0, pushing: 0, completed: 0, failed: 0 }); const [aria2, setAria2] = useState<Aria2Installation>(initialAria2); const [aria2CustomPath, setAria2CustomPath] = useState(""); const [aria2PathBusy, setAria2PathBusy] = useState(false); const [aria2PathMessage, setAria2PathMessage] = useState(""); const [sidecarPath, setSidecarPath] = useState(""); const [galleryDlPath, setGalleryDlPath] = useState(""); const [, setGalleryDlMessage] = useState(""); const [, setGalleryDlBusy] = useState(false); const [cookiesFilePath, setCookiesFilePath] = useState(""); const [cookiesFileBusy, setCookiesFileBusy] = useState(false); const [cookiesFileMessage, setCookiesFileMessage] = useState(""); const [copied, setCopied] = useState(""); const [extension, setExtension] = useState<ExtensionStatusDetail>(initialExtension);

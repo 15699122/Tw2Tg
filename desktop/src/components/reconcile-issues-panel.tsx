@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { applyRangeSelection } from "../lib/range-selection.ts";
 import { Badge } from "./ui/badge";
 import type { BadgeVariant } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -213,13 +214,28 @@ export default function ReconcileIssuesPanel({
     });
   };
 
-  const toggleSelectOne = (id: number | null | undefined) => {
+  const selectionAnchorRef = useRef<number | null>(null);
+  const shiftKeyRef = useRef(false);
+
+  useEffect(() => {
+    selectionAnchorRef.current = null;
+  }, [safePage, filteredIssues]);
+
+  const toggleSelectOne = (id: number | null | undefined, shiftKey = false) => {
     if (id == null) return;
+    const orderedIds = pageItems
+      .map((item) => item.id)
+      .filter((itemId): itemId is number => itemId != null);
     setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
+      const result = applyRangeSelection({
+        orderedIds,
+        selectedIds: prev,
+        anchorId: selectionAnchorRef.current,
+        targetId: id,
+        shiftKey,
+      });
+      selectionAnchorRef.current = result.nextAnchorId;
+      return result.selectedIds;
     });
   };
 
@@ -466,13 +482,25 @@ export default function ReconcileIssuesPanel({
 
                 return (
                   <li key={rowKey} className="reconcile-issue-row">
-                    <div className="reconcile-issue-check">
+                    <div
+                      className="reconcile-issue-check"
+                      onMouseDown={(event) => {
+                        shiftKeyRef.current = event.shiftKey;
+                      }}
+                    >
                       <input
                         type="checkbox"
                         checked={checked}
                         disabled={isDryRun || issue.id == null}
-                        title={isDryRun ? DRY_RUN_TOOLTIP : "选择该差异项"}
-                        onChange={() => toggleSelectOne(issue.id)}
+                        title={isDryRun ? DRY_RUN_TOOLTIP : "选择该差异项（按住 Shift 可连续多选）"}
+                        onClick={(event) => {
+                          if (event.shiftKey) shiftKeyRef.current = true;
+                        }}
+                        onChange={() => {
+                          const shiftKey = shiftKeyRef.current;
+                          shiftKeyRef.current = false;
+                          toggleSelectOne(issue.id, shiftKey);
+                        }}
                       />
                     </div>
 

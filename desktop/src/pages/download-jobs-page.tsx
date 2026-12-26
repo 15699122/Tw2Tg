@@ -155,12 +155,28 @@ export default function DownloadJobsPage({
     setClearError("");
     setClearFeedback("");
     try {
-      const result = await invoke<RetryJobResult>("retry_executor_job", { jobId: job.job_id });
-      await refreshDownloadPage();
-      if (result?.created) {
-        setClearFeedback(`已为 Tweet ${job.tweet_id} 提交重试任务（${result.job_id}）。`);
+      if (job.job_id.startsWith("tg-push-")) {
+        const res = await invoke<{ queued: number; skipped: number; failed: number; errors?: string[] }>(
+          "enqueue_manual_telegram_send",
+          { tweetIds: [job.tweet_id] },
+        );
+        await refreshDownloadPage();
+        if (res?.queued > 0) {
+          setClearFeedback(`已为 Tweet ${job.tweet_id} 重新发起 Telegram 补推。`);
+        } else if (res?.failed > 0) {
+          const reason = res.errors?.[0] ? `（${res.errors[0]}）` : "";
+          setClearError(`重新发起 Telegram 补推失败${reason}`);
+        } else {
+          setClearFeedback(`Tweet ${job.tweet_id} 已有进行中或已确认的 Telegram 推送记录。`);
+        }
       } else {
-        setClearFeedback(`Tweet ${job.tweet_id} 已有进行中的任务（${result?.job_id || job.job_id}）。`);
+        const result = await invoke<RetryJobResult>("retry_executor_job", { jobId: job.job_id });
+        await refreshDownloadPage();
+        if (result?.created) {
+          setClearFeedback(`已为 Tweet ${job.tweet_id} 提交重试任务（${result.job_id}）。`);
+        } else {
+          setClearFeedback(`Tweet ${job.tweet_id} 已有进行中的任务（${result?.job_id || job.job_id}）。`);
+        }
       }
     } catch (error: unknown) {
       setClearError(`重试任务失败：${String(error)}`);
@@ -457,7 +473,10 @@ export default function DownloadJobsPage({
                 const finishedAt = detail?.download_finished_at
                   ? formatTime(detail.download_finished_at)
                   : null;
-                const typeLabel = tweetTypeLabels[job.tweet_type] || job.tweet_type || "推文";
+                const isManualTelegramPush = job.job_id.startsWith("tg-push-");
+                const typeLabel = isManualTelegramPush
+                  ? "Telegram 补推"
+                  : tweetTypeLabels[job.tweet_type] || job.tweet_type || "推文";
                 const errorSummary = job.last_error_code
                   ? `${job.last_error_code}${job.last_error_message ? `：${job.last_error_message}` : ""}`
                   : job.last_error_message || "";

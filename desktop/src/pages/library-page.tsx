@@ -9,6 +9,7 @@ import AutoTagRulesPanel from "../components/auto-tag-rules-panel.tsx";
 import LibraryStorageCard from "../components/library-storage-card.tsx";
 import Icon from "../components/icon.tsx";
 import LibraryContextPanel from "../components/library-context-panel.tsx";
+import { applyRangeSelection } from "../lib/range-selection.ts";
 import type {
   LibraryMediaItem,
   LibraryTweetContext,
@@ -61,6 +62,7 @@ interface ManualTelegramSendResult {
   queued: number;
   skipped: number;
   failed: number;
+  errors?: string[];
 }
 
 interface RebuildIndexResult {
@@ -243,10 +245,26 @@ export default function LibraryPage(): ReactElement {
     );
   };
 
-  const toggleSelectId = (tweetId: string): void => {
-    setSelectedIds((prev) =>
-      prev.includes(tweetId) ? prev.filter((item) => item !== tweetId) : [...prev, tweetId],
-    );
+  const selectionAnchorRef = useRef<string | null>(null);
+  const shiftKeyRef = useRef(false);
+
+  useEffect(() => {
+    selectionAnchorRef.current = null;
+  }, [offset, data.items]);
+
+  const toggleSelectId = (tweetId: string, shiftKey = false): void => {
+    const orderedIds = data.items.map((item) => item.tweet_id);
+    setSelectedIds((prev) => {
+      const result = applyRangeSelection({
+        orderedIds,
+        selectedIds: new Set(prev),
+        anchorId: selectionAnchorRef.current,
+        targetId: tweetId,
+        shiftKey,
+      });
+      selectionAnchorRef.current = result.nextAnchorId;
+      return [...result.selectedIds];
+    });
   };
 
   const handleOpenFolder = (archiveDirectory: string): void => {
@@ -436,7 +454,8 @@ export default function LibraryPage(): ReactElement {
     setActionMessage("");
     try {
       const res = await invoke<ManualTelegramSendResult>("enqueue_manual_telegram_send", { tweetIds });
-      setActionMessage(`Telegram 手动补推入队：入队 ${res.queued} 条，跳过 ${res.skipped} 条，失败 ${res.failed} 条。`);
+      const detail = res.failed > 0 && res.errors?.length ? `（原因：${res.errors.join("；")}）` : "";
+      setActionMessage(`Telegram 手动补推入队：入队 ${res.queued} 条，跳过 ${res.skipped} 条，失败 ${res.failed} 条${detail}。`);
       refreshCurrent(true);
     } catch (reason: unknown) {
       setActionMessage(`Telegram 推送失败：${String(reason)}`);
@@ -450,7 +469,8 @@ export default function LibraryPage(): ReactElement {
     setActionMessage("");
     try {
       const res = await invoke<ManualTelegramSendResult>("enqueue_unsent_telegram_sends", { limit: 200 });
-      setActionMessage(`一键推送未推送推文完成：入队 ${res.queued} 条，跳过 ${res.skipped} 条，失败 ${res.failed} 条。`);
+      const detail = res.failed > 0 && res.errors?.length ? `（原因：${res.errors.join("；")}）` : "";
+      setActionMessage(`一键推送未推送推文完成：入队 ${res.queued} 条，跳过 ${res.skipped} 条，失败 ${res.failed} 条${detail}。`);
       refreshCurrent(true);
     } catch (reason: unknown) {
       setActionMessage(`一键推送失败：${String(reason)}`);
@@ -911,11 +931,24 @@ export default function LibraryPage(): ReactElement {
                         </div>
                       )}
                     </button>
-                    <label className="library-card-checkbox-overlay" title="选择推文">
+                    <label
+                      className="library-card-checkbox-overlay"
+                      title="选择推文（按住 Shift 可连续多选）"
+                      onMouseDown={(event) => {
+                        shiftKeyRef.current = event.shiftKey;
+                      }}
+                    >
                       <input
                         type="checkbox"
                         checked={isSelected}
-                        onChange={() => toggleSelectId(item.tweet_id)}
+                        onClick={(event) => {
+                          if (event.shiftKey) shiftKeyRef.current = true;
+                        }}
+                        onChange={() => {
+                          const shiftKey = shiftKeyRef.current;
+                          shiftKeyRef.current = false;
+                          toggleSelectId(item.tweet_id, shiftKey);
+                        }}
                         aria-label={`选择 ${item.tweet_id}`}
                       />
                     </label>
@@ -925,11 +958,24 @@ export default function LibraryPage(): ReactElement {
                 <CardHeader className="library-card-head">
                   <div className="library-card-title-row">
                     {!item.preview_path ? (
-                      <label className="library-card-select">
+                      <label
+                        className="library-card-select"
+                        title="按住 Shift 可连续多选"
+                        onMouseDown={(event) => {
+                          shiftKeyRef.current = event.shiftKey;
+                        }}
+                      >
                         <input
                           type="checkbox"
                           checked={isSelected}
-                          onChange={() => toggleSelectId(item.tweet_id)}
+                          onClick={(event) => {
+                            if (event.shiftKey) shiftKeyRef.current = true;
+                          }}
+                          onChange={() => {
+                            const shiftKey = shiftKeyRef.current;
+                            shiftKeyRef.current = false;
+                            toggleSelectId(item.tweet_id, shiftKey);
+                          }}
                           aria-label={`选择 ${item.tweet_id}`}
                         />
                         <CardTitle className="library-card-title" title={`Tweet ${item.tweet_id}`}>

@@ -518,6 +518,20 @@ pub(crate) struct ManualTelegramEnqueueResult {
     pub queued: u32,
     pub skipped: u32,
     pub failed: u32,
+    pub errors: Vec<String>,
+}
+
+const MAX_MANUAL_ENQUEUE_ERROR_SAMPLES: usize = 5;
+
+fn record_manual_enqueue_failure(
+    result: &mut ManualTelegramEnqueueResult,
+    tweet_id: &str,
+    reason: &str,
+) {
+    result.failed += 1;
+    if result.errors.len() < MAX_MANUAL_ENQUEUE_ERROR_SAMPLES {
+        result.errors.push(format!("{tweet_id}: {reason}"));
+    }
 }
 
 pub(crate) fn enqueue_manual_tweet_ids_into_outbox(
@@ -546,9 +560,12 @@ pub(crate) fn enqueue_manual_tweet_ids_into_outbox(
         if tweet_id.is_empty() {
             continue;
         }
-        let Ok(row_id) = database.tweet_row_id(tweet_id) else {
-            result.failed += 1;
-            continue;
+        let row_id = match database.tweet_row_id(tweet_id) {
+            Ok(id) => id,
+            Err(error) => {
+                record_manual_enqueue_failure(&mut result, tweet_id, &error.to_string());
+                continue;
+            }
         };
         if database
             .all_outbox_entries_confirmed_for_tweet(&bot_identity, &chat_id, row_id)
@@ -557,9 +574,31 @@ pub(crate) fn enqueue_manual_tweet_ids_into_outbox(
             result.skipped += 1;
             continue;
         }
-        let Ok(Some(detail)) = database.get_archived_tweet_detail(tweet_id) else {
-            result.failed += 1;
+        let active_ids = database
+            .list_active_outbox_ids_for_tweet(&bot_identity, &chat_id, row_id)
+            .unwrap_or_default();
+        if !active_ids.is_empty() {
+            let newly_authorized = database
+                .authorize_outbox_ids(&bot_identity, &active_ids, now)
+                .unwrap_or(0);
+            if newly_authorized > 0 {
+                let _ = database.record_or_refresh_manual_telegram_push_job(row_id, tweet_id, now);
+                result.queued += 1;
+            } else {
+                result.skipped += 1;
+            }
             continue;
+        }
+        let detail = match database.get_archived_tweet_detail(tweet_id) {
+            Ok(Some(detail)) => detail,
+            Ok(None) => {
+                record_manual_enqueue_failure(&mut result, tweet_id, "归档详情不存在");
+                continue;
+            }
+            Err(error) => {
+                record_manual_enqueue_failure(&mut result, tweet_id, &error.to_string());
+                continue;
+            }
         };
         let archive_dir_path = download_root.join(&detail.card.archive_directory);
         let merged_metadata: Option<xarchive_core::ArchiveMetadata> = database
@@ -618,11 +657,19 @@ pub(crate) fn enqueue_manual_tweet_ids_into_outbox(
                 .filter(|value| !value.trim().is_empty())
                 .or_else(|| detail.card.created_at.clone());
         }
+        if detail.card.local_media_purged_at.is_some() && !metadata.media.is_empty() {
+            record_manual_enqueue_failure(
+                &mut result,
+                tweet_id,
+                "本地媒体文件已清理，请先重新下载到本地",
+            );
+            continue;
+        }
         let (resolved_tags, resolved_route) = database
             .resolve_tags_and_route_for_archive_metadata(row_id, &metadata)
             .unwrap_or_default();
-        let Ok(intent) =
-            crate::telegram_send::ArchiveSendIntent::from_archive_metadata_with_tags_and_route(
+        let intent =
+            match crate::telegram_send::ArchiveSendIntent::from_archive_metadata_with_tags_and_route(
                 row_id,
                 detail.card.archive_directory.clone(),
                 &metadata,
@@ -630,21 +677,37 @@ pub(crate) fn enqueue_manual_tweet_ids_into_outbox(
                 resolved_route.as_ref(),
                 telegram,
                 &bot_identity,
-            )
-        else {
-            result.failed += 1;
+            ) {
+                Ok(intent) => intent,
+                Err(error) => {
+                    record_manual_enqueue_failure(&mut result, tweet_id, &error);
+                    continue;
+                }
+            };
+        if intent.chat_id != chat_id
+            && (database
+                .all_outbox_entries_confirmed_for_tweet(&bot_identity, &intent.chat_id, row_id)
+                .unwrap_or(false)
+                || !database
+                    .list_active_outbox_ids_for_tweet(&bot_identity, &intent.chat_id, row_id)
+                    .unwrap_or_default()
+                    .is_empty())
+        {
+            result.skipped += 1;
             continue;
-        };
-        match crate::telegram_send::queue_archive_sends(database, &intent, now) {
+        }
+        match crate::telegram_send::queue_manual_archive_sends(database, &intent, now) {
             Ok(queued_ids) => {
                 if queued_ids.is_empty() {
                     result.skipped += 1;
                 } else {
+                    let _ =
+                        database.record_or_refresh_manual_telegram_push_job(row_id, tweet_id, now);
                     result.queued += 1;
                 }
             }
-            Err(_) => {
-                result.failed += 1;
+            Err(error) => {
+                record_manual_enqueue_failure(&mut result, tweet_id, &error);
             }
         }
     }

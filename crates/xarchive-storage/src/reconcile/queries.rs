@@ -133,4 +133,27 @@ impl Database {
         tx.commit()?;
         Ok(ids)
     }
+
+    /// Grant active-generation resume authorization to existing outbox rows
+    /// (for example, rows enqueued by older versions before manual backfill
+    /// granted `telegram_resume_authorizations`).
+    pub fn authorize_outbox_ids(
+        &self,
+        bot_identity: &str,
+        outbox_ids: &[i64],
+        now: &str,
+    ) -> Result<usize, StorageError> {
+        let mut granted = 0usize;
+        for &id in outbox_ids {
+            let changed = self.connection.execute(
+                "INSERT OR IGNORE INTO telegram_resume_authorizations(generation, outbox_id, granted_at)
+                 SELECT generation, ?1, ?2
+                 FROM telegram_credential_generations
+                 WHERE status = 'ACTIVE' AND bot_identity = ?3",
+                params![id, now, bot_identity],
+            )?;
+            granted += changed;
+        }
+        Ok(granted)
+    }
 }

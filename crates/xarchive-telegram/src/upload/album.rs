@@ -177,13 +177,6 @@ where
             .send()
             .await
             .map_err(map_upload_send_error)?;
-        let status = response.status();
-        if !status.is_success() {
-            return Err(TelegramError::Transport(format!(
-                "HTTP status {}",
-                status.as_u16()
-            )));
-        }
         read_bounded_upload_response(response).await
     };
     let outcome: Result<TelegramResponse, TelegramError> = tokio::select! {

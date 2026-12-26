@@ -137,10 +137,11 @@ impl ArchiveSendIntent {
         let mut paths = std::collections::HashSet::new();
         let mut media = Vec::with_capacity(items.len());
         for item in items {
-            let relative = std::path::Path::new(&item.file);
+            let normalized_file = item.file.replace('\\', "/");
+            let relative = std::path::Path::new(&normalized_file);
             if !safe_relative_path(relative)
                 || !indices.insert(item.index)
-                || !paths.insert(item.file.clone())
+                || !paths.insert(normalized_file.clone())
             {
                 return Err("invalid or duplicate archive media reference".into());
             }
@@ -251,6 +252,61 @@ pub fn queue_archive_sends(
         .map_err(|error| error.to_string())
 }
 
+/// Queue a manual backfill send for an archived tweet.
+///
+/// Unlike automatic archive queueing, manual backfill:
+/// - authorizes the new outbox rows under the active credential generation so
+///   `claim_due_outbox` can claim them immediately for `telegram-bot:*` bots;
+/// - respects any active 429 rate-limit cooldown;
+/// - uses a deterministic `manual-retry-{n}` idempotency prefix whenever
+///   historical non-active rows already exist for `(bot_identity, chat_id, tweet_row_id)`,
+///   preventing `IdempotencyConflict` when retrying previously failed/cancelled
+///   or schema-changed tweets without mutating audit history.
+pub fn queue_manual_archive_sends(
+    database: &Database,
+    intent: &ArchiveSendIntent,
+    now: &str,
+) -> Result<Vec<i64>, String> {
+    let existing_for_chat = database
+        .list_outbox_for_tweet(&intent.bot_identity, intent.tweet_row_id)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .filter(|row| row.chat_id == intent.chat_id)
+        .count();
+    let defer_until = database
+        .active_telegram_rate_limit_resume_at(now)
+        .map_err(|error| error.to_string())?;
+    let initial_prefix = if existing_for_chat > 0 {
+        Some(format!("manual-retry-{}", existing_for_chat + 1))
+    } else {
+        None
+    };
+    let entries = archive_plan_entries_with_prefix(intent, initial_prefix.as_deref(), now)?;
+    match database.enqueue_authorized_outbox_entries(entries, defer_until.as_deref(), now) {
+        Ok(ids) => Ok(ids),
+        Err(error) if error.to_string().contains("idempotency") => {
+            // An unrelated migrated outbox row may still carry an old pre-migration
+            // `tweet-<id>:*` idempotency_key whose numeric ID now belongs to this tweet.
+            // Allocate the first free deterministic `manual-retry-*` key instead.
+            for attempt in (existing_for_chat + 1)..=(existing_for_chat + 64) {
+                let prefix = format!("manual-retry-{attempt}");
+                let retry_entries = archive_plan_entries_with_prefix(intent, Some(&prefix), now)?;
+                match database.enqueue_authorized_outbox_entries(
+                    retry_entries,
+                    defer_until.as_deref(),
+                    now,
+                ) {
+                    Ok(ids) => return Ok(ids),
+                    Err(err) if err.to_string().contains("idempotency") => continue,
+                    Err(err) => return Err(err.to_string()),
+                }
+            }
+            Err("manual backfill idempotency key exhausted".to_owned())
+        }
+        Err(error) => Err(error.to_string()),
+    }
+}
+
 pub type ArchivedIntentQueueResult = (i64, Result<Vec<i64>, String>);
 
 /// Reconcile archived intents independently: one damaged snapshot must not prevent
@@ -323,10 +379,22 @@ pub(in crate::telegram_send) fn archive_plan_entries(
     intent: &ArchiveSendIntent,
     now: &str,
 ) -> Result<Vec<xarchive_telegram::NewOutboxEntry>, String> {
+    archive_plan_entries_with_prefix(intent, None, now)
+}
+
+fn archive_plan_entries_with_prefix(
+    intent: &ArchiveSendIntent,
+    key_prefix: Option<&str>,
+    now: &str,
+) -> Result<Vec<xarchive_telegram::NewOutboxEntry>, String> {
     if !matches!(intent.plan_version, 1..=3) {
         return Err("unsupported archive intent plan version".into());
     }
     let tweet_id = intent.tweet_row_id;
+    let idempotency_scope = match key_prefix {
+        Some(prefix) => format!("{prefix}:tweet-{tweet_id}"),
+        None => format!("tweet-{tweet_id}"),
+    };
     let mut plans: Vec<PlannedSend> = Vec::new();
     let mut media = intent.media.clone();
     let merged_caption = intent.plan_version == 3
@@ -350,9 +418,9 @@ pub(in crate::telegram_send) fn archive_plan_entries(
         };
         for (index, chunk) in chunks.iter().enumerate() {
             let key = if chunks.len() == 1 {
-                format!("tweet-{tweet_id}:metadata")
+                format!("{idempotency_scope}:metadata")
             } else {
-                format!("tweet-{tweet_id}:metadata:{index}")
+                format!("{idempotency_scope}:metadata:{index}")
             };
             plans.push(plan_text_send(
                 intent.chat_id.clone(),
@@ -366,7 +434,7 @@ pub(in crate::telegram_send) fn archive_plan_entries(
         intent.chat_id.clone(),
         intent.message_thread_id,
         media,
-        &format!("tweet-{tweet_id}:media"),
+        &format!("{idempotency_scope}:media"),
     ));
     let mut entries = Vec::with_capacity(plans.len());
     for (plan_order, plan) in plans.iter().enumerate() {

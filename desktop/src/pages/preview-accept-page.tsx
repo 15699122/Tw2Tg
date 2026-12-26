@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import { PageHeader, statusMessageClass } from "./shared.tsx";
+import { applyRangeSelection } from "../lib/range-selection.ts";
 
 export interface RecordPreviewEntryItem {
   identity: string;
@@ -99,13 +100,32 @@ export function RecordImportPanels({
   const [exportKind, setExportKind] = useState("download");
   const [exportMessage, setExportMessage] = useState("");
   const [selected, setSelected] = useState<number[]>([]);
+  const selectionAnchorRef = useRef<number | null>(null);
+  const shiftKeyRef = useRef(false);
   useEffect(() => {
+    selectionAnchorRef.current = null;
     setSelected(
       (previewResult?.entries ?? []).flatMap((entry, index) =>
         entry.verdict === "accept" ? [index] : [],
       ),
     );
   }, [previewResult]);
+  const togglePreviewIndex = (index: number, shiftKey = false): void => {
+    const selectableIndices = (previewResult?.entries ?? []).flatMap((entry, entryIndex) =>
+      entry.verdict === "accept" ? [entryIndex] : [],
+    );
+    setSelected((previous) => {
+      const result = applyRangeSelection({
+        orderedIds: selectableIndices,
+        selectedIds: new Set(previous),
+        anchorId: selectionAnchorRef.current,
+        targetId: index,
+        shiftKey,
+      });
+      selectionAnchorRef.current = result.nextAnchorId;
+      return [...result.selectedIds];
+    });
+  };
   const exportRecords = async (format: "json" | "yaml"): Promise<void> => {
     try {
       const document = await invoke<string>("export_record_exchange", {
@@ -299,15 +319,20 @@ export function RecordImportPanels({
                       <input
                         type="checkbox"
                         aria-label={`选择 ${entry.identity}`}
+                        title="按住 Shift 可连续多选"
                         disabled={entry.verdict !== "accept" || acceptBusy}
                         checked={selected.includes(index)}
-                        onChange={(event) =>
-                          setSelected((previous) =>
-                            event.target.checked
-                              ? [...previous, index]
-                              : previous.filter((item) => item !== index),
-                          )
-                        }
+                        onMouseDown={(event) => {
+                          shiftKeyRef.current = event.shiftKey;
+                        }}
+                        onClick={(event) => {
+                          if (event.shiftKey) shiftKeyRef.current = true;
+                        }}
+                        onChange={() => {
+                          const shiftKey = shiftKeyRef.current;
+                          shiftKeyRef.current = false;
+                          togglePreviewIndex(index, shiftKey);
+                        }}
                       />
                     </td>
                     <td className="preview-identity">{entry.identity}</td>

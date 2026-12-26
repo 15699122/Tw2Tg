@@ -442,6 +442,7 @@ impl TelegramOutboxStore for Database {
         results_json: Option<&str>,
         now: &str,
     ) -> Result<(), SendStateError> {
+        let tweet_row_id = self.claimed_outbox_tweet_id(claim_token);
         self.update_claimed(
             claim_token,
             "UPDATE telegram_outbox \
@@ -451,7 +452,11 @@ impl TelegramOutboxStore for Database {
                  updated_at = ?4 \
              WHERE claim_token = ?1 AND state = 'IN_FLIGHT' AND claim_expires_at > ?4",
             &[&telegram_message_id, &results_json, &now],
-        )
+        )?;
+        if let Some(tweet_row_id) = tweet_row_id {
+            let _ = self.sync_active_telegram_push_job_for_tweet(tweet_row_id, None, now);
+        }
+        Ok(())
     }
 
     fn record_outbox_retry(
@@ -481,6 +486,7 @@ impl TelegramOutboxStore for Database {
         error_message: &str,
         now: &str,
     ) -> Result<(), SendStateError> {
+        let tweet_row_id = self.claimed_outbox_tweet_id(claim_token);
         self.update_claimed(
             claim_token,
             "UPDATE telegram_outbox \
@@ -489,7 +495,16 @@ impl TelegramOutboxStore for Database {
                  next_retry_at = NULL, updated_at = ?5 \
              WHERE claim_token = ?1 AND state = 'IN_FLIGHT' AND claim_expires_at > ?5",
             &[&reason, &error_code, &error_message, &now],
-        )
+        )?;
+        if let Some(tweet_row_id) = tweet_row_id {
+            let code_str = error_code.map(|c| c.to_string());
+            let _ = self.sync_active_telegram_push_job_for_tweet(
+                tweet_row_id,
+                Some((code_str.as_deref(), error_message)),
+                now,
+            );
+        }
+        Ok(())
     }
 
     fn record_outbox_failed(
@@ -499,6 +514,7 @@ impl TelegramOutboxStore for Database {
         error_message: &str,
         now: &str,
     ) -> Result<(), SendStateError> {
+        let tweet_row_id = self.claimed_outbox_tweet_id(claim_token);
         self.update_claimed(
             claim_token,
             "UPDATE telegram_outbox \
@@ -507,7 +523,16 @@ impl TelegramOutboxStore for Database {
                  updated_at = ?4 \
              WHERE claim_token = ?1 AND state = 'IN_FLIGHT' AND claim_expires_at > ?4",
             &[&error_code, &error_message, &now],
-        )
+        )?;
+        if let Some(tweet_row_id) = tweet_row_id {
+            let code_str = error_code.map(|c| c.to_string());
+            let _ = self.sync_active_telegram_push_job_for_tweet(
+                tweet_row_id,
+                Some((code_str.as_deref(), error_message)),
+                now,
+            );
+        }
+        Ok(())
     }
 
     fn cancel_outbox(
@@ -533,6 +558,7 @@ impl TelegramOutboxStore for Database {
     }
 
     fn record_outbox_cancelled(&self, claim_token: &str, now: &str) -> Result<(), SendStateError> {
+        let tweet_row_id = self.claimed_outbox_tweet_id(claim_token);
         self.update_claimed(
             claim_token,
             "UPDATE telegram_outbox \
@@ -540,7 +566,11 @@ impl TelegramOutboxStore for Database {
                  next_retry_at = NULL, updated_at = ?2 \
              WHERE claim_token = ?1 AND state = 'IN_FLIGHT' AND claim_expires_at > ?2",
             &[&now],
-        )
+        )?;
+        if let Some(tweet_row_id) = tweet_row_id {
+            let _ = self.sync_active_telegram_push_job_for_tweet(tweet_row_id, None, now);
+        }
+        Ok(())
     }
 
     fn recover_outbox_claims(&self, now: &str) -> Result<u64, SendStateError> {
@@ -693,6 +723,145 @@ impl FileIdCacheStore for Database {
 }
 
 impl Database {
+    fn claimed_outbox_tweet_id(&self, claim_token: &str) -> Option<i64> {
+        self.connection
+            .query_row(
+                "SELECT tweet_id FROM telegram_outbox WHERE claim_token = ?1 AND state = 'IN_FLIGHT'",
+                params![claim_token],
+                |row| row.get::<_, Option<i64>>(0),
+            )
+            .ok()
+            .flatten()
+    }
+
+    /// Record (or refresh) a visible `telegram_push` job in `jobs` when a user
+    /// manually enqueues an archived tweet for Telegram delivery so Task History
+    /// tracks it through `TG_MEDIA_UPLOADING` -> `COMPLETE` / `FAILED`.
+    pub fn record_or_refresh_manual_telegram_push_job(
+        &self,
+        tweet_row_id: i64,
+        tweet_id: &str,
+        now: &str,
+    ) -> Result<String, crate::StorageError> {
+        if let Some(existing_id) = self
+            .connection
+            .query_row(
+                "SELECT id FROM jobs
+                 WHERE tweet_id = ?1
+                   AND job_type = 'telegram_push'
+                   AND state IN ('QUEUED','TG_METADATA_SENDING','TG_METADATA_SENT','TG_MEDIA_UPLOADING')
+                 ORDER BY created_at DESC, id DESC
+                 LIMIT 1",
+                params![tweet_row_id],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?
+        {
+            self.connection.execute(
+                "UPDATE jobs SET state = 'TG_MEDIA_UPLOADING', updated_at = ?2 WHERE id = ?1",
+                params![existing_id, now],
+            )?;
+            return Ok(existing_id);
+        }
+        let existing_count: i64 = self.connection.query_row(
+            "SELECT COUNT(*) FROM jobs WHERE tweet_id = ?1 AND job_type = 'telegram_push'",
+            params![tweet_row_id],
+            |row| row.get(0),
+        )?;
+        let sanitized_ts: String = now
+            .chars()
+            .filter(|ch| ch.is_ascii_alphanumeric())
+            .collect();
+        let job_id = format!(
+            "tg-push-{tweet_id}-{sanitized_ts}-{}",
+            existing_count.saturating_add(1)
+        );
+        self.connection.execute(
+            "INSERT INTO jobs (id, tweet_id, job_type, state, attempt_count, created_at, started_at, updated_at)
+             VALUES (?1, ?2, 'telegram_push', 'TG_MEDIA_UPLOADING', 1, ?3, ?3, ?3)",
+            params![job_id, tweet_row_id, now],
+        )?;
+        Ok(job_id)
+    }
+
+    fn sync_active_telegram_push_job_for_tweet(
+        &self,
+        tweet_row_id: i64,
+        failure: Option<(Option<&str>, &str)>,
+        now: &str,
+    ) -> Result<(), crate::StorageError> {
+        let Some((job_id, job_created_at)) = self
+            .connection
+            .query_row(
+                "SELECT id, created_at FROM jobs
+                 WHERE tweet_id = ?1
+                   AND job_type = 'telegram_push'
+                   AND state IN ('QUEUED','TG_METADATA_SENDING','TG_METADATA_SENT','TG_MEDIA_UPLOADING')
+                 ORDER BY created_at DESC, id DESC
+                 LIMIT 1",
+                params![tweet_row_id],
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+            )
+            .optional()?
+        else {
+            return Ok(());
+        };
+        let remaining_active: i64 = self.connection.query_row(
+            "SELECT COUNT(*) FROM telegram_outbox
+             WHERE tweet_id = ?1 AND state IN ('QUEUED','IN_FLIGHT','RETRY_WAIT')",
+            params![tweet_row_id],
+            |row| row.get(0),
+        )?;
+        if remaining_active > 0 {
+            self.connection.execute(
+                "UPDATE jobs SET updated_at = ?2 WHERE id = ?1",
+                params![job_id, now],
+            )?;
+            return Ok(());
+        }
+        let recent_failure: Option<(Option<String>, Option<String>)> =
+            if let Some((code, msg)) = failure {
+                Some((code.map(str::to_owned), Some(msg.to_owned())))
+            } else {
+                self.connection
+                    .query_row(
+                        "SELECT CAST(last_error_code AS TEXT), last_error_message
+                     FROM telegram_outbox
+                     WHERE tweet_id = ?1
+                       AND state IN ('FAILED_PERMANENT','UNKNOWN')
+                       AND updated_at >= ?2
+                     ORDER BY updated_at DESC, id DESC
+                     LIMIT 1",
+                        params![tweet_row_id, job_created_at],
+                        |row| {
+                            Ok((
+                                row.get::<_, Option<String>>(0)?,
+                                row.get::<_, Option<String>>(1)?,
+                            ))
+                        },
+                    )
+                    .optional()?
+            };
+        if let Some((err_code, err_msg)) = recent_failure {
+            self.connection.execute(
+                "UPDATE jobs
+                 SET state = 'FAILED', last_error_code = ?2, last_error_message = ?3,
+                     finished_at = ?4, updated_at = ?4
+                 WHERE id = ?1",
+                params![job_id, err_code, err_msg, now],
+            )?;
+        } else {
+            self.connection.execute(
+                "UPDATE jobs
+                 SET state = 'COMPLETE', last_error_code = NULL, last_error_message = NULL,
+                     finished_at = ?2, updated_at = ?2
+                 WHERE id = ?1",
+                params![job_id, now],
+            )?;
+        }
+        Ok(())
+    }
+
     /// List archived tweets whose local media has not yet been marked purged and
     /// for which every non-cancelled Telegram outbox entry in the given scope is
     /// durably `SENT` with a non-empty `telegram_message_id`.
