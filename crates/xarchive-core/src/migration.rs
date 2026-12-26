@@ -34,6 +34,7 @@ pub const MIGRATION_V2_INCLUDED_TABLES: &[&str] = &[
     "media_assets",
     "tg_deliveries",
     "reconcile_runs",
+    "watch_targets",
 ];
 
 /// Sensitive credential fields and file patterns explicitly excluded from every
@@ -200,6 +201,10 @@ pub struct MigrationPayload {
     /// v0.5.0 reconciliation run history (`reconcile_runs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reconcile_runs: Vec<MigrationReconcileRunRecord>,
+    /// v0.6.1+ scheduled watch targets (`watch_targets`, strictly excluding
+    /// runtime failure state, browser/profile bindings, run logs, and secrets).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub watch_targets: Vec<MigrationWatchTargetRecord>,
 }
 
 /// All non-sensitive application configuration preserved across upgrades.
@@ -214,6 +219,8 @@ pub struct MigrationSettings {
     pub network_timeouts: MigrationNetworkTimeouts,
     pub auto_retry: Option<serde_json::Value>,
     pub notification: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watch: Option<serde_json::Value>,
     pub telegram: MigrationTelegramSettings,
     pub extra_settings: Vec<MigrationSettingEntry>,
 }
@@ -409,6 +416,39 @@ pub struct MigrationReconcileRunRecord {
     pub duplicate_count: i64,
     pub orphan_count: i64,
     pub created_at: String,
+}
+
+fn default_watch_source_type() -> String {
+    "account".to_owned()
+}
+
+/// Portable `watch_targets` record (`schema_version >= 2`).
+///
+/// Deliberately omits machine-local runtime fields (`browser`, `profile`,
+/// `next_run_at`, `consecutive_failures`, `paused_reason`, `last_error_*`),
+/// run history (`watch_runs`), and all credentials.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MigrationWatchTargetRecord {
+    #[serde(default = "default_watch_source_type")]
+    pub source_type: String,
+    #[serde(default)]
+    pub source_key: String,
+    pub username: String,
+    pub profile_url: String,
+    pub enabled: bool,
+    pub interval_minutes: u32,
+    pub include_reposts: bool,
+    pub include_without_media: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media_kind: Option<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_seen_tweet_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_checked_at: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
 }
 
 #[cfg(test)]

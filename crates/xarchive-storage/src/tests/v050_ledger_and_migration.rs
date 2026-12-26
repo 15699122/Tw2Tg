@@ -749,3 +749,219 @@ fn v050_snapshot_supports_legacy_v04_without_schema_version_v2_cross_dir_and_rej
     let _ = fs::remove_dir_all(legacy_root);
     let _ = fs::remove_dir_all(future_root);
 }
+
+#[test]
+fn migration_snapshot_roundtrips_watch_targets_with_anti_storm_stagger_and_watermark_merge() {
+    let source = Database::open_in_memory().unwrap();
+    let source_root = unique_dir("watch-snap-src");
+
+    // Seed two watch targets (one enabled with browser/profile & failure state, one disabled) + watch_runs.
+    let alice = source
+        .upsert_watch_target(
+            &UpsertWatchTarget {
+                id: None,
+                username: "alice".into(),
+                profile_url: "https://x.com/alice".into(),
+                enabled: true,
+                interval_minutes: 30,
+                include_reposts: true,
+                include_without_media: false,
+                media_kind: Some("media".into()),
+                tags: vec!["art".into()],
+                browser: Some("chrome".into()),
+                profile: Some("SECRET_PROFILE_DIR".into()),
+                next_run_at: Some("2026-12-20T00:00:00Z".into()),
+            },
+            "2026-12-20T00:00:00Z",
+        )
+        .unwrap();
+    source
+        .apply_watch_target_run_update(
+            &alice.id,
+            &WatchTargetRunUpdate::Succeeded {
+                last_checked_at: "2026-12-21T10:00:00Z".into(),
+                latest_tweet_id: Some("1000000000000000000".into()),
+                next_run_at: "2026-12-21T10:30:00Z".into(),
+                new_enqueued_count: 3,
+                batch_id: Some("watch-alice-1".into()),
+                updated_at: "2026-12-21T10:00:05Z".into(),
+            },
+        )
+        .unwrap();
+    source
+        .record_watch_run(&NewWatchRun {
+            target_id: alice.id.clone(),
+            batch_id: Some("watch-alice-1".into()),
+            trigger_kind: "scheduled".into(),
+            status: "FAILED".into(),
+            discovered_count: 0,
+            new_enqueued_count: 0,
+            error_code: Some("AUTH_REQUIRED".into()),
+            error_message: Some("SECRET_RUN_DIAGNOSTIC".into()),
+            started_at: "2026-12-21T10:00:00Z".into(),
+            finished_at: "2026-12-21T10:00:01Z".into(),
+        })
+        .unwrap();
+
+    source
+        .upsert_watch_target(
+            &UpsertWatchTarget {
+                id: None,
+                username: "bob".into(),
+                profile_url: "https://x.com/bob".into(),
+                enabled: true,
+                interval_minutes: 60,
+                include_reposts: false,
+                include_without_media: true,
+                media_kind: None,
+                tags: vec![],
+                browser: None,
+                profile: None,
+                next_run_at: None,
+            },
+            "2026-12-20T00:00:00Z",
+        )
+        .unwrap();
+
+    let settings = MigrationSettings {
+        watch: Some(serde_json::json!({
+            "enabled": true,
+            "default_interval_minutes": 45,
+            "startup_delay_seconds": 120
+        })),
+        ..MigrationSettings::default()
+    };
+    let payload = source.export_migration_payload(settings).unwrap();
+    assert_eq!(payload.watch_targets.len(), 2);
+    assert!(
+        payload
+            .watch_targets
+            .iter()
+            .all(|t| t.source_type == "account" && t.source_key == t.username)
+    );
+
+    let envelope =
+        build_migration_snapshot_envelope("0.6.1", "2026-12-26T00:00:00Z", payload).unwrap();
+    assert!(
+        envelope
+            .included_tables
+            .contains(&"watch_targets".to_owned())
+    );
+    write_migration_snapshot_atomic(&source_root, &envelope).unwrap();
+
+    // Verify no browser/profile/run-history/secrets leaked into snapshot JSON.
+    let raw_snap = fs::read_to_string(
+        source_root
+            .join(ARCHIVE_MIGRATION_DIR)
+            .join(ARCHIVE_MIGRATION_FILE),
+    )
+    .unwrap();
+    assert!(!raw_snap.contains("SECRET_PROFILE_DIR"));
+    assert!(!raw_snap.contains("SECRET_RUN_DIAGNOSTIC"));
+    assert!(!raw_snap.contains("watch-alice-1"));
+
+    // 1. Fresh DB import: anti-storm stagger (120s, then 180s) + clean failure state.
+    let fresh = Database::open_in_memory().unwrap();
+    let report = fresh
+        .import_migration_snapshot(&envelope, "2026-12-26T10:00:00Z")
+        .unwrap();
+    assert_eq!(report.watch_targets_imported, 2);
+    let imported = fresh.list_watch_targets().unwrap();
+    assert_eq!(imported.len(), 2);
+    let mut next_runs: Vec<String> = imported
+        .iter()
+        .filter_map(|t| t.next_run_at.clone())
+        .collect();
+    next_runs.sort();
+    assert_eq!(
+        next_runs,
+        vec![
+            "2026-12-26T10:02:00Z".to_owned(),
+            "2026-12-26T10:03:00Z".to_owned(),
+        ]
+    );
+    for t in &imported {
+        assert_eq!(t.consecutive_failures, 0);
+        assert!(t.paused_reason.is_none());
+        assert!(t.browser.is_none());
+        assert!(t.profile.is_none());
+    }
+    // Idempotent re-import returns already_imported = true.
+    let second = fresh
+        .import_migration_snapshot(&envelope, "2026-12-26T10:05:00Z")
+        .unwrap();
+    assert!(second.already_imported);
+    assert_eq!(second.watch_targets_imported, 0);
+
+    // 2. Non-empty DB merge: preserves locally disabled target and merges watermarks (u64 max).
+    let existing_db = Database::open_in_memory().unwrap();
+    let local_alice = existing_db
+        .upsert_watch_target(
+            &UpsertWatchTarget {
+                id: None,
+                username: "alice".into(),
+                profile_url: "https://x.com/alice".into(),
+                enabled: false,
+                interval_minutes: 90,
+                include_reposts: false,
+                include_without_media: false,
+                media_kind: None,
+                tags: vec![],
+                browser: None,
+                profile: None,
+                next_run_at: None,
+            },
+            "2026-12-20T00:00:00Z",
+        )
+        .unwrap();
+    existing_db
+        .apply_watch_target_run_update(
+            &local_alice.id,
+            &WatchTargetRunUpdate::Succeeded {
+                last_checked_at: "2026-12-20T08:00:00Z".into(),
+                latest_tweet_id: Some("999999999999999999".into()),
+                next_run_at: "2026-12-20T09:30:00Z".into(),
+                new_enqueued_count: 1,
+                batch_id: None,
+                updated_at: "2026-12-20T08:00:01Z".into(),
+            },
+        )
+        .unwrap();
+    let merge_report = existing_db
+        .import_migration_snapshot(&envelope, "2026-12-26T10:00:00Z")
+        .unwrap();
+    // Only `bob` was newly inserted; `alice` merged in place.
+    assert_eq!(merge_report.watch_targets_imported, 1);
+    let merged_alice = existing_db
+        .get_watch_target_by_username("alice")
+        .unwrap()
+        .unwrap();
+    assert!(
+        !merged_alice.enabled,
+        "local disabled state must be preserved"
+    );
+    assert_eq!(
+        merged_alice.last_seen_tweet_id.as_deref(),
+        Some("1000000000000000000"),
+        "u64 comparison must pick 1000000000000000000 > 999999999999999999"
+    );
+    assert_eq!(
+        merged_alice.last_checked_at.as_deref(),
+        Some("2026-12-21T10:00:00Z")
+    );
+
+    // 3. Legacy v2 snapshot without `watch` / `watch_targets` imports cleanly.
+    let mut legacy_v2_payload = envelope.payload.clone();
+    legacy_v2_payload.settings.watch = None;
+    legacy_v2_payload.watch_targets.clear();
+    let legacy_v2_env =
+        build_migration_snapshot_envelope("0.5.0", "2026-12-18T00:00:00Z", legacy_v2_payload)
+            .unwrap();
+    let legacy_target = Database::open_in_memory().unwrap();
+    let legacy_report = legacy_target
+        .import_migration_snapshot(&legacy_v2_env, "2026-12-26T10:00:00Z")
+        .unwrap();
+    assert_eq!(legacy_report.watch_targets_imported, 0);
+
+    let _ = fs::remove_dir_all(source_root);
+}

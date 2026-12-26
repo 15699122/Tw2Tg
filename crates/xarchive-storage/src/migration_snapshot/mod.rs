@@ -73,6 +73,8 @@ pub struct MigrationImportReport {
     pub tg_deliveries_imported: usize,
     #[ts(type = "number")]
     pub legacy_tg_flagged: usize,
+    #[ts(type = "number")]
+    pub watch_targets_imported: usize,
     pub settings_applied: bool,
 }
 

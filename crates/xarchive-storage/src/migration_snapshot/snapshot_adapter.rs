@@ -24,6 +24,10 @@ use xarchive_core::{
 use crate::asset_scanner::{
     normalize_rel_path_str, rebuild_media_assets, refresh_media_assets_local_state,
 };
+use crate::database::watch::{
+    MAX_WATCH_TARGET_INTERVAL_MINUTES, MIN_WATCH_TARGET_INTERVAL_MINUTES, normalize_watch_username,
+    pick_newer_tweet_id,
+};
 use crate::{Database, StorageError};
 
 use super::{
@@ -532,6 +536,140 @@ impl Database {
                         run.created_at,
                     ],
                 )?;
+            }
+
+            // Merge portable `watch_targets` with anti-storm `next_run_at` stagger.
+            let startup_delay_seconds = envelope
+                .payload
+                .settings
+                .watch
+                .as_ref()
+                .and_then(|v| v.get("startup_delay_seconds"))
+                .and_then(serde_json::Value::as_u64)
+                .unwrap_or(90)
+                .clamp(10, 600);
+            let mut enabled_stagger_index: u64 = 0;
+            for target in &envelope.payload.watch_targets {
+                let raw_key = if target.source_key.trim().is_empty() {
+                    target.username.as_str()
+                } else {
+                    target.source_key.as_str()
+                };
+                let Ok(username) = normalize_watch_username(raw_key) else {
+                    continue;
+                };
+                let profile_url = target.profile_url.trim();
+                let profile_url = if profile_url.is_empty() {
+                    format!("https://x.com/{username}")
+                } else {
+                    profile_url.to_owned()
+                };
+                let existing: Option<(String, Option<String>, Option<String>)> = tx
+                    .query_row(
+                        "SELECT id, last_seen_tweet_id, last_checked_at
+                         FROM watch_targets WHERE username = ?1",
+                        [&username],
+                        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                    )
+                    .optional()?;
+
+                if let Some((existing_id, existing_tweet_id, existing_checked_at)) = existing {
+                    let merged_tweet_id = pick_newer_tweet_id(
+                        existing_tweet_id.as_deref(),
+                        target.last_seen_tweet_id.as_deref(),
+                    );
+                    let merged_checked_at = match (
+                        existing_checked_at.as_deref(),
+                        target.last_checked_at.as_deref(),
+                    ) {
+                        (Some(a), Some(b)) => Some(if b > a { b } else { a }.to_owned()),
+                        (Some(a), None) => Some(a.to_owned()),
+                        (None, Some(b)) => Some(b.to_owned()),
+                        (None, None) => None,
+                    };
+                    tx.execute(
+                        "UPDATE watch_targets SET
+                            last_seen_tweet_id = ?2,
+                            last_checked_at = ?3,
+                            updated_at = ?4
+                         WHERE id = ?1",
+                        params![existing_id, merged_tweet_id, merged_checked_at, now],
+                    )?;
+                } else {
+                    let interval_minutes = target.interval_minutes.clamp(
+                        MIN_WATCH_TARGET_INTERVAL_MINUTES,
+                        MAX_WATCH_TARGET_INTERVAL_MINUTES,
+                    );
+                    let tags_json = serde_json::to_string(&target.tags)?;
+                    let media_kind = target
+                        .media_kind
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned);
+                    let next_run_at = if target.enabled {
+                        let offset_seconds =
+                            startup_delay_seconds.saturating_add(enabled_stagger_index * 60);
+                        enabled_stagger_index += 1;
+                        let modifier = format!("+{offset_seconds} seconds");
+                        let computed: Option<String> = tx
+                            .query_row(
+                                "SELECT strftime('%Y-%m-%dT%H:%M:%SZ', ?1, ?2)",
+                                params![now, modifier],
+                                |row| row.get(0),
+                            )
+                            .optional()?
+                            .flatten();
+                        computed.or_else(|| Some(now.to_owned()))
+                    } else {
+                        None
+                    };
+                    let id = format!("watch-{username}");
+                    let created_at = if target.created_at.trim().is_empty() {
+                        now
+                    } else {
+                        target.created_at.as_str()
+                    };
+                    let updated_at = if target.updated_at.trim().is_empty() {
+                        now
+                    } else {
+                        target.updated_at.as_str()
+                    };
+                    let inserted = tx.execute(
+                        "INSERT OR IGNORE INTO watch_targets (
+                            id, username, profile_url, enabled, interval_minutes,
+                            include_reposts, include_without_media, media_kind, tags_json,
+                            browser, profile, last_seen_tweet_id, last_checked_at, next_run_at,
+                            consecutive_failures, paused_reason, last_error_code, last_error_message,
+                            last_new_count, last_batch_id, created_at, updated_at
+                         ) VALUES (
+                            ?1, ?2, ?3, ?4, ?5,
+                            ?6, ?7, ?8, ?9,
+                            NULL, NULL, ?10, ?11, ?12,
+                            0, NULL, NULL, NULL,
+                            0, NULL, ?13, ?14
+                         )",
+                        params![
+                            id,
+                            username,
+                            profile_url,
+                            i64::from(target.enabled),
+                            i64::from(interval_minutes),
+                            i64::from(target.include_reposts),
+                            i64::from(target.include_without_media),
+                            media_kind,
+                            tags_json,
+                            target.last_seen_tweet_id,
+                            target.last_checked_at,
+                            next_run_at,
+                            created_at,
+                            updated_at,
+                        ],
+                    )?;
+                    if inserted > 0 {
+                        report.watch_targets_imported += 1;
+                    }
+                }
             }
         }
 

@@ -20,8 +20,8 @@ pub use migration::{
     MigrationReconcileRunRecord, MigrationSettingEntry, MigrationSettings,
     MigrationSnapshotEnvelope, MigrationTagRecord, MigrationTelegramDeliveryRecord,
     MigrationTelegramSettings, MigrationTgDeliveryRecord, MigrationTweetRecord,
-    MigrationUserNameRecord, MigrationUserRecord, is_allowed_migration_setting_key,
-    is_forbidden_migration_secret, sanitize_proxy_for_migration,
+    MigrationUserNameRecord, MigrationUserRecord, MigrationWatchTargetRecord,
+    is_allowed_migration_setting_key, is_forbidden_migration_secret, sanitize_proxy_for_migration,
 };
 pub use proxy::{
     ChildEnvironment, PROXY_ENVIRONMENT_KEYS, ProxyBypass, ProxyCandidate, ProxyDecision,

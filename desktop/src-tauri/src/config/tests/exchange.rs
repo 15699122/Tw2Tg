@@ -182,3 +182,42 @@ fn configuration_exchange_preview_preserves_missing_paths_and_binds_exact_bytes(
             .is_err()
     );
 }
+
+#[test]
+fn configuration_exchange_roundtrips_watch_config_and_stays_backward_compatible() {
+    let mut config = AppConfig::default();
+    config.watch.enabled = true;
+    config.watch.default_interval_minutes = 45;
+    config.watch.max_tweets_per_run = 80;
+
+    let raw = ConfigurationExchange::export_with_secrets(&config, None).unwrap();
+    let parsed = ConfigurationExchange::parse(&raw).unwrap();
+    let local = AppConfig::default();
+    let preview = parsed
+        .preview(&local, std::path::Path::new("/tmp"), None)
+        .unwrap();
+    assert!(preview.candidate.watch.enabled);
+    assert_eq!(preview.candidate.watch.default_interval_minutes, 45);
+    assert_eq!(preview.candidate.watch.max_tweets_per_run, 80);
+
+    // Legacy exchange JSON without `watch` preserves local watch config.
+    let legacy = ConfigurationExchange::parse(
+        r#"{"schema_version":1,"kind":"tw2tg.configuration","settings":{"log_max_files":12}}"#,
+    )
+    .unwrap();
+    let legacy_preview = legacy
+        .preview(&config, std::path::Path::new("/tmp"), None)
+        .unwrap();
+    assert_eq!(legacy_preview.candidate.watch, config.watch);
+
+    // Invalid watch interval (< 15 min) is rejected during preview.
+    let invalid_watch = ConfigurationExchange::parse(
+        r#"{"schema_version":1,"kind":"tw2tg.configuration","settings":{"watch":{"default_interval_minutes":5}}}"#,
+    )
+    .unwrap();
+    assert!(
+        invalid_watch
+            .preview(&local, std::path::Path::new("/tmp"), None)
+            .is_err()
+    );
+}

@@ -51,11 +51,11 @@ pub(crate) fn upsert_watch_target(
     };
 
     let saved = {
-        let state = state
+        let mut state = state
             .lock()
             .map_err(|_| "runtime state lock poisoned".to_owned())?;
         let database = open_batch_database(&state)?;
-        database
+        let saved = database
             .upsert_watch_target(
                 &UpsertWatchTarget {
                     id: request.id,
@@ -73,7 +73,9 @@ pub(crate) fn upsert_watch_target(
                 },
                 &now_iso(),
             )
-            .map_err(|error| error.to_string())?
+            .map_err(|error| error.to_string())?;
+        crate::commands::migration::maybe_auto_save_migration_snapshot(&mut state, false);
+        saved
     };
 
     scheduler.wake_loop();
@@ -88,13 +90,17 @@ pub(crate) fn delete_watch_target(
     target_id: String,
 ) -> Result<bool, String> {
     let deleted = {
-        let state = state
+        let mut state = state
             .lock()
             .map_err(|_| "runtime state lock poisoned".to_owned())?;
         let database = open_batch_database(&state)?;
-        database
+        let deleted = database
             .delete_watch_target(&target_id)
-            .map_err(|error| error.to_string())?
+            .map_err(|error| error.to_string())?;
+        if deleted {
+            crate::commands::migration::maybe_auto_save_migration_snapshot(&mut state, false);
+        }
+        deleted
     };
     scheduler.emit_status();
     Ok(deleted)
@@ -125,14 +131,16 @@ pub(crate) fn toggle_watch_target(
     };
 
     let updated = {
-        let state = state
+        let mut state = state
             .lock()
             .map_err(|_| "runtime state lock poisoned".to_owned())?;
         let database = open_batch_database(&state)?;
-        database
+        let updated = database
             .toggle_watch_target(&target_id, enabled, next_run_at.as_deref(), &now_iso())
             .map_err(|error| error.to_string())?
-            .ok_or_else(|| format!("未找到监控目标：{target_id}"))?
+            .ok_or_else(|| format!("未找到监控目标：{target_id}"))?;
+        crate::commands::migration::maybe_auto_save_migration_snapshot(&mut state, false);
+        updated
     };
 
     if enabled {
@@ -187,6 +195,7 @@ pub(crate) fn update_watch_settings(
         candidate.watch = config.clone();
         candidate.save(&paths)?;
         state.config.watch = config.clone();
+        crate::commands::migration::maybe_auto_save_migration_snapshot(&mut state, false);
     }
     Ok(scheduler.update_config(config))
 }

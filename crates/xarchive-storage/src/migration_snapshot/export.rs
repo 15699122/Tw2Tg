@@ -12,7 +12,8 @@ use xarchive_core::{
     MigrationMediaRecord, MigrationPayload, MigrationReconcileRunRecord, MigrationSettingEntry,
     MigrationSettings, MigrationTagRecord, MigrationTelegramDeliveryRecord,
     MigrationTgDeliveryRecord, MigrationTweetRecord, MigrationUserNameRecord, MigrationUserRecord,
-    is_allowed_migration_setting_key, is_forbidden_migration_secret, sanitize_proxy_for_migration,
+    MigrationWatchTargetRecord, is_allowed_migration_setting_key, is_forbidden_migration_secret,
+    sanitize_proxy_for_migration,
 };
 
 use crate::asset_scanner::normalize_rel_path_str;
@@ -388,6 +389,29 @@ impl Database {
             .collect::<Result<Vec<_>, _>>()?
         };
 
+        // Export `watch_targets` (strictly excluding runtime failure state,
+        // browser/profile bindings, run history, and any credentials).
+        let watch_targets = self
+            .list_watch_targets()?
+            .into_iter()
+            .map(|target| MigrationWatchTargetRecord {
+                source_type: "account".to_owned(),
+                source_key: target.username.clone(),
+                username: target.username,
+                profile_url: target.profile_url,
+                enabled: target.enabled,
+                interval_minutes: target.interval_minutes,
+                include_reposts: target.include_reposts,
+                include_without_media: target.include_without_media,
+                media_kind: target.media_kind,
+                tags: target.tags,
+                last_seen_tweet_id: target.last_seen_tweet_id,
+                last_checked_at: target.last_checked_at,
+                created_at: target.created_at,
+                updated_at: target.updated_at,
+            })
+            .collect();
+
         Ok(MigrationPayload {
             settings,
             users,
@@ -399,6 +423,7 @@ impl Database {
             media_assets,
             tg_deliveries,
             reconcile_runs,
+            watch_targets,
         })
     }
 }

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 
-use super::{AppConfig, LogLevel, PortablePaths};
+use super::{AppConfig, LogLevel, PortablePaths, WatchConfig};
 
 /// Dedicated local exchange DTO, intentionally not AppConfig serialization.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -31,6 +31,8 @@ pub(crate) struct ConfigurationExchangeSettings {
     pub use_aria2: Option<bool>,
     pub log_level: Option<LogLevel>,
     pub log_max_files: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watch: Option<WatchConfig>,
 }
 
 impl ConfigurationExchange {
@@ -194,6 +196,10 @@ impl ConfigurationExchange {
         if let Some(value) = self.settings.log_max_files {
             candidate.logging.max_files = value;
         }
+        if let Some(watch) = &self.settings.watch {
+            watch.validate()?;
+            candidate.watch = watch.clone();
+        }
         candidate.validate()?;
         let restart_required = candidate.download.directory != local.download.directory
             || candidate.download.use_aria2 != local.download.use_aria2
@@ -239,6 +245,7 @@ impl ConfigurationExchange {
                 use_aria2: Some(config.download.use_aria2),
                 log_level: config.logging.level,
                 log_max_files: Some(config.logging.max_files),
+                watch: Some(config.watch.clone()),
             },
             secrets,
         })

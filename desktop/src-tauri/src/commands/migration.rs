@@ -104,6 +104,7 @@ pub(crate) fn build_migration_settings_from_config(config: &AppConfig) -> Migrat
         },
         auto_retry: serde_json::to_value(&config.auto_retry).ok(),
         notification: serde_json::to_value(&config.notification).ok(),
+        watch: serde_json::to_value(&config.watch).ok(),
         telegram: MigrationTelegramSettings {
             enabled: config.telegram.enabled,
             endpoint_mode: match config.telegram.endpoint_mode {
@@ -195,6 +196,12 @@ pub(crate) fn apply_migration_settings_to_config(
         && let Ok(parsed) = serde_json::from_value(value.clone())
     {
         config.notification = parsed;
+    }
+    if let Some(value) = &settings.watch
+        && let Ok(parsed) = serde_json::from_value::<crate::config::WatchConfig>(value.clone())
+        && parsed.validate().is_ok()
+    {
+        config.watch = parsed;
     }
 
     // Apply non-sensitive Telegram settings (never touches credentials).
@@ -552,10 +559,11 @@ pub(crate) fn inspect_archive_migration_snapshot(
 #[tauri::command]
 pub(crate) async fn import_archive_migration_snapshot(
     state: State<'_, Mutex<RuntimeState>>,
+    scheduler: State<'_, crate::watch::WatchScheduler>,
     directory: Option<String>,
     import_secrets: Option<bool>,
 ) -> Result<MigrationImportOutcome, String> {
-    let (mut outcome, secret_import_plan, has_companion) = {
+    let (mut outcome, secret_import_plan, has_companion, updated_watch_config) = {
         let mut state = state
             .lock()
             .map_err(|_| "runtime state lock poisoned".to_owned())?;
@@ -566,6 +574,11 @@ pub(crate) async fn import_archive_migration_snapshot(
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|| state.download_root.clone());
         let outcome = import_snapshot_into_state(&mut state, &target_dir)?;
+        let updated_watch_config = if !outcome.report.already_imported {
+            Some(state.config.watch.clone())
+        } else {
+            None
+        };
         state.migration_notice = None;
         let has_companion = crate::commands::migration_secrets::has_companion_secrets(&target_dir);
         let plan = if import_secrets.unwrap_or(false) {
@@ -591,8 +604,12 @@ pub(crate) async fn import_archive_migration_snapshot(
         } else {
             None
         };
-        (outcome, plan, has_companion)
+        (outcome, plan, has_companion, updated_watch_config)
     };
+
+    if let Some(watch_config) = updated_watch_config {
+        scheduler.update_config(watch_config);
+    }
 
     let wants_secrets = import_secrets.unwrap_or(false);
     if let Some((Some(mut store), db_path, tg_config, proxy_result, raw_token)) = secret_import_plan
@@ -724,6 +741,8 @@ mod tests {
         old_state.config.telegram.auto_send_on_archive = true;
         old_state.config.auto_retry.enabled = true;
         old_state.config.auto_retry.max_attempts = 5;
+        old_state.config.watch.enabled = true;
+        old_state.config.watch.default_interval_minutes = 45;
 
         {
             let db = open_state_database(&old_state).unwrap();
@@ -773,6 +792,24 @@ mod tests {
                 .unwrap();
             db.add_auto_tag_rule("username", "bob", "bob-art", "2026-12-15T08:00:00Z")
                 .unwrap();
+            db.upsert_watch_target(
+                &xarchive_storage::UpsertWatchTarget {
+                    id: None,
+                    username: "bob".into(),
+                    profile_url: "https://x.com/bob".into(),
+                    enabled: true,
+                    interval_minutes: 45,
+                    include_reposts: false,
+                    include_without_media: false,
+                    media_kind: Some("media".into()),
+                    tags: vec!["bob-watch".into()],
+                    browser: None,
+                    profile: None,
+                    next_run_at: None,
+                },
+                "2026-12-15T08:00:00Z",
+            )
+            .unwrap();
             db.execute_batch(&format!(
                 "INSERT INTO telegram_outbox (
                     bot_identity, target_scope, chat_id, idempotency_key, request_fingerprint, message_kind,
@@ -822,8 +859,14 @@ mod tests {
         assert!(new_state.config.telegram.enabled);
         assert_eq!(new_state.config.telegram.chat_id, "-100999888");
         assert_eq!(new_state.config.auto_retry.max_attempts, 5);
+        assert!(new_state.config.watch.enabled);
+        assert_eq!(new_state.config.watch.default_interval_minutes, 45);
 
         let new_db = open_state_database(&new_state).unwrap();
+        let restored_watch = new_db.list_watch_targets().unwrap();
+        assert_eq!(restored_watch.len(), 1);
+        assert_eq!(restored_watch[0].username, "bob");
+        assert!(restored_watch[0].next_run_at.is_some());
         let detail = new_db.get_archived_tweet_detail("888001").unwrap().unwrap();
         assert_eq!(detail.card.username.as_deref(), Some("bob"));
         assert!(detail.card.tags.contains(&"keep".to_owned()));
