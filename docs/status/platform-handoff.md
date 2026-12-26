@@ -1,11 +1,19 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-24, `v0.6.0-pre2` pre-release prep on `dev`, `READY_FOR_PRE_RELEASE_CI`)
+## Resume summary — authoritative cursor (2026-12-26, `v0.6.0` GA release prep on `dev` → `main`, `READY_FOR_GA_TAG`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Owner: Windows Platform Owner (preparing `v0.6.0` formal GA release from `dev` `f26f3210` → `main`, stopping before tag push for final confirmation).
+- Branch: **`dev`** (ahead of `v0.6.0-pre2` `c9b1e936` via post-`pre2` verification fix commit `f26f3210`, `Linux CI` Run `51918741534` PASS).
+- Release notes: [`docs/release/notes/v0.6.0.md`](../release/notes/v0.6.0.md) (Simplified Chinese GA notes, indexed in [`docs/release/release-history.md`](../release/release-history.md); `extension/manifest.json` stays decoupled at `0.3.1`, `sidecar/pyproject.toml` stays decoupled at `0.1.0`).
+- Post-`pre2` verified fixes (`f26f3210`): Telegram upload non-2xx JSON error parsing & oversized photo-to-document transparent fallback (`PHOTO_INVALID_DIMENSIONS` etc.), manual Telegram backfill `tg-push-*` job tracking & cross-tweet idempotency fix, Archive Library masonry photo-wall layout, Shift+click range selection across multi-select views, sidebar service-status scroll alignment with `ResizeObserver`, and removal of excessive Settings bottom whitespace.
+- Next action: commit `v0.6.0` release prep to `dev`, verify `Linux CI` green, merge `dev` into `main` and verify `main` CI green, then await final user confirmation before pushing `v0.6.0` tag to trigger `.github/workflows/windows-release.yml`.
+
+### Previous cursor (2026-12-24, `v0.6.0-pre2` pre-release on `dev`, `RELEASED`)
 
 - Owner: Windows Platform Owner (preparing `v0.6.0-pre2` on `dev` from `d1dc2718`; committing and verifying `Linux CI` before dispatching `pre-release.yml`).
 - Branch: **`dev`** (source base `d1dc2718`, ahead of `v0.6.0-pre1` `0cba210f`).

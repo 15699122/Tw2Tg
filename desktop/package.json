@@ -1,7 +1,7 @@
 {
   "name": "@tw2tg/desktop-ui",
   "private": true,
-  "version": "0.6.0-pre2",
+  "version": "0.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
