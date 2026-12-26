@@ -760,6 +760,8 @@ fn migration_snapshot_roundtrips_watch_targets_with_anti_storm_stagger_and_water
         .upsert_watch_target(
             &UpsertWatchTarget {
                 id: None,
+                source_type: None,
+                source_key: None,
                 username: "alice".into(),
                 profile_url: "https://x.com/alice".into(),
                 enabled: true,
@@ -807,6 +809,8 @@ fn migration_snapshot_roundtrips_watch_targets_with_anti_storm_stagger_and_water
         .upsert_watch_target(
             &UpsertWatchTarget {
                 id: None,
+                source_type: None,
+                source_key: None,
                 username: "bob".into(),
                 profile_url: "https://x.com/bob".into(),
                 enabled: true,
@@ -899,6 +903,8 @@ fn migration_snapshot_roundtrips_watch_targets_with_anti_storm_stagger_and_water
         .upsert_watch_target(
             &UpsertWatchTarget {
                 id: None,
+                source_type: None,
+                source_key: None,
                 username: "alice".into(),
                 profile_url: "https://x.com/alice".into(),
                 enabled: false,

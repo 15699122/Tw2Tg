@@ -795,6 +795,8 @@ mod tests {
             db.upsert_watch_target(
                 &xarchive_storage::UpsertWatchTarget {
                     id: None,
+                    source_type: None,
+                    source_key: None,
                     username: "bob".into(),
                     profile_url: "https://x.com/bob".into(),
                     enabled: true,

@@ -25,7 +25,7 @@ use crate::asset_scanner::{
     normalize_rel_path_str, rebuild_media_assets, refresh_media_assets_local_state,
 };
 use crate::database::watch::{
-    MAX_WATCH_TARGET_INTERVAL_MINUTES, MIN_WATCH_TARGET_INTERVAL_MINUTES, normalize_watch_username,
+    MAX_WATCH_TARGET_INTERVAL_MINUTES, MIN_WATCH_TARGET_INTERVAL_MINUTES, normalize_watch_source,
     pick_newer_tweet_id,
 };
 use crate::{Database, StorageError};
@@ -550,25 +550,29 @@ impl Database {
                 .clamp(10, 600);
             let mut enabled_stagger_index: u64 = 0;
             for target in &envelope.payload.watch_targets {
-                let raw_key = if target.source_key.trim().is_empty() {
-                    target.username.as_str()
+                let raw_profile = if target.profile_url.trim().is_empty() {
+                    format!(
+                        "https://x.com/{}",
+                        target.username.trim().trim_start_matches('@')
+                    )
                 } else {
-                    target.source_key.as_str()
+                    target.profile_url.clone()
                 };
-                let Ok(username) = normalize_watch_username(raw_key) else {
+                let Ok((source_type, source_key, username, profile_url, default_id)) =
+                    normalize_watch_source(
+                        Some(&target.source_type),
+                        Some(&target.source_key),
+                        &target.username,
+                        &raw_profile,
+                    )
+                else {
                     continue;
-                };
-                let profile_url = target.profile_url.trim();
-                let profile_url = if profile_url.is_empty() {
-                    format!("https://x.com/{username}")
-                } else {
-                    profile_url.to_owned()
                 };
                 let existing: Option<(String, Option<String>, Option<String>)> = tx
                     .query_row(
                         "SELECT id, last_seen_tweet_id, last_checked_at
-                         FROM watch_targets WHERE username = ?1",
-                        [&username],
+                         FROM watch_targets WHERE source_type = ?1 AND source_key = ?2",
+                        params![&source_type, &source_key],
                         |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
                     )
                     .optional()?;
@@ -624,7 +628,6 @@ impl Database {
                     } else {
                         None
                     };
-                    let id = format!("watch-{username}");
                     let created_at = if target.created_at.trim().is_empty() {
                         now
                     } else {
@@ -637,20 +640,22 @@ impl Database {
                     };
                     let inserted = tx.execute(
                         "INSERT OR IGNORE INTO watch_targets (
-                            id, username, profile_url, enabled, interval_minutes,
+                            id, source_type, source_key, username, profile_url, enabled, interval_minutes,
                             include_reposts, include_without_media, media_kind, tags_json,
                             browser, profile, last_seen_tweet_id, last_checked_at, next_run_at,
                             consecutive_failures, paused_reason, last_error_code, last_error_message,
                             last_new_count, last_batch_id, created_at, updated_at
                          ) VALUES (
-                            ?1, ?2, ?3, ?4, ?5,
-                            ?6, ?7, ?8, ?9,
-                            NULL, NULL, ?10, ?11, ?12,
+                            ?1, ?2, ?3, ?4, ?5, ?6, ?7,
+                            ?8, ?9, ?10, ?11,
+                            NULL, NULL, ?12, ?13, ?14,
                             0, NULL, NULL, NULL,
-                            0, NULL, ?13, ?14
+                            0, NULL, ?15, ?16
                          )",
                         params![
-                            id,
+                            default_id,
+                            source_type,
+                            source_key,
                             username,
                             profile_url,
                             i64::from(target.enabled),

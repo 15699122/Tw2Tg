@@ -43,6 +43,7 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0025_tweets_fts5.sql"),
     include_str!("../migrations/0026_media_content_dedup.sql"),
     include_str!("../migrations/0027_watch_subscriptions.sql"),
+    include_str!("../migrations/0028_watch_sources.sql"),
 ];
 
 /// Open a database file and bring it up to the current schema version.
@@ -96,6 +97,35 @@ fn prepare_with_path(
     for (index, migration) in MIGRATIONS.iter().enumerate() {
         let version = (index + 1) as i64;
         if current_version >= version {
+            continue;
+        }
+        if version == 28 {
+            // SQLite ignores `PRAGMA foreign_keys = OFF` inside a transaction;
+            // disable it outside so rebuilding `watch_targets` never cascades
+            // into `watch_runs`, then verify referential integrity before commit.
+            connection.execute_batch("PRAGMA foreign_keys = OFF;")?;
+            let result = (|| -> Result<(), StorageError> {
+                let transaction = connection.unchecked_transaction()?;
+                transaction.execute_batch(migration)?;
+                let mut fk_stmt = transaction.prepare("PRAGMA foreign_key_check")?;
+                let violations = fk_stmt
+                    .query_map([], |row| row.get::<_, String>(0))?
+                    .collect::<Result<Vec<_>, _>>()?;
+                drop(fk_stmt);
+                if !violations.is_empty() {
+                    return Err(StorageError::InvalidState(format!(
+                        "foreign key violation after migration 0028: {violations:?}"
+                    )));
+                }
+                transaction.execute(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+                    [version],
+                )?;
+                transaction.commit()?;
+                Ok(())
+            })();
+            let _ = connection.execute_batch("PRAGMA foreign_keys = ON;");
+            result?;
             continue;
         }
         let transaction = connection.unchecked_transaction()?;

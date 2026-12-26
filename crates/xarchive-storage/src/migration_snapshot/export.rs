@@ -395,8 +395,8 @@ impl Database {
             .list_watch_targets()?
             .into_iter()
             .map(|target| MigrationWatchTargetRecord {
-                source_type: "account".to_owned(),
-                source_key: target.username.clone(),
+                source_type: target.source_type,
+                source_key: target.source_key,
                 username: target.username,
                 profile_url: target.profile_url,
                 enabled: target.enabled,

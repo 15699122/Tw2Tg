@@ -24,6 +24,8 @@ pub const WATCH_RUN_COMPLETED_EVENT: &str = "watch:run-completed";
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 pub struct WatchTargetDto {
     pub id: String,
+    pub source_type: String,
+    pub source_key: String,
     pub username: String,
     pub profile_url: String,
     pub enabled: bool,
@@ -52,6 +54,8 @@ impl From<WatchTargetRecord> for WatchTargetDto {
     fn from(record: WatchTargetRecord) -> Self {
         Self {
             id: record.id,
+            source_type: record.source_type,
+            source_key: record.source_key,
             username: record.username,
             profile_url: record.profile_url,
             enabled: record.enabled,
@@ -81,6 +85,10 @@ impl From<WatchTargetRecord> for WatchTargetDto {
 pub struct UpsertWatchTargetRequest {
     #[serde(default)]
     pub id: Option<String>,
+    #[serde(default)]
+    pub source_type: Option<String>,
+    #[serde(default)]
+    pub source_key: Option<String>,
     pub username: String,
     #[serde(default)]
     pub profile_url: Option<String>,
@@ -160,6 +168,7 @@ pub struct WatchRuntimeStatus {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 pub struct WatchRunEvent {
     pub target_id: String,
+    pub source_type: String,
     pub username: String,
     pub batch_id: Option<String>,
     pub trigger_kind: String,

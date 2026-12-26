@@ -160,6 +160,8 @@ fn seed_target(db_path: &PathBuf, username: &str, next_run_at: Option<&str>) -> 
     db.upsert_watch_target(
         &UpsertWatchTarget {
             id: None,
+            source_type: None,
+            source_key: None,
             username: username.to_owned(),
             profile_url: format!("https://x.com/{username}"),
             enabled: true,
@@ -449,5 +451,162 @@ fn rate_limit_backoff_and_max_consecutive_failures_circuit_break() {
     // Graceful shutdown test
     scheduler.start_if_enabled();
     scheduler.stop();
+    let _ = std::fs::remove_dir_all(db_path.parent().expect("parent"));
+}
+
+#[test]
+fn discovery_plan_uses_watermark_for_accounts_and_known_ids_without_since_for_bookmarks() {
+    let db = Database::open_in_memory().expect("db");
+    let uid = db
+        .upsert_user("7", Some("alice"), Some("Alice"), "2026-12-20T00:00:00Z")
+        .unwrap();
+    let row = db
+        .insert_tweet_for_user(
+            "1800000000000000500",
+            "https://x.com/alice/status/1800000000000000500",
+            "post",
+            "archived",
+            Some(uid),
+            "2026-12-20T00:00:00Z",
+        )
+        .unwrap();
+    let meta = xarchive_core::ArchiveMetadata {
+        schema_version: 1,
+        tweet_id: "1800000000000000500".into(),
+        url: "https://x.com/alice/status/1800000000000000500".into(),
+        tweet_type: "post".into(),
+        author: xarchive_core::ArchiveAuthor {
+            user_id: Some("7".into()),
+            username: Some("alice".into()),
+            display_name: Some("Alice".into()),
+        },
+        created_at: Some("2026-12-20T00:00:00Z".into()),
+        text: "archived".into(),
+        media: Vec::new(),
+        archived_at: "2026-12-20T01:00:00Z".into(),
+        reply_to: None,
+        quoted_tweet: None,
+    };
+    db.update_tweet_metadata(row, &meta, "Tweets/alice/1800000000000000500")
+        .unwrap();
+
+    let mut account_target = db
+        .upsert_watch_target(
+            &UpsertWatchTarget {
+                username: "alice".to_owned(),
+                profile_url: "https://x.com/alice".to_owned(),
+                enabled: true,
+                interval_minutes: 60,
+                ..UpsertWatchTarget::default()
+            },
+            "2026-12-23T10:00:00Z",
+        )
+        .unwrap();
+    account_target.last_checked_at = Some("2026-12-23T12:00:00Z".to_owned());
+    account_target.last_seen_tweet_id = Some("1800000000000000900".to_owned());
+
+    let bookmarks_target = db
+        .upsert_watch_target(
+            &UpsertWatchTarget {
+                source_type: Some(xarchive_storage::WATCH_SOURCE_BOOKMARKS.to_owned()),
+                enabled: true,
+                interval_minutes: 30,
+                ..UpsertWatchTarget::default()
+            },
+            "2026-12-23T10:00:00Z",
+        )
+        .unwrap();
+
+    let config = WatchConfig {
+        max_tweets_per_run: 50,
+        lookback_buffer_minutes: 30,
+        ..WatchConfig::default()
+    };
+
+    // Account mode: uses since lookback + stop_after_tweet_id, no known_tweet_ids.
+    let (acct_filters, acct_stop) =
+        super::runner::build_watch_discovery_plan(&db, &account_target, &config);
+    assert_eq!(acct_filters.since.as_deref(), Some("2026-12-23T11:30:00Z"));
+    assert_eq!(
+        acct_stop.stop_after_tweet_id.as_deref(),
+        Some("1800000000000000900")
+    );
+    assert_eq!(
+        acct_stop.stop_before_created_at.as_deref(),
+        Some("2026-12-23T11:30:00Z")
+    );
+    assert!(acct_stop.known_tweet_ids.is_empty());
+    assert_eq!(acct_stop.max_candidates, Some(100));
+
+    // Bookmarks mode: NEVER uses since / stop_after_tweet_id; uses known_tweet_ids + consecutive_known_stop.
+    let (bm_filters, bm_stop) =
+        super::runner::build_watch_discovery_plan(&db, &bookmarks_target, &config);
+    assert_eq!(bm_filters.since, None);
+    assert_eq!(bm_stop.stop_after_tweet_id, None);
+    assert_eq!(bm_stop.stop_before_created_at, None);
+    assert_eq!(
+        bm_stop.known_tweet_ids,
+        vec!["1800000000000000500".to_owned()]
+    );
+    assert_eq!(
+        bm_stop.consecutive_known_stop,
+        Some(super::runner::DEFAULT_BOOKMARKS_CONSECUTIVE_KNOWN_STOP)
+    );
+    assert_eq!(bm_stop.max_candidates, Some(100));
+}
+
+#[test]
+fn scheduler_executes_bookmarks_target_and_emits_bookmarks_source_type() {
+    let db_path = temp_db_path("bookmarks-run");
+    let db = Database::open(&db_path).expect("db");
+    let target = db
+        .upsert_watch_target(
+            &UpsertWatchTarget {
+                source_type: Some(xarchive_storage::WATCH_SOURCE_BOOKMARKS.to_owned()),
+                enabled: true,
+                interval_minutes: 30,
+                next_run_at: Some("2026-12-23T11:00:00Z".to_owned()),
+                ..UpsertWatchTarget::default()
+            },
+            "2026-12-23T10:00:00Z",
+        )
+        .expect("seed bookmarks target");
+    drop(db);
+
+    let sink = Arc::new(RecordingEventSink::default());
+    let scheduler = WatchScheduler::new_with_deps(
+        WatchConfig {
+            enabled: true,
+            ..WatchConfig::default()
+        },
+        db_path.clone(),
+        Arc::new(FakeWatchRunner::with_outcomes(vec![
+            WatchRunOutcome::Succeeded {
+                batch_id: Some("watch-bookmarks-1".to_owned()),
+                discovered_count: 6,
+                new_enqueued_count: 2,
+                latest_tweet_id: None,
+            },
+        ])),
+        sink.clone(),
+        Arc::new(FakeQueuePauseProbe::new(false)),
+        Arc::new(SteppingClock::new(1_798_027_200, 10)),
+        Arc::new(ZeroJitter),
+        Duration::from_millis(50),
+    );
+
+    let event = scheduler.poll_due_once().expect("poll").expect("event");
+    assert_eq!(event.target_id, target.id);
+    assert_eq!(event.source_type, xarchive_storage::WATCH_SOURCE_BOOKMARKS);
+    assert_eq!(event.status, "SUCCEEDED");
+    assert_eq!(event.new_enqueued, 2);
+
+    let db = Database::open(&db_path).expect("db");
+    let updated = db.get_watch_target(&target.id).unwrap().unwrap();
+    assert_eq!(updated.last_seen_tweet_id, None);
+    assert_eq!(
+        updated.last_checked_at.as_deref(),
+        Some("2026-12-23T12:00:10Z")
+    );
     let _ = std::fs::remove_dir_all(db_path.parent().expect("parent"));
 }

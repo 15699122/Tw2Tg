@@ -276,6 +276,8 @@ export default function WatchPanel({ knownAccounts }: WatchPanelProps): ReactEle
     setNotice("");
     const request: UpsertWatchTargetRequest = {
       id: editingId,
+      source_type: null,
+      source_key: null,
       username: clean,
       profile_url: profileUrl.trim() || `https://x.com/${clean}`,
       enabled: true,

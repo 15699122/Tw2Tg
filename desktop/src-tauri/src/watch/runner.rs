@@ -8,7 +8,8 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager};
 use xarchive_sidecar_supervisor::SidecarSupervisor;
 use xarchive_storage::{
-    CreateAccountBatch, Database, FileStore, WatchTargetRecord, pick_newer_tweet_id,
+    CreateAccountBatch, Database, FileStore, MAX_RECENT_ARCHIVED_TWEET_IDS, WATCH_SOURCE_BOOKMARKS,
+    WatchTargetRecord, pick_newer_tweet_id,
 };
 
 use crate::RuntimeState;
@@ -21,6 +22,75 @@ use crate::config::WatchConfig;
 use crate::executor::CancellationToken;
 
 use super::policy::compute_since_cutoff;
+
+pub const DEFAULT_BOOKMARKS_CONSECUTIVE_KNOWN_STOP: u32 = 5;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct WatchEarlyStopPlan {
+    pub(crate) stop_after_tweet_id: Option<String>,
+    pub(crate) stop_before_created_at: Option<String>,
+    pub(crate) known_tweet_ids: Vec<String>,
+    pub(crate) consecutive_known_stop: Option<u32>,
+    pub(crate) max_candidates: Option<u32>,
+}
+
+/// Build the source-aware `BatchFilters` and Sidecar early-stop parameters for
+/// one watch target.
+///
+/// * `account` targets use lookback `since` + `stop_after_tweet_id` watermark.
+/// * `bookmarks` targets NEVER truncate by posting time (`since` / Snowflake);
+///   they use consecutive known archived tweet ID hits + `max_candidates` cap.
+pub(crate) fn build_watch_discovery_plan(
+    database: &Database,
+    target: &WatchTargetRecord,
+    config: &WatchConfig,
+) -> (BatchFilters, WatchEarlyStopPlan) {
+    let max_candidates = Some(config.max_tweets_per_run.saturating_mul(2).clamp(1, 10_000));
+    if target.source_type == WATCH_SOURCE_BOOKMARKS {
+        let known_tweet_ids = database
+            .list_recent_archived_tweet_ids(MAX_RECENT_ARCHIVED_TWEET_IDS)
+            .unwrap_or_default();
+        let filters = BatchFilters {
+            include_reposts: target.include_reposts,
+            include_without_media: target.include_without_media,
+            since: None,
+            until: None,
+            limit: Some(config.max_tweets_per_run),
+            media_kind: target.media_kind.clone(),
+            tags: target.tags.clone(),
+        };
+        let early_stop = WatchEarlyStopPlan {
+            stop_after_tweet_id: None,
+            stop_before_created_at: None,
+            known_tweet_ids,
+            consecutive_known_stop: Some(DEFAULT_BOOKMARKS_CONSECUTIVE_KNOWN_STOP),
+            max_candidates,
+        };
+        return (filters, early_stop);
+    }
+
+    let since = compute_since_cutoff(
+        target.last_checked_at.as_deref(),
+        config.lookback_buffer_minutes,
+    );
+    let filters = BatchFilters {
+        include_reposts: target.include_reposts,
+        include_without_media: target.include_without_media,
+        since: since.clone(),
+        until: None,
+        limit: Some(config.max_tweets_per_run),
+        media_kind: target.media_kind.clone(),
+        tags: target.tags.clone(),
+    };
+    let early_stop = WatchEarlyStopPlan {
+        stop_after_tweet_id: target.last_seen_tweet_id.clone(),
+        stop_before_created_at: since,
+        known_tweet_ids: Vec::new(),
+        consecutive_known_stop: None,
+        max_candidates,
+    };
+    (filters, early_stop)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WatchRunOutcome {
@@ -151,19 +221,7 @@ impl WatchRunner for ProductionWatchRunner {
             target.username,
             crate::runtime::timestamp_marker()
         );
-        let since = compute_since_cutoff(
-            target.last_checked_at.as_deref(),
-            config.lookback_buffer_minutes,
-        );
-        let filters = BatchFilters {
-            include_reposts: target.include_reposts,
-            include_without_media: target.include_without_media,
-            since,
-            until: None,
-            limit: Some(config.max_tweets_per_run),
-            media_kind: target.media_kind.clone(),
-            tags: target.tags.clone(),
-        };
+        let (filters, early_stop) = build_watch_discovery_plan(database, target, config);
         let filters_json = match filters.to_json() {
             Ok(json) => json,
             Err(error) => {
@@ -332,7 +390,12 @@ impl WatchRunner for ProductionWatchRunner {
             }
         };
 
-        let request = discovery_request(&batch);
+        let mut request = discovery_request(&batch);
+        request.stop_after_tweet_id = early_stop.stop_after_tweet_id;
+        request.stop_before_created_at = early_stop.stop_before_created_at;
+        request.known_tweet_ids = early_stop.known_tweet_ids;
+        request.consecutive_known_stop = early_stop.consecutive_known_stop;
+        request.max_candidates = early_stop.max_candidates;
         let discovery = match run_account_discovery(
             database,
             &mut supervisor,
@@ -360,7 +423,9 @@ impl WatchRunner for ProductionWatchRunner {
         drop(supervisor);
 
         let mut latest_tweet_id: Option<String> = None;
-        if let Ok(candidates) = database.list_batch_candidates(&batch_id, None, 512) {
+        if target.source_type != WATCH_SOURCE_BOOKMARKS
+            && let Ok(candidates) = database.list_batch_candidates(&batch_id, None, 512)
+        {
             for candidate in &candidates {
                 latest_tweet_id =
                     pick_newer_tweet_id(latest_tweet_id.as_deref(), Some(&candidate.tweet_id));

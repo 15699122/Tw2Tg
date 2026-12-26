@@ -528,6 +528,7 @@ fn run_due_tick_inner(
         event_sink.emit_status_changed(&status);
         return Ok(Some(WatchRunEvent {
             target_id: target.id,
+            source_type: target.source_type,
             username: target.username,
             batch_id: None,
             trigger_kind: "scheduled".to_owned(),
@@ -625,6 +626,7 @@ fn execute_locked_target(
                 .map_err(|e| e.to_string())?;
             Ok(WatchRunEvent {
                 target_id: target.id.clone(),
+                source_type: target.source_type.clone(),
                 username: target.username.clone(),
                 batch_id,
                 trigger_kind: trigger_kind.to_owned(),
@@ -714,6 +716,7 @@ fn execute_locked_target(
 
             Ok(WatchRunEvent {
                 target_id: target.id.clone(),
+                source_type: target.source_type.clone(),
                 username: target.username.clone(),
                 batch_id,
                 trigger_kind: trigger_kind.to_owned(),
