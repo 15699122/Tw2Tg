@@ -1298,8 +1298,8 @@
     },
     "desktop/src-tauri/src/executor/tests/startup_cas_crash.rs": {
       "category": "rust-desktop-tests",
-      "lines": 1179,
-      "sha256": "001ca5ea4970a3a7cbb51bea903f4d39071cefd87837a0d378ba7987cf194519"
+      "lines": 1174,
+      "sha256": "a2776f5c685e5cb0e48be4efbbf4daf1e3b1e309bd55deaccd573d2f4a2dc77c"
     },
     "desktop/src-tauri/src/executor/tests/state_transitions.rs": {
       "category": "rust-desktop-tests",

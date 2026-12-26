@@ -33,18 +33,13 @@ fn sidecar_internal_v1_hello_ready_and_shutdown_exits() {
             .expect("sidecar running after handshake")
     );
     supervisor
-        .send_v2(&xarchive_protocol::SidecarV2Command {
-            protocol_version: 2,
-            request_id: "extract-active".to_owned(),
-            cmd: xarchive_protocol::SidecarV2CommandType::Extract,
-            job_id: "job-active".to_owned(),
-            url: Some("http://127.0.0.1/fixture".to_owned()),
-            browser: None,
-            profile: None,
-            staging_dir: None,
-            cookies_file: None,
-            user_args: Vec::new(),
-        })
+        .send_v2(&xarchive_protocol::SidecarV2Command::extract(
+            "extract-active",
+            "job-active",
+            "http://127.0.0.1/fixture",
+            None,
+            None,
+        ))
         .expect("send active extraction");
     let started = supervisor
         .recv_timeout(Duration::from_secs(5))
