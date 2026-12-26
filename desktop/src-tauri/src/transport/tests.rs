@@ -141,6 +141,7 @@ mod adapter_tests {
                 "now",
             )
             .unwrap();
+        drop(database);
         let response = transport.handle_request(
             &mut persistence,
             BrowserRequest::ArchiveRequest {
@@ -154,8 +155,9 @@ mod adapter_tests {
             ..
         } = response
         else {
-            panic!("expected D1 persisted job");
+            panic!("expected D1 persisted job, got: {response:?}");
         };
+        let database = xarchive_storage::Database::open(&database_path).unwrap();
         let (version, _, raw) = database.archive_job_request(&d1_job).unwrap().unwrap();
         assert_eq!(version, 4);
         assert_eq!(

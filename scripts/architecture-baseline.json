@@ -1523,8 +1523,8 @@
     },
     "desktop/src-tauri/src/transport/archive.rs": {
       "category": "rust-desktop",
-      "lines": 314,
-      "sha256": "915fbcf00184948eed618d05fed24a8024aefdb38ccc0e731dc7e03a821ac663"
+      "lines": 327,
+      "sha256": "dcbb9fc892dedd6c04453a8af89a12508f170ab86caf05de9ed2dc829c0e3c36"
     },
     "desktop/src-tauri/src/transport/mod.rs": {
       "category": "rust-desktop",
@@ -1533,8 +1533,8 @@
     },
     "desktop/src-tauri/src/transport/tests.rs": {
       "category": "rust-desktop-tests",
-      "lines": 658,
-      "sha256": "b1b9fe29d54f15ff778eed9dc3fd058a8dd25aa324c76350a6cc917aa1f28823"
+      "lines": 660,
+      "sha256": "4bc1813ffaac6292b3217f796da074eaf10fe382a8291677a1b2e25f24909423"
     },
     "desktop/src-tauri/src/transport/unix.rs": {
       "category": "rust-desktop",
@@ -1804,7 +1804,7 @@
     "desktop/src/main.tsx": {
       "category": "frontend-source",
       "lines": 917,
-      "sha256": "e978c1ad76e912fcd89e2ce701f4a3f78c20d575f46682a0415ee27166db6e2f"
+      "sha256": "e854fcd625b863f8952a26c05fe5c3b6557a6fa04ed715fb6c702dc736004bc5"
     },
     "desktop/src/pages/batches-page.tsx": {
       "category": "frontend-source",

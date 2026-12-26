@@ -17,62 +17,90 @@ impl BrowserTransportAdapter {
             profile: None,
         };
 
-        let output_settings = match (&self.database_path, self.uses_default_output_settings) {
-            (Some(database_path), true) => {
-                let value = match xarchive_storage::Database::open(database_path)
-                    .and_then(|database| database.get_setting("download.output_settings"))
-                {
-                    Ok(value) => value,
+        let (output_settings, downloader_settings, metadata_output) = match &self.database_path {
+            Some(database_path) => {
+                let db = match xarchive_storage::Database::open(database_path) {
+                    Ok(db) => db,
                     Err(error) => {
-                        return error_response(
-                            &request_id,
-                            &ExecutorError::Persistence(error.to_string()),
-                        );
+                        let message = if self.uses_default_output_settings {
+                            error.to_string()
+                        } else {
+                            "downloader settings unavailable".into()
+                        };
+                        return error_response(&request_id, &ExecutorError::Persistence(message));
                     }
                 };
-                match value {
-                    Some(value) => match serde_json::from_str(&value) {
-                        Ok(settings) => settings,
+
+                let output_settings = if self.uses_default_output_settings {
+                    let value = match db.get_setting("download.output_settings") {
+                        Ok(value) => value,
                         Err(error) => {
                             return error_response(
                                 &request_id,
-                                &ExecutorError::Persistence(format!(
-                                    "invalid persisted output settings: {error}"
-                                )),
+                                &ExecutorError::Persistence(error.to_string()),
+                            );
+                        }
+                    };
+                    match value {
+                        Some(value) => match serde_json::from_str(&value) {
+                            Ok(settings) => settings,
+                            Err(error) => {
+                                return error_response(
+                                    &request_id,
+                                    &ExecutorError::Persistence(format!(
+                                        "invalid persisted output settings: {error}"
+                                    )),
+                                );
+                            }
+                        },
+                        None => self.output_settings.clone(),
+                    }
+                } else {
+                    self.output_settings.clone()
+                };
+
+                let downloader_settings = match db.get_setting("download.downloader_arguments") {
+                    Ok(Some(raw)) => match serde_json::from_str::<serde_json::Value>(&raw) {
+                        Ok(value) => value,
+                        Err(_) => {
+                            return error_response(
+                                &request_id,
+                                &ExecutorError::Persistence(
+                                    "invalid persisted downloader settings".into(),
+                                ),
                             );
                         }
                     },
-                    None => self.output_settings.clone(),
-                }
-            }
-            _ => self.output_settings.clone(),
-        };
-
-        let downloader_settings = match &self.database_path {
-            Some(path) => match xarchive_storage::Database::open(path)
-                .and_then(|database| database.get_setting("download.downloader_arguments"))
-            {
-                Ok(Some(raw)) => match serde_json::from_str::<serde_json::Value>(&raw) {
-                    Ok(value) => value,
+                    Ok(None) => serde_json::json!({"gallery_dl_json":"[]","aria2_json":"[]"}),
                     Err(_) => {
                         return error_response(
                             &request_id,
-                            &ExecutorError::Persistence(
-                                "invalid persisted downloader settings".into(),
-                            ),
+                            &ExecutorError::Persistence("downloader settings unavailable".into()),
                         );
                     }
-                },
-                Ok(None) => serde_json::json!({"gallery_dl_json":"[]","aria2_json":"[]"}),
-                Err(_) => {
-                    return error_response(
-                        &request_id,
-                        &ExecutorError::Persistence("downloader settings unavailable".into()),
-                    );
-                }
-            },
-            None => serde_json::json!({"gallery_dl_json":"[]","aria2_json":"[]"}),
+                };
+
+                let metadata_output = if self.uses_default_output_settings {
+                    match crate::executor::MetadataOutputSettings::read(&db) {
+                        Ok(settings) => settings,
+                        Err(error) => {
+                            return error_response(&request_id, &ExecutorError::Persistence(error));
+                        }
+                    }
+                } else {
+                    None
+                };
+
+                drop(db);
+                (output_settings, downloader_settings, metadata_output)
+            }
+            None => (
+                self.output_settings.clone(),
+                serde_json::json!({"gallery_dl_json":"[]","aria2_json":"[]"}),
+                None,
+            ),
         };
+
         let settings: crate::commands::settings::DownloaderSettingsForTransport =
             match serde_json::from_value(downloader_settings) {
                 Ok(settings) => settings,
@@ -99,21 +127,6 @@ impl BrowserTransportAdapter {
                     );
                 }
             };
-
-        let metadata_output = match &self.database_path {
-            Some(path) if self.uses_default_output_settings => {
-                match xarchive_storage::Database::open(path)
-                    .map_err(|e| e.to_string())
-                    .and_then(|db| crate::executor::MetadataOutputSettings::read(&db))
-                {
-                    Ok(settings) => settings,
-                    Err(error) => {
-                        return error_response(&request_id, &ExecutorError::Persistence(error));
-                    }
-                }
-            }
-            _ => None,
-        };
         let prepared = if let Some(settings) = metadata_output {
             ArchiveJobSubmissionAdapter.prepare_with_metadata_settings(
                 &archive_request,
