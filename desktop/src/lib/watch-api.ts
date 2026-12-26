@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  RefreshWatchCookiesResult,
   TriggerWatchNowResult,
   UpsertWatchTargetRequest,
   WatchConfig,
@@ -50,6 +51,16 @@ export function updateWatchSettings(config: WatchConfig): Promise<WatchRuntimeSt
   return invoke<WatchRuntimeStatus>("update_watch_settings", { config });
 }
 
+export function refreshWatchCookiesAndResume(
+  targetId?: string | null,
+  triggerNow = false,
+): Promise<RefreshWatchCookiesResult> {
+  return invoke<RefreshWatchCookiesResult>("refresh_watch_cookies_and_resume", {
+    targetId: targetId ?? null,
+    triggerNow,
+  });
+}
+
 export async function listenWatchStatusChanged(
   handler: (payload: WatchRuntimeStatus | null) => void,
 ): Promise<() => void> {
@@ -88,9 +99,19 @@ export function buildWatchNotification(
   if (!event || event.status === "SKIPPED_QUEUE_PAUSED") {
     return null;
   }
+  const isBookmarks = event.source_type === "bookmarks";
   if (event.needs_attention) {
     const isAuth =
       event.status === "AUTH_PAUSED" || event.error_code === "AUTH_REQUIRED";
+    if (isBookmarks) {
+      return {
+        category: "attention",
+        title: isAuth ? "X 书签巡检需要重新登录 Cookie" : "X 书签定时巡检已熔断暂停",
+        body: isAuth
+          ? "X 书签定时巡检因登录态或 Cookie 失效已自动暂停，请刷新浏览器登录态或更新 Cookies 后恢复。"
+          : `X 书签定时巡检连续失败已自动暂停（${event.error_message || event.error_code || "未知错误"}）。`,
+      };
+    }
     return {
       category: "attention",
       title: isAuth ? "XArchive 定时巡检鉴权失效" : "XArchive 定时巡检已熔断暂停",
@@ -100,6 +121,13 @@ export function buildWatchNotification(
     };
   }
   if (event.new_enqueued > 0) {
+    if (isBookmarks) {
+      return {
+        category: "complete",
+        title: "X 书签定时巡检发现新推文",
+        body: `X 书签定时巡检发现 ${event.new_enqueued} 条新推文并已加入归档队列。`,
+      };
+    }
     return {
       category: "complete",
       title: "XArchive 定时巡检发现新推文",

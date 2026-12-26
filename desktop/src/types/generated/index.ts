@@ -54,6 +54,7 @@ export type { ReconcileScope } from "./ReconcileScope.ts";
 export type { ReconcileWatchConfig } from "./ReconcileWatchConfig.ts";
 export type { ReconcileWatchScanResult } from "./ReconcileWatchScanResult.ts";
 export type { ReconcileWatchStatus } from "./ReconcileWatchStatus.ts";
+export type { RefreshWatchCookiesResult } from "./RefreshWatchCookiesResult.ts";
 export type { SkippedMissingLocalItem } from "./SkippedMissingLocalItem.ts";
 export type { TagCount } from "./TagCount.ts";
 export type { TelegramCaptionSyncTarget } from "./TelegramCaptionSyncTarget.ts";

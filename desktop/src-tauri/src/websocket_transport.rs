@@ -180,6 +180,17 @@ pub struct WebSocketDiagnosticSnapshot {
     pub last_request_age_seconds: Option<u64>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LiveCookieRefreshOutcome {
+    Refreshed {
+        cookie_count: usize,
+        has_auth_token: bool,
+    },
+    ExtensionOffline,
+    TimedOut,
+    EmptyOrLoggedOut,
+}
+
 impl WebSocketSessionState {
     pub(crate) fn diagnostic_snapshot(&self) -> WebSocketDiagnosticSnapshot {
         WebSocketDiagnosticSnapshot {
@@ -235,8 +246,18 @@ impl WebSocketSessionState {
     }
 
     pub(crate) fn request_live_cookies(&self, timeout: Duration) -> bool {
+        matches!(
+            self.request_live_cookies_detailed(timeout),
+            LiveCookieRefreshOutcome::Refreshed { .. } | LiveCookieRefreshOutcome::EmptyOrLoggedOut
+        )
+    }
+
+    pub(crate) fn request_live_cookies_detailed(
+        &self,
+        timeout: Duration,
+    ) -> LiveCookieRefreshOutcome {
         if self.active.load(Ordering::Relaxed) == 0 {
-            return false;
+            return LiveCookieRefreshOutcome::ExtensionOffline;
         }
         let request_id = format!("cookies-req-{}", crate::runtime::timestamp_marker());
         let (tx, rx) = std::sync::mpsc::channel();
@@ -250,7 +271,18 @@ impl WebSocketSessionState {
         if let Ok(mut waiters) = self.cookie_waiters.lock() {
             waiters.remove(&request_id);
         }
-        arrived
+        if !arrived {
+            return LiveCookieRefreshOutcome::TimedOut;
+        }
+        let (cookie_count, has_auth_token) = crate::runtime_cookies::runtime_cookies_auth_summary();
+        if cookie_count > 0 && has_auth_token {
+            LiveCookieRefreshOutcome::Refreshed {
+                cookie_count,
+                has_auth_token,
+            }
+        } else {
+            LiveCookieRefreshOutcome::EmptyOrLoggedOut
+        }
     }
 
     fn take_pending_cookie_requests(&self) -> Vec<String> {

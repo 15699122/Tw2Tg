@@ -117,7 +117,64 @@ test("formatWatchCountdown formats relative times deterministically", () => {
   assert.equal(formatWatchCountdown("2026-12-25T14:00:00Z", base), "2 天 2 小时后");
 });
 
-test("Watch API, BatchesPage sub-tabs, and App root notifications are wired cleanly", () => {
+test("buildWatchNotification formats bookmarks notifications distinctly and stays silent on empty runs", () => {
+  assert.equal(
+    buildWatchNotification({
+      target_id: "watch-bookmarks",
+      source_type: "bookmarks",
+      username: "bookmarks",
+      batch_id: "watch-bookmarks-0",
+      trigger_kind: "scheduled",
+      status: "SUCCEEDED",
+      discovered_count: 5,
+      new_enqueued: 0,
+      error_code: null,
+      error_message: null,
+      needs_attention: false,
+      finished_at: "2026-12-26T12:00:00Z",
+    }),
+    null,
+  );
+
+  const found = buildWatchNotification({
+    target_id: "watch-bookmarks",
+    source_type: "bookmarks",
+    username: "bookmarks",
+    batch_id: "watch-bookmarks-1",
+    trigger_kind: "scheduled",
+    status: "SUCCEEDED",
+    discovered_count: 8,
+    new_enqueued: 4,
+    error_code: null,
+    error_message: null,
+    needs_attention: false,
+    finished_at: "2026-12-26T12:05:00Z",
+  });
+  assert.ok(found);
+  assert.equal(found.category, "complete");
+  assert.match(found.title, /X 书签定时巡检发现新推文/);
+  assert.match(found.body, /4/);
+
+  const auth = buildWatchNotification({
+    target_id: "watch-bookmarks",
+    source_type: "bookmarks",
+    username: "bookmarks",
+    batch_id: null,
+    trigger_kind: "scheduled",
+    status: "AUTH_PAUSED",
+    discovered_count: 0,
+    new_enqueued: 0,
+    error_code: "AUTH_REQUIRED",
+    error_message: "HTTP 401",
+    needs_attention: true,
+    finished_at: "2026-12-26T12:10:00Z",
+  });
+  assert.ok(auth);
+  assert.equal(auth.category, "attention");
+  assert.match(auth.title, /X 书签巡检需要重新登录 Cookie/);
+});
+
+test("Watch API, BatchesPage sub-tabs, Bookmarks card, and cookie refresh resume are wired cleanly", () => {
   const apiSource = readDesktopFile("src/lib/watch-api.ts");
   for (const command of [
     "list_watch_targets",
@@ -128,6 +185,7 @@ test("Watch API, BatchesPage sub-tabs, and App root notifications are wired clea
     "list_watch_runs",
     "get_watch_runtime_status",
     "update_watch_settings",
+    "refresh_watch_cookies_and_resume",
   ]) {
     assert.match(apiSource, new RegExp(`"${command}"`), `watch-api.ts must invoke ${command}`);
   }
@@ -138,7 +196,17 @@ test("Watch API, BatchesPage sub-tabs, and App root notifications are wired clea
   assert.match(batchesSource, /import WatchPanel from "\.\.\/components\/watch-panel\.tsx"/);
   assert.match(batchesSource, /手动批量归档/);
   assert.match(batchesSource, /定时巡检/);
-  assert.match(batchesSource, /<WatchPanel knownAccounts=\{knownAccounts\} \/>/);
+  assert.match(batchesSource, /<WatchPanel knownAccounts=\{knownAccounts\} onOpenSettings=\{onOpenSettings\} \/>/);
+
+  const panelSource = readDesktopFile("src/components/watch-panel.tsx");
+  assert.match(panelSource, /import WatchBookmarksCard from "\.\/watch-bookmarks-card\.tsx"/);
+  assert.match(panelSource, /refreshWatchCookiesAndResume/);
+  assert.match(panelSource, /从扩展刷新 Cookie 并恢复/);
+
+  const bookmarksSource = readDesktopFile("src/components/watch-bookmarks-card.tsx");
+  assert.match(bookmarksSource, /一键开启 X 书签定时同步/);
+  assert.match(bookmarksSource, /立即同步书签/);
+  assert.match(bookmarksSource, /从扩展刷新 Cookie 并立即复检/);
 
   const mainSource = readDesktopFile("src/main.tsx");
   assert.match(mainSource, /listenWatchRunCompleted/);
@@ -147,6 +215,7 @@ test("Watch API, BatchesPage sub-tabs, and App root notifications are wired clea
   const watchFiles = [
     "src/lib/watch-api.ts",
     "src/components/watch-panel.tsx",
+    "src/components/watch-bookmarks-card.tsx",
     "src/pages/batches-page.tsx",
     "src/main.tsx",
   ];

@@ -213,6 +213,41 @@ pub(crate) fn runtime_cookies_snapshot() -> Option<String> {
         .and_then(|guard| guard.clone())
 }
 
+/// Inspect the current in-memory Netscape `cookies.txt` snapshot without ever
+/// logging or returning cookie values. Returns `(cookie_count, has_auth_token)`.
+pub(crate) fn runtime_cookies_auth_summary() -> (usize, bool) {
+    let snapshot = runtime_cookies_snapshot();
+    cookies_txt_auth_summary(snapshot.as_deref())
+}
+
+pub(crate) fn cookies_txt_auth_summary(cookies_txt: Option<&str>) -> (usize, bool) {
+    let Some(raw) = cookies_txt else {
+        return (0, false);
+    };
+    let mut count = 0usize;
+    let mut has_auth_token = false;
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        count += 1;
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() >= 7 {
+            let domain = cols[0].trim().to_ascii_lowercase();
+            let name = cols[5].trim();
+            let value = cols[6].trim();
+            if (domain.ends_with("x.com") || domain.ends_with("twitter.com"))
+                && name == "auth_token"
+                && !value.is_empty()
+            {
+                has_auth_token = true;
+            }
+        }
+    }
+    (count, has_auth_token)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CookieSource {
     RuntimeEphemeral,

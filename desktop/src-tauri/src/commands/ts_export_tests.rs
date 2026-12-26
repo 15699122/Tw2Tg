@@ -32,8 +32,8 @@ use crate::reconcile_watcher::{
 };
 use crate::updater::{DownloadedUpdateResult, UpdateChannel, UpdateCheckResult};
 use crate::watch::{
-    TriggerWatchNowResult, UpsertWatchTargetRequest, WatchRunDto, WatchRunEvent,
-    WatchRuntimeStatus, WatchTargetDto,
+    RefreshWatchCookiesResult, TriggerWatchNowResult, UpsertWatchTargetRequest, WatchRunDto,
+    WatchRunEvent, WatchRuntimeStatus, WatchTargetDto,
 };
 use ts_rs::{Config, TS};
 use xarchive_core::{ReconcileReport, ReconcileRetryCandidate};
@@ -95,4 +95,5 @@ fn export_ts_types() {
     WatchRuntimeStatus::export_all(&cfg).expect("export WatchRuntimeStatus");
     WatchRunEvent::export_all(&cfg).expect("export WatchRunEvent");
     TriggerWatchNowResult::export_all(&cfg).expect("export TriggerWatchNowResult");
+    RefreshWatchCookiesResult::export_all(&cfg).expect("export RefreshWatchCookiesResult");
 }

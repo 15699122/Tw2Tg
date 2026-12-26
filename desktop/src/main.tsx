@@ -696,6 +696,7 @@ function App(): ReactElement {
               onRefresh={refreshBatches}
               onCreate={createBatch}
               onControl={controlBatch}
+              onOpenSettings={() => openSettingsSection("download")}
             />
           ) : page === "logs" ? (
             // 日志页的显示过滤器跟随后端 effective level，而不是写死 `info`。

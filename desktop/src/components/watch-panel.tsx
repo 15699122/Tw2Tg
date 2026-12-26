@@ -16,6 +16,7 @@ import {
   listWatchTargets,
   listenWatchRunCompleted,
   listenWatchStatusChanged,
+  refreshWatchCookiesAndResume,
   toggleWatchTarget,
   triggerWatchTargetNow,
   updateWatchSettings,
@@ -28,9 +29,11 @@ import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./ui/card";
 import { Toggle } from "./ui/toggle.tsx";
 import Icon from "./icon.tsx";
+import WatchBookmarksCard from "./watch-bookmarks-card.tsx";
 
 export interface WatchPanelProps {
   knownAccounts: readonly KnownBatchAccount[];
+  onOpenSettings?: () => void;
 }
 
 const DEFAULT_WATCH_CONFIG: WatchConfig = {
@@ -78,12 +81,17 @@ function parseTagsInput(raw: string): string[] {
     .filter((item, idx, arr) => item.length > 0 && arr.indexOf(item) === idx);
 }
 
-export default function WatchPanel({ knownAccounts }: WatchPanelProps): ReactElement {
+export default function WatchPanel({
+  knownAccounts,
+  onOpenSettings,
+}: WatchPanelProps): ReactElement {
   const [status, setStatus] = useState<WatchRuntimeStatus | null>(null);
   const [targets, setTargets] = useState<WatchTargetDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [cookieGuidance, setCookieGuidance] = useState("");
+  const [refreshingCookies, setRefreshingCookies] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   // Global settings editor
@@ -374,14 +382,92 @@ export default function WatchPanel({ knownAccounts }: WatchPanelProps): ReactEle
     void loadRunsFor(targetId);
   };
 
+  const handleSaveBookmarks = async (request: UpsertWatchTargetRequest): Promise<void> => {
+    setBusyTargetId("watch-bookmarks");
+    setError("");
+    setNotice("");
+    setCookieGuidance("");
+    try {
+      const saved = await upsertWatchTarget(request);
+      setTargets((prev) => {
+        const exists = prev.some((item) => item.id === saved.id);
+        return exists ? prev.map((item) => (item.id === saved.id ? saved : item)) : [saved, ...prev];
+      });
+      setNotice("已保存 X 书签定时巡检配置。");
+      void getWatchRuntimeStatus().then(setStatus).catch(() => {});
+    } catch (reason: unknown) {
+      setError(`保存 X 书签定时巡检失败：${String(reason)}`);
+    } finally {
+      setBusyTargetId(null);
+    }
+  };
+
+  const handleRefreshCookies = async (
+    targetId: string | null = null,
+    triggerNow = false,
+  ): Promise<void> => {
+    setRefreshingCookies(true);
+    setError("");
+    setNotice("");
+    setCookieGuidance("");
+    try {
+      const result = await refreshWatchCookiesAndResume(targetId, triggerNow);
+      if (result.status === "refreshed") {
+        setNotice(result.message);
+        await refreshAll();
+      } else {
+        setCookieGuidance(result.message);
+      }
+    } catch (reason: unknown) {
+      setError(`刷新浏览器 Cookie 失败：${String(reason)}`);
+    } finally {
+      setRefreshingCookies(false);
+    }
+  };
+
   const stateBadge = runtimeStateLabel(status);
   const isRunning = status?.state === "running";
   const isQueuePaused = Boolean(status?.queue_paused);
+  const bookmarksTarget = targets.find((t) => t.source_type === "bookmarks") ?? null;
+  const accountTargets = targets.filter((t) => t.source_type !== "bookmarks");
+  const authPausedTargets = targets.filter((t) => t.paused_reason === "AUTH_REQUIRED");
 
   return (
     <div className="watch-panel-stack">
       {error && <Alert message={error} />}
       {notice && <div className="watch-notice-bar">{notice}</div>}
+      {cookieGuidance && (
+        <div className="watch-queue-paused-banner">
+          <span>{cookieGuidance}</span>
+          {onOpenSettings && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              style={{ marginLeft: "0.75rem" }}
+              onClick={onOpenSettings}
+            >
+              前往设置
+            </Button>
+          )}
+        </div>
+      )}
+      {authPausedTargets.length > 0 && (
+        <div className="watch-queue-paused-banner">
+          <span>
+            当前有 {authPausedTargets.length} 个巡检目标因登录态或 Cookie 失效已熔断暂停。
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            style={{ marginLeft: "0.75rem" }}
+            disabled={refreshingCookies}
+            onClick={() => void handleRefreshCookies(null, false)}
+          >
+            {refreshingCookies ? "正在同步 Cookie…" : "从扩展刷新 Cookie 并恢复全部"}
+          </Button>
+        </div>
+      )}
 
       {/* Top runtime status & global config card */}
       <Card>
@@ -666,11 +752,31 @@ export default function WatchPanel({ knownAccounts }: WatchPanelProps): ReactEle
         </form>
       </Card>
 
+      {/* X Bookmarks quick card */}
+      <WatchBookmarksCard
+        target={bookmarksTarget}
+        defaultIntervalMinutes={status?.config.default_interval_minutes ?? 60}
+        nowMs={nowMs}
+        isRunning={isRunning}
+        isActiveNow={Boolean(bookmarksTarget && status?.active_target_id === bookmarksTarget.id)}
+        isQueuePaused={isQueuePaused}
+        busy={busyTargetId === "watch-bookmarks"}
+        refreshingCookies={refreshingCookies}
+        runs={bookmarksTarget ? runsByTarget[bookmarksTarget.id] || [] : []}
+        runsExpanded={Boolean(bookmarksTarget && expandedRunsId === bookmarksTarget.id)}
+        runsLoading={Boolean(bookmarksTarget && runsLoadingId === bookmarksTarget.id)}
+        onSave={handleSaveBookmarks}
+        onToggle={handleToggleTarget}
+        onTriggerNow={handleTriggerNow}
+        onToggleRuns={handleToggleRuns}
+        onRefreshCookies={(tid, trigger) => handleRefreshCookies(tid, trigger)}
+      />
+
       {/* Targets list */}
       <Card>
         <CardHeader className="watch-list-header">
           <div>
-            <CardTitle className="text-sm">监控目标列表</CardTitle>
+            <CardTitle className="text-sm">博主账号监控列表</CardTitle>
             <CardDescription className="text-xs">
               展示各账号的增量水位、下次巡检倒计时、最近新增数与熔断状态。
             </CardDescription>
@@ -681,16 +787,16 @@ export default function WatchPanel({ knownAccounts }: WatchPanelProps): ReactEle
           </Button>
         </CardHeader>
         <CardContent className="watch-list-content">
-          {loading && targets.length === 0 ? (
+          {loading && accountTargets.length === 0 ? (
             <p className="watch-muted-text">正在加载监控目标…</p>
-          ) : targets.length === 0 ? (
+          ) : accountTargets.length === 0 ? (
             <EmptyState
               title="尚未添加任何定时监控账号"
               detail="在上方选择一个历史账号或输入 @username，即可按设定周期自动增量抓取新推文。"
             />
           ) : (
             <div className="watch-target-list">
-              {targets.map((target) => {
+              {accountTargets.map((target) => {
                 const isTargetBusy = busyTargetId === target.id;
                 const isActiveNow = status?.active_target_id === target.id;
                 const runs = runsByTarget[target.id] || [];
@@ -705,6 +811,17 @@ export default function WatchPanel({ knownAccounts }: WatchPanelProps): ReactEle
                           {isActiveNow && <Badge variant="warning">巡检中</Badge>}
                           {target.paused_reason && (
                             <Badge variant="destructive">{pausedReasonLabel(target.paused_reason)}</Badge>
+                          )}
+                          {target.paused_reason === "AUTH_REQUIRED" && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={refreshingCookies || isTargetBusy}
+                              onClick={() => void handleRefreshCookies(target.id, true)}
+                            >
+                              {refreshingCookies ? "同步中…" : "从扩展刷新 Cookie 并恢复"}
+                            </Button>
                           )}
                           {!target.paused_reason && target.consecutive_failures > 0 && (
                             <Badge variant="warning">连续失败 {target.consecutive_failures} 次</Badge>

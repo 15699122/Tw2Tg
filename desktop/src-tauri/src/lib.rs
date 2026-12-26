@@ -219,6 +219,7 @@ pub fn run() {
             commands::watch::list_watch_runs,
             commands::watch::get_watch_runtime_status,
             commands::watch::update_watch_settings,
+            commands::watch::refresh_watch_cookies_and_resume,
             commands::extension::register_native_host,
             commands::extension::unregister_native_host,
             commands::sidecar::start_sidecar,

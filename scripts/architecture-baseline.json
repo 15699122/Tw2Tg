@@ -1133,13 +1133,13 @@
     },
     "desktop/src-tauri/src/commands/ts_export_tests.rs": {
       "category": "rust-desktop-tests",
-      "lines": 98,
-      "sha256": "067d0f08396204a7f847cc0f658ef0e93f4b72539ceb4dc1703d3c976b534af2"
+      "lines": 99,
+      "sha256": "3393f53b06bfffdca2ae31cb193d94154eb761b7cbed98282996139d4c347bbe"
     },
     "desktop/src-tauri/src/commands/watch.rs": {
       "category": "rust-desktop",
-      "lines": 222,
-      "sha256": "5a33c8fe2246e3fe108f1d98f6ad4cf249fd73118d3ecf244b32fad749d695e1"
+      "lines": 522,
+      "sha256": "0abdeb6a7711bfef735dd868a3d0e4f227ee0cee4d71fae0198ae5bf984be6ac"
     },
     "desktop/src-tauri/src/components.rs": {
       "category": "rust-desktop",
@@ -1333,8 +1333,8 @@
     },
     "desktop/src-tauri/src/lib.rs": {
       "category": "rust-desktop",
-      "lines": 492,
-      "sha256": "6357d99ff3e43977e8727165eaab44ea3e3a0f0672b956a21a270c341bc615a2"
+      "lines": 493,
+      "sha256": "affb55e2fc4dbdd8f9aae0318fc2a4ce1d195569d572fc28376898995d692584"
     },
     "desktop/src-tauri/src/logging.rs": {
       "category": "rust-desktop",
@@ -1453,8 +1453,8 @@
     },
     "desktop/src-tauri/src/runtime_cookies.rs": {
       "category": "rust-desktop",
-      "lines": 451,
-      "sha256": "2d912e6a33d5ef9cbf82ed7bcb45bf82b404090b5cb0395a1f15a53975f90fbb"
+      "lines": 486,
+      "sha256": "9eb8a66f2383027fd32103c044aa8c1d7313166110217719866364c87a4da25f"
     },
     "desktop/src-tauri/src/system_proxy_resolver.rs": {
       "category": "rust-desktop",
@@ -1548,8 +1548,8 @@
     },
     "desktop/src-tauri/src/watch/mod.rs": {
       "category": "rust-desktop",
-      "lines": 195,
-      "sha256": "f994c09b76e1889a0959cd4933b6a2ae2158560288f96dd33d32260c2aced117"
+      "lines": 207,
+      "sha256": "442f8f92d94c9eaf5d0636aef620dc37f941175c940fba0ad3a1a1a2d96e49d9"
     },
     "desktop/src-tauri/src/watch/policy.rs": {
       "category": "rust-desktop",
@@ -1573,8 +1573,8 @@
     },
     "desktop/src-tauri/src/websocket_transport.rs": {
       "category": "rust-desktop",
-      "lines": 812,
-      "sha256": "167610af4d56cb03a98d82a7fff8ad6d0c29f9dfff4ea6d2682109e1b30d2108"
+      "lines": 844,
+      "sha256": "7c862a0eb0db9eef2384bcaa73630d6ae26b4f246773b4d17aa5441a0210965c"
     },
     "desktop/src-tauri/src/websocket_transport/tests/authentication.rs": {
       "category": "rust-desktop-tests",
@@ -1736,10 +1736,15 @@
       "lines": 56,
       "sha256": "9a5b2ea7dffda01d2abfb4ffa5ae1360b1a0809cc027bbe5b592df65e904a7dc"
     },
+    "desktop/src/components/watch-bookmarks-card.tsx": {
+      "category": "frontend-source",
+      "lines": 326,
+      "sha256": "7b584505103a9aa4226c67f85740454f5e8942e867cedaee5c8ccc116c1a4ae0"
+    },
     "desktop/src/components/watch-panel.tsx": {
       "category": "frontend-source",
-      "lines": 831,
-      "sha256": "fe79e7deb73d1ab8152ecdab4a8a17ee7929866e2c01227aabffbaddaecdf92e"
+      "lines": 948,
+      "sha256": "9f89052ea1701d905fe8a6a2c36282201c166a20a52e4bf2ad953a835bb29768"
     },
     "desktop/src/lib/log-lines.ts": {
       "category": "frontend-source",
@@ -1793,18 +1798,18 @@
     },
     "desktop/src/lib/watch-api.ts": {
       "category": "frontend-source",
-      "lines": 132,
-      "sha256": "a4eed164ba5d15ef0c88a5cc411601358f89a27a34b61321452e4857a7c9c9a0"
+      "lines": 160,
+      "sha256": "aa2477b93d1a6c02dd9b24b7e9c7391c3322aa7e1208a8703ba3ce1f30723eae"
     },
     "desktop/src/main.tsx": {
       "category": "frontend-source",
-      "lines": 916,
-      "sha256": "b220310c6de0425058f0384be86deb18736c824f0f7c1cd9c47efcd6ce0fbfbc"
+      "lines": 917,
+      "sha256": "e978c1ad76e912fcd89e2ce701f4a3f78c20d575f46682a0415ee27166db6e2f"
     },
     "desktop/src/pages/batches-page.tsx": {
       "category": "frontend-source",
-      "lines": 906,
-      "sha256": "fd00c2b810d9468a9e4e4651e10cc556a96e09aa19085412a4bd8cea8e8ea111"
+      "lines": 908,
+      "sha256": "21b9a6f6667fa3c6e4cfee936263fa3a6372158241ed7411337845bdb5c8fc50"
     },
     "desktop/src/pages/dashboard-page.tsx": {
       "category": "frontend-source",
@@ -2074,7 +2079,7 @@
     "desktop/src/types/generated/ReconcileDesktopJsonRequest.ts": {
       "category": "frontend-source",
       "lines": 4,
-      "sha256": "4e5f60f8f7ff26e455ff13d5ab906f3a1479678c23f10785aec37beb4106dd7c"
+      "sha256": "85339198bed095e08adef6f177ea2bd4c3167486badc42555cecc28178517337"
     },
     "desktop/src/types/generated/ReconcileExportDetectedEvent.ts": {
       "category": "frontend-source",
@@ -2131,6 +2136,11 @@
       "lines": 4,
       "sha256": "761dbabb39a392496d5d351892488abd670693bbe7988126bda49fbd3ec1200e"
     },
+    "desktop/src/types/generated/RefreshWatchCookiesResult.ts": {
+      "category": "frontend-source",
+      "lines": 7,
+      "sha256": "56603eda9af51a680c3a11b6b49e004260468efa7947c51da7a8b008d60eeff6"
+    },
     "desktop/src/types/generated/SkippedMissingLocalItem.ts": {
       "category": "frontend-source",
       "lines": 3,
@@ -2179,12 +2189,12 @@
     "desktop/src/types/generated/TelegramTagSyncPreview.ts": {
       "category": "frontend-source",
       "lines": 4,
-      "sha256": "7cfc1aad50284b269b59f61fa1344cbeab888556e2395d9d73f24ea4a9bb2f4b"
+      "sha256": "5c8e4160de4b62d66443117bd4914143bbf155ee20d5a9bd65d4f2dd03777096"
     },
     "desktop/src/types/generated/TelegramTagSyncReport.ts": {
       "category": "frontend-source",
       "lines": 4,
-      "sha256": "173857ca4db6fc3965160c74549ab7a762cc230967238929526ef3b6ee62a910"
+      "sha256": "c8f9c45e447b66ed340180069ced04e6eacfb5be617dc703645f1f45d3c5f9f6"
     },
     "desktop/src/types/generated/TelegramTagSyncRequest.ts": {
       "category": "frontend-source",
@@ -2263,8 +2273,8 @@
     },
     "desktop/src/types/generated/index.ts": {
       "category": "frontend-source",
-      "lines": 82,
-      "sha256": "3ad825fa5bb8077bd76adc9328011ad0e8e6153d77d16c352a7f1cc54907579a"
+      "lines": 83,
+      "sha256": "863dc015304553a426b47679662778f96c44d16a3cb29ac7fc1d3533c57bd2d7"
     },
     "extension/options.js": {
       "category": "frontend-source",

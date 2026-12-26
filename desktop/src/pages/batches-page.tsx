@@ -99,6 +99,7 @@ export interface BatchesPageProps {
   onRefresh: () => void;
   onCreate: (payload: BatchCreatePayload) => void;
   onControl: (batchId: string, command: BatchControlCommand) => void;
+  onOpenSettings?: () => void;
 }
 
 const EMPTY_FILTERS: BatchCreateFilters = {
@@ -220,6 +221,7 @@ export default function BatchesPage({
   onRefresh,
   onCreate,
   onControl,
+  onOpenSettings,
 }: BatchesPageProps): ReactElement {
   const [username, setUsername] = useState("");
   const [profileUrl, setProfileUrl] = useState("");
@@ -467,7 +469,7 @@ export default function BatchesPage({
         }
       />
       {activeTab === "watch" ? (
-        <WatchPanel knownAccounts={knownAccounts} />
+        <WatchPanel knownAccounts={knownAccounts} onOpenSettings={onOpenSettings} />
       ) : (
         <>
       {error && (

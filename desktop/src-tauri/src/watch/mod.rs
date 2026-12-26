@@ -192,4 +192,16 @@ pub struct TriggerWatchNowResult {
     pub run_event: Option<WatchRunEvent>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
+pub struct RefreshWatchCookiesResult {
+    /// `"refreshed"` | `"extension_offline"` | `"timed_out"` | `"empty_or_logged_out"`.
+    pub status: String,
+    #[ts(type = "number")]
+    pub cookie_count: usize,
+    pub has_auth_token: bool,
+    pub resumed_target_ids: Vec<String>,
+    pub triggered: bool,
+    pub message: String,
+}
+
 pub use scheduler::WatchScheduler;
