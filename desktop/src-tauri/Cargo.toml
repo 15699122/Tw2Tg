@@ -44,7 +44,7 @@ xarchive-native-host = { path = "../../crates/xarchive-native-host" }
 # work and no platform `cfg` removes the session from the shared lifecycle.
 xarchive-workflow = { path = "../../crates/xarchive-workflow" }
 tauri-plugin-mcp-bridge = { version = "0.13.0", optional = true }
-tauri-plugin-wdio = { version = "1.4.0", optional = true }
+tauri-plugin-wdio = { version = "2.0.0", optional = true }
 tauri-plugin-dialog = "2.2.1"
 tauri-plugin-notification = "2"
 
