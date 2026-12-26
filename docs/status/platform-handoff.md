@@ -1,20 +1,27 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-26, Phase 12 Watch Closure + X Bookmarks Polling on `dev`, `READY_FOR_BATCH4_COMMIT`)
+## Resume summary — authoritative cursor (2026-12-26, `v0.7.0-pre1` pre-release prep on `dev`, `READY_FOR_PRE_RELEASE_CI`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
+- Owner: Windows Platform Owner (preparing `v0.7.0-pre1` pre-release on `dev` from `5b173ab7`; committing and verifying `Linux CI` before dispatching `pre-release.yml`).
+- Branch: **`dev`** (source base `5b173ab7`, ahead of `v0.6.0` GA `ae0347bd`).
+- Phase 12 status: **COMPLETE** — Batch 1 (`5f7c6c63`, `Linux CI` `51928148287` PASS), Batch 2 (`94c76e46` + `de648b6a`, `Linux CI` `51929998366` PASS), Batch 3 (`07a7e055`, `Linux CI` `51931593731` PASS), and Batch 4 (`5b173ab7`, `Linux CI` `51933055819` Attempt 2 PASS, 0 annotations).
+- Release notes: [`docs/release/notes/v0.7.0-pre1.md`](../release/notes/v0.7.0-pre1.md) (indexed in [`docs/release/release-history.md`](../release/release-history.md); `extension/manifest.json` stays decoupled at `0.3.1`, `sidecar/pyproject.toml` stays decoupled at `0.1.0`).
+- Next action: commit and push `v0.7.0-pre1` prep changes to `origin/dev`, verify `Linux CI` green with 0 annotations, confirm remote has no `v0.7.0-pre1` tag/release conflict, and await explicit confirmation before dispatching `.github/workflows/pre-release.yml`.
+
+### Previous cursor (2026-12-26, Phase 12 Watch Closure + X Bookmarks Polling on `dev`, `COMPLETE`)
+
 - Owner: Windows Platform Owner (Phase 12 Watch closure enhancements & X Bookmarks scheduled polling on `dev`, post-`v0.6.0` GA `ae0347bd`).
-- Branch: **`dev`** (base `v0.6.0` GA `ae0347bd`, with Phase 12 Batch 1–3 merged and verified green on `Linux CI`, Batch 4 ready for final commit).
+- Branch: **`dev`** (base `v0.6.0` GA `ae0347bd`, with Phase 12 Batch 1–4 merged and verified green on `Linux CI`).
 - Phase 12 progress:
   - **Batch 1 (`5f7c6c63`, `Linux CI` Run `51928148287` PASS, 0 annotations)**: Watch config & `watch_targets` included in `schema_version = 2` archive migration snapshots (zero secrets, anti-storm `next_run_at` stagger, `u64` watermark merge) and local `ConfigurationExchange`.
   - **Batch 2 (`94c76e46` + Linux test fix `de648b6a`, `Linux CI` Run `51929998366` PASS, 0 annotations)**: Dual-mode Sidecar discovery early-stop (account pinned-safe consecutive-2 watermark stop + bookmarks consecutive known-ID stop + `max_candidates` cap + graceful tree termination) and `https://(x|twitter).com/i/bookmarks` protocol whitelist (2,000 IDs verified well under 1 MiB frame limit).
   - **Batch 3 (`07a7e055`, `Linux CI` Run `51931593731` PASS, 0 annotations)**: SQLite `0028_watch_sources.sql` lossless table rebuild (`UNIQUE(source_type, source_key)` with out-of-tx `PRAGMA foreign_keys = OFF` + `PRAGMA foreign_key_check` preserving `watch_runs`), multi-source storage & migration snapshot real columns, `WatchRunner`/`WatchScheduler` dual-mode early-stop wiring, and `ts-rs` contract sync.
-  - **Batch 4 (ready to commit)**: `request_live_cookies_detailed` + `refresh_watch_cookies_and_resume` (100% compatible with `0.3.1` extension; never unpauses on offline/timeout/logged-out), `WatchBookmarksCard` shortcut UI, `AUTH_REQUIRED` one-click cookie refresh & Settings link, bookmarks desktop notification copy, and unit tests.
-- Next action: commit and push Phase 12 Batch 4 to `origin/dev` after user confirmation, verify final `Linux CI` green (0 annotations), and close Phase 12.
+  - **Batch 4 (`5b173ab7`, `Linux CI` Run `51933055819` Attempt 2 PASS, 0 annotations)**: `request_live_cookies_detailed` + `refresh_watch_cookies_and_resume` (100% compatible with `0.3.1` extension; never unpauses on offline/timeout/logged-out), `WatchBookmarksCard` shortcut UI, `AUTH_REQUIRED` one-click cookie refresh & Settings link, bookmarks desktop notification copy, and unit tests.
 
 ### Previous cursor (2026-12-26, `v0.6.0` GA release on `main`, `RELEASED`)
 
