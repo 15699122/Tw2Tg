@@ -8,6 +8,7 @@ from typing import Any
 
 SIDECAR_V2_PROTOCOL_VERSION = 2
 MAX_TWEET_TEXT_CHARS = 32768
+MAX_KNOWN_TWEET_IDS = 2000
 REQUIRED_V2_CAPABILITIES = (
     "extract_media",
     "download_media",
@@ -27,6 +28,20 @@ ALLOWED_V2_COMMAND_FIELDS = frozenset(
         "cookies_file",
         "staging_dir",
         "user_args",
+        "stop_after_tweet_id",
+        "stop_before_created_at",
+        "known_tweet_ids",
+        "consecutive_known_stop",
+        "max_candidates",
+    }
+)
+EARLY_STOP_COMMAND_FIELDS = frozenset(
+    {
+        "stop_after_tweet_id",
+        "stop_before_created_at",
+        "known_tweet_ids",
+        "consecutive_known_stop",
+        "max_candidates",
     }
 )
 ALLOWED_V2_HEADER_NAMES = frozenset(
@@ -182,16 +197,65 @@ def validate_command(command: dict[str, Any]) -> str | None:
         return "staging_dir is only allowed for download"
     elif command.get("user_args") is not None:
         return "user_args are only allowed for download"
-    if command_name == "discover" and not is_profile_url(str(command.get("url") or "")):
-        return "invalid account profile url"
+    if command_name != "discover" and any(
+        command.get(field) not in (None, []) for field in EARLY_STOP_COMMAND_FIELDS
+    ):
+        return "early-stop fields are only allowed for discover"
+    if command_name == "discover":
+        if not is_profile_url(str(command.get("url") or "")):
+            return "invalid account profile url"
+        stop_after = command.get("stop_after_tweet_id")
+        if stop_after is not None and (
+            not isinstance(stop_after, str)
+            or not stop_after
+            or len(stop_after) > 32
+            or not (stop_after.isascii() and stop_after.isdigit())
+        ):
+            return "stop_after_tweet_id must be a numeric tweet id"
+        stop_before = command.get("stop_before_created_at")
+        if stop_before is not None and (
+            not isinstance(stop_before, str)
+            or not stop_before
+            or len(stop_before) > 64
+            or any(ord(ch) < 0x20 for ch in stop_before)
+        ):
+            return "stop_before_created_at is invalid"
+        known_ids = command.get("known_tweet_ids")
+        if known_ids is not None:
+            if not isinstance(known_ids, list) or len(known_ids) > MAX_KNOWN_TWEET_IDS:
+                return "known_tweet_ids exceeds bounded limit"
+            if any(
+                not isinstance(tid, str)
+                or not tid
+                or len(tid) > 32
+                or not (tid.isascii() and tid.isdigit())
+                for tid in known_ids
+            ):
+                return "known_tweet_ids contains an invalid tweet id"
+        consecutive_stop = command.get("consecutive_known_stop")
+        if consecutive_stop is not None and (
+            isinstance(consecutive_stop, bool)
+            or not isinstance(consecutive_stop, int)
+            or not (1 <= consecutive_stop <= 100)
+        ):
+            return "consecutive_known_stop must be between 1 and 100"
+        max_candidates = command.get("max_candidates")
+        if max_candidates is not None and (
+            isinstance(max_candidates, bool)
+            or not isinstance(max_candidates, int)
+            or not (1 <= max_candidates <= 10_000)
+        ):
+            return "max_candidates must be between 1 and 10000"
     return None
 
 
 def is_profile_url(url: str) -> bool:
-    """Return whether ``url`` is a canonical X/Twitter account profile URL."""
+    """Return whether ``url`` is a canonical X/Twitter account profile or bookmarks URL."""
     for prefix in ("https://x.com/", "https://twitter.com/"):
         if url.startswith(prefix):
             rest = url[len(prefix) :].rstrip("/")
+            if rest.lower() == "i/bookmarks":
+                return True
             return (
                 bool(rest)
                 and len(rest) <= 32

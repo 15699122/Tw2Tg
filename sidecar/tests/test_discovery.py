@@ -11,12 +11,18 @@ from pathlib import Path
 from xarchive_downloader.errors import GalleryDlError
 from xarchive_downloader.extraction import (
     DiscoveryRunner,
+    DiscoveryStopPolicy,
     ExtractionConfig,
     ExtractionRunner,
     purge_metadata_files,
     read_metadata_matching,
 )
-from xarchive_downloader.protocol_v2 import DiscoveryCandidate, candidate_to_json
+from xarchive_downloader.protocol_v2 import (
+    DiscoveryCandidate,
+    candidate_to_json,
+    is_profile_url,
+    validate_command,
+)
 from xarchive_downloader.worker_v2 import ExtractionControl, handle_v2_command
 
 FAKE_GALLERY_DL = """#!/usr/bin/env python3
@@ -389,3 +395,142 @@ def test_handle_discover_rejects_busy_worker() -> None:
     )
     event = json.loads(output.getvalue().splitlines()[0])
     assert event["error_code"] == "SIDECAR_BUSY"
+
+
+def test_bookmarks_url_and_early_stop_command_validation() -> None:
+    assert is_profile_url("https://x.com/i/bookmarks") is True
+    assert is_profile_url("https://x.com/i/bookmarks/") is True
+    assert is_profile_url("https://twitter.com/i/bookmarks") is True
+    assert is_profile_url("https://x.com/i/lists/12345") is False
+    assert is_profile_url("https://x.com/alice/likes") is False
+
+    known_ids = [str(1800000000000000000 + i) for i in range(2000)]
+    cmd = {
+        "protocol_version": 2,
+        "request_id": "r-bm",
+        "cmd": "discover",
+        "job_id": "watch-bm-1",
+        "url": "https://x.com/i/bookmarks",
+        "known_tweet_ids": known_ids,
+        "consecutive_known_stop": 5,
+        "max_candidates": 100,
+    }
+    assert validate_command(cmd) is None
+
+    over_cmd = dict(cmd, known_tweet_ids=known_ids + ["999"])
+    assert validate_command(over_cmd) is not None
+
+    non_discover = {
+        "protocol_version": 2,
+        "request_id": "r-hello",
+        "cmd": "hello",
+        "job_id": "system",
+        "max_candidates": 10,
+    }
+    assert validate_command(non_discover) is not None
+
+
+FAKE_EARLY_STOP_TIMELINE = """#!/usr/bin/env python3
+import json
+import sys
+import time
+
+# Emits: pinned old tweet (50), new (300), single old out-of-order (95), new (250),
+# then two consecutive old tweets (90, 80), then sleeps so early-stop terminates it.
+items = [
+    {"tweet_id": 50, "date": "2025-01-01T00:00:00Z", "pinned": True, "author": {"id": 1, "name": "alice"}, "user": {"id": 1, "name": "alice"}},
+    {"tweet_id": 300, "date": "2026-12-25T10:00:00Z", "author": {"id": 1, "name": "alice"}, "user": {"id": 1, "name": "alice"}},
+    {"tweet_id": 95, "date": "2026-12-20T00:00:00Z", "author": {"id": 1, "name": "alice"}, "user": {"id": 1, "name": "alice"}},
+    {"tweet_id": 250, "date": "2026-12-25T09:00:00Z", "author": {"id": 1, "name": "alice"}, "user": {"id": 1, "name": "alice"}},
+    {"tweet_id": 90, "date": "2026-12-19T00:00:00Z", "author": {"id": 1, "name": "alice"}, "user": {"id": 1, "name": "alice"}},
+    {"tweet_id": 80, "date": "2026-12-18T00:00:00Z", "author": {"id": 1, "name": "alice"}, "user": {"id": 1, "name": "alice"}},
+]
+for item in items:
+    print(json.dumps([2, item]), flush=True)
+    time.sleep(0.05)
+time.sleep(30)
+print(json.dumps([2, {"tweet_id": 10, "date": "2020-01-01T00:00:00Z", "author": {"id": 1, "name": "alice"}, "user": {"id": 1, "name": "alice"}}]), flush=True)
+"""
+
+
+def test_account_discovery_early_stop_ignores_pinned_and_single_out_of_order(tmp_path: Path) -> None:
+    fake = _write_fake(tmp_path, "fake-early-timeline", FAKE_EARLY_STOP_TIMELINE)
+    events: list[dict] = []
+    runner = DiscoveryRunner(
+        ExtractionConfig(
+            executable=sys.executable,
+            executable_args=(str(fake),),
+            timeout_seconds=10.0,
+        )
+    )
+    candidates = runner.run(
+        "https://x.com/alice",
+        tmp_path / "work",
+        emit=events.append,
+        stop_policy=DiscoveryStopPolicy(stop_after_tweet_id="100"),
+    )
+    ids = [c.tweet_id for c in candidates]
+    assert ids == ["50", "300", "95", "250", "90", "80"]
+    assert any("discovery early-stop: watermark_reached" in e.get("message", "") for e in events)
+
+
+FAKE_EARLY_STOP_BOOKMARKS = """#!/usr/bin/env python3
+import json
+import time
+
+# Emits: new(500), known(400), new(450) [resets streak!], known(300), known(200), known(100), then sleeps.
+for tid in (500, 400, 450, 300, 200, 100):
+    item = {"tweet_id": tid, "date": "2020-05-01T00:00:00Z", "author": {"id": 2, "name": "bob"}, "user": {"id": 2, "name": "bob"}}
+    print(json.dumps([2, item]), flush=True)
+    time.sleep(0.04)
+time.sleep(30)
+"""
+
+
+def test_bookmarks_discovery_early_stop_uses_consecutive_known_hits_and_emits_completed(tmp_path: Path) -> None:
+    fake = _write_fake(tmp_path, "fake-early-bookmarks", FAKE_EARLY_STOP_BOOKMARKS)
+    output = io.StringIO()
+    control = ExtractionControl()
+    continue_loop = handle_v2_command(
+        {
+            "protocol_version": 2,
+            "request_id": "r-bm-stop",
+            "cmd": "discover",
+            "job_id": "watch-bookmarks-1",
+            "url": "https://x.com/i/bookmarks",
+            "known_tweet_ids": ["400", "300", "200", "100"],
+            "consecutive_known_stop": 3,
+        },
+        output,
+        control=control,
+        discovery_runner_factory=lambda _cfg: DiscoveryRunner(
+            ExtractionConfig(
+                executable=sys.executable,
+                executable_args=(str(fake),),
+                timeout_seconds=10.0,
+            )
+        ),
+    )
+    assert continue_loop is True
+    events = [json.loads(line) for line in output.getvalue().splitlines()]
+    candidate_ids = [e["candidate"]["tweet_id"] for e in events if e["event"] == "candidate"]
+    assert candidate_ids == ["500", "400", "450", "300", "200", "100"]
+    assert events[-1]["event"] == "discovery_completed"
+    assert events[-1]["candidates_found"] == 6
+
+
+def test_discovery_max_candidates_caps_emitted_results(tmp_path: Path) -> None:
+    fake = _write_fake(tmp_path, "fake-max-cap", FAKE_EARLY_STOP_BOOKMARKS)
+    runner = DiscoveryRunner(
+        ExtractionConfig(
+            executable=sys.executable,
+            executable_args=(str(fake),),
+            timeout_seconds=10.0,
+        )
+    )
+    candidates = runner.run(
+        "https://x.com/i/bookmarks",
+        tmp_path / "work-cap",
+        stop_policy=DiscoveryStopPolicy(max_candidates=2),
+    )
+    assert [c.tweet_id for c in candidates] == ["500", "400"]

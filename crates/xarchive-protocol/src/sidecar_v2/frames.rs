@@ -1,8 +1,8 @@
 use crate::{ProtocolError, SIDECAR_PROTOCOL_VERSION, extract_tweet_id};
 
 use super::types::{
-    DiscoveryCandidate, DownloadResult, ExtractionResult, SidecarV2Capability, SidecarV2Command,
-    SidecarV2CommandType, SidecarV2Error, SidecarV2Event, SidecarV2EventType,
+    DiscoveryCandidate, DownloadResult, ExtractionResult, MAX_KNOWN_TWEET_IDS, SidecarV2Capability,
+    SidecarV2Command, SidecarV2CommandType, SidecarV2Error, SidecarV2Event, SidecarV2EventType,
 };
 use super::validation::{
     has_required_capabilities, is_profile_url, reject_success_error_fields, validate_job_id,
@@ -22,6 +22,51 @@ impl SidecarV2Command {
             cookies_file: None,
             staging_dir: None,
             user_args: Vec::new(),
+            stop_after_tweet_id: None,
+            stop_before_created_at: None,
+            known_tweet_ids: Vec::new(),
+            consecutive_known_stop: None,
+            max_candidates: None,
+        }
+    }
+
+    pub fn cancel(request_id: impl Into<String>, job_id: impl Into<String>) -> Self {
+        Self {
+            protocol_version: SIDECAR_PROTOCOL_VERSION,
+            request_id: request_id.into(),
+            cmd: SidecarV2CommandType::Cancel,
+            job_id: job_id.into(),
+            url: None,
+            browser: None,
+            profile: None,
+            cookies_file: None,
+            staging_dir: None,
+            user_args: Vec::new(),
+            stop_after_tweet_id: None,
+            stop_before_created_at: None,
+            known_tweet_ids: Vec::new(),
+            consecutive_known_stop: None,
+            max_candidates: None,
+        }
+    }
+
+    pub fn shutdown(request_id: impl Into<String>) -> Self {
+        Self {
+            protocol_version: SIDECAR_PROTOCOL_VERSION,
+            request_id: request_id.into(),
+            cmd: SidecarV2CommandType::Shutdown,
+            job_id: "system".to_owned(),
+            url: None,
+            browser: None,
+            profile: None,
+            cookies_file: None,
+            staging_dir: None,
+            user_args: Vec::new(),
+            stop_after_tweet_id: None,
+            stop_before_created_at: None,
+            known_tweet_ids: Vec::new(),
+            consecutive_known_stop: None,
+            max_candidates: None,
         }
     }
 
@@ -43,6 +88,11 @@ impl SidecarV2Command {
             cookies_file: None,
             staging_dir: None,
             user_args: Vec::new(),
+            stop_after_tweet_id: None,
+            stop_before_created_at: None,
+            known_tweet_ids: Vec::new(),
+            consecutive_known_stop: None,
+            max_candidates: None,
         }
     }
 
@@ -66,6 +116,11 @@ impl SidecarV2Command {
             cookies_file: None,
             staging_dir: Some(staging_dir.into()),
             user_args,
+            stop_after_tweet_id: None,
+            stop_before_created_at: None,
+            known_tweet_ids: Vec::new(),
+            consecutive_known_stop: None,
+            max_candidates: None,
         }
     }
 
@@ -87,6 +142,11 @@ impl SidecarV2Command {
             cookies_file: None,
             staging_dir: None,
             user_args: Vec::new(),
+            stop_after_tweet_id: None,
+            stop_before_created_at: None,
+            known_tweet_ids: Vec::new(),
+            consecutive_known_stop: None,
+            max_candidates: None,
         }
     }
 
@@ -95,11 +155,39 @@ impl SidecarV2Command {
         self
     }
 
+    pub fn with_early_stop(
+        mut self,
+        stop_after_tweet_id: Option<String>,
+        stop_before_created_at: Option<String>,
+        known_tweet_ids: Vec<String>,
+        consecutive_known_stop: Option<u32>,
+        max_candidates: Option<u32>,
+    ) -> Self {
+        self.stop_after_tweet_id = stop_after_tweet_id;
+        self.stop_before_created_at = stop_before_created_at;
+        self.known_tweet_ids = known_tweet_ids;
+        self.consecutive_known_stop = consecutive_known_stop;
+        self.max_candidates = max_candidates;
+        self
+    }
+
+    fn has_early_stop_fields(&self) -> bool {
+        self.stop_after_tweet_id.is_some()
+            || self.stop_before_created_at.is_some()
+            || !self.known_tweet_ids.is_empty()
+            || self.consecutive_known_stop.is_some()
+            || self.max_candidates.is_some()
+    }
+
     /// Validate framing plus command-specific identity rules.
     pub fn validate(&self) -> Result<(), ProtocolError> {
         validate_protocol_version(self.protocol_version)?;
         validate_request_id(&self.request_id)?;
         validate_job_id(&self.job_id)?;
+
+        if self.cmd != SidecarV2CommandType::Discover && self.has_early_stop_fields() {
+            return Err(ProtocolError::InvalidSidecarV2Command);
+        }
 
         match self.cmd {
             SidecarV2CommandType::Hello | SidecarV2CommandType::Shutdown => {
@@ -161,6 +249,37 @@ impl SidecarV2Command {
                     return Err(ProtocolError::InvalidSidecarV2Identity);
                 }
                 if self.staging_dir.is_some() || !self.user_args.is_empty() {
+                    return Err(ProtocolError::InvalidSidecarV2Command);
+                }
+                if let Some(stop_id) = &self.stop_after_tweet_id
+                    && (stop_id.is_empty()
+                        || stop_id.len() > 32
+                        || !stop_id.bytes().all(|b| b.is_ascii_digit()))
+                {
+                    return Err(ProtocolError::InvalidSidecarV2Command);
+                }
+                if let Some(cutoff) = &self.stop_before_created_at
+                    && (cutoff.is_empty()
+                        || cutoff.len() > 64
+                        || cutoff.chars().any(char::is_control))
+                {
+                    return Err(ProtocolError::InvalidSidecarV2Command);
+                }
+                if self.known_tweet_ids.len() > MAX_KNOWN_TWEET_IDS
+                    || self.known_tweet_ids.iter().any(|id| {
+                        id.is_empty() || id.len() > 32 || !id.bytes().all(|b| b.is_ascii_digit())
+                    })
+                {
+                    return Err(ProtocolError::InvalidSidecarV2Command);
+                }
+                if let Some(threshold) = self.consecutive_known_stop
+                    && !(1..=100).contains(&threshold)
+                {
+                    return Err(ProtocolError::InvalidSidecarV2Command);
+                }
+                if let Some(max_candidates) = self.max_candidates
+                    && !(1..=10_000).contains(&max_candidates)
+                {
                     return Err(ProtocolError::InvalidSidecarV2Command);
                 }
             }

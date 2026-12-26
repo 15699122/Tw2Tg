@@ -17,6 +17,7 @@ import mimetypes
 import subprocess
 import tempfile
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
@@ -139,6 +140,7 @@ class ExtractionRunner:
         work_dir: Path,
         is_cancelled: Callable[[], str | None] | None,
         on_tick: Callable[[], None] | None,
+        should_stop_early: Callable[[], str | None] | None = None,
     ) -> subprocess.CompletedProcess:
         deadline = time.monotonic() + self.config.timeout_seconds
         try:
@@ -162,6 +164,17 @@ class ExtractionRunner:
                     while True:
                         if on_tick:
                             on_tick()
+                        early_reason = should_stop_early() if should_stop_early is not None else None
+                        if early_reason:
+                            terminate_tree(process)
+                            process.wait()
+                            error_file.seek(0)
+                            return subprocess.CompletedProcess(
+                                args=command,
+                                returncode=0,
+                                stdout="",
+                                stderr=_drain_bounded(error_file),
+                            )
                         stop_reason = is_cancelled() if is_cancelled is not None else None
                         if stop_reason:
                             terminate_tree(process)
@@ -194,6 +207,24 @@ class ExtractionRunner:
         return read_metadata_matching(work_dir, "")
 
 
+@dataclass(frozen=True)
+class DiscoveryStopPolicy:
+    """Dual-mode incremental early-stop policy for account & bookmarks discovery."""
+
+    stop_after_tweet_id: str | None = None
+    stop_before_created_at: str | None = None
+    known_tweet_ids: frozenset[str] = frozenset()
+    consecutive_known_stop: int = 5
+    max_candidates: int | None = None
+
+
+def _is_pinned_tweet(data: dict) -> bool:
+    if bool(data.get("pinned")) or bool(data.get("is_pinned")):
+        return True
+    subcategory = str(data.get("subcategory") or "").strip().lower()
+    return subcategory == "pinned"
+
+
 class DiscoveryRunner:
     """Account discovery: enumerate durable Tweet candidates for one profile.
 
@@ -213,6 +244,7 @@ class DiscoveryRunner:
         emit: Callable[[dict], None] | None = None,
         is_cancelled: Callable[[], str | None] | None = None,
         on_tick: Callable[[], None] | None = None,
+        stop_policy: DiscoveryStopPolicy | None = None,
     ) -> list[DiscoveryCandidate]:
         work_dir.mkdir(parents=True, exist_ok=True)
         purge_metadata_files(work_dir)
@@ -223,9 +255,84 @@ class DiscoveryRunner:
         jsonl_parser = GalleryDlJsonlParser()
         jsonl_offset = 0
         jsonl_path = work_dir / GALLERY_DL_JSONL
+        early_stop_reason: str | None = None
+        consecutive_old = 0
+        consecutive_known = 0
+        stop_after_int = (
+            int(stop_policy.stop_after_tweet_id)
+            if stop_policy and stop_policy.stop_after_tweet_id and stop_policy.stop_after_tweet_id.isdigit()
+            else None
+        )
+
+        def accept_record(data: dict) -> bool:
+            """Validate, emit, and evaluate early-stop for one record. Returns True to stop."""
+            nonlocal early_stop_reason, consecutive_old, consecutive_known
+            if early_stop_reason is not None:
+                return True
+            try:
+                tweet = normalize_metadata(data, url)
+            except ValueError as error:
+                if emit:
+                    emit({"event": "log", "level": "debug", "message": str(error)})
+                return False
+            candidate = to_discovery_candidate(tweet, url)
+            if candidate is None:
+                return False
+            rejection = validate_candidate(candidate)
+            if rejection:
+                if emit:
+                    emit({"event": "log", "level": "debug", "message": rejection})
+                return False
+            if candidate.tweet_id in seen_ids:
+                return False
+            seen_index = len(candidates)
+            seen_ids.add(candidate.tweet_id)
+            candidates.append(candidate)
+            if emit:
+                emit({"event": "candidate", "candidate": candidate_to_json(candidate)})
+
+            if stop_policy is None:
+                return False
+
+            if stop_policy.max_candidates is not None and len(candidates) >= stop_policy.max_candidates:
+                early_stop_reason = f"max_candidates({stop_policy.max_candidates})"
+                return True
+
+            if stop_policy.known_tweet_ids:
+                if candidate.tweet_id in stop_policy.known_tweet_ids:
+                    consecutive_known += 1
+                    if consecutive_known >= stop_policy.consecutive_known_stop:
+                        early_stop_reason = f"consecutive_known({consecutive_known})"
+                        return True
+                else:
+                    consecutive_known = 0
+
+            if stop_after_int is not None or stop_policy.stop_before_created_at is not None:
+                if seen_index == 0 or _is_pinned_tweet(data):
+                    return False
+                id_hit = (
+                    stop_after_int is not None
+                    and candidate.tweet_id.isdigit()
+                    and int(candidate.tweet_id) <= stop_after_int
+                )
+                date_hit = (
+                    stop_policy.stop_before_created_at is not None
+                    and candidate.created_at is not None
+                    and candidate.created_at < stop_policy.stop_before_created_at
+                )
+                if id_hit or date_hit:
+                    consecutive_old += 1
+                    if consecutive_old >= 2:
+                        early_stop_reason = "watermark_reached"
+                        return True
+                else:
+                    consecutive_old = 0
+            return False
 
         def scan_metadata() -> None:
             nonlocal jsonl_offset
+            if early_stop_reason is not None:
+                return
             records: list[dict] = []
             if jsonl_path.is_file():
                 try:
@@ -247,26 +354,8 @@ class DiscoveryRunner:
                     records = []
             if records:
                 for data in records:
-                    try:
-                        tweet = normalize_metadata(data, url)
-                    except ValueError as error:
-                        if emit:
-                            emit({"event": "log", "level": "debug", "message": str(error)})
-                        continue
-                    candidate = to_discovery_candidate(tweet, url)
-                    if candidate is None:
-                        continue
-                    rejection = validate_candidate(candidate)
-                    if rejection:
-                        if emit:
-                            emit({"event": "log", "level": "debug", "message": rejection})
-                        continue
-                    if candidate.tweet_id in seen_ids:
-                        continue
-                    seen_ids.add(candidate.tweet_id)
-                    candidates.append(candidate)
-                    if emit:
-                        emit({"event": "candidate", "candidate": candidate_to_json(candidate)})
+                    if accept_record(data):
+                        break
                 return
             if jsonl_offset > 0:
                 return
@@ -283,34 +372,33 @@ class DiscoveryRunner:
                     seen_paths.add(path)
                     continue
                 seen_paths.add(path)
-                try:
-                    tweet = normalize_metadata(data, url)
-                except ValueError as error:
-                    if emit:
-                        emit({"event": "log", "level": "debug", "message": str(error)})
-                    continue
-                candidate = to_discovery_candidate(tweet, url)
-                if candidate is None:
-                    continue
-                rejection = validate_candidate(candidate)
-                if rejection:
-                    if emit:
-                        emit({"event": "log", "level": "debug", "message": rejection})
-                    continue
-                if candidate.tweet_id in seen_ids:
-                    continue
-                seen_ids.add(candidate.tweet_id)
-                candidates.append(candidate)
-                if emit:
-                    emit({"event": "candidate", "candidate": candidate_to_json(candidate)})
+                if accept_record(data):
+                    break
 
         def tick() -> None:
             scan_metadata()
             if on_tick:
                 on_tick()
 
-        result = self._runner._run_process(command, work_dir, is_cancelled, tick)
-        scan_metadata()
+        result = self._runner._run_process(
+            command,
+            work_dir,
+            is_cancelled,
+            tick,
+            should_stop_early=lambda: early_stop_reason,
+        )
+        if early_stop_reason is None:
+            scan_metadata()
+        if early_stop_reason is not None:
+            if emit:
+                emit(
+                    {
+                        "event": "log",
+                        "level": "info",
+                        "message": f"discovery early-stop: {early_stop_reason} ({len(candidates)} candidates)",
+                    }
+                )
+            return candidates
         if result.stderr and emit:
             # Diagnostics cross the protocol boundary, so redact before emit.
             emit({"event": "log", "level": "debug", "message": sanitize_error_text(result.stderr)[-4000:]})

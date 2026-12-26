@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::validation::Sanitizer;
 
 pub const MAX_TWEET_TEXT_CHARS: usize = 32_768;
+pub const MAX_KNOWN_TWEET_IDS: usize = 2_000;
 
 /// Capabilities advertised by the v2 `hello -> ready` handshake.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -231,6 +232,21 @@ pub struct SidecarV2Command {
     /// one argv element and never interprets it as a shell fragment.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub user_args: Vec<String>,
+    /// Optional account-mode early-stop Snowflake watermark (`discover` only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop_after_tweet_id: Option<String>,
+    /// Optional account-mode early-stop ISO-8601 UTC cutoff (`discover` only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop_before_created_at: Option<String>,
+    /// Optional known tweet IDs for bookmarks-mode consecutive-hit early-stop (`discover` only).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub known_tweet_ids: Vec<String>,
+    /// Optional consecutive known-ID hit threshold for bookmarks early-stop (`discover` only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub consecutive_known_stop: Option<u32>,
+    /// Optional hard cap on emitted discovery candidates (`discover` only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_candidates: Option<u32>,
 }
 
 /// A v2 event. Unknown JSON fields are rejected at the schema boundary.

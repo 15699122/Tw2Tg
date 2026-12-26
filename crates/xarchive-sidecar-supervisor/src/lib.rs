@@ -311,36 +311,14 @@ impl SidecarSupervisor {
         request_id: impl Into<String>,
         job_id: impl Into<String>,
     ) -> Result<(), SupervisorError> {
-        self.send_v2(&SidecarV2Command {
-            protocol_version: SIDECAR_PROTOCOL_VERSION,
-            request_id: request_id.into(),
-            cmd: xarchive_protocol::SidecarV2CommandType::Cancel,
-            job_id: job_id.into(),
-            url: None,
-            browser: None,
-            profile: None,
-            staging_dir: None,
-            cookies_file: None,
-            user_args: Vec::new(),
-        })
+        self.send_v2(&SidecarV2Command::cancel(request_id, job_id))
     }
 
     pub fn send_v2_shutdown(
         &mut self,
         request_id: impl Into<String>,
     ) -> Result<(), SupervisorError> {
-        self.send_v2(&SidecarV2Command {
-            protocol_version: SIDECAR_PROTOCOL_VERSION,
-            request_id: request_id.into(),
-            cmd: xarchive_protocol::SidecarV2CommandType::Shutdown,
-            job_id: "system".to_owned(),
-            url: None,
-            browser: None,
-            profile: None,
-            staging_dir: None,
-            cookies_file: None,
-            user_args: Vec::new(),
-        })
+        self.send_v2(&SidecarV2Command::shutdown(request_id))
     }
 
     /// Request account discovery for one profile URL.

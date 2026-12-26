@@ -11,7 +11,13 @@ from pathlib import Path
 from typing import Any, Callable, TextIO
 
 from .errors import GalleryDlError
-from .extraction import DiscoveryRunner, DownloadRunner, ExtractionConfig, ExtractionRunner
+from .extraction import (
+    DiscoveryRunner,
+    DiscoveryStopPolicy,
+    DownloadRunner,
+    ExtractionConfig,
+    ExtractionRunner,
+)
 from .protocol_v2 import (
     REQUIRED_V2_CAPABILITIES,
     SIDECAR_V2_PROTOCOL_VERSION,
@@ -514,6 +520,24 @@ def handle_discover(
         kwargs: dict[str, Any] = {"emit": emit}
         if control is not None:
             kwargs.update({"is_cancelled": control.stop_reason, "on_tick": drain})
+        known_ids = command.get("known_tweet_ids") or []
+        if any(
+            command.get(field) not in (None, [])
+            for field in (
+                "stop_after_tweet_id",
+                "stop_before_created_at",
+                "known_tweet_ids",
+                "consecutive_known_stop",
+                "max_candidates",
+            )
+        ):
+            kwargs["stop_policy"] = DiscoveryStopPolicy(
+                stop_after_tweet_id=command.get("stop_after_tweet_id"),
+                stop_before_created_at=command.get("stop_before_created_at"),
+                known_tweet_ids=frozenset(known_ids),
+                consecutive_known_stop=int(command.get("consecutive_known_stop") or 5),
+                max_candidates=command.get("max_candidates"),
+            )
         with tempfile.TemporaryDirectory(prefix="xarchive-v2-discovery-") as directory:
             candidates = runner.run(str(command["url"]), Path(directory), **kwargs)
     except GalleryDlError as error:

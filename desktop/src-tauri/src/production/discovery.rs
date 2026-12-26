@@ -25,6 +25,11 @@ pub(crate) struct DiscoveryRequest {
     pub(crate) browser: Option<String>,
     pub(crate) profile: Option<String>,
     pub(crate) cookies_file: Option<String>,
+    pub(crate) stop_after_tweet_id: Option<String>,
+    pub(crate) stop_before_created_at: Option<String>,
+    pub(crate) known_tweet_ids: Vec<String>,
+    pub(crate) consecutive_known_stop: Option<u32>,
+    pub(crate) max_candidates: Option<u32>,
 }
 
 /// Durable discovery output: every accepted candidate plus the worker's count.
@@ -53,7 +58,14 @@ pub(crate) fn execute_v2_discovery(
         request.browser.clone(),
         request.profile.clone(),
     )
-    .with_cookies_file(request.cookies_file.clone());
+    .with_cookies_file(request.cookies_file.clone())
+    .with_early_stop(
+        request.stop_after_tweet_id.clone(),
+        request.stop_before_created_at.clone(),
+        request.known_tweet_ids.clone(),
+        request.consecutive_known_stop,
+        request.max_candidates,
+    );
     supervisor
         .send_v2(&command)
         .map_err(|error| format!("failed to send v2 discovery command: {error}"))?;

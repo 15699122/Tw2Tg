@@ -64,3 +64,78 @@ fn validates_discovery_command_and_candidate_events() {
     invalid.candidate.as_mut().expect("candidate").tweet_id = "12x".to_owned();
     assert!(invalid.validate().is_err());
 }
+
+#[test]
+fn validates_bookmarks_url_and_early_stop_fields_including_2000_known_ids() {
+    for url in [
+        "https://x.com/i/bookmarks",
+        "https://x.com/i/bookmarks/",
+        "https://twitter.com/i/bookmarks",
+        "https://twitter.com/i/bookmarks/",
+    ] {
+        let cmd = SidecarV2Command::discover("r-bm", "watch-bm-1", url, None, None);
+        assert_eq!(cmd.validate(), Ok(()), "expected {url} to be valid");
+    }
+
+    for bad_url in [
+        "https://x.com/i/lists/12345",
+        "https://x.com/alice/likes",
+        "https://x.com/i/bookmarks/extra",
+        "https://x.com/i/bookmarks?foo=1",
+    ] {
+        let cmd = SidecarV2Command::discover("r-bad", "watch-bad", bad_url, None, None);
+        assert_eq!(
+            cmd.validate(),
+            Err(ProtocolError::InvalidTweetUrl),
+            "expected {bad_url} to be rejected"
+        );
+    }
+
+    // 2,000 Snowflake IDs roundtrip safely well under the 1 MiB sidecar frame limit.
+    let known_ids: Vec<String> = (0..2_000)
+        .map(|i| format!("{}", 1_800_000_000_000_000_000_u64 + i))
+        .collect();
+    let cmd = SidecarV2Command::discover(
+        "r-early",
+        "watch-bm-2",
+        "https://x.com/i/bookmarks",
+        None,
+        None,
+    )
+    .with_early_stop(
+        Some("1800000000000001000".to_owned()),
+        Some("2026-12-20T00:00:00Z".to_owned()),
+        known_ids,
+        Some(5),
+        Some(100),
+    );
+    assert_eq!(cmd.validate(), Ok(()));
+    let encoded = serde_json::to_string(&cmd).expect("encode discover");
+    assert!(
+        encoded.len() < 1024 * 1024,
+        "2000 known_tweet_ids frame ({} bytes) must stay well under 1 MiB",
+        encoded.len()
+    );
+    let decoded: SidecarV2Command = serde_json::from_str(&encoded).expect("decode discover");
+    assert_eq!(decoded, cmd);
+
+    // > 2,000 known_tweet_ids is rejected.
+    let too_many: Vec<String> = (0..2_001).map(|i| format!("{}", 1000 + i)).collect();
+    let over = SidecarV2Command::discover(
+        "r-over",
+        "watch-bm-3",
+        "https://x.com/i/bookmarks",
+        None,
+        None,
+    )
+    .with_early_stop(None, None, too_many, Some(5), None);
+    assert_eq!(over.validate(), Err(ProtocolError::InvalidSidecarV2Command));
+
+    // Non-discover commands cannot carry early-stop fields.
+    let mut smuggled = SidecarV2Command::hello("r-hello");
+    smuggled.max_candidates = Some(10);
+    assert_eq!(
+        smuggled.validate(),
+        Err(ProtocolError::InvalidSidecarV2Command)
+    );
+}

@@ -52,6 +52,11 @@ pub(crate) fn discovery_request(batch: &AccountBatchSummary) -> DiscoveryRequest
         browser: batch.browser.clone(),
         profile: batch.profile.clone(),
         cookies_file: None,
+        stop_after_tweet_id: None,
+        stop_before_created_at: None,
+        known_tweet_ids: Vec::new(),
+        consecutive_known_stop: None,
+        max_candidates: None,
     }
 }
 
@@ -175,6 +180,11 @@ pub(crate) fn run_account_discovery(
             browser: request.browser.clone(),
             profile: request.profile.clone(),
             cookies_file: request.cookies_file.clone().or(Some(path)),
+            stop_after_tweet_id: request.stop_after_tweet_id.clone(),
+            stop_before_created_at: request.stop_before_created_at.clone(),
+            known_tweet_ids: request.known_tweet_ids.clone(),
+            consecutive_known_stop: request.consecutive_known_stop,
+            max_candidates: request.max_candidates,
         };
         &effective_request
     } else {

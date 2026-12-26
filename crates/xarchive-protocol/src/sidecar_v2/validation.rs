@@ -194,11 +194,15 @@ fn validate_numeric_id(value: &str) -> Result<(), ProtocolError> {
     Ok(())
 }
 
-/// Validate an account profile URL (`https://x.com/<username>`).
+/// Validate an account profile URL (`https://x.com/<username>`) or the
+/// canonical X bookmarks URL (`https://x.com/i/bookmarks`).
 pub(super) fn is_profile_url(url: &str) -> bool {
     for prefix in ["https://x.com/", "https://twitter.com/"] {
         if let Some(rest) = url.strip_prefix(prefix) {
             let rest = rest.trim_end_matches('/');
+            if rest.eq_ignore_ascii_case("i/bookmarks") {
+                return true;
+            }
             return !rest.is_empty()
                 && rest.len() <= 32
                 && !rest.contains(['?', '#', '/'])
