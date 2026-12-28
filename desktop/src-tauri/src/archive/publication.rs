@@ -28,6 +28,7 @@ pub struct PendingArchivePublication {
     /// settings and keeps the historical unconditional export behaviour.
     metadata_output: Option<crate::executor::MetadataOutputSettings>,
     files_copied: u32,
+    download_metrics: Option<xarchive_storage::JobDownloadMetrics>,
     telegram: crate::config::TelegramConfig,
     pub(super) finalized: bool,
     pub(super) _sidecar_owner: SidecarSupervisor,
@@ -54,6 +55,7 @@ impl PendingArchivePublication {
             files,
             staging_dir: _,
             transfer_file_count,
+            download_metrics,
             #[cfg(any(target_os = "linux", windows))]
                 retained_aria2: facts_retained_aria2,
         } = facts;
@@ -99,6 +101,7 @@ impl PendingArchivePublication {
             output_settings,
             metadata_output,
             files_copied: transfer_file_count as u32,
+            download_metrics,
             telegram,
             finalized: false,
             _sidecar_owner: supervisor,
@@ -326,12 +329,22 @@ impl PendingArchivePublication {
             )))
         };
         publish_result
-            .map(|_| JobExecutionResult {
-                files_copied: self.files_copied,
-                archive_directory,
-                download_event_recorded: false,
-                state_already_updated: false,
-                pending_publication: None,
+            .map(|_| {
+                if let Some(mut metrics) = self.download_metrics.take() {
+                    let finished_at = crate::clock::now_iso();
+                    metrics.task_finished_at = Some(finished_at.clone());
+                    let _ = self
+                        .service
+                        .database
+                        .record_download_metrics(&metrics, &finished_at);
+                }
+                JobExecutionResult {
+                    files_copied: self.files_copied,
+                    archive_directory,
+                    download_event_recorded: false,
+                    state_already_updated: false,
+                    pending_publication: None,
+                }
             })
             .map_err(|error| JobExecutionError {
                 error_code: "ARCHIVE_PUBLISH_FAILED".to_owned(),
@@ -380,6 +393,7 @@ pub(crate) struct AttemptArchiveFacts {
     pub(crate) files: Vec<xarchive_protocol::DownloadFile>,
     pub(crate) staging_dir: std::path::PathBuf,
     pub(crate) transfer_file_count: usize,
+    pub(crate) download_metrics: Option<xarchive_storage::JobDownloadMetrics>,
     #[cfg(any(target_os = "linux", windows))]
     #[allow(dead_code)]
     pub(crate) retained_aria2: Option<xarchive_download::Aria2Supervisor>,
@@ -409,6 +423,7 @@ impl AttemptArchiveFacts {
             files,
             staging_dir,
             transfer_file_count,
+            download_metrics: None,
             #[cfg(any(target_os = "linux", windows))]
             retained_aria2,
         })

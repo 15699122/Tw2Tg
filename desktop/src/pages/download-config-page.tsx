@@ -449,26 +449,34 @@ function Aria2Settings({
         )}
         <div className="aria2-path-controls">
           <span className="aria2-path-label">自定义 aria2 路径</span>
-          <div className="aria2-path-actions">
-            <Button variant="outline" size="sm" onClick={onChoose} disabled={pathBusy}>
-              选择文件
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onCheck}
-              disabled={pathBusy || !customPath.trim()}
+          <div className="aria2-path-row">
+            <div
+              className={`aria2-custom-path-box${customPath ? "" : " is-empty"}`}
+              title={customPath || undefined}
             >
-              校验
-            </Button>
-            <Button
-              variant={customPath.trim() ? "default" : "outline"}
-              size="sm"
-              onClick={onSavePath}
-              disabled={pathBusy || !customPath.trim()}
-            >
-              保存
-            </Button>
+              {customPath || "未设置自定义路径，点击右侧选择 aria2c.exe…"}
+            </div>
+            <div className="aria2-path-actions">
+              <Button variant="outline" size="sm" onClick={onChoose} disabled={pathBusy}>
+                选择文件
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onCheck}
+                disabled={pathBusy || !customPath.trim()}
+              >
+                校验
+              </Button>
+              <Button
+                variant={customPath.trim() ? "default" : "outline"}
+                size="sm"
+                onClick={onSavePath}
+                disabled={pathBusy || !customPath.trim()}
+              >
+                保存
+              </Button>
+            </div>
           </div>
           {customPath && <CopyablePath label="待保存的 aria2 路径" value={customPath} copied={copied === "aria2-custom"} onCopy={() => copyPath("aria2-custom", customPath)} />}
           {pathMessage && (

@@ -919,11 +919,32 @@ export default function LibraryPage(): ReactElement {
                     <button
                       type="button"
                       className="library-card-preview"
-                      onClick={() => void handleOpenTweetLightbox(item.tweet_id, 0)}
-                      aria-label={`预览 ${item.tweet_id} 媒体`}
+                      onClick={() => {
+                        if (!isImagePreview && item.local_media_purged_at) {
+                          if (telegramLink) {
+                            window.open(telegramLink, "_blank", "noopener,noreferrer");
+                          } else {
+                            void handleRequeueItems([item]);
+                          }
+                          return;
+                        }
+                        void handleOpenTweetLightbox(item.tweet_id, 0);
+                      }}
+                      aria-label={
+                        !isImagePreview && item.local_media_purged_at
+                          ? telegramLink
+                            ? `在 Telegram 中查看 ${item.tweet_id}`
+                            : `重新下载 ${item.tweet_id} 到本地`
+                          : `预览 ${item.tweet_id} 媒体`
+                      }
                     >
                       {isImagePreview ? (
                         <img src={convertFileSrc(item.preview_path)} alt={item.tweet_id} loading="lazy" />
+                      ) : item.local_media_purged_at ? (
+                        <div className="library-card-video-cover is-purged">
+                          <Icon name={telegramLink ? "telegram" : "download"} size={22} />
+                          <span>{telegramLink ? "已转存至 Telegram · 点击查看" : "本地视频已清理 · 点击重新下载"}</span>
+                        </div>
                       ) : (
                         <div className="library-card-video-cover">
                           <Icon name="play" size={24} />
@@ -1005,7 +1026,7 @@ export default function LibraryPage(): ReactElement {
                   </div>
                 </CardHeader>
                 <CardContent className="library-card-body">
-                  <p className="library-card-text">{item.text || "（无正文）"}</p>
+                  {item.text?.trim() && <p className="library-card-text">{item.text}</p>}
                   <div className="library-card-tags">
                     {(item.tags || []).map((t) => (
                       <span key={t} className="library-tag-pill">
@@ -1039,16 +1060,29 @@ export default function LibraryPage(): ReactElement {
                     </form>
                   </div>
                   <div className="library-card-actions">
-                    <div className="library-inline-actions">
+                    <div className="library-card-actions-primary">
                       {item.local_media_purged_at ? (
                         <>
                           {telegramLink && (
-                            <Button type="button" size="sm" variant="outline" onClick={() => window.open(telegramLink, "_blank", "noopener,noreferrer")}>
-                              打开 Telegram 消息
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              title="打开 Telegram 消息"
+                              onClick={() => window.open(telegramLink, "_blank", "noopener,noreferrer")}
+                            >
+                              打开 Telegram
                             </Button>
                           )}
-                          <Button type="button" size="sm" variant="outline" disabled={requeueBusy} onClick={() => void handleRequeueItems([item])}>
-                            重新下载到本地
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            title="重新下载到本地"
+                            disabled={requeueBusy}
+                            onClick={() => void handleRequeueItems([item])}
+                          >
+                            重新下载
                           </Button>
                         </>
                       ) : (
@@ -1057,13 +1091,23 @@ export default function LibraryPage(): ReactElement {
                           打开目录
                         </Button>
                       )}
+                    </div>
+                    <div className="library-card-actions-secondary">
                       <Button type="button" size="sm" variant="ghost" disabled={detailLoading} onClick={() => void handleOpenDetail(item.tweet_id)}>
                         详情
                       </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="library-card-copy-btn"
+                        title="复制链接"
+                        aria-label={`复制 Tweet ${item.tweet_id} 链接`}
+                        onClick={() => handleCopyLink(item)}
+                      >
+                        <Icon name="copy" size={14} />
+                      </Button>
                     </div>
-                    <Button type="button" size="sm" variant="ghost" onClick={() => handleCopyLink(item)}>
-                      复制链接
-                    </Button>
                   </div>
                 </CardContent>
               </Card>

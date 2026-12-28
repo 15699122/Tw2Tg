@@ -74,9 +74,47 @@
     return link?.href || link?.getAttribute?.("href") || "";
   }
 
+  const PINNED_SOCIAL_CONTEXT_PATTERN = /\bpin(?:ned)?\b|置顶|固定済み|固定された|ピン留め|已固定|고정됨/i;
+
   function quoteLinkFor(article) {
     const link = article?.querySelector?.(QUOTE_LINK_SELECTOR);
     return link && parseTweetId(linkHref(link)) ? link : null;
+  }
+
+  function isQuoteCardContainer(element) {
+    if (!element) return false;
+    if (element.getAttribute?.("data-testid") === "quoteTweet") return true;
+    const tag = typeof element.tagName === "string" ? element.tagName.toUpperCase() : "";
+    if (tag === "DIV" && element.getAttribute?.("role") === "link") {
+      return Boolean(element.querySelector?.('[data-testid="User-Name"], a[href*="/status/"]'));
+    }
+    return false;
+  }
+
+  function isInsideQuoteCard(node, article) {
+    let cursor = node?.parentElement || null;
+    while (cursor && cursor !== article) {
+      if (isQuoteCardContainer(cursor)) return true;
+      cursor = cursor.parentElement || null;
+    }
+    return false;
+  }
+
+  function isQuoteArticle(article, tweet = null) {
+    if (tweet?.tweet_type === "quote" || tweet?.quoted_tweet) return true;
+    if (quoteLinkFor(article)) return true;
+    if (!article?.querySelectorAll) return false;
+    if (article.querySelector?.('[data-testid="quoteTweet"]')) return true;
+    const roleLinks = queryAll(article, 'div[role="link"]');
+    return roleLinks.some((el) => el !== article && isQuoteCardContainer(el));
+  }
+
+  function isRepostArticle(article) {
+    const social = article?.querySelector?.('[data-testid="socialContext"]');
+    if (!social) return false;
+    const text = textContent(social);
+    if (text && PINNED_SOCIAL_CONTEXT_PATTERN.test(text)) return false;
+    return true;
   }
 
   function statusLinksFor(article) {
@@ -441,7 +479,7 @@
       const tweet = extractTweet(article);
       if (!tweet?.tweet_id || seen.has(tweet.tweet_id)) continue;
       seen.add(tweet.tweet_id);
-      const isRepost = Boolean(article.querySelector?.('[data-testid="socialContext"]'));
+      const isRepost = isRepostArticle(article);
       const extractedHandle = extractArticleHandle(article, tweet);
       const username = extractedHandle || (!isRepost ? normalizedTarget : null);
       if (username && normalizedTarget && username.toLowerCase() !== normalizedTarget && !isRepost) {
@@ -453,11 +491,11 @@
       const mediaNodes = queryAll(
         article,
         '[data-testid="tweetPhoto"], [data-testid="videoPlayer"], video, img[src*="pbs.twimg.com/media/"]',
-      );
+      ).filter((el) => !isInsideQuoteCard(el, article));
       const hasMedia = mediaNodes.length > 0;
       const tweetType = isRepost
         ? "retweet"
-        : quoteLinkFor(article)
+        : isQuoteArticle(article, tweet)
           ? "quote"
           : replyLinkFor(article)
             ? "reply"
@@ -535,6 +573,10 @@
     queryAll,
     linkHref,
     quoteLinkFor,
+    isQuoteCardContainer,
+    isInsideQuoteCard,
+    isQuoteArticle,
+    isRepostArticle,
     statusLinksFor,
     isQuoteLink,
     primaryTweetLink,

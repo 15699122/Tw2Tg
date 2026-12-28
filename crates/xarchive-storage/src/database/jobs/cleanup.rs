@@ -153,4 +153,85 @@ mod tests {
             .unwrap();
         assert_eq!(remaining, vec!["job-active", "job-complete", "job-queued"]);
     }
+
+    #[test]
+    fn complete_terminal_for_attempt_deletes_prior_failed_jobs_for_same_tweet() {
+        let mut db = Database::open_in_memory().unwrap();
+        let now = "2026-12-27T14:32:45Z";
+        db.connection
+            .execute(
+                "INSERT INTO tweets (tweet_id, canonical_url, tweet_type, created_at, updated_at)
+                 VALUES (?1, ?2, 'post', ?3, ?3)",
+                rusqlite::params![
+                    "2128819380398203350",
+                    "https://x.com/i/status/2128819380398203350",
+                    now
+                ],
+            )
+            .unwrap();
+        let tweet_a = db.connection.last_insert_rowid();
+        db.connection
+            .execute(
+                "INSERT INTO tweets (tweet_id, canonical_url, tweet_type, created_at, updated_at)
+                 VALUES (?1, ?2, 'post', ?3, ?3)",
+                rusqlite::params![
+                    "2128819380398203351",
+                    "https://x.com/i/status/2128819380398203351",
+                    now
+                ],
+            )
+            .unwrap();
+        let tweet_b = db.connection.last_insert_rowid();
+
+        db.create_archive_job("job-a-failed", tweet_a, "2026-12-27T14:32:45Z")
+            .unwrap();
+        db.connection
+            .execute(
+                "UPDATE jobs SET state = 'FAILED' WHERE id = 'job-a-failed'",
+                [],
+            )
+            .unwrap();
+
+        db.create_archive_job("job-a-interrupted", tweet_a, "2026-12-27T14:33:00Z")
+            .unwrap();
+        db.connection
+            .execute(
+                "UPDATE jobs SET state = 'INTERRUPTED' WHERE id = 'job-a-interrupted'",
+                [],
+            )
+            .unwrap();
+
+        db.create_archive_job("job-b-failed", tweet_b, "2026-12-27T14:33:10Z")
+            .unwrap();
+        db.connection
+            .execute(
+                "UPDATE jobs SET state = 'FAILED' WHERE id = 'job-b-failed'",
+                [],
+            )
+            .unwrap();
+
+        db.create_archive_job("job-a-retry", tweet_a, "2026-12-27T14:36:01Z")
+            .unwrap();
+        db.connection
+            .execute(
+                "UPDATE jobs SET state = 'DOWNLOADED', attempt_count = 1 WHERE id = 'job-a-retry'",
+                [],
+            )
+            .unwrap();
+
+        let completed = db
+            .complete_terminal_for_attempt(
+                "job-a-retry",
+                1,
+                "Tweets/2128819380398203350",
+                1,
+                "2026-12-27T14:36:08Z",
+            )
+            .unwrap();
+        assert!(completed);
+        assert!(db.job_summary("job-a-retry").unwrap().is_some());
+        assert!(db.job_summary("job-a-failed").unwrap().is_none());
+        assert!(db.job_summary("job-a-interrupted").unwrap().is_none());
+        assert!(db.job_summary("job-b-failed").unwrap().is_some());
+    }
 }

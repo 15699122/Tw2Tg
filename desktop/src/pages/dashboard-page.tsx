@@ -8,6 +8,8 @@ import { PageHeader, Alert, JobRow, EmptyJobs, LoadingJobs } from "./shared.tsx"
 import { extensionSidebarState } from "../lib/ui-state.ts";
 import type { AppStatus, Aria2Installation, JobMetrics, JobSummary } from "../types/generated/index.ts";
 
+const DASHBOARD_RECENT_JOBS_LIMIT = 8;
+
 export interface DashboardErrors {
   status?: string;
   jobs?: string;
@@ -73,6 +75,7 @@ export default function DashboardPage({
         : extensionState.tone === "muted"
           ? "off"
           : "warn";
+  const recentJobs = jobs.slice(0, DASHBOARD_RECENT_JOBS_LIMIT);
   return (
     <>
       <PageHeader
@@ -185,7 +188,7 @@ export default function DashboardPage({
           <CardHeader className="section-header">
             <div>
               <CardTitle>最近任务</CardTitle>
-              <CardDescription>最近 20 条任务摘要</CardDescription>
+              <CardDescription>最近 {DASHBOARD_RECENT_JOBS_LIMIT} 条任务摘要</CardDescription>
             </div>
             {jobs.length > 0 && <Button variant="ghost" size="sm" onClick={onShowAllJobs}>查看全部 →</Button>}
           </CardHeader>
@@ -194,9 +197,9 @@ export default function DashboardPage({
               <Alert message={errors.jobs} />
             ) : initialLoad ? (
               <LoadingJobs />
-            ) : jobs.length ? (
+            ) : recentJobs.length ? (
               <ul className="job-list">
-                {jobs.map((job, index) => (
+                {recentJobs.map((job, index) => (
                   <JobRow key={job.job_id} job={job} index={index} onOpen={openDownloadJob} />
                 ))}
               </ul>
@@ -229,7 +232,7 @@ export default function DashboardPage({
                 <span className="dashboard-component-copy">
                   <span className="dashboard-component-name">Sidecar</span>
                   <small className="dashboard-component-sub">
-                    {sidecarReady ? "已完成 hello → ready 握手" : "启动后可处理任务"}
+                    {sidecarReady ? "任务处理服务" : "启动后可处理任务"}
                   </small>
                 </span>
                 <span className="dashboard-component-right">
@@ -275,6 +278,7 @@ export default function DashboardPage({
                 <i className="dashboard-component-dot" aria-hidden="true" />
                 <span className="dashboard-component-copy">
                   <span className="dashboard-component-name">Extension</span>
+                  <small className="dashboard-component-sub">浏览器扩展桥接</small>
                 </span>
                 <span className="dashboard-component-right">
                   <span className="dashboard-component-state">{extensionState.text}</span>
@@ -303,6 +307,7 @@ export default function DashboardPage({
                 <i className="dashboard-component-dot" aria-hidden="true" />
                 <span className="dashboard-component-copy">
                   <span className="dashboard-component-name">Core Bootstrap</span>
+                  <small className="dashboard-component-sub">运行组件引导</small>
                 </span>
                 <span className="dashboard-component-right">
                   <span className="dashboard-component-state">

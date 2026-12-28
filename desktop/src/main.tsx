@@ -392,6 +392,9 @@ function App(): ReactElement {
     ])
       .then(([result, nextMetrics]) => {
         setDownloadPageData(result);
+        if (result.download_metrics) {
+          setJobDetails((current) => ({ ...current, ...result.download_metrics }));
+        }
         if (nextMetrics) setMetrics(nextMetrics);
         return result;
       })
@@ -430,6 +433,9 @@ function App(): ReactElement {
         const result = await invoke<PagedJobs>("list_jobs_page", { request: { offset: targetPage * 20, limit: 20, status_filter: null } });
         setDownloadsPage(targetPage);
         setDownloadPageData(result);
+        if (result.download_metrics) {
+          setJobDetails((current) => ({ ...current, ...result.download_metrics }));
+        }
         if (!result.jobs.some((job) => job.job_id === jobId)) {
           setDownloadPageError("任务列表已变化，请刷新后重试。");
           return;

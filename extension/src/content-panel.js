@@ -43,6 +43,7 @@
     let mode = "off"; // "off" | "select" | "exclude"
     let panelOpen = false;
     let excludeReposts = true;
+    let excludeQuotes = false;
     let skipComplete = true;
     let excludeReplies = false;
     let archivedViewMode = "normal"; // "normal" | "dim" | "hide"
@@ -99,6 +100,7 @@
             : "";
       return {
         excludeReposts,
+        excludeQuotes,
         skipComplete,
         excludeReplies,
         mediaKind,
@@ -116,6 +118,7 @@
               sincePreset,
               limitPreset,
               excludeReposts,
+              excludeQuotes,
             },
           });
         }
@@ -355,6 +358,12 @@
       },
       onToggleExcludeReposts: () => {
         excludeReposts = !excludeReposts;
+        persistPrefs();
+        render();
+      },
+      onToggleExcludeQuotes: () => {
+        excludeQuotes = !excludeQuotes;
+        persistPrefs();
         render();
       },
       onToggleSkipComplete: () => {
@@ -467,6 +476,7 @@
         panelOpen,
         mode,
         excludeReposts,
+        excludeQuotes,
         skipComplete,
         excludeReplies,
         archivedViewMode,
@@ -507,6 +517,7 @@
           panelOpen,
           mode,
           excludeReposts,
+          excludeQuotes,
           skipComplete,
           excludeReplies,
           archivedViewMode,
@@ -586,6 +597,7 @@
         if (prefs.sincePreset) sincePreset = prefs.sincePreset;
         if (Number.isFinite(Number(prefs.limitPreset))) limitPreset = Number(prefs.limitPreset);
         if (typeof prefs.excludeReposts === "boolean") excludeReposts = prefs.excludeReposts;
+        if (typeof prefs.excludeQuotes === "boolean") excludeQuotes = prefs.excludeQuotes;
         if (typeof prefs.skipComplete === "boolean") skipComplete = prefs.skipComplete;
         if (typeof prefs.excludeReplies === "boolean") excludeReplies = prefs.excludeReplies;
         if (prefs.archivedViewMode) archivedViewMode = prefs.archivedViewMode;

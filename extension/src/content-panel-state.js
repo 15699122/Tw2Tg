@@ -39,11 +39,14 @@
       if (!tweet?.tweet_id) return false;
       if (excluded.has(tweet.tweet_id)) return false;
       const excludeReposts = options.excludeReposts !== false;
+      const excludeQuotes = Boolean(options.excludeQuotes);
       const skipComplete = options.skipComplete !== false;
       const excludeReplies = Boolean(options.excludeReplies);
       const isRepost = Boolean(item?.isRepost ?? tweet?.isRepost ?? tweet?.is_repost);
+      const isQuote = Boolean(item?.isQuote ?? tweet?.isQuote ?? (tweet?.tweet_type === "quote" || tweet?.quoted_tweet));
       const isReply = Boolean(item?.isReply ?? tweet?.isReply ?? tweet?.tweet_type === "reply");
       if (excludeReposts && isRepost) return false;
+      if (excludeQuotes && isQuote) return false;
       if (skipComplete && item?.state === "complete") return false;
       if (excludeReplies && isReply) return false;
       const mediaKind = options.mediaKind || "all";

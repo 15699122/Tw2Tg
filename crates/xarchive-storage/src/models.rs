@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use xarchive_core::JobState;
 
@@ -50,6 +52,7 @@ pub struct PagedJobs {
     pub total: u64,
     pub offset: u32,
     pub limit: u32,
+    pub download_metrics: BTreeMap<String, JobDownloadMetrics>,
 }
 
 impl JobMetrics {

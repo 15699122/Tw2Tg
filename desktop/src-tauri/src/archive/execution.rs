@@ -291,6 +291,15 @@ pub(super) fn collect_attempt_facts(
         .create_attempt_staging_directory(&job.job_id)
         .map_err(|message| ("ATTEMPT_STAGING_REQUIRED".to_owned(), message))?;
 
+    let download_started_at = crate::clock::now_iso();
+    let download_timer = std::time::Instant::now();
+    let backend = if context.use_aria2 {
+        "aria2".to_owned()
+    } else {
+        "gallery-dl".to_owned()
+    };
+    let attempt_count = attempt_identity.attempt();
+
     let mut result = match context.download_v2(
         request,
         &job.job_id,
@@ -303,6 +312,22 @@ pub(super) fn collect_attempt_facts(
         // Preserve any undrained aria2 owner in the context so the caller can
         // observe and clean it up instead of silently dropping it.
         Err((message, retained_aria2)) => {
+            let failed_at = crate::clock::now_iso();
+            let failed_metrics = xarchive_storage::JobDownloadMetrics {
+                job_id: job.job_id.clone(),
+                backend: Some(backend),
+                download_started_at: Some(download_started_at),
+                download_finished_at: None,
+                task_finished_at: Some(failed_at.clone()),
+                downloaded_bytes: None,
+                download_duration_ms: Some(
+                    download_timer.elapsed().as_millis().min(u64::MAX as u128) as u64,
+                ),
+                attempt_count,
+            };
+            let _ = context
+                .database
+                .record_download_metrics(&failed_metrics, &failed_at);
             context.retained_aria2 = retained_aria2;
             let (error_code, error_message) = match context.shutdown_sidecar() {
                 Ok(()) => ("ARCHIVE_DOWNLOAD_FAILED".to_owned(), message),
@@ -313,6 +338,23 @@ pub(super) fn collect_attempt_facts(
             };
             return Err((error_code, error_message));
         }
+    };
+    let download_finished_at = crate::clock::now_iso();
+    let download_duration_ms = download_timer.elapsed().as_millis().min(u64::MAX as u128) as u64;
+    let downloaded_bytes = result
+        .files
+        .iter()
+        .map(|file| file.size_bytes)
+        .fold(0u64, u64::saturating_add);
+    let download_metrics = xarchive_storage::JobDownloadMetrics {
+        job_id: job.job_id.clone(),
+        backend: Some(backend),
+        download_started_at: Some(download_started_at),
+        download_finished_at: Some(download_finished_at),
+        task_finished_at: None,
+        downloaded_bytes: Some(downloaded_bytes),
+        download_duration_ms: Some(download_duration_ms),
+        attempt_count,
     };
 
     #[cfg(any(target_os = "linux", windows))]
@@ -351,6 +393,7 @@ pub(super) fn collect_attempt_facts(
         files: result.files,
         staging_dir: attempt_staging,
         transfer_file_count: 0,
+        download_metrics: Some(download_metrics),
         #[cfg(any(target_os = "linux", windows))]
         retained_aria2: None,
     };

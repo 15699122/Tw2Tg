@@ -484,16 +484,26 @@
       for (const node of nodes) {
         if (node.tagName === "BUTTON" || !node.__xarchiveTweet) continue;
         const btn = buttonForArticle(node);
-        const isRepost = Boolean(node.querySelector?.('[data-testid="socialContext"]'));
+        const domExt = globalThis.XArchiveDomExtractor;
+        const isRepost = domExt?.isRepostArticle
+          ? domExt.isRepostArticle(node)
+          : Boolean(node.querySelector?.('[data-testid="socialContext"]'));
+        const isQuote = domExt?.isQuoteArticle
+          ? domExt.isQuoteArticle(node, node.__xarchiveTweet)
+          : Boolean(node.__xarchiveTweet?.tweet_type === "quote" || node.__xarchiveTweet?.quoted_tweet);
         const isReply = Boolean(node.__xarchiveTweet?.tweet_type === "reply" || node.__xarchiveTweet?.reply_to);
-        const hasVideo = Boolean(node.querySelector?.('video, [data-testid="videoPlayer"], [data-testid="playButton"]'));
-        const photoNodes = node.querySelectorAll?.('[data-testid="tweetPhoto"], img[src*="pbs.twimg.com/media/"], img[src*="pbs.twimg.com/ext_tw_video_thumb/"]') || [];
+        const ownMediaNodes = (selector) => {
+          const all = [...(node.querySelectorAll?.(selector) || [])];
+          return domExt?.isInsideQuoteCard ? all.filter((el) => !domExt.isInsideQuoteCard(el, node)) : all;
+        };
+        const hasVideo = ownMediaNodes('video, [data-testid="videoPlayer"], [data-testid="playButton"]').length > 0;
+        const photoNodes = ownMediaNodes('[data-testid="tweetPhoto"], img[src*="pbs.twimg.com/media/"], img[src*="pbs.twimg.com/ext_tw_video_thumb/"]');
         const hasPhoto = photoNodes.length > 0;
         const mediaKind = hasVideo ? "video" : hasPhoto ? "photo" : "text";
-        const mediaCount = Number(node.__xarchiveTweet?.media_count) || (hasVideo ? 1 : photoNodes.length);
+        const mediaCount = hasVideo || hasPhoto ? (hasVideo ? 1 : photoNodes.length) : 0;
         const tweet = {
           ...node.__xarchiveTweet,
-          has_media: hasVideo || hasPhoto || Boolean(node.__xarchiveTweet?.has_media),
+          has_media: hasVideo || hasPhoto,
           media_kind: mediaKind,
           media_count: mediaCount,
         };
@@ -502,6 +512,7 @@
           tweet,
           state: btn?.dataset?.xarchiveState || "idle",
           isRepost,
+          isQuote,
           isReply,
           mediaKind,
           mediaCount,

@@ -57,6 +57,7 @@ interface QueuePauseState {
 interface RetryJobResult {
   created?: boolean;
   job_id?: string;
+  state?: string;
 }
 
 function buildOriginalTweetUrl(job: DownloadJobItem | null | undefined): string {
@@ -174,6 +175,8 @@ export default function DownloadJobsPage({
         await refreshDownloadPage();
         if (result?.created) {
           setClearFeedback(`已为 Tweet ${job.tweet_id} 提交重试任务（${result.job_id}）。`);
+        } else if (result?.state === "COMPLETE") {
+          setClearFeedback(`Tweet ${job.tweet_id} 已完成归档（${result?.job_id || job.job_id}），无需重复重试。`);
         } else {
           setClearFeedback(`Tweet ${job.tweet_id} 已有进行中的任务（${result?.job_id || job.job_id}）。`);
         }
@@ -417,8 +420,8 @@ export default function DownloadJobsPage({
             </div>
             <p className="downloads-history-summary">
               {clearedDisplayAt
-                ? `按添加时间倒序 · 显示 ${visibleJobs.length} 条（已隐藏较早历史）`
-                : `按添加时间倒序 · 显示 ${visibleJobs.length} / 共 ${totalJobs} 条`}
+                ? `显示 ${visibleJobs.length} 条（已隐藏较早历史）`
+                : `显示 ${visibleJobs.length} / ${totalJobs} 条`}
             </p>
           </div>
           <div className="downloads-history-actions">
@@ -453,22 +456,45 @@ export default function DownloadJobsPage({
               <span>任务</span>
               <span>添加时间</span>
               <span>下载完成</span>
-              <span>用时</span>
-              <span>平均速度</span>
-              <span className="download-jobs-header-status">状态</span>
+              <span className="download-jobs-col-num">用时</span>
+              <span className="download-jobs-col-num download-jobs-col-speed">平均速度</span>
+              <span>状态</span>
+              <span className="download-jobs-header-actions">操作</span>
             </div>
             <ul className="job-list download-jobs-table">
               {visibleJobs.map((job) => {
                 const detail = jobDetails[job.job_id];
                 const average =
                   detail?.downloaded_bytes != null &&
+                  detail.downloaded_bytes > 0 &&
                   detail.download_duration_ms != null &&
                   detail.download_duration_ms > 0
-                    ? `${(((detail.downloaded_bytes * 1000) / detail.download_duration_ms) / 1024 / 1024).toFixed(2)} MiB/s`
+                    ? (() => {
+                        const bytesPerSec = (detail.downloaded_bytes * 1000) / detail.download_duration_ms;
+                        if (bytesPerSec >= 1024 * 1024) {
+                          return `${(bytesPerSec / 1024 / 1024).toFixed(2)} MiB/s`;
+                        }
+                        if (bytesPerSec >= 1024) {
+                          return `${(bytesPerSec / 1024).toFixed(1)} KiB/s`;
+                        }
+                        return `${Math.round(bytesPerSec)} B/s`;
+                      })()
                     : null;
-                const duration =
+                const wallDurationMs =
                   detail?.task_finished_at && detail?.download_started_at
-                    ? `${Math.max(0, (new Date(detail.task_finished_at).getTime() - new Date(detail.download_started_at).getTime()) / 1000).toFixed(1)}s`
+                    ? Math.max(
+                        0,
+                        new Date(detail.task_finished_at).getTime() -
+                          new Date(detail.download_started_at).getTime(),
+                      )
+                    : null;
+                const effectiveDurationMs =
+                  wallDurationMs != null && detail?.download_duration_ms != null
+                    ? Math.max(wallDurationMs, detail.download_duration_ms)
+                    : (detail?.download_duration_ms ?? wallDurationMs);
+                const duration =
+                  effectiveDurationMs != null
+                    ? `${(effectiveDurationMs / 1000).toFixed(1)}s`
                     : null;
                 const finishedAt = detail?.download_finished_at
                   ? formatTime(detail.download_finished_at)
@@ -544,25 +570,43 @@ export default function DownloadJobsPage({
                       </div>
                       <div>
                         <dt>任务用时</dt>
-                        <dd className={duration ? "" : "fact-empty"}>{duration || "—"}</dd>
+                        <dd className={`fact-num${duration ? "" : " fact-empty"}`}>{duration || "—"}</dd>
                       </div>
                       <div>
                         <dt>平均下载速度</dt>
-                        <dd className={average ? "" : "fact-empty"}>{average || "—"}</dd>
+                        <dd className={`fact-num download-jobs-col-speed${average ? "" : " fact-empty"}`}>{average || "—"}</dd>
                       </div>
                     </dl>
-                    <div className="download-job-status-cell">
+                    <div className="download-job-state-cell">
+                      <Badge
+                        variant={
+                          job.state === "COMPLETE"
+                            ? "success"
+                            : job.state === "FAILED"
+                              ? "destructive"
+                              : job.state === "DOWNLOADING"
+                                ? "warning"
+                                : "secondary"
+                        }
+                      >
+                        <i className="status-pulse" aria-hidden="true" />
+                        {statusLabels[job.state] || job.state}
+                      </Badge>
+                    </div>
+                    <div className="download-job-actions-cell">
                       {!TERMINAL_STATES.has(job.state) && (
                         <Button
                           type="button"
-                          variant="outline"
+                          variant="ghost"
                           size="sm"
+                          className="download-job-interrupt-btn"
+                          title="将滞留任务标记为中断"
                           onClick={() => void handleMarkOrphanInterrupted(job.job_id)}
                         >
-                          标记为中断
+                          标记中断
                         </Button>
                       )}
-                      {canRetry && (
+                      {canRetry && !isConfirmingDelete && (
                         <Button
                           type="button"
                           variant="outline"
@@ -570,7 +614,7 @@ export default function DownloadJobsPage({
                           disabled={retryingJobId === job.job_id}
                           onClick={() => void handleRetryJob(job)}
                         >
-                          <Icon name="refresh" size={13} />
+                          <Icon name="refresh" size={12} />
                           {retryingJobId === job.job_id ? "重试中…" : "重试"}
                         </Button>
                       )}
@@ -612,29 +656,14 @@ export default function DownloadJobsPage({
                             variant="ghost"
                             size="sm"
                             className="download-job-delete-btn"
-                            title="删除此条任务记录（不删除本地已下载文件）"
+                            title="删除记录（不删除本地已下载文件）"
                             aria-label={`删除 Tweet ${job.tweet_id} 任务记录`}
                             disabled={isDeleting}
                             onClick={() => setConfirmDeleteJobId(job.job_id)}
                           >
-                            <Icon name="trash" size={12} />
-                            删除
+                            <Icon name="trash" size={14} />
                           </Button>
                         ))}
-                      <Badge
-                        variant={
-                          job.state === "COMPLETE"
-                            ? "success"
-                            : job.state === "FAILED"
-                              ? "destructive"
-                              : job.state === "DOWNLOADING"
-                                ? "warning"
-                                : "secondary"
-                        }
-                      >
-                        <i className="status-pulse" aria-hidden="true" />
-                        {statusLabels[job.state] || job.state}
-                      </Badge>
                     </div>
                     {isExpanded && (
                       <div className="download-job-focused-detail">
@@ -685,25 +714,36 @@ export default function DownloadJobsPage({
         ) : (
           <EmptyJobs />
         )}
-        {pageCount > 1 && <div className="button-row">
-            <Button
-              variant="outline"
-              disabled={jobsLoading || jobsPage <= 0}
-              onClick={() => setJobsPage(jobsPage - 1)}
-            >
-              上一页
-            </Button>
-            <span aria-live="polite">
-              第 {Math.min(jobsPage + 1, pageCount)} / {pageCount} 页
+        {pageCount > 1 && (
+          <div className="downloads-history-pagination">
+            <span className="downloads-history-pagination-meta">
+              {visibleJobs.length > 0
+                ? `第 ${jobsPage * 20 + 1}–${Math.min(totalJobs, jobsPage * 20 + visibleJobs.length)} 条，共 ${totalJobs} 条记录`
+                : `共 ${totalJobs} 条记录`}
             </span>
-            <Button
-              variant="outline"
-              disabled={jobsLoading || jobsPage + 1 >= pageCount}
-              onClick={() => setJobsPage(jobsPage + 1)}
-            >
-              下一页
-            </Button>
-          </div>}
+            <div className="downloads-history-pagination-controls">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={jobsLoading || jobsPage <= 0}
+                onClick={() => setJobsPage(jobsPage - 1)}
+              >
+                上一页
+              </Button>
+              <span className="downloads-history-pagination-page" aria-live="polite">
+                第 {Math.min(jobsPage + 1, pageCount)} / {pageCount} 页
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={jobsLoading || jobsPage + 1 >= pageCount}
+                onClick={() => setJobsPage(jobsPage + 1)}
+              >
+                下一页
+              </Button>
+            </div>
+          </div>
+        )}
       </section>
     </>
   );

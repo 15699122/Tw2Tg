@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { KeyboardEvent, ReactElement, ReactNode } from "react";
+import type { KeyboardEvent, MouseEvent, ReactElement, ReactNode } from "react";
 import { Badge } from "../components/ui/badge";
 import { Card } from "../components/ui/card";
 import Icon from "../components/icon.tsx";
@@ -171,6 +171,15 @@ export function JobRow({ job, onOpen, index = -1 }: JobRowProps): ReactElement {
       handleOpen();
     }
   };
+  const tweetId = String(job.tweet_id || "").trim();
+  const tweetUrl = tweetId ? `https://x.com/i/status/${encodeURIComponent(tweetId)}` : "";
+  const handleOpenSource = (event: MouseEvent<HTMLButtonElement>): void => {
+    event.stopPropagation();
+    if (!tweetUrl) return;
+    void import("@tauri-apps/api/core")
+      .then(({ invoke }) => invoke("open_tweet_url", { url: tweetUrl }))
+      .catch(() => {});
+  };
   return (
     <li
       className={`job-row ${job.state === "FAILED" ? "job-row-failed" : ""}${clickable ? " job-row-clickable" : ""}`}
@@ -180,10 +189,24 @@ export function JobRow({ job, onOpen, index = -1 }: JobRowProps): ReactElement {
       onKeyDown={clickable ? handleKeyDown : undefined}
     >
       <div className="job-main">
-        <strong>
-          Tweet <span className="job-tweet-id">{job.tweet_id}</span>
-        </strong>
-        <span title={`${job.job_id} · ${typeLabel}`}>{subtitle}</span>
+        <div className="job-title-line">
+          <strong>
+            Tweet <span className="job-tweet-id">{job.tweet_id}</span>
+          </strong>
+          {tweetUrl ? (
+            <button
+              type="button"
+              className="download-job-source-link"
+              title={`在浏览器查看${subtitle} (${tweetUrl})`}
+              onClick={handleOpenSource}
+            >
+              <span>{subtitle}</span>
+              <Icon name="externalLink" size={12} />
+            </button>
+          ) : (
+            <span className="job-subtitle-inline" title={`${job.job_id} · ${typeLabel}`}>{subtitle}</span>
+          )}
+        </div>
         {errorText && (
           <small className="job-error" title={errorText}>
             {errorText}

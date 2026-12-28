@@ -398,3 +398,61 @@ test("mountFloatingPanel exposes '仅媒体', syncs prefs to storage, and forwar
     globalThis.chrome = prevChrome;
   }
 });
+
+test("createSelectionStore excludeQuotes filters quote tweets independently of reposts", () => {
+  const store = createSelectionStore();
+  const items = [
+    { tweet: { tweet_id: "501", tweet_type: "post" }, state: "idle", isRepost: false, isQuote: false, mediaKind: "photo" },
+    { tweet: { tweet_id: "502", tweet_type: "quote" }, state: "idle", isRepost: false, isQuote: true, mediaKind: "photo" },
+    { tweet: { tweet_id: "503", tweet_type: "retweet" }, state: "idle", isRepost: true, isQuote: false, mediaKind: "photo" },
+  ];
+
+  // excludeReposts alone keeps quote tweets, skips reposts.
+  assert.equal(store.selectAllVisible(items, { excludeReposts: true, excludeQuotes: false }), 2);
+  assert.equal(store.isSelected("501"), true);
+  assert.equal(store.isSelected("502"), true);
+  assert.equal(store.isSelected("503"), false);
+
+  // excludeQuotes filters quote tweets out.
+  store.clearSelection();
+  assert.equal(store.selectAllVisible(items, { excludeReposts: true, excludeQuotes: true }), 1);
+  assert.equal(store.isSelected("501"), true);
+  assert.equal(store.isSelected("502"), false);
+  assert.equal(store.isSelected("503"), false);
+});
+
+test("dom-extractor distinguishes pinned posts from reposts and ignores media inside quote cards", () => {
+  const domExt = globalThis.XArchiveDomExtractor;
+  assert.ok(domExt);
+
+  const pinnedArticle = {
+    querySelector(sel) {
+      if (sel === '[data-testid="socialContext"]') return { textContent: "置顶" };
+      return null;
+    },
+  };
+  const repostArticle = {
+    querySelector(sel) {
+      if (sel === '[data-testid="socialContext"]') return { textContent: "Alice 已转帖" };
+      return null;
+    },
+  };
+  assert.equal(domExt.isRepostArticle(pinnedArticle), false);
+  assert.equal(domExt.isRepostArticle(repostArticle), true);
+
+  const outerArticle = { tagName: "ARTICLE", parentElement: null };
+  const quoteCard = {
+    tagName: "DIV",
+    parentElement: outerArticle,
+    getAttribute(name) {
+      return name === "role" ? "link" : null;
+    },
+    querySelector(sel) {
+      return sel.includes("User-Name") ? { tagName: "DIV" } : null;
+    },
+  };
+  const quotedPhoto = { tagName: "DIV", parentElement: quoteCard };
+  const outerPhoto = { tagName: "DIV", parentElement: outerArticle };
+  assert.equal(domExt.isInsideQuoteCard(quotedPhoto, outerArticle), true);
+  assert.equal(domExt.isInsideQuoteCard(outerPhoto, outerArticle), false);
+});

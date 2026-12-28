@@ -127,6 +127,15 @@ fn download_metrics_are_persisted_and_stale_attempts_are_fenced() {
     assert_eq!(stored.downloaded_bytes, Some(4096));
     assert_eq!(stored.download_duration_ms, Some(2000));
     assert_eq!(stored.backend.as_deref(), Some("aria2"));
+
+    let page = database.list_jobs_page(0, 20).expect("paged jobs");
+    let paged_metrics = page
+        .download_metrics
+        .get("metric-job")
+        .expect("paged jobs should include download_metrics");
+    assert_eq!(paged_metrics.downloaded_bytes, Some(4096));
+    assert_eq!(paged_metrics.download_duration_ms, Some(2000));
+    assert_eq!(paged_metrics.backend.as_deref(), Some("aria2"));
 }
 #[test]
 fn persists_user_name_history_and_stable_directory_name() {

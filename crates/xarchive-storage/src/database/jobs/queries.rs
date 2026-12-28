@@ -1,4 +1,6 @@
-use rusqlite::{OptionalExtension, params};
+use std::collections::BTreeMap;
+
+use rusqlite::{OptionalExtension, params, params_from_iter};
 use xarchive_core::{JobEvent, JobState};
 
 use super::{JOB_SUMMARY_COLUMNS, job_summary_from_row};
@@ -219,11 +221,15 @@ impl Database {
             "SELECT {JOB_SUMMARY_COLUMNS} FROM jobs JOIN tweets ON tweets.id = jobs.tweet_id{where_clause} ORDER BY jobs.created_at DESC, jobs.id DESC LIMIT ?1 OFFSET ?2"
         ))?;
         let rows = statement.query_map(params![limit, offset], job_summary_from_row)?;
+        let jobs = rows.collect::<Result<Vec<_>, _>>()?;
+        let job_ids: Vec<String> = jobs.iter().map(|job| job.job_id.clone()).collect();
+        let download_metrics = self.job_download_metrics_for_ids(&job_ids)?;
         Ok(PagedJobs {
-            jobs: rows.collect::<Result<Vec<_>, _>>()?,
+            jobs,
             total: total.max(0) as u64,
             offset: offset.clamp(0, u32::MAX as i64) as u32,
             limit: limit as u32,
+            download_metrics,
         })
     }
 
@@ -258,6 +264,40 @@ impl Database {
                 attempt_count: row.get::<_, i64>(7)?.clamp(0, u32::MAX as i64) as u32,
             }),
         ).optional()?)
+    }
+
+    pub fn job_download_metrics_for_ids(
+        &self,
+        job_ids: &[String],
+    ) -> Result<BTreeMap<String, JobDownloadMetrics>, StorageError> {
+        if job_ids.is_empty() {
+            return Ok(BTreeMap::new());
+        }
+        let placeholders = std::iter::repeat_n("?", job_ids.len())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!(
+            "SELECT job_id, backend, download_started_at, download_finished_at, task_finished_at, downloaded_bytes, download_duration_ms, attempt_count FROM download_task_metrics WHERE job_id IN ({placeholders})"
+        );
+        let mut statement = self.connection.prepare(&sql)?;
+        let rows = statement.query_map(params_from_iter(job_ids.iter()), |row| {
+            Ok(JobDownloadMetrics {
+                job_id: row.get(0)?,
+                backend: row.get(1)?,
+                download_started_at: row.get(2)?,
+                download_finished_at: row.get(3)?,
+                task_finished_at: row.get(4)?,
+                downloaded_bytes: row.get::<_, Option<i64>>(5)?.map(|n| n.max(0) as u64),
+                download_duration_ms: row.get::<_, Option<i64>>(6)?.map(|n| n.max(0) as u64),
+                attempt_count: row.get::<_, i64>(7)?.clamp(0, u32::MAX as i64) as u32,
+            })
+        })?;
+        let mut map = BTreeMap::new();
+        for row in rows {
+            let item = row?;
+            map.insert(item.job_id.clone(), item);
+        }
+        Ok(map)
     }
 
     pub fn record_download_metrics(

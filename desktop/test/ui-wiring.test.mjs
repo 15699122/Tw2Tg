@@ -304,13 +304,13 @@ test("dashboard and shared status layout expose the intended UI contracts", () =
   assert.doesNotMatch(sharedSource, /className="status-row"[^>]*>.*<span>\{detail\}/s);
 });
 
-test("dashboard cards in the same row stretch to a shared bottom edge", () => {
-  // `align-items: start` left the 最近任务 and 运行环境 cards at different
-  // heights, so their bottom borders did not line up.
+test("dashboard cards in the same row align to their own content height", () => {
+  // `align-items: start` prevents the 运行环境 card from stretching empty space
+  // when 最近任务 has more rows.
   const styleSource = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
   const gridRule = styleSource.match(/\.dashboard-grid \{[^}]*\}/)?.[0] ?? "";
-  assert.match(gridRule, /align-items: stretch/);
-  assert.doesNotMatch(gridRule, /align-items: start/);
+  assert.match(gridRule, /align-items: start/);
+  assert.doesNotMatch(gridRule, /align-items: stretch/);
   assert.match(styleSource, /\.dashboard-grid > \.ui-card \{ display: flex; flex-direction: column; \}/);
   assert.match(styleSource, /\.jobs-content \{ display: flex; flex-direction: column;/);
 });
@@ -465,8 +465,8 @@ test("runtime panel keeps a constant gap above the settings link", () => {
   // The vertical rhythm now comes from the flex gap on the panel content.
   const panel = css.match(/\.control-panel-content \{[^}]*\}/)?.[0] ?? "";
   assert.match(panel, /gap: 16px/);
-  // The cards stay stretched, so the slack falls below the action group.
-  assert.match(css, /\.dashboard-grid \{[^}]*align-items: stretch/);
+  // The cards align to content height so no empty slack stretches below the list.
+  assert.match(css, /\.dashboard-grid \{[^}]*align-items: start/);
 });
 
 test("core bootstrap panel uses shared card spacing and border", () => {
@@ -856,7 +856,7 @@ test("metric accents stay neutral at zero and the runtime rows are aligned", () 
 });
 
 test("jobs page hides single-page pagination and keeps refresh in the page header", () => {
-  assert.match(jobsSource, /\{pageCount > 1 && <div className="button-row">/);
+  assert.match(jobsSource, /\{pageCount > 1 && \(\s*<div className="downloads-history-pagination">/);
   assert.match(jobsSource, /action=\{<Button variant="outline" size="sm" onClick=\{refreshDownloadPage\}/);
   // The old in-card ghost refresh sat beside the section title.
   assert.doesNotMatch(jobsSource, /onClick=\{refreshDownloadPage\}>/);

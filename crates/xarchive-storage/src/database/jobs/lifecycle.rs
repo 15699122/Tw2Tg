@@ -348,6 +348,48 @@ impl Database {
             params![job_id, completed_payload, now],
         )?;
 
+        // Auto-remove superseded failed/aborted archive jobs for the same tweet
+        // once a retry succeeds, so the Failed tab does not keep stale failures.
+        let tweet_row_id: Option<i64> = transaction
+            .query_row(
+                "SELECT tweet_id FROM jobs WHERE id = ?1",
+                params![job_id],
+                |row| row.get(0),
+            )
+            .ok();
+        if let Some(tweet_row_id) = tweet_row_id {
+            transaction.execute(
+                "UPDATE batch_candidates SET job_id = NULL
+                 WHERE job_id IN (
+                     SELECT id FROM jobs
+                     WHERE id != ?1
+                       AND tweet_id = ?2
+                       AND job_type = 'archive'
+                       AND state IN ('FAILED', 'CANCELLED', 'INTERRUPTED', 'AUTH_REQUIRED')
+                 )",
+                params![job_id, tweet_row_id],
+            )?;
+            transaction.execute(
+                "DELETE FROM events
+                 WHERE job_id IN (
+                     SELECT id FROM jobs
+                     WHERE id != ?1
+                       AND tweet_id = ?2
+                       AND job_type = 'archive'
+                       AND state IN ('FAILED', 'CANCELLED', 'INTERRUPTED', 'AUTH_REQUIRED')
+                 )",
+                params![job_id, tweet_row_id],
+            )?;
+            transaction.execute(
+                "DELETE FROM jobs
+                 WHERE id != ?1
+                   AND tweet_id = ?2
+                   AND job_type = 'archive'
+                   AND state IN ('FAILED', 'CANCELLED', 'INTERRUPTED', 'AUTH_REQUIRED')",
+                params![job_id, tweet_row_id],
+            )?;
+        }
+
         transaction.commit()?;
         Ok(true)
     }

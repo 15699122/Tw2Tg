@@ -100,6 +100,7 @@
       panelOpen,
       mode,
       excludeReposts,
+      excludeQuotes,
       skipComplete,
       excludeReplies,
       archivedViewMode,
@@ -322,6 +323,7 @@
     };
     togglesRow.append(
       makeCheckbox("跳过转帖", excludeReposts, callbacks.onToggleExcludeReposts),
+      makeCheckbox("跳过引用", excludeQuotes, callbacks.onToggleExcludeQuotes),
       makeCheckbox("跳过已归档", skipComplete, callbacks.onToggleSkipComplete),
       makeCheckbox("跳过纯回复", excludeReplies, callbacks.onToggleExcludeReplies),
     );
