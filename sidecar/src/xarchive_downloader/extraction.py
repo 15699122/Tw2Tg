@@ -215,8 +215,9 @@ class DiscoveryStopPolicy:
     stop_after_tweet_id: str | None = None
     stop_before_created_at: str | None = None
     known_tweet_ids: frozenset[str] = frozenset()
-    consecutive_known_stop: int = 5
+    consecutive_known_stop: int | None = 5
     max_candidates: int | None = None
+    max_new_candidates: int | None = None
 
 
 def _is_pinned_tweet(data: dict) -> bool:
@@ -305,6 +306,7 @@ class DiscoveryRunner:
         early_stop_reason: str | None = None
         consecutive_old = 0
         consecutive_known = 0
+        new_candidates_seen = 0
         raw_records = 0
         parsed_records = 0
         rejected_records = 0
@@ -346,7 +348,7 @@ class DiscoveryRunner:
 
         def accept_record(data: dict) -> bool:
             """Validate, emit, and evaluate early-stop for one record. Returns True to stop."""
-            nonlocal early_stop_reason, consecutive_old, consecutive_known
+            nonlocal early_stop_reason, consecutive_old, consecutive_known, new_candidates_seen
             nonlocal raw_records, parsed_records, rejected_records, filtered_records
             if early_stop_reason is not None:
                 return True
@@ -385,8 +387,16 @@ class DiscoveryRunner:
                 early_stop_reason = f"max_candidates({stop_policy.max_candidates})"
                 return True
 
-            if stop_policy.known_tweet_ids:
-                if candidate.tweet_id in stop_policy.known_tweet_ids:
+            is_known = bool(stop_policy.known_tweet_ids) and candidate.tweet_id in stop_policy.known_tweet_ids
+            if stop_policy.max_new_candidates is not None:
+                if not is_known:
+                    new_candidates_seen += 1
+                    if new_candidates_seen >= stop_policy.max_new_candidates:
+                        early_stop_reason = f"max_new_candidates({stop_policy.max_new_candidates})"
+                        return True
+
+            if stop_policy.known_tweet_ids and stop_policy.consecutive_known_stop is not None:
+                if is_known:
                     consecutive_known += 1
                     if consecutive_known >= stop_policy.consecutive_known_stop:
                         early_stop_reason = f"consecutive_known({consecutive_known})"
@@ -493,11 +503,12 @@ class DiscoveryRunner:
         if early_stop_reason is None:
             scan_metadata(final_pass=True)
         if early_stop_reason is not None:
-            canonical_stop = (
-                "MAX_CANDIDATES"
-                if early_stop_reason.startswith("max_candidates")
-                else "KNOWN_BOUNDARY"
-            )
+            if early_stop_reason.startswith("max_new_candidates"):
+                canonical_stop = "MAX_NEW_CANDIDATES"
+            elif early_stop_reason.startswith("max_candidates"):
+                canonical_stop = "MAX_CANDIDATES"
+            else:
+                canonical_stop = "KNOWN_BOUNDARY"
             stats = record_stats(canonical_stop)
             if emit:
                 emit(
@@ -560,7 +571,7 @@ class DiscoveryRunner:
                 )
             emit_empty_summary(record_stats("EMPTY_SOURCE"))
             return candidates
-        record_stats("COMPLETED")
+        record_stats("SOURCE_EXHAUSTED")
         return candidates
 
 

@@ -82,6 +82,8 @@ fn picks_newer_tweet_id_numerically_for_snowflakes_and_falls_back_for_non_numeri
                 next_run_at: "2026-12-23T12:00:00Z".to_owned(),
                 new_enqueued_count: 3,
                 batch_id: Some("watch-1".to_owned()),
+                stop_reason: Some("SOURCE_EXHAUSTED".to_owned()),
+                backfill_mode: None,
                 updated_at: "2026-12-23T11:00:05Z".to_owned(),
             },
         )
@@ -101,6 +103,8 @@ fn picks_newer_tweet_id_numerically_for_snowflakes_and_falls_back_for_non_numeri
                 next_run_at: "2026-12-23T13:00:00Z".to_owned(),
                 new_enqueued_count: 1,
                 batch_id: Some("watch-2".to_owned()),
+                stop_reason: None,
+                backfill_mode: None,
                 updated_at: "2026-12-23T12:00:05Z".to_owned(),
             },
         )
@@ -129,6 +133,7 @@ fn reenabling_paused_target_clears_paused_reason_and_failure_count() {
                 error_code: Some("AUTH_REQUIRED".to_owned()),
                 error_message: Some("cookies expired".to_owned()),
                 batch_id: None,
+                stop_reason: Some("AUTH_REQUIRED".to_owned()),
                 updated_at: "2026-12-23T10:30:00Z".to_owned(),
             },
         )
@@ -163,6 +168,7 @@ fn reenabling_paused_target_clears_paused_reason_and_failure_count() {
             error_code: Some("NETWORK".to_owned()),
             error_message: Some("timeout".to_owned()),
             batch_id: None,
+            stop_reason: None,
             updated_at: "2026-12-23T11:30:00Z".to_owned(),
         },
     )
@@ -190,6 +196,14 @@ fn watch_runs_trims_to_latest_20_per_target_and_cascades_on_delete() {
             status: "SUCCEEDED".to_owned(),
             discovered_count: idx as u64,
             new_enqueued_count: 1,
+            created_count: 1,
+            reused_count: 0,
+            skipped_count: 0,
+            stop_reason: Some("KNOWN_BOUNDARY".to_owned()),
+            raw_records: Some(idx as u64),
+            parsed_records: Some(idx as u64),
+            rejected_records: Some(0),
+            filtered_records: Some(0),
             error_code: None,
             error_message: None,
             started_at: format!("2026-12-23T10:{idx:02}:00Z"),
@@ -464,4 +478,187 @@ fn list_recent_known_watch_tweet_ids_covers_archived_and_active_archive_jobs_onl
     // Respects limit cap
     let capped = db.list_recent_known_watch_tweet_ids(3).unwrap();
     assert_eq!(capped.len(), 3);
+}
+
+#[test]
+fn migration_0028_to_0029_adds_diagnostics_and_backfill_columns_losslessly() {
+    let conn = rusqlite::Connection::open_in_memory().expect("mem conn");
+    conn.execute_batch(
+        "PRAGMA foreign_keys = ON;
+         CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);",
+    )
+    .unwrap();
+    for (idx, sql) in crate::connection::MIGRATIONS.iter().take(28).enumerate() {
+        let ver = (idx + 1) as i64;
+        if ver == 28 {
+            conn.execute_batch("PRAGMA foreign_keys = OFF;").unwrap();
+        }
+        conn.execute_batch(sql).unwrap();
+        if ver == 28 {
+            conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        }
+        conn.execute(
+            "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, '2026-12-26T00:00:00Z')",
+            [ver],
+        )
+        .unwrap();
+    }
+    conn.execute(
+        "INSERT INTO watch_targets (id, source_type, source_key, username, profile_url, enabled, interval_minutes, created_at, updated_at)
+         VALUES ('watch-bookmarks', 'bookmarks', 'bookmarks', 'bookmarks', 'https://x.com/i/bookmarks', 1, 60, '2026-12-26T00:00:00Z', '2026-12-26T00:00:00Z')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO watch_runs (target_id, batch_id, trigger_kind, status, discovered_count, new_enqueued_count, started_at, finished_at)
+         VALUES ('watch-bookmarks', 'watch-bm-0', 'manual', 'SUCCEEDED', 52, 26, '2026-12-26T01:00:00Z', '2026-12-26T01:00:10Z')",
+        [],
+    )
+    .unwrap();
+
+    let upgraded = crate::connection::prepare(conn).expect("upgrade 0028 -> 0029");
+    let db = Database {
+        connection: upgraded,
+    };
+
+    let bm = db
+        .get_watch_target("watch-bookmarks")
+        .unwrap()
+        .expect("bookmarks");
+    assert_eq!(bm.backfill_mode, WATCH_BACKFILL_IDLE);
+    assert_eq!(bm.last_stop_reason, None);
+
+    let legacy_runs = db.list_watch_runs(Some("watch-bookmarks"), 20).unwrap();
+    assert_eq!(legacy_runs.len(), 1);
+    assert_eq!(legacy_runs[0].created_count, 0);
+    assert_eq!(legacy_runs[0].reused_count, 0);
+    assert_eq!(legacy_runs[0].skipped_count, 0);
+    assert_eq!(legacy_runs[0].stop_reason, None);
+    assert_eq!(legacy_runs[0].raw_records, None);
+
+    // set_watch_target_backfill_mode validates and persists mode transitions.
+    assert!(
+        db.set_watch_target_backfill_mode("watch-bookmarks", "bogus", "2026-12-30T00:00:00Z")
+            .is_err()
+    );
+    let active = db
+        .set_watch_target_backfill_mode(
+            "watch-bookmarks",
+            WATCH_BACKFILL_ACTIVE,
+            "2026-12-30T00:00:01Z",
+        )
+        .unwrap()
+        .expect("active");
+    assert_eq!(active.backfill_mode, WATCH_BACKFILL_ACTIVE);
+
+    // New run records full diagnostics.
+    let diag = db
+        .record_watch_run(&NewWatchRun {
+            target_id: "watch-bookmarks".to_owned(),
+            batch_id: Some("watch-bm-1".to_owned()),
+            trigger_kind: "manual".to_owned(),
+            status: "SUCCEEDED".to_owned(),
+            discovered_count: 52,
+            new_enqueued_count: 26,
+            created_count: 26,
+            reused_count: 0,
+            skipped_count: 26,
+            stop_reason: Some("MAX_NEW_CANDIDATES".to_owned()),
+            raw_records: Some(54),
+            parsed_records: Some(53),
+            rejected_records: Some(1),
+            filtered_records: Some(1),
+            error_code: None,
+            error_message: None,
+            started_at: "2026-12-30T00:01:00Z".to_owned(),
+            finished_at: "2026-12-30T00:01:12Z".to_owned(),
+        })
+        .unwrap();
+    assert_eq!(diag.created_count, 26);
+    assert_eq!(diag.reused_count, 0);
+    assert_eq!(diag.skipped_count, 26);
+    assert_eq!(diag.stop_reason.as_deref(), Some("MAX_NEW_CANDIDATES"));
+    assert_eq!(diag.raw_records, Some(54));
+    assert_eq!(diag.parsed_records, Some(53));
+    assert_eq!(diag.rejected_records, Some(1));
+    assert_eq!(diag.filtered_records, Some(1));
+}
+
+#[test]
+fn known_watch_ids_excludes_permanent_failures_and_applies_transient_storm_cooldown() {
+    let mut db = Database::open_in_memory().expect("in-memory db");
+    let uid = db
+        .upsert_user("1", Some("u"), Some("U"), "2026-12-30T00:00:00Z")
+        .unwrap();
+    let insert = |db: &Database, tweet_id: &str| {
+        db.insert_tweet_for_user(
+            tweet_id,
+            &format!("https://x.com/u/status/{tweet_id}"),
+            "post",
+            "text",
+            Some(uid),
+            "2026-12-30T00:00:00Z",
+        )
+        .unwrap()
+    };
+
+    // Permanent failure (TWEET_NOT_FOUND): always suppressed in both incremental and backfill.
+    let perm_row = insert(&db, "1900000000000001001");
+    db.create_archive_job("job-perm-1", perm_row, "2026-12-30T01:00:00Z")
+        .unwrap();
+    db.fail_job(
+        "job-perm-1",
+        JobState::Failed,
+        "TWEET_NOT_FOUND",
+        "tweet deleted",
+        "2026-12-30T01:00:05Z",
+    )
+    .unwrap();
+
+    // High-frequency transient failure (3 recent failures within cooldown window).
+    let storm_row = insert(&db, "1900000000000001002");
+    for idx in 1..=3 {
+        let jid = format!("job-storm-{idx}");
+        let ts = format!("2026-12-30T01:5{idx}:00Z");
+        db.create_archive_job(&jid, storm_row, &ts).unwrap();
+        db.fail_job(&jid, JobState::Failed, "NETWORK_TIMEOUT", "timeout", &ts)
+            .unwrap();
+    }
+
+    // Single transient failure (below storm threshold): always rediscovered.
+    let single_row = insert(&db, "1900000000000001003");
+    db.create_archive_job("job-single-1", single_row, "2026-12-30T01:55:00Z")
+        .unwrap();
+    db.fail_job(
+        "job-single-1",
+        JobState::Failed,
+        "NETWORK_TIMEOUT",
+        "timeout",
+        "2026-12-30T01:55:05Z",
+    )
+    .unwrap();
+
+    // Incremental mode with 60-min cooldown cutoff (01:00:00Z): suppresses permanent + storm, allows single.
+    let inc = db
+        .list_recent_known_watch_tweet_ids_for_watch(100, Some("2026-12-30T01:00:00Z"))
+        .unwrap();
+    assert!(inc.contains(&"1900000000000001001".to_owned()));
+    assert!(inc.contains(&"1900000000000001002".to_owned()));
+    assert!(!inc.contains(&"1900000000000001003".to_owned()));
+
+    // Backfill mode (cooldown = None): still suppresses permanent TWEET_NOT_FOUND,
+    // but allows storm-cooled retryable failure to be rediscovered.
+    let bf = db
+        .list_recent_known_watch_tweet_ids_for_watch(100, None)
+        .unwrap();
+    assert!(bf.contains(&"1900000000000001001".to_owned()));
+    assert!(!bf.contains(&"1900000000000001002".to_owned()));
+    assert!(!bf.contains(&"1900000000000001003".to_owned()));
+
+    // Once cooldown expires (cutoff = 02:30:00Z): storm tweet is eligible again even in incremental mode.
+    let expired = db
+        .list_recent_known_watch_tweet_ids_for_watch(100, Some("2026-12-30T02:30:00Z"))
+        .unwrap();
+    assert!(expired.contains(&"1900000000000001001".to_owned()));
+    assert!(!expired.contains(&"1900000000000001002".to_owned()));
 }

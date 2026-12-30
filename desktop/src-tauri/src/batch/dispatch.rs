@@ -26,8 +26,8 @@ use crate::executor::CancellationToken;
 
 use super::{
     BatchFilters, candidate_archive_request_with_tags, discovery_request, inherited_execution_spec,
-    metadata_batch_settings, run_account_discovery, select_dispatch_candidates, storage_error,
-    truncate_message,
+    mark_candidates_filtered_limit, metadata_batch_settings, run_account_discovery,
+    select_eligible_candidates, storage_error, truncate_message,
 };
 
 /// Result of one bounded dispatch pass. QueueFull is deliberately absent:
@@ -37,6 +37,7 @@ pub(crate) struct BatchDispatchPass {
     pub(crate) created: u64,
     pub(crate) reused: u64,
     pub(crate) skipped: u64,
+    pub(crate) filtered_limit_count: u64,
     pub(crate) completed: bool,
 }
 
@@ -75,6 +76,7 @@ pub(crate) fn dispatch_batch_pass(
             created: 0,
             reused: 0,
             skipped: 0,
+            filtered_limit_count: 0,
             completed: true,
         });
     }
@@ -102,13 +104,27 @@ pub(crate) fn dispatch_batch_pass(
     let counts_before = database.batch_candidate_counts(batch_id).map_err(|error| {
         storage_error("failed to count batch candidates before selection", error)
     })?;
-    let pending = select_dispatch_candidates(database, files, batch_id, &filters, limit)?;
-    let mut submitted = 0;
-    let mut created = 0;
-    let mut reused = 0;
-    for candidate in pending {
+    let eligible = select_eligible_candidates(database, files, batch_id, &filters)?;
+    let pass_create_limit = u64::from(limit);
+    let batch_create_room = filters.limit.map(|cap| {
+        u64::from(cap).saturating_sub(counts_before.submitted.saturating_add(counts_before.done))
+    });
+    let effective_create_limit = batch_create_room
+        .map(|room| room.min(pass_create_limit))
+        .unwrap_or(pass_create_limit);
+    let mut submitted = 0_u64;
+    let mut created = 0_u64;
+    let mut reused = 0_u64;
+    let mut filtered_limit_count = 0_u64;
+    let mut exhausted_by_queue_full = false;
+    let mut processed = 0_usize;
+    for (index, candidate) in eligible.iter().enumerate() {
+        if created >= effective_create_limit {
+            break;
+        }
+        processed = index + 1;
         let request = candidate_archive_request_with_tags(
-            &candidate,
+            candidate,
             batch.browser.as_deref(),
             batch.profile.as_deref(),
             &filters.tags,
@@ -162,7 +178,10 @@ pub(crate) fn dispatch_batch_pass(
                     reused += 1;
                 }
             }
-            Err(crate::executor::ExecutorError::QueueFull) => break,
+            Err(crate::executor::ExecutorError::QueueFull) => {
+                exhausted_by_queue_full = true;
+                break;
+            }
             Err(error) => {
                 let message = truncate_message(&error.to_string());
                 database
@@ -181,6 +200,13 @@ pub(crate) fn dispatch_batch_pass(
             }
         }
     }
+    if !exhausted_by_queue_full
+        && processed < eligible.len()
+        && batch_create_room.is_some_and(|room| created >= room)
+    {
+        filtered_limit_count =
+            mark_candidates_filtered_limit(database, batch_id, &eligible[processed..])?;
+    }
     reconcile_batch_candidates(database, batch_id)?;
     let counts = database
         .batch_candidate_counts(batch_id)
@@ -198,6 +224,7 @@ pub(crate) fn dispatch_batch_pass(
         created,
         reused,
         skipped,
+        filtered_limit_count,
         completed,
     })
 }

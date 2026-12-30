@@ -33,6 +33,7 @@ ALLOWED_V2_COMMAND_FIELDS = frozenset(
         "known_tweet_ids",
         "consecutive_known_stop",
         "max_candidates",
+        "max_new_candidates",
     }
 )
 EARLY_STOP_COMMAND_FIELDS = frozenset(
@@ -42,6 +43,7 @@ EARLY_STOP_COMMAND_FIELDS = frozenset(
         "known_tweet_ids",
         "consecutive_known_stop",
         "max_candidates",
+        "max_new_candidates",
     }
 )
 ALLOWED_V2_HEADER_NAMES = frozenset(
@@ -246,6 +248,13 @@ def validate_command(command: dict[str, Any]) -> str | None:
             or not (1 <= max_candidates <= 10_000)
         ):
             return "max_candidates must be between 1 and 10000"
+        max_new_candidates = command.get("max_new_candidates")
+        if max_new_candidates is not None and (
+            isinstance(max_new_candidates, bool)
+            or not isinstance(max_new_candidates, int)
+            or not (1 <= max_new_candidates <= 10_000)
+        ):
+            return "max_new_candidates must be between 1 and 10000"
     return None
 
 

@@ -76,11 +76,13 @@ pub use database::library::{
     TelegramLibraryFilter,
 };
 pub use database::watch::{
+    DEFAULT_TRANSIENT_FAILURE_COOLDOWN_MINUTES, DEFAULT_TRANSIENT_FAILURE_STORM_THRESHOLD,
     MAX_RECENT_ARCHIVED_TWEET_IDS, MAX_WATCH_TARGET_INTERVAL_MINUTES,
-    MIN_WATCH_TARGET_INTERVAL_MINUTES, NewWatchRun, UpsertWatchTarget, WATCH_BOOKMARKS_ID,
-    WATCH_BOOKMARKS_URL, WATCH_RUNS_RETENTION_LIMIT, WATCH_SOURCE_ACCOUNT, WATCH_SOURCE_BOOKMARKS,
-    WatchRunRecord, WatchTargetRecord, WatchTargetRunUpdate, normalize_watch_source,
-    normalize_watch_username, pick_newer_tweet_id,
+    MIN_WATCH_TARGET_INTERVAL_MINUTES, NewWatchRun, PERMANENT_WATCH_FAILURE_CODES,
+    UpsertWatchTarget, WATCH_BACKFILL_ACTIVE, WATCH_BACKFILL_COMPLETED, WATCH_BACKFILL_IDLE,
+    WATCH_BOOKMARKS_ID, WATCH_BOOKMARKS_URL, WATCH_RUNS_RETENTION_LIMIT, WATCH_SOURCE_ACCOUNT,
+    WATCH_SOURCE_BOOKMARKS, WatchRunRecord, WatchTargetRecord, WatchTargetRunUpdate,
+    normalize_watch_source, normalize_watch_username, pick_newer_tweet_id,
 };
 pub use error::StorageError;
 pub use file_store::{DedupOutcome, FileStore};

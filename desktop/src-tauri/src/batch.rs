@@ -63,6 +63,8 @@ pub(crate) use selection::{
     BatchFilters, candidate_archive_request, candidate_archive_request_with_tags,
     select_dispatch_candidates,
 };
+#[allow(unused_imports)]
+pub(in crate::batch) use selection::{mark_candidates_filtered_limit, select_eligible_candidates};
 // The submission contract stays available to the parent and to `dispatch` at its
 // original private reach.
 #[allow(unused_imports)]
@@ -87,6 +89,8 @@ fn storage_error(context: &str, error: StorageError) -> String {
     format!("{context}: {error}")
 }
 
+#[cfg(test)]
+mod backfill_dispatch_tests;
 #[cfg(test)]
 mod d1_batch_tests;
 #[cfg(test)]

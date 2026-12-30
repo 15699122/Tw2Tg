@@ -8,7 +8,8 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager};
 use xarchive_sidecar_supervisor::SidecarSupervisor;
 use xarchive_storage::{
-    CreateAccountBatch, Database, FileStore, MAX_RECENT_ARCHIVED_TWEET_IDS, WATCH_SOURCE_BOOKMARKS,
+    CreateAccountBatch, DEFAULT_TRANSIENT_FAILURE_COOLDOWN_MINUTES, Database, FileStore,
+    MAX_RECENT_ARCHIVED_TWEET_IDS, WATCH_BACKFILL_ACTIVE, WATCH_SOURCE_BOOKMARKS,
     WatchTargetRecord, pick_newer_tweet_id,
 };
 
@@ -32,6 +33,7 @@ pub(crate) struct WatchEarlyStopPlan {
     pub(crate) known_tweet_ids: Vec<String>,
     pub(crate) consecutive_known_stop: Option<u32>,
     pub(crate) max_candidates: Option<u32>,
+    pub(crate) max_new_candidates: Option<u32>,
 }
 
 /// Build the source-aware `BatchFilters` and Sidecar early-stop parameters for
@@ -39,7 +41,9 @@ pub(crate) struct WatchEarlyStopPlan {
 ///
 /// * `account` targets use lookback `since` + `stop_after_tweet_id` watermark.
 /// * `bookmarks` targets NEVER truncate by posting time (`since` / Snowflake);
-///   they use consecutive known archived tweet ID hits + `max_candidates` cap.
+///   in incremental mode they use consecutive known-ID hits + `max_candidates` cap,
+///   while in `backfill_mode == "active"` they disable `consecutive_known_stop`
+///   and bound progress by `max_new_candidates` + a safe total scan ceiling.
 pub(crate) fn build_watch_discovery_plan(
     database: &Database,
     target: &WatchTargetRecord,
@@ -47,8 +51,20 @@ pub(crate) fn build_watch_discovery_plan(
 ) -> (BatchFilters, WatchEarlyStopPlan) {
     let max_candidates = Some(config.max_tweets_per_run.saturating_mul(2).clamp(1, 10_000));
     if target.source_type == WATCH_SOURCE_BOOKMARKS {
+        let is_backfill = target.backfill_mode == WATCH_BACKFILL_ACTIVE;
+        let cooldown_since = if is_backfill {
+            None
+        } else {
+            compute_since_cutoff(
+                Some(&crate::clock::now_iso()),
+                DEFAULT_TRANSIENT_FAILURE_COOLDOWN_MINUTES as u32,
+            )
+        };
         let known_tweet_ids = database
-            .list_recent_known_watch_tweet_ids(MAX_RECENT_ARCHIVED_TWEET_IDS)
+            .list_recent_known_watch_tweet_ids_for_watch(
+                MAX_RECENT_ARCHIVED_TWEET_IDS,
+                cooldown_since.as_deref(),
+            )
             .unwrap_or_default();
         let filters = BatchFilters {
             include_reposts: target.include_reposts,
@@ -59,12 +75,27 @@ pub(crate) fn build_watch_discovery_plan(
             media_kind: target.media_kind.clone(),
             tags: target.tags.clone(),
         };
-        let early_stop = WatchEarlyStopPlan {
-            stop_after_tweet_id: None,
-            stop_before_created_at: None,
-            known_tweet_ids,
-            consecutive_known_stop: Some(DEFAULT_BOOKMARKS_CONSECUTIVE_KNOWN_STOP),
-            max_candidates,
+        let early_stop = if is_backfill {
+            let scan_cap = (known_tweet_ids.len() as u32)
+                .saturating_add(config.max_tweets_per_run.saturating_mul(2))
+                .clamp(1, 2_000);
+            WatchEarlyStopPlan {
+                stop_after_tweet_id: None,
+                stop_before_created_at: None,
+                known_tweet_ids,
+                consecutive_known_stop: None,
+                max_candidates: Some(scan_cap),
+                max_new_candidates: Some(config.max_tweets_per_run.max(1)),
+            }
+        } else {
+            WatchEarlyStopPlan {
+                stop_after_tweet_id: None,
+                stop_before_created_at: None,
+                known_tweet_ids,
+                consecutive_known_stop: Some(DEFAULT_BOOKMARKS_CONSECUTIVE_KNOWN_STOP),
+                max_candidates,
+                max_new_candidates: None,
+            }
         };
         return (filters, early_stop);
     }
@@ -88,6 +119,7 @@ pub(crate) fn build_watch_discovery_plan(
         known_tweet_ids: Vec::new(),
         consecutive_known_stop: None,
         max_candidates,
+        max_new_candidates: None,
     };
     (filters, early_stop)
 }
@@ -98,6 +130,12 @@ pub enum WatchRunOutcome {
         batch_id: Option<String>,
         discovered_count: u64,
         new_enqueued_count: u64,
+        created_count: u64,
+        reused_count: u64,
+        skipped_count: u64,
+        filtered_limit_count: u64,
+        stop_reason: Option<String>,
+        discovery_stats: Option<xarchive_protocol::DiscoveryStats>,
         latest_tweet_id: Option<String>,
     },
     Failed {
@@ -397,6 +435,7 @@ impl WatchRunner for ProductionWatchRunner {
         request.known_tweet_ids = early_stop.known_tweet_ids;
         request.consecutive_known_stop = early_stop.consecutive_known_stop;
         request.max_candidates = early_stop.max_candidates;
+        request.max_new_candidates = early_stop.max_new_candidates;
         let discovery = match run_account_discovery(
             database,
             &mut supervisor,
@@ -500,10 +539,17 @@ impl WatchRunner for ProductionWatchRunner {
             ),
         );
 
+        let stop_reason = discovery.stats.as_ref().map(|s| s.stop_reason.clone());
         WatchRunOutcome::Succeeded {
             batch_id: Some(batch_id),
             discovered_count: discovery.candidates_found,
             new_enqueued_count: pass.created,
+            created_count: pass.created,
+            reused_count: pass.reused,
+            skipped_count: pass.skipped,
+            filtered_limit_count: pass.filtered_limit_count,
+            stop_reason,
+            discovery_stats: discovery.stats,
             latest_tweet_id,
         }
     }
@@ -521,7 +567,7 @@ pub(crate) fn format_watch_dispatch_summary(
         .map(|entry| entry.stop_reason.as_str())
         .unwrap_or("UNKNOWN");
     format!(
-        "watch_dispatch_summary: batch_id={batch_id}, source_type={source_type}, known_ids_count={known_ids_count}, discovered_count={discovered_count}, stop_reason={stop_reason}, submitted_count={}, created_count={}, reused_count={}, skipped_count={}",
-        pass.submitted, pass.created, pass.reused, pass.skipped
+        "watch_dispatch_summary: batch_id={batch_id}, source_type={source_type}, known_ids_count={known_ids_count}, discovered_count={discovered_count}, stop_reason={stop_reason}, submitted_count={}, created_count={}, reused_count={}, skipped_count={}, filtered_limit_count={}",
+        pass.submitted, pass.created, pass.reused, pass.skipped, pass.filtered_limit_count
     )
 }

@@ -34,7 +34,7 @@ use super::{
 };
 
 /// How many PENDING candidates one selection call inspects.
-const SELECTION_SCAN_LIMIT: u32 = 512;
+const SELECTION_SCAN_LIMIT: u32 = 2048;
 
 /// User-visible discovery filters, persisted as `archive_batches.filters_json`.
 ///
@@ -148,30 +148,18 @@ fn normalize_until_bound(until: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
-/// Select the candidates one dispatch round may submit.
-///
-/// Each PENDING candidate is decided in this order:
-/// 1. a present committed archive is skipped as `ALREADY_ARCHIVED`;
-/// 2. a candidate the filters exclude is skipped with its filter reason;
-/// 3. everything else is approved, bounded by `limit` per dispatch round and by
-///    `filters.limit` per batch.
-///
-/// Skipping is durable: a skipped candidate leaves the PENDING set, so a later
-/// round never re-evaluates it and the batch counts explain the outcome. The
-/// returned list is ordered newest first, and so is the batch-cap decision.
-pub(crate) fn select_dispatch_candidates(
+/// Evaluate PENDING candidates against committed archive completeness and
+/// batch filters, returning eligible candidates ordered newest first without
+/// applying the batch or pass cap yet.
+pub(in crate::batch) fn select_eligible_candidates(
     database: &Database,
     files: &FileStore,
     batch_id: &str,
     filters: &BatchFilters,
-    limit: u32,
 ) -> Result<Vec<BatchCandidateRecord>, String> {
     let pending = database
         .list_batch_candidates(batch_id, Some("PENDING"), SELECTION_SCAN_LIMIT)
         .map_err(|error| storage_error("failed to read pending candidates", error))?;
-    let counts = database
-        .batch_candidate_counts(batch_id)
-        .map_err(|error| storage_error("failed to read batch counts", error))?;
 
     let mut approved = Vec::new();
     for candidate in pending {
@@ -191,7 +179,46 @@ pub(crate) fn select_dispatch_candidates(
         approved.push(candidate);
     }
 
-    let approved = newest_first(approved);
+    Ok(newest_first(approved))
+}
+
+/// Mark overflow eligible candidates as `SKIPPED` (`FILTERED_LIMIT`) and
+/// return the number of candidates marked.
+pub(in crate::batch) fn mark_candidates_filtered_limit(
+    database: &Database,
+    batch_id: &str,
+    candidates: &[BatchCandidateRecord],
+) -> Result<u64, String> {
+    let mut marked = 0_u64;
+    for candidate in candidates {
+        mark_skipped(database, batch_id, &candidate.tweet_id, SKIP_BEYOND_LIMIT)?;
+        marked += 1;
+    }
+    Ok(marked)
+}
+
+/// Select the candidates one dispatch round may submit.
+///
+/// Each PENDING candidate is decided in this order:
+/// 1. a present committed archive is skipped as `ALREADY_ARCHIVED`;
+/// 2. a candidate the filters exclude is skipped with its filter reason;
+/// 3. everything else is approved, bounded by `limit` per dispatch round and by
+///    `filters.limit` per batch.
+///
+/// Skipping is durable: a skipped candidate leaves the PENDING set, so a later
+/// round never re-evaluates it and the batch counts explain the outcome. The
+/// returned list is ordered newest first, and so is the batch-cap decision.
+pub(crate) fn select_dispatch_candidates(
+    database: &Database,
+    files: &FileStore,
+    batch_id: &str,
+    filters: &BatchFilters,
+    limit: u32,
+) -> Result<Vec<BatchCandidateRecord>, String> {
+    let counts = database
+        .batch_candidate_counts(batch_id)
+        .map_err(|error| storage_error("failed to read batch counts", error))?;
+    let approved = select_eligible_candidates(database, files, batch_id, filters)?;
     let mut approved = apply_batch_limit(database, batch_id, filters, counts, approved)?;
     approved.truncate(limit as usize);
     Ok(approved)

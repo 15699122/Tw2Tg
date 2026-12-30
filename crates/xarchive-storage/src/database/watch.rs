@@ -10,7 +10,18 @@ pub const WATCH_SOURCE_ACCOUNT: &str = "account";
 pub const WATCH_SOURCE_BOOKMARKS: &str = "bookmarks";
 pub const WATCH_BOOKMARKS_ID: &str = "watch-bookmarks";
 pub const WATCH_BOOKMARKS_URL: &str = "https://x.com/i/bookmarks";
+pub const WATCH_BACKFILL_IDLE: &str = "idle";
+pub const WATCH_BACKFILL_ACTIVE: &str = "active";
+pub const WATCH_BACKFILL_COMPLETED: &str = "completed";
 pub const MAX_RECENT_ARCHIVED_TWEET_IDS: usize = 2_000;
+pub const DEFAULT_TRANSIENT_FAILURE_COOLDOWN_MINUTES: i64 = 60;
+pub const DEFAULT_TRANSIENT_FAILURE_STORM_THRESHOLD: i64 = 3;
+pub const PERMANENT_WATCH_FAILURE_CODES: &[&str] = &[
+    "TWEET_NOT_FOUND",
+    "TWEET_DELETED",
+    "ACCOUNT_SUSPENDED",
+    "TWEET_UNAVAILABLE",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 pub struct WatchTargetRecord {
@@ -37,6 +48,8 @@ pub struct WatchTargetRecord {
     #[ts(type = "number")]
     pub last_new_count: u64,
     pub last_batch_id: Option<String>,
+    pub backfill_mode: String,
+    pub last_stop_reason: Option<String>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -71,6 +84,21 @@ pub struct WatchRunRecord {
     pub discovered_count: u64,
     #[ts(type = "number")]
     pub new_enqueued_count: u64,
+    #[ts(type = "number")]
+    pub created_count: u64,
+    #[ts(type = "number")]
+    pub reused_count: u64,
+    #[ts(type = "number")]
+    pub skipped_count: u64,
+    pub stop_reason: Option<String>,
+    #[ts(type = "number | null")]
+    pub raw_records: Option<u64>,
+    #[ts(type = "number | null")]
+    pub parsed_records: Option<u64>,
+    #[ts(type = "number | null")]
+    pub rejected_records: Option<u64>,
+    #[ts(type = "number | null")]
+    pub filtered_records: Option<u64>,
     pub error_code: Option<String>,
     pub error_message: Option<String>,
     pub started_at: String,
@@ -85,6 +113,14 @@ pub struct NewWatchRun {
     pub status: String,
     pub discovered_count: u64,
     pub new_enqueued_count: u64,
+    pub created_count: u64,
+    pub reused_count: u64,
+    pub skipped_count: u64,
+    pub stop_reason: Option<String>,
+    pub raw_records: Option<u64>,
+    pub parsed_records: Option<u64>,
+    pub rejected_records: Option<u64>,
+    pub filtered_records: Option<u64>,
     pub error_code: Option<String>,
     pub error_message: Option<String>,
     pub started_at: String,
@@ -99,6 +135,8 @@ pub enum WatchTargetRunUpdate {
         next_run_at: String,
         new_enqueued_count: u64,
         batch_id: Option<String>,
+        stop_reason: Option<String>,
+        backfill_mode: Option<String>,
         updated_at: String,
     },
     Deferred {
@@ -113,6 +151,7 @@ pub enum WatchTargetRunUpdate {
         error_code: Option<String>,
         error_message: Option<String>,
         batch_id: Option<String>,
+        stop_reason: Option<String>,
         updated_at: String,
     },
 }
@@ -251,9 +290,15 @@ fn map_watch_target(row: &Row<'_>) -> rusqlite::Result<WatchTargetRecord> {
         last_error_message: row.get(19)?,
         last_new_count: row.get::<_, i64>(20)?.max(0) as u64,
         last_batch_id: row.get(21)?,
-        created_at: row.get(22)?,
-        updated_at: row.get(23)?,
+        backfill_mode: row.get(22)?,
+        last_stop_reason: row.get(23)?,
+        created_at: row.get(24)?,
+        updated_at: row.get(25)?,
     })
+}
+
+fn opt_u64(value: Option<i64>) -> Option<u64> {
+    value.map(|v| v.max(0) as u64)
 }
 
 fn map_watch_run(row: &Row<'_>) -> rusqlite::Result<WatchRunRecord> {
@@ -265,10 +310,18 @@ fn map_watch_run(row: &Row<'_>) -> rusqlite::Result<WatchRunRecord> {
         status: row.get(4)?,
         discovered_count: row.get::<_, i64>(5)?.max(0) as u64,
         new_enqueued_count: row.get::<_, i64>(6)?.max(0) as u64,
-        error_code: row.get(7)?,
-        error_message: row.get(8)?,
-        started_at: row.get(9)?,
-        finished_at: row.get(10)?,
+        created_count: row.get::<_, i64>(7)?.max(0) as u64,
+        reused_count: row.get::<_, i64>(8)?.max(0) as u64,
+        skipped_count: row.get::<_, i64>(9)?.max(0) as u64,
+        stop_reason: row.get(10)?,
+        raw_records: opt_u64(row.get(11)?),
+        parsed_records: opt_u64(row.get(12)?),
+        rejected_records: opt_u64(row.get(13)?),
+        filtered_records: opt_u64(row.get(14)?),
+        error_code: row.get(15)?,
+        error_message: row.get(16)?,
+        started_at: row.get(17)?,
+        finished_at: row.get(18)?,
     })
 }
 
@@ -277,7 +330,13 @@ const WATCH_TARGET_COLUMNS: &str = "\
     include_reposts, include_without_media, media_kind, tags_json, \
     browser, profile, last_seen_tweet_id, last_checked_at, next_run_at, \
     consecutive_failures, paused_reason, last_error_code, last_error_message, \
-    last_new_count, last_batch_id, created_at, updated_at";
+    last_new_count, last_batch_id, backfill_mode, last_stop_reason, created_at, updated_at";
+
+const WATCH_RUN_COLUMNS: &str = "\
+    id, target_id, batch_id, trigger_kind, status, \
+    discovered_count, new_enqueued_count, created_count, reused_count, skipped_count, \
+    stop_reason, raw_records, parsed_records, rejected_records, filtered_records, \
+    error_code, error_message, started_at, finished_at";
 
 impl Database {
     pub fn list_watch_targets(&self) -> Result<Vec<WatchTargetRecord>, StorageError> {
@@ -344,21 +403,40 @@ impl Database {
     }
 
     /// Return up to `limit` (capped at 2,000) deduplicated numeric tweet IDs
-    /// that represent a safe bookmarks-watch incremental discovery boundary:
-    /// tweets that are already archived (`tweets.archived_at IS NOT NULL`) OR
-    /// have a persisted active/complete `archive` job (`QUEUED`, `VALIDATING`,
-    /// `METADATA_READY`, `TG_METADATA_SENDING`, `TG_METADATA_SENT`,
-    /// `DOWNLOADING`, `DOWNLOADED`, `TG_MEDIA_UPLOADING`, `COMPLETE`).
+    /// that represent a safe bookmarks-watch discovery skip/boundary set:
+    /// tweets that are already archived (`tweets.archived_at IS NOT NULL`),
+    /// have a persisted active/complete `archive` job, or have a permanent
+    /// failure error code (e.g. `TWEET_NOT_FOUND`).
     ///
-    /// Recoverable / non-active job states (`FAILED`, `CANCELLED`,
-    /// `INTERRUPTED`, `AUTH_REQUIRED`), non-archive jobs, metadata-only
-    /// unarchived tweets, and unsubmitted batch candidates are intentionally
-    /// excluded so they never permanently block future discovery or recovery.
+    /// Retryable / non-active job states (`FAILED` with transient codes,
+    /// `CANCELLED`, `INTERRUPTED`, `AUTH_REQUIRED`), non-archive jobs,
+    /// metadata-only unarchived tweets, and unsubmitted batch candidates are
+    /// excluded so they can be rediscovered and recovered.
     pub fn list_recent_known_watch_tweet_ids(
         &self,
         limit: usize,
     ) -> Result<Vec<String>, StorageError> {
+        self.list_recent_known_watch_tweet_ids_for_watch(limit, None)
+    }
+
+    /// Extended watch known-ID query supporting optional transient-failure
+    /// storm cooldown: when `transient_cooldown_since_iso` is `Some(cutoff)`,
+    /// tweets with `>= DEFAULT_TRANSIENT_FAILURE_STORM_THRESHOLD` recent
+    /// `FAILED` archive jobs since `cutoff` are temporarily suppressed to avoid
+    /// retry storms, while passing `None` (e.g. backfill mode) lets retryable
+    /// failures be rediscovered immediately.
+    pub fn list_recent_known_watch_tweet_ids_for_watch(
+        &self,
+        limit: usize,
+        transient_cooldown_since_iso: Option<&str>,
+    ) -> Result<Vec<String>, StorageError> {
         let capped = limit.clamp(1, MAX_RECENT_ARCHIVED_TWEET_IDS) as i64;
+        let cooldown_cutoff = transient_cooldown_since_iso.unwrap_or("9999-12-31T23:59:59Z");
+        let storm_threshold = if transient_cooldown_since_iso.is_some() {
+            DEFAULT_TRANSIENT_FAILURE_STORM_THRESHOLD
+        } else {
+            i64::MAX
+        };
         let mut statement = self.connection.prepare(
             "SELECT tweet_id \
              FROM ( \
@@ -374,24 +452,48 @@ impl Database {
                  FROM jobs j \
                  JOIN tweets t ON t.id = j.tweet_id \
                  WHERE j.job_type = 'archive' \
-                   AND j.state IN ( \
-                       'QUEUED', \
-                       'VALIDATING', \
-                       'METADATA_READY', \
-                       'TG_METADATA_SENDING', \
-                       'TG_METADATA_SENT', \
-                       'DOWNLOADING', \
-                       'DOWNLOADED', \
-                       'TG_MEDIA_UPLOADING', \
-                       'COMPLETE' \
+                   AND ( \
+                       j.state IN ( \
+                           'QUEUED', \
+                           'VALIDATING', \
+                           'METADATA_READY', \
+                           'TG_METADATA_SENDING', \
+                           'TG_METADATA_SENT', \
+                           'DOWNLOADING', \
+                           'DOWNLOADED', \
+                           'TG_MEDIA_UPLOADING', \
+                           'COMPLETE' \
+                       ) \
+                       OR ( \
+                           j.state = 'FAILED' \
+                           AND j.last_error_code IN ( \
+                               'TWEET_NOT_FOUND', \
+                               'TWEET_DELETED', \
+                               'ACCOUNT_SUSPENDED', \
+                               'TWEET_UNAVAILABLE' \
+                           ) \
+                       ) \
                    ) \
+                 UNION ALL \
+                 SELECT t.tweet_id AS tweet_id, \
+                        MAX(COALESCE(j.updated_at, j.created_at)) AS recency_ts, \
+                        MAX(j.rowid) AS recency_id \
+                 FROM jobs j \
+                 JOIN tweets t ON t.id = j.tweet_id \
+                 WHERE j.job_type = 'archive' \
+                   AND j.state = 'FAILED' \
+                   AND COALESCE(j.updated_at, j.created_at) >= ?2 \
+                 GROUP BY t.tweet_id \
+                 HAVING COUNT(*) >= ?3 \
              ) \
              GROUP BY tweet_id \
              ORDER BY MAX(recency_ts) DESC, MAX(recency_id) DESC \
              LIMIT ?1",
         )?;
         let rows = statement
-            .query_map(params![capped], |row| row.get::<_, String>(0))?
+            .query_map(params![capped, cooldown_cutoff, storm_threshold], |row| {
+                row.get::<_, String>(0)
+            })?
             .collect::<Result<Vec<_>, _>>()?;
         Ok(rows
             .into_iter()
@@ -579,6 +681,30 @@ impl Database {
         self.get_watch_target(id)
     }
 
+    pub fn set_watch_target_backfill_mode(
+        &self,
+        id: &str,
+        mode: &str,
+        now_iso: &str,
+    ) -> Result<Option<WatchTargetRecord>, StorageError> {
+        if !matches!(
+            mode,
+            WATCH_BACKFILL_IDLE | WATCH_BACKFILL_ACTIVE | WATCH_BACKFILL_COMPLETED
+        ) {
+            return Err(StorageError::InvalidMetadata(format!(
+                "invalid watch backfill_mode: {mode}"
+            )));
+        }
+        let affected = self.connection.execute(
+            "UPDATE watch_targets SET backfill_mode = ?2, updated_at = ?3 WHERE id = ?1",
+            params![id, mode, now_iso],
+        )?;
+        if affected == 0 {
+            return Ok(None);
+        }
+        self.get_watch_target(id)
+    }
+
     pub fn delete_watch_target(&self, id: &str) -> Result<bool, StorageError> {
         let affected = self
             .connection
@@ -601,12 +727,15 @@ impl Database {
                 next_run_at,
                 new_enqueued_count,
                 batch_id,
+                stop_reason,
+                backfill_mode,
                 updated_at,
             } => {
                 let merged_seen = pick_newer_tweet_id(
                     existing.last_seen_tweet_id.as_deref(),
                     latest_tweet_id.as_deref(),
                 );
+                let next_backfill = backfill_mode.as_deref().unwrap_or(&existing.backfill_mode);
                 self.connection.execute(
                     "UPDATE watch_targets SET \
                         last_seen_tweet_id = ?2, \
@@ -618,7 +747,9 @@ impl Database {
                         last_error_message = NULL, \
                         last_new_count = ?5, \
                         last_batch_id = COALESCE(?6, last_batch_id), \
-                        updated_at = ?7 \
+                        last_stop_reason = ?7, \
+                        backfill_mode = ?8, \
+                        updated_at = ?9 \
                      WHERE id = ?1",
                     params![
                         id,
@@ -627,6 +758,8 @@ impl Database {
                         next_run_at,
                         *new_enqueued_count as i64,
                         batch_id.as_deref(),
+                        stop_reason.as_deref(),
+                        next_backfill,
                         updated_at,
                     ],
                 )?;
@@ -648,6 +781,7 @@ impl Database {
                 error_code,
                 error_message,
                 batch_id,
+                stop_reason,
                 updated_at,
             } => {
                 let next_enabled = if *disable_target {
@@ -664,7 +798,8 @@ impl Database {
                         last_error_code = ?6, \
                         last_error_message = ?7, \
                         last_batch_id = COALESCE(?8, last_batch_id), \
-                        updated_at = ?9 \
+                        last_stop_reason = COALESCE(?9, last_stop_reason), \
+                        updated_at = ?10 \
                      WHERE id = ?1",
                     params![
                         id,
@@ -675,6 +810,7 @@ impl Database {
                         error_code.as_deref(),
                         error_message.as_deref(),
                         batch_id.as_deref(),
+                        stop_reason.as_deref(),
                         updated_at,
                     ],
                 )?;
@@ -687,9 +823,10 @@ impl Database {
         self.connection.execute(
             "INSERT INTO watch_runs ( \
                 target_id, batch_id, trigger_kind, status, \
-                discovered_count, new_enqueued_count, error_code, error_message, \
-                started_at, finished_at \
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                discovered_count, new_enqueued_count, created_count, reused_count, skipped_count, \
+                stop_reason, raw_records, parsed_records, rejected_records, filtered_records, \
+                error_code, error_message, started_at, finished_at \
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
             params![
                 run.target_id,
                 run.batch_id.as_deref(),
@@ -697,6 +834,14 @@ impl Database {
                 run.status,
                 run.discovered_count as i64,
                 run.new_enqueued_count as i64,
+                run.created_count as i64,
+                run.reused_count as i64,
+                run.skipped_count as i64,
+                run.stop_reason.as_deref(),
+                run.raw_records.map(|v| v as i64),
+                run.parsed_records.map(|v| v as i64),
+                run.rejected_records.map(|v| v as i64),
+                run.filtered_records.map(|v| v as i64),
                 run.error_code.as_deref(),
                 run.error_message.as_deref(),
                 run.started_at,
@@ -715,15 +860,9 @@ impl Database {
                )",
             params![run.target_id, WATCH_RUNS_RETENTION_LIMIT as i64],
         )?;
+        let sql = format!("SELECT {WATCH_RUN_COLUMNS} FROM watch_runs WHERE id = ?1");
         self.connection
-            .query_row(
-                "SELECT id, target_id, batch_id, trigger_kind, status, \
-                        discovered_count, new_enqueued_count, error_code, error_message, \
-                        started_at, finished_at \
-                 FROM watch_runs WHERE id = ?1",
-                params![inserted_id],
-                map_watch_run,
-            )
+            .query_row(&sql, params![inserted_id], map_watch_run)
             .map_err(StorageError::from)
     }
 
@@ -734,28 +873,24 @@ impl Database {
     ) -> Result<Vec<WatchRunRecord>, StorageError> {
         let limit = i64::from(limit.clamp(1, 100));
         if let Some(target_id) = target_id {
-            let mut statement = self.connection.prepare(
-                "SELECT id, target_id, batch_id, trigger_kind, status, \
-                        discovered_count, new_enqueued_count, error_code, error_message, \
-                        started_at, finished_at \
-                 FROM watch_runs \
+            let sql = format!(
+                "SELECT {WATCH_RUN_COLUMNS} FROM watch_runs \
                  WHERE target_id = ?1 \
                  ORDER BY started_at DESC, id DESC \
-                 LIMIT ?2",
-            )?;
+                 LIMIT ?2"
+            );
+            let mut statement = self.connection.prepare(&sql)?;
             let rows = statement
                 .query_map(params![target_id, limit], map_watch_run)?
                 .collect::<Result<Vec<_>, _>>()?;
             return Ok(rows);
         }
-        let mut statement = self.connection.prepare(
-            "SELECT id, target_id, batch_id, trigger_kind, status, \
-                    discovered_count, new_enqueued_count, error_code, error_message, \
-                    started_at, finished_at \
-             FROM watch_runs \
+        let sql = format!(
+            "SELECT {WATCH_RUN_COLUMNS} FROM watch_runs \
              ORDER BY started_at DESC, id DESC \
-             LIMIT ?1",
-        )?;
+             LIMIT ?1"
+        );
+        let mut statement = self.connection.prepare(&sql)?;
         let rows = statement
             .query_map(params![limit], map_watch_run)?
             .collect::<Result<Vec<_>, _>>()?;

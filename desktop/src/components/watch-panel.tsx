@@ -11,16 +11,19 @@ import type {
 import {
   deleteWatchTarget,
   formatWatchCountdown,
+  formatWatchRunCounts,
   getWatchRuntimeStatus,
   listWatchRuns,
   listWatchTargets,
   listenWatchRunCompleted,
   listenWatchStatusChanged,
   refreshWatchCookiesAndResume,
+  setWatchBackfillMode,
   toggleWatchTarget,
   triggerWatchTargetNow,
   updateWatchSettings,
   upsertWatchTarget,
+  watchStopReasonBadge,
 } from "../lib/watch-api.ts";
 import { Alert, EmptyState, formatTime } from "../pages/shared.tsx";
 import { Badge } from "./ui/badge";
@@ -402,6 +405,35 @@ export default function WatchPanel({
     }
   };
 
+  const handleSetBackfillMode = async (
+    target: WatchTargetDto,
+    mode: "idle" | "active",
+    triggerNow: boolean,
+  ): Promise<void> => {
+    setBusyTargetId(target.id);
+    setError("");
+    setNotice("");
+    try {
+      const updated = await setWatchBackfillMode(target.id, mode, triggerNow);
+      setTargets((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      setNotice(
+        mode === "active"
+          ? triggerNow
+            ? "已开启历史书签回填并执行一轮扫描。"
+            : "已开启历史书签回填，将按排程继续推进。"
+          : "已停止历史书签回填，恢复常规增量巡检。",
+      );
+      await refreshAll();
+      if (expandedRunsId === target.id) {
+        await loadRunsFor(target.id);
+      }
+    } catch (reason: unknown) {
+      setError(`切换历史回填状态失败：${String(reason)}`);
+    } finally {
+      setBusyTargetId(null);
+    }
+  };
+
   const handleRefreshCookies = async (
     targetId: string | null = null,
     triggerNow = false,
@@ -770,6 +802,7 @@ export default function WatchPanel({
         onTriggerNow={handleTriggerNow}
         onToggleRuns={handleToggleRuns}
         onRefreshCookies={(tid, trigger) => handleRefreshCookies(tid, trigger)}
+        onSetBackfillMode={handleSetBackfillMode}
       />
 
       {/* Targets list */}
@@ -917,12 +950,14 @@ export default function WatchPanel({
                           <div className="watch-runs-list">
                             {runs.map((run) => {
                               const badge = runStatusBadge(run.status);
+                              const stopBadge = watchStopReasonBadge(run.stop_reason);
                               return (
                                 <div className="watch-run-row" key={run.id}>
                                   <Badge variant={badge.variant}>{badge.text}</Badge>
+                                  {stopBadge && <Badge variant={stopBadge.variant}>{stopBadge.text}</Badge>}
                                   <span className="watch-run-time">{formatTime(run.started_at)}</span>
                                   <span>{run.trigger_kind === "manual" ? "手动" : "定时"}</span>
-                                  <span>发现 {run.discovered_count} / 新入队 {run.new_enqueued_count}</span>
+                                  <span>{formatWatchRunCounts(run)}</span>
                                   {run.error_message && (
                                     <span className="watch-run-error">
                                       {run.error_code ? `${run.error_code}: ` : ""}

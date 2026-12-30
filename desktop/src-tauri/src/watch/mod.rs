@@ -12,6 +12,8 @@ use xarchive_storage::{WatchRunRecord, WatchTargetRecord};
 
 use crate::config::WatchConfig;
 
+#[cfg(test)]
+mod backfill_tests;
 pub mod policy;
 pub mod runner;
 pub mod scheduler;
@@ -46,6 +48,8 @@ pub struct WatchTargetDto {
     #[ts(type = "number")]
     pub last_new_count: u64,
     pub last_batch_id: Option<String>,
+    pub backfill_mode: String,
+    pub last_stop_reason: Option<String>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -75,6 +79,8 @@ impl From<WatchTargetRecord> for WatchTargetDto {
             last_error_message: record.last_error_message,
             last_new_count: record.last_new_count,
             last_batch_id: record.last_batch_id,
+            backfill_mode: record.backfill_mode,
+            last_stop_reason: record.last_stop_reason,
             created_at: record.created_at,
             updated_at: record.updated_at,
         }
@@ -126,6 +132,21 @@ pub struct WatchRunDto {
     pub discovered_count: u64,
     #[ts(type = "number")]
     pub new_enqueued_count: u64,
+    #[ts(type = "number")]
+    pub created_count: u64,
+    #[ts(type = "number")]
+    pub reused_count: u64,
+    #[ts(type = "number")]
+    pub skipped_count: u64,
+    pub stop_reason: Option<String>,
+    #[ts(type = "number | null")]
+    pub raw_records: Option<u64>,
+    #[ts(type = "number | null")]
+    pub parsed_records: Option<u64>,
+    #[ts(type = "number | null")]
+    pub rejected_records: Option<u64>,
+    #[ts(type = "number | null")]
+    pub filtered_records: Option<u64>,
     pub error_code: Option<String>,
     pub error_message: Option<String>,
     pub started_at: String,
@@ -142,6 +163,14 @@ impl From<WatchRunRecord> for WatchRunDto {
             status: record.status,
             discovered_count: record.discovered_count,
             new_enqueued_count: record.new_enqueued_count,
+            created_count: record.created_count,
+            reused_count: record.reused_count,
+            skipped_count: record.skipped_count,
+            stop_reason: record.stop_reason,
+            raw_records: record.raw_records,
+            parsed_records: record.parsed_records,
+            rejected_records: record.rejected_records,
+            filtered_records: record.filtered_records,
             error_code: record.error_code,
             error_message: record.error_message,
             started_at: record.started_at,

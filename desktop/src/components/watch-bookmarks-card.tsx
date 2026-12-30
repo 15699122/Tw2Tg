@@ -5,7 +5,13 @@ import type {
   WatchRunDto,
   WatchTargetDto,
 } from "../types/generated/index.ts";
-import { formatWatchCountdown } from "../lib/watch-api.ts";
+import {
+  canStartBookmarksBackfill,
+  formatWatchCountdown,
+  formatWatchRunCounts,
+  watchBackfillModeBadge,
+  watchStopReasonBadge,
+} from "../lib/watch-api.ts";
 import { formatTime } from "../pages/shared.tsx";
 import { Badge } from "./ui/badge";
 import type { BadgeVariant } from "./ui/badge";
@@ -30,6 +36,11 @@ export interface WatchBookmarksCardProps {
   onTriggerNow: (target: WatchTargetDto) => Promise<void>;
   onToggleRuns: (targetId: string) => void;
   onRefreshCookies: (targetId: string, triggerNow: boolean) => Promise<void>;
+  onSetBackfillMode: (
+    target: WatchTargetDto,
+    mode: "idle" | "active",
+    triggerNow: boolean,
+  ) => Promise<void>;
 }
 
 function parseTagsInput(raw: string): string[] {
@@ -64,6 +75,7 @@ export default function WatchBookmarksCard({
   onTriggerNow,
   onToggleRuns,
   onRefreshCookies,
+  onSetBackfillMode,
 }: WatchBookmarksCardProps): ReactElement {
   const [editing, setEditing] = useState(false);
   const [intervalMinutes, setIntervalMinutes] = useState(
@@ -113,6 +125,9 @@ export default function WatchBookmarksCard({
   };
 
   const isAuthPaused = target?.paused_reason === "AUTH_REQUIRED";
+  const isBackfillActive = target?.backfill_mode === "active";
+  const showStartBackfill = canStartBookmarksBackfill(target);
+  const backfillBadge = target ? watchBackfillModeBadge(target.backfill_mode) : null;
 
   return (
     <Card>
@@ -149,6 +164,27 @@ export default function WatchBookmarksCard({
             >
               {isActiveNow ? "同步中…" : "立即同步书签"}
             </Button>
+            {isBackfillActive ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void onSetBackfillMode(target, "idle", false)}
+              >
+                停止回填
+              </Button>
+            ) : showStartBackfill ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy || isRunning || isQueuePaused}
+                onClick={() => void onSetBackfillMode(target, "active", true)}
+              >
+                继续回填历史
+              </Button>
+            ) : null}
             <Button
               type="button"
               size="sm"
@@ -197,6 +233,7 @@ export default function WatchBookmarksCard({
             <div className="watch-target-title-row">
               <strong>X 书签（/i/bookmarks）</strong>
               <span className="watch-interval-pill">每 {target.interval_minutes} 分钟</span>
+              {backfillBadge && <Badge variant={backfillBadge.variant}>{backfillBadge.text}</Badge>}
               {isActiveNow && <Badge variant="warning">同步中</Badge>}
               {isAuthPaused && <Badge variant="destructive">鉴权失效已熔断</Badge>}
               {target.paused_reason && !isAuthPaused && (
@@ -301,12 +338,14 @@ export default function WatchBookmarksCard({
               <div className="watch-runs-list">
                 {runs.map((run) => {
                   const badge = runStatusBadge(run.status);
+                  const stopBadge = watchStopReasonBadge(run.stop_reason);
                   return (
                     <div className="watch-run-row" key={run.id}>
                       <Badge variant={badge.variant}>{badge.text}</Badge>
+                      {stopBadge && <Badge variant={stopBadge.variant}>{stopBadge.text}</Badge>}
                       <span className="watch-run-time">{formatTime(run.started_at)}</span>
                       <span>{run.trigger_kind === "manual" ? "手动" : "定时"}</span>
-                      <span>发现 {run.discovered_count} / 新入队 {run.new_enqueued_count}</span>
+                      <span>{formatWatchRunCounts(run)}</span>
                       {run.error_message && (
                         <span className="watch-run-error">
                           {run.error_code ? `${run.error_code}: ` : ""}

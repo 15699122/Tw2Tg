@@ -529,14 +529,24 @@ def handle_discover(
                 "known_tweet_ids",
                 "consecutive_known_stop",
                 "max_candidates",
+                "max_new_candidates",
             )
         ):
+            raw_consecutive = command.get("consecutive_known_stop")
+            max_new_candidates = command.get("max_new_candidates")
+            if raw_consecutive is not None:
+                consecutive_stop: int | None = int(raw_consecutive)
+            elif max_new_candidates is not None:
+                consecutive_stop = None
+            else:
+                consecutive_stop = 5
             kwargs["stop_policy"] = DiscoveryStopPolicy(
                 stop_after_tweet_id=command.get("stop_after_tweet_id"),
                 stop_before_created_at=command.get("stop_before_created_at"),
                 known_tweet_ids=frozenset(known_ids),
-                consecutive_known_stop=int(command.get("consecutive_known_stop") or 5),
+                consecutive_known_stop=consecutive_stop,
                 max_candidates=command.get("max_candidates"),
+                max_new_candidates=max_new_candidates,
             )
         with tempfile.TemporaryDirectory(prefix="xarchive-v2-discovery-") as directory:
             candidates = runner.run(str(command["url"]), Path(directory), **kwargs)

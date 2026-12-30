@@ -166,4 +166,55 @@ fn validates_bookmarks_url_and_early_stop_fields_including_2000_known_ids() {
         smuggled.validate(),
         Err(ProtocolError::InvalidSidecarV2Command)
     );
+
+    // Phase 13B: max_new_candidates roundtrip, bounds, and non-discover rejection.
+    let backfill_cmd = SidecarV2Command::discover(
+        "r-backfill",
+        "watch-bm-backfill",
+        "https://x.com/i/bookmarks",
+        None,
+        None,
+    )
+    .with_early_stop(None, None, vec!["1001".to_owned()], None, Some(200))
+    .with_max_new_candidates(Some(26));
+    assert_eq!(backfill_cmd.validate(), Ok(()));
+    let encoded_bf = serde_json::to_string(&backfill_cmd).expect("encode backfill");
+    let decoded_bf: SidecarV2Command = serde_json::from_str(&encoded_bf).expect("decode backfill");
+    assert_eq!(decoded_bf, backfill_cmd);
+
+    let zero_new = backfill_cmd.clone().with_max_new_candidates(Some(0));
+    assert_eq!(
+        zero_new.validate(),
+        Err(ProtocolError::InvalidSidecarV2Command)
+    );
+    let over_new = backfill_cmd.with_max_new_candidates(Some(10_001));
+    assert_eq!(
+        over_new.validate(),
+        Err(ProtocolError::InvalidSidecarV2Command)
+    );
+    let mut smuggled_new = SidecarV2Command::hello("r-hello-new");
+    smuggled_new.max_new_candidates = Some(26);
+    assert_eq!(
+        smuggled_new.validate(),
+        Err(ProtocolError::InvalidSidecarV2Command)
+    );
+
+    // Phase 13B: SOURCE_EXHAUSTED and MAX_NEW_CANDIDATES are valid stop reasons.
+    for reason in ["SOURCE_EXHAUSTED", "MAX_NEW_CANDIDATES"] {
+        let mut ev =
+            SidecarV2Event::discovery_completed("watch-bm-bf", Some("r-bf".to_owned()), 52);
+        ev.discovery_stats = Some(DiscoveryStats {
+            raw_records: 52,
+            parsed_records: 52,
+            rejected_records: 0,
+            filtered_records: 0,
+            emitted_candidates: 52,
+            stop_reason: reason.to_owned(),
+        });
+        assert_eq!(
+            ev.validate(),
+            Ok(()),
+            "stop_reason={reason} should be valid"
+        );
+    }
 }

@@ -5,7 +5,8 @@ use std::time::Duration;
 
 use tauri::State;
 use xarchive_storage::{
-    Database, UpsertWatchTarget, WATCH_SOURCE_BOOKMARKS, normalize_watch_source,
+    Database, UpsertWatchTarget, WATCH_BACKFILL_ACTIVE, WATCH_SOURCE_BOOKMARKS,
+    normalize_watch_source,
 };
 
 use crate::RuntimeState;
@@ -173,6 +174,44 @@ pub(crate) fn toggle_watch_target(
         scheduler.wake_loop();
     }
     scheduler.emit_status();
+    Ok(WatchTargetDto::from(updated))
+}
+
+#[tauri::command]
+pub(crate) fn set_watch_backfill_mode(
+    state: State<'_, Mutex<RuntimeState>>,
+    scheduler: State<'_, WatchScheduler>,
+    target_id: String,
+    mode: String,
+    trigger_now: Option<bool>,
+) -> Result<WatchTargetDto, String> {
+    let updated = {
+        let mut state = state
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        let database = open_batch_database(&state)?;
+        let updated = database
+            .set_watch_target_backfill_mode(&target_id, &mode, &now_iso())
+            .map_err(|error| error.to_string())?
+            .ok_or_else(|| format!("未找到监控目标：{target_id}"))?;
+        crate::commands::migration::maybe_auto_save_migration_snapshot(&mut state, false);
+        updated
+    };
+
+    scheduler.wake_loop();
+    scheduler.emit_status();
+
+    if trigger_now.unwrap_or(false) && mode == WATCH_BACKFILL_ACTIVE {
+        let _ = scheduler.trigger_target_now(&target_id);
+        let state = state
+            .lock()
+            .map_err(|_| "runtime state lock poisoned".to_owned())?;
+        let database = open_batch_database(&state)?;
+        if let Ok(Some(refreshed)) = database.get_watch_target(&target_id) {
+            return Ok(WatchTargetDto::from(refreshed));
+        }
+    }
+
     Ok(WatchTargetDto::from(updated))
 }
 
@@ -392,6 +431,12 @@ mod tests {
                 batch_id: None,
                 discovered_count: 0,
                 new_enqueued_count: 0,
+                created_count: 0,
+                reused_count: 0,
+                skipped_count: 0,
+                filtered_limit_count: 0,
+                stop_reason: None,
+                discovery_stats: None,
                 latest_tweet_id: None,
             }
         }
@@ -448,6 +493,7 @@ mod tests {
                 error_code: Some("AUTH_REQUIRED".to_owned()),
                 error_message: Some("HTTP 401".to_owned()),
                 batch_id: None,
+                stop_reason: Some("AUTH_REQUIRED".to_owned()),
                 updated_at: "2026-12-26T01:00:00Z".to_owned(),
             },
         )

@@ -575,7 +575,7 @@ for tid in ("201", "202"):
     assert runner.last_stats.parsed_records == 2
     assert runner.last_stats.rejected_records == 0
     assert runner.last_stats.emitted_candidates == 2
-    assert runner.last_stats.stop_reason == "COMPLETED"
+    assert runner.last_stats.stop_reason == "SOURCE_EXHAUSTED"
 
 
 def test_discovery_genuine_empty_source_reports_empty_source_and_logs_info(tmp_path: Path) -> None:
@@ -760,7 +760,7 @@ def test_discovery_same_directory_55_bookmarks_yields_all_non_duplicate_candidat
     assert len(candidates) == 55
     assert len({c.tweet_id for c in candidates}) == 55
     assert runner.last_stats is not None
-    assert runner.last_stats.stop_reason == "COMPLETED"
+    assert runner.last_stats.stop_reason == "SOURCE_EXHAUSTED"
     assert runner.last_stats.raw_records == 56
     assert runner.last_stats.parsed_records == 56
     assert runner.last_stats.filtered_records == 1
@@ -846,7 +846,7 @@ def test_handle_discover_emits_discovery_stats_on_nonzero_normal_completion(
         "rejected_records": 0,
         "filtered_records": 1,
         "emitted_candidates": 12,
-        "stop_reason": "COMPLETED",
+        "stop_reason": "SOURCE_EXHAUSTED",
     }
 
 

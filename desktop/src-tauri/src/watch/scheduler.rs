@@ -8,7 +8,10 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter};
-use xarchive_storage::{Database, NewWatchRun, WatchTargetRecord, WatchTargetRunUpdate};
+use xarchive_storage::{
+    Database, NewWatchRun, WATCH_BACKFILL_ACTIVE, WATCH_BACKFILL_COMPLETED, WATCH_SOURCE_BOOKMARKS,
+    WatchTargetRecord, WatchTargetRunUpdate,
+};
 
 use crate::clock::{Clock, SystemClock};
 use crate::config::WatchConfig;
@@ -518,6 +521,14 @@ fn run_due_tick_inner(
             status: "SKIPPED_QUEUE_PAUSED".to_owned(),
             discovered_count: 0,
             new_enqueued_count: 0,
+            created_count: 0,
+            reused_count: 0,
+            skipped_count: 0,
+            stop_reason: None,
+            raw_records: None,
+            parsed_records: None,
+            rejected_records: None,
+            filtered_records: None,
             error_code: None,
             error_message: queue_state.reason.clone(),
             started_at: now.clone(),
@@ -589,6 +600,12 @@ fn execute_locked_target(
             batch_id,
             discovered_count,
             new_enqueued_count,
+            created_count,
+            reused_count,
+            skipped_count,
+            filtered_limit_count,
+            stop_reason,
+            discovery_stats,
             latest_tweet_id,
         } => {
             let delay = compute_next_interval_seconds(
@@ -597,6 +614,17 @@ fn execute_locked_target(
                 jitter.sample_unit_signed(),
             );
             let next_run_at = add_seconds_iso(&finished_at, delay);
+            let next_backfill_mode = if target.source_type == WATCH_SOURCE_BOOKMARKS
+                && target.backfill_mode == WATCH_BACKFILL_ACTIVE
+                && filtered_limit_count == 0
+                && matches!(
+                    stop_reason.as_deref(),
+                    Some("SOURCE_EXHAUSTED" | "EMPTY_SOURCE")
+                ) {
+                Some(WATCH_BACKFILL_COMPLETED.to_owned())
+            } else {
+                None
+            };
             database
                 .apply_watch_target_run_update(
                     &target.id,
@@ -606,6 +634,8 @@ fn execute_locked_target(
                         next_run_at,
                         new_enqueued_count,
                         batch_id: batch_id.clone(),
+                        stop_reason: stop_reason.clone(),
+                        backfill_mode: next_backfill_mode,
                         updated_at: finished_at.clone(),
                     },
                 )
@@ -618,6 +648,14 @@ fn execute_locked_target(
                     status: "SUCCEEDED".to_owned(),
                     discovered_count,
                     new_enqueued_count,
+                    created_count,
+                    reused_count,
+                    skipped_count,
+                    stop_reason,
+                    raw_records: discovery_stats.as_ref().map(|s| s.raw_records),
+                    parsed_records: discovery_stats.as_ref().map(|s| s.parsed_records),
+                    rejected_records: discovery_stats.as_ref().map(|s| s.rejected_records),
+                    filtered_records: discovery_stats.as_ref().map(|s| s.filtered_records),
                     error_code: None,
                     error_message: None,
                     started_at: run_started_at,
@@ -684,6 +722,21 @@ fn execute_locked_target(
                     }
                 };
 
+            let failed_stop_reason = error_code
+                .as_deref()
+                .filter(|code| {
+                    matches!(
+                        *code,
+                        "AUTH_REQUIRED" | "RATE_LIMITED" | "EXTRACTOR_NO_OUTPUT" | "PARSE_FAILED"
+                    )
+                })
+                .map(str::to_owned)
+                .or_else(|| match class {
+                    WatchErrorClass::AuthRequired => Some("AUTH_REQUIRED".to_owned()),
+                    WatchErrorClass::RateLimited => Some("RATE_LIMITED".to_owned()),
+                    WatchErrorClass::Transient => None,
+                });
+
             database
                 .apply_watch_target_run_update(
                     &target.id,
@@ -695,6 +748,7 @@ fn execute_locked_target(
                         error_code: error_code.clone(),
                         error_message: Some(error_message.clone()),
                         batch_id: batch_id.clone(),
+                        stop_reason: failed_stop_reason.clone(),
                         updated_at: finished_at.clone(),
                     },
                 )
@@ -707,6 +761,14 @@ fn execute_locked_target(
                     status: status_label.to_owned(),
                     discovered_count: 0,
                     new_enqueued_count: 0,
+                    created_count: 0,
+                    reused_count: 0,
+                    skipped_count: 0,
+                    stop_reason: failed_stop_reason,
+                    raw_records: None,
+                    parsed_records: None,
+                    rejected_records: None,
+                    filtered_records: None,
                     error_code: error_code.clone(),
                     error_message: Some(error_message.clone()),
                     started_at: run_started_at,

@@ -92,6 +92,7 @@ pub(crate) fn discovery_request(batch: &AccountBatchSummary) -> DiscoveryRequest
         known_tweet_ids: Vec::new(),
         consecutive_known_stop: None,
         max_candidates: None,
+        max_new_candidates: None,
     }
 }
 
@@ -221,6 +222,7 @@ pub(crate) fn run_account_discovery(
             known_tweet_ids: request.known_tweet_ids.clone(),
             consecutive_known_stop: request.consecutive_known_stop,
             max_candidates: request.max_candidates,
+            max_new_candidates: request.max_new_candidates,
         };
         &effective_request
     } else {

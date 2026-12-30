@@ -4,7 +4,14 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { buildWatchNotification, formatWatchCountdown } from "../src/lib/watch-api.ts";
+import {
+  buildWatchNotification,
+  canStartBookmarksBackfill,
+  formatWatchCountdown,
+  formatWatchRunCounts,
+  watchBackfillModeBadge,
+  watchStopReasonBadge,
+} from "../src/lib/watch-api.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const desktopRoot = path.resolve(__dirname, "..");
@@ -181,6 +188,7 @@ test("Watch API, BatchesPage sub-tabs, Bookmarks card, and cookie refresh resume
     "upsert_watch_target",
     "delete_watch_target",
     "toggle_watch_target",
+    "set_watch_backfill_mode",
     "trigger_watch_target_now",
     "list_watch_runs",
     "get_watch_runtime_status",
@@ -207,6 +215,10 @@ test("Watch API, BatchesPage sub-tabs, Bookmarks card, and cookie refresh resume
   assert.match(bookmarksSource, /一键开启 X 书签定时同步/);
   assert.match(bookmarksSource, /立即同步书签/);
   assert.match(bookmarksSource, /从扩展刷新 Cookie 并立即复检/);
+  assert.match(bookmarksSource, /继续回填历史/);
+  assert.match(bookmarksSource, /停止回填/);
+  assert.match(bookmarksSource, /formatWatchRunCounts/);
+  assert.match(bookmarksSource, /watchStopReasonBadge/);
 
   const mainSource = readDesktopFile("src/main.tsx");
   assert.match(mainSource, /listenWatchRunCompleted/);
@@ -223,4 +235,61 @@ test("Watch API, BatchesPage sub-tabs, Bookmarks card, and cookie refresh resume
     const content = readDesktopFile(rel);
     assert.doesNotMatch(content, /\bas\s+any\b|:\s*any\b|@ts-ignore|@ts-expect-error/, `${rel} must stay strictly typed`);
   }
+});
+
+test("formatWatchRunCounts, watchStopReasonBadge, and backfill helpers render Phase 13B diagnostics", () => {
+  assert.equal(
+    formatWatchRunCounts({
+      discovered_count: 52,
+      new_enqueued_count: 26,
+      created_count: 26,
+      reused_count: 4,
+      skipped_count: 22,
+    }),
+    "发现 52 · 新建 26 · 复用 4 · 跳过 22",
+  );
+  // Legacy pre-0029 row fallback keeps new_enqueued_count visible.
+  assert.equal(
+    formatWatchRunCounts({
+      discovered_count: 10,
+      new_enqueued_count: 3,
+      created_count: 0,
+      reused_count: 0,
+      skipped_count: 0,
+    }),
+    "发现 10 · 新建 3 · 复用 0 · 跳过 0",
+  );
+
+  for (const reason of [
+    "KNOWN_BOUNDARY",
+    "MAX_CANDIDATES",
+    "MAX_NEW_CANDIDATES",
+    "SOURCE_EXHAUSTED",
+    "EMPTY_SOURCE",
+    "AUTH_REQUIRED",
+    "RATE_LIMITED",
+    "EXTRACTOR_NO_OUTPUT",
+    "PARSE_FAILED",
+  ]) {
+    const badge = watchStopReasonBadge(reason);
+    assert.ok(badge && badge.text.length > 0, `stop_reason ${reason} must map to a label`);
+  }
+  assert.equal(watchStopReasonBadge(null), null);
+
+  assert.equal(watchBackfillModeBadge("idle").text, "增量巡检");
+  assert.equal(watchBackfillModeBadge("active").text, "历史回填中");
+  assert.equal(watchBackfillModeBadge("completed").text, "历史已回填");
+
+  assert.equal(
+    canStartBookmarksBackfill({ backfill_mode: "idle", last_stop_reason: "MAX_CANDIDATES" }),
+    true,
+  );
+  assert.equal(
+    canStartBookmarksBackfill({ backfill_mode: "active", last_stop_reason: "MAX_CANDIDATES" }),
+    false,
+  );
+  assert.equal(
+    canStartBookmarksBackfill({ backfill_mode: "completed", last_stop_reason: "SOURCE_EXHAUSTED" }),
+    false,
+  );
 });

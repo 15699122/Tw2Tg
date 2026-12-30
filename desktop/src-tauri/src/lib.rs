@@ -224,6 +224,7 @@ pub fn run() {
             commands::watch::upsert_watch_target,
             commands::watch::delete_watch_target,
             commands::watch::toggle_watch_target,
+            commands::watch::set_watch_backfill_mode,
             commands::watch::trigger_watch_target_now,
             commands::watch::list_watch_runs,
             commands::watch::get_watch_runtime_status,

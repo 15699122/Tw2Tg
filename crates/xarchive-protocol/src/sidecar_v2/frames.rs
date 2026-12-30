@@ -28,6 +28,7 @@ impl SidecarV2Command {
             known_tweet_ids: Vec::new(),
             consecutive_known_stop: None,
             max_candidates: None,
+            max_new_candidates: None,
         }
     }
 
@@ -48,6 +49,7 @@ impl SidecarV2Command {
             known_tweet_ids: Vec::new(),
             consecutive_known_stop: None,
             max_candidates: None,
+            max_new_candidates: None,
         }
     }
 
@@ -68,6 +70,7 @@ impl SidecarV2Command {
             known_tweet_ids: Vec::new(),
             consecutive_known_stop: None,
             max_candidates: None,
+            max_new_candidates: None,
         }
     }
 
@@ -94,6 +97,7 @@ impl SidecarV2Command {
             known_tweet_ids: Vec::new(),
             consecutive_known_stop: None,
             max_candidates: None,
+            max_new_candidates: None,
         }
     }
 
@@ -122,6 +126,7 @@ impl SidecarV2Command {
             known_tweet_ids: Vec::new(),
             consecutive_known_stop: None,
             max_candidates: None,
+            max_new_candidates: None,
         }
     }
 
@@ -148,6 +153,7 @@ impl SidecarV2Command {
             known_tweet_ids: Vec::new(),
             consecutive_known_stop: None,
             max_candidates: None,
+            max_new_candidates: None,
         }
     }
 
@@ -172,12 +178,18 @@ impl SidecarV2Command {
         self
     }
 
+    pub fn with_max_new_candidates(mut self, max_new_candidates: Option<u32>) -> Self {
+        self.max_new_candidates = max_new_candidates;
+        self
+    }
+
     fn has_early_stop_fields(&self) -> bool {
         self.stop_after_tweet_id.is_some()
             || self.stop_before_created_at.is_some()
             || !self.known_tweet_ids.is_empty()
             || self.consecutive_known_stop.is_some()
             || self.max_candidates.is_some()
+            || self.max_new_candidates.is_some()
     }
 
     /// Validate framing plus command-specific identity rules.
@@ -280,6 +292,11 @@ impl SidecarV2Command {
                 }
                 if let Some(max_candidates) = self.max_candidates
                     && !(1..=10_000).contains(&max_candidates)
+                {
+                    return Err(ProtocolError::InvalidSidecarV2Command);
+                }
+                if let Some(max_new_candidates) = self.max_new_candidates
+                    && !(1..=10_000).contains(&max_new_candidates)
                 {
                     return Err(ProtocolError::InvalidSidecarV2Command);
                 }
@@ -607,9 +624,11 @@ impl SidecarV2Event {
                     && !matches!(
                         stats.stop_reason.as_str(),
                         "COMPLETED"
+                            | "SOURCE_EXHAUSTED"
                             | "EMPTY_SOURCE"
                             | "KNOWN_BOUNDARY"
                             | "MAX_CANDIDATES"
+                            | "MAX_NEW_CANDIDATES"
                             | "AUTH_REQUIRED"
                             | "RATE_LIMITED"
                             | "EXTRACTOR_NO_OUTPUT"

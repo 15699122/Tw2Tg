@@ -30,6 +30,7 @@ pub(crate) struct DiscoveryRequest {
     pub(crate) known_tweet_ids: Vec<String>,
     pub(crate) consecutive_known_stop: Option<u32>,
     pub(crate) max_candidates: Option<u32>,
+    pub(crate) max_new_candidates: Option<u32>,
 }
 
 /// Durable discovery output: every accepted candidate plus the worker's count.
@@ -66,7 +67,8 @@ pub(crate) fn execute_v2_discovery(
         request.known_tweet_ids.clone(),
         request.consecutive_known_stop,
         request.max_candidates,
-    );
+    )
+    .with_max_new_candidates(request.max_new_candidates);
     supervisor
         .send_v2(&command)
         .map_err(|error| format!("failed to send v2 discovery command: {error}"))?;

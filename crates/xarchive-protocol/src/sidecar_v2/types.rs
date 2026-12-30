@@ -259,6 +259,10 @@ pub struct SidecarV2Command {
     /// Optional hard cap on emitted discovery candidates (`discover` only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_candidates: Option<u32>,
+    /// Optional cap on *unknown* (not in `known_tweet_ids`) candidates for
+    /// bookmarks historical backfill (`discover` only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_new_candidates: Option<u32>,
 }
 
 /// A v2 event. Unknown JSON fields are rejected at the schema boundary.
