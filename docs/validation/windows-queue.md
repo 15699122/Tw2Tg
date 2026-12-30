@@ -1,6 +1,11 @@
-## Current Windows queue — 2026-12-30 (Phase 13A-4 `PHASE13A4_SKYDIVE_PASS`, preparing `v0.7.0-pre2`)
+## Current Windows queue — 2026-12-30 (`v0.7.0-pre2` published, `V0_7_0_PRE2_RELEASED`)
 
-Owner: Windows Platform Owner (`dev`, source base `3618f59d88788b5b6d1a63c6975bde3e9bbb7893`). Status: **`PHASE13A4_SKYDIVE_PASS`** (preparing `v0.7.0-pre2` pre-release).
+Owner: Windows Platform Owner (`dev`, `v0.7.0-pre2` @ `9b6f53bfdcdcb1afac7bce18d4cca60eac210348`). Status: **`V0_7_0_PRE2_RELEASED`**.
+
+### Verified `v0.7.0-pre2` GitHub Pre-release assets (Run `52672550090`)
+- Release URL: `https://github.com/15699122/Tw2Tg/releases/tag/v0.7.0-pre2` (`Pre-release`, `isDraft: false`, 5 assets; `v0.6.0` remains `Latest`)
+- `XArchive-v0.7.0-pre2-windows-x64-full.7z`: `A089E84123E440F9999E75449C4B6D3D84FBB99439129C59D71F67E906DB7623` (isolated smoke launch/exit, port `9223` isolation, worker `--help` exit `0`, `gallery-dl` `1.33.0-dev:2026.12.07`, `extension 0.3.1` + `alarms`, `0` dirty files — **PASS**)
+- CI `Independent Windows WDIO`: **PASS** (`2m54s`, Run `52672550090`)
 
 ### Archived Phase 13A-4 live Skydive acceptance (Codex, 2026-12-30)
 Full sanitized report: [`phase13a4-skydive-acceptance.md`](phase13a4-skydive-acceptance.md) (recorded in [`windows-validation-history.md`](windows-validation-history.md)).

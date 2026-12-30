@@ -1,32 +1,30 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-30, Phase 13A-4 Skydive PASS & `v0.7.0-pre2` release prep on `dev`, `PHASE13A4_SKYDIVE_PASS`)
+## Resume summary — authoritative cursor (2026-12-30, `v0.7.0-pre2` Pre-release published on `dev`, `V0_7_0_PRE2_RELEASED`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Phase: **13A-4** (`v0.7.0-pre2` pre-release preparation)
-- Owner: Windows Platform Owner (**纯 Windows 临时单侧开发模式**，Phase 13A + 13A-2 + 13A-3 + 13A-4 已通过 Codex Skydive Windows 实机最终签收，正在执行 `v0.7.0-pre2` 正式预发布流程).
-- Branch: **`dev`** (source base `3618f59d88788b5b6d1a63c6975bde3e9bbb7893`, ahead of `v0.6.0` GA `ae0347bd`; target version `0.7.0-pre2`; decoupled components: `sidecar` `0.1.0`, `extension` `0.3.1`).
-- Status: **`PHASE13A4_SKYDIVE_PASS`** (preparing `v0.7.0-pre2`)
-- Acceptance evidence: [`docs/validation/phase13a4-skydive-acceptance.md`](../validation/phase13a4-skydive-acceptance.md) (external Codex Skydive run on `%TEMP%\tw2tg-phase13a4-build\XArchive-v0.7.0-pre1-phase13a4-windows-x64-full.zip`, SHA-256 `FBC7FFE8A39FF357CC76EA2D334C4136C226865C19F0E677F2F3A8191C5E4FAE`):
-  - **P1-01 / P1-02 / P1-03 / P2-03**: all **CLOSED (`PASS`)** (P1-02 & P2-03 from prior 13A-2 build with unchanged runtime code; P1-03 verified on 13A-4 build with Round 2 `KNOWN_BOUNDARY`, `discovered=5`, `created=0`, `reused=4`, `skipped=1`, `new_enqueued_count=0`, SQLite `mode=ro` `26` unique jobs / `0` duplicates).
-- Phase 13A-4 changes (closing P1-03 Watch incremental boundary & `new_enqueued_count` double-counting):
-  - **Fix A (`CROSS_PLATFORM_REVIEW_REQUIRED` — Storage & Sidecar known-ID boundary)**:
-    - Added `Database::list_recent_known_watch_tweet_ids(limit)` in `crates/xarchive-storage/src/database/watch.rs` (tests extracted to `watch_tests.rs`), combining `tweets.archived_at IS NOT NULL` and active/complete `archive` jobs (`QUEUED`, `VALIDATING`, `METADATA_READY`, `TG_METADATA_SENDING`, `TG_METADATA_SENT`, `DOWNLOADING`, `DOWNLOADED`, `TG_MEDIA_UPLOADING`, `COMPLETE`) in a single deduplicated, recency-ordered SQL query capped at `2,000` numeric Snowflake IDs; explicitly excludes `FAILED`, `CANCELLED`, `INTERRUPTED`, `AUTH_REQUIRED`, non-archive jobs, metadata-only unarchived rows, and unsubmitted `batch_candidates`.
-    - Wired `build_watch_discovery_plan` in `desktop/src-tauri/src/watch/runner.rs` to query `list_recent_known_watch_tweet_ids` for bookmarks targets while preserving `DEFAULT_BOOKMARKS_CONSECUTIVE_KNOWN_STOP = 5`, `max_candidates = max_tweets_per_run * 2`, no `since`/Snowflake cutoff on bookmarks, and account pinned-safe watermark semantics.
-    - Added `_discovery_metadata_paths(work_dir)` in `sidecar/src/xarchive_downloader/extraction.py` sorting burst-written `{tweet_id}.info.json` files by `(st_mtime_ns, path)` so newer top bookmarks with larger numeric IDs are evaluated before older known bookmarks instead of being cut off by lexicographical filename order.
-  - **Fix B (`CROSS_PLATFORM_REVIEW_REQUIRED` — Atomic creation & accurate `created`/`reused` counting)**:
-    - Switched `create_archive_job_with_request_contract` in `crates/xarchive-storage/src/database/jobs/lifecycle.rs` to `TransactionBehavior::Immediate` so concurrent same-tweet submissions serialize atomically before the active-job check.
-    - Extended `BatchDispatchPass` in `desktop/src-tauri/src/batch/dispatch.rs` with `created`, `reused`, and `skipped` counters derived directly from `SubmitResult.created` while preserving `batch_candidates` `SUBMITTED` + `job_id` linkage.
-    - Updated `ProductionWatchRunner::execute_target` in `desktop/src-tauri/src/watch/runner.rs` to report `new_enqueued_count: pass.created` instead of `pass.submitted`.
-  - **Fix C (Sanitized Watch dispatch diagnostics)**:
-    - Added `format_watch_dispatch_summary` in `desktop/src-tauri/src/watch/runner.rs`, emitting sanitized `watch_dispatch_summary` logs (`source_type`, `known_ids_count`, `discovered_count`, `stop_reason`, `submitted_count`, `created_count`, `reused_count`, `skipped_count`; zero cookies, tokens, URLs, or tweet IDs) alongside the existing 6-field `DiscoveryStats`.
-- Phase 13A + 13A-2 + 13A-3 verified baseline:
-  - P1-01 multi-page bookmarks discovery (`52` candidates, per-tweet `{tweet_id}.info.json`), P1-02 Edge MV3 auto-reconnect (`~50s` offline recovery), P2-03 Host/WebSocket split & real-time UI sync (`~3.74s`), P2-01 creation-order terminal cleanup guard, pinned `gallery-dl 1.33.0-dev:2026.12.07` (`51d940617a67eab75c4b4401d786a9e423652f80759d33f38926c9f168e7079a`), and PyInstaller `entrypoint_v2.py` worker startup smoke gate.
-- Next action: complete `v0.7.0-pre2` version bump, release notes, full release gates, isolated portable rehearsal, commit/push `dev`, wait for `Linux CI`, dispatch `.github/workflows/pre-release.yml` → `.github/workflows/windows-release.yml`, verify remote release assets, and record final publication cursor (`V0_7_0_PRE2_RELEASED`); then plan **Phase 13B** (historical bookmarks backfill beyond cap, live `K > 0` verification, Watch observability & long-running backoff).
+- Phase: **13A-4 closed → `v0.7.0-pre2` published** (ready to plan **Phase 13B**)
+- Owner: Windows Platform Owner (`dev`, `v0.7.0-pre2` published; `main` untouched at `v0.6.0` GA `ae0347bd`).
+- Branch: **`dev`**
+  - Phase 13A implementation commit: `0b404d437bb9d4c2af2b6769777bcaa3043711f8`
+  - Acceptance archive commit: `13cf54e9502afdcf8dd1603857ab2fafcb5ddb90`
+  - Release tag `v0.7.0-pre2` target commit: `9b6f53bfdcdcb1afac7bce18d4cca60eac210348`
+  - Decoupled component versions: `desktop` `0.7.0-pre2`, `sidecar` `0.1.0`, `extension` `0.3.1` (`alarms` permission added), `gallery-dl` `1.33.0-dev:2026.12.07`.
+- Status: **`V0_7_0_PRE2_RELEASED`**
+- GitHub Pre-release: [`v0.7.0-pre2`](https://github.com/15699122/Tw2Tg/releases/tag/v0.7.0-pre2) (`XArchive v0.7.0-pre2`, `isPrerelease: true`, `isDraft: false`, 5 verified assets; `v0.6.0` remains `Latest`).
+- CI & Publication runs (all **PASS** on `9b6f53bf`):
+  - `Linux CI`: Run `52667189876` (`success`)
+  - `Windows Release Security Validation`: Run `52667189936` (`success`)
+  - `Linux Pre-Release` (`pre-release.yml`): Run `52671820412` (`success`)
+  - `Windows Release Build` (`windows-release.yml`): Run `52672550090` (`success` — `Build Windows executable`, `Publish verified Windows assets`, and `Independent Windows WDIO` all green)
+- Acceptance & post-release verification:
+  - Phase 13A-4 live Codex Skydive acceptance: [`docs/validation/phase13a4-skydive-acceptance.md`](../validation/phase13a4-skydive-acceptance.md) (P1-01/P1-02/P1-03/P2-03 all **CLOSED / PASS**; reused for `v0.7.0-pre2` because diff from accepted source is version/docs metadata only).
+  - Official 5-asset SHA-256 parity vs CI manifest & isolated `full.7z` smoke launch (`xarchive-desktop.exe` clean launch/exit, port `9223` isolated, `0` residual processes, worker `--help` exit `0`, `gallery-dl` `1.33.0-dev:2026.12.07` hash match, `0` dirty files): **PASS** (recorded in [`docs/validation/windows-validation-history.md`](../validation/windows-validation-history.md)).
+- Next action: hand off or begin **Phase 13B** planning — **P0**: historical bookmarks backfill beyond `max_tweets_per_run`, live `K > 0` top-of-bookmarks spot-check, failed/cancelled re-discovery & long-running backoff; **P1**: Watch `created`/`reused`/`skipped` UI observability & FTS5 polish; **P2**: multi-source Watch, `RemoteChannelProvider`, and supply-chain attestation.
 
 ### Previous cursor (2026-12-28, Phase 13A + 13A-2 + 13A-3 reliability & packaging closure on `dev`, `WINDOWS_LOCAL_VERIFIED_PENDING_SKYDIVE_RECHECK`)
 

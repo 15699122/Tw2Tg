@@ -1,5 +1,22 @@
 # Windows Validation History
 
+## Windows `v0.7.0-pre2` Official Release Asset Verification & Post-Release Smoke (`V0_7_0_PRE2_RELEASED`) — 2026-12-30
+
+Verified official GitHub Pre-release `v0.7.0-pre2` (`dev` @ `9b6f53bfdcdcb1afac7bce18d4cca60eac210348`, `pre-release.yml` Run `52671820412` PASS, `windows-release.yml` Run `52672550090` PASS including `Independent Windows WDIO` PASS in `2m54s`) downloaded to `%TEMP%\tw2tg-v070-pre2-remote-verify\`:
+
+- **Official 5-asset SHA-256 inventory (all matched CI `XArchive-v0.7.0-pre2-release-manifest.json`, `source_sha = 9b6f53bfdcdcb1afac7bce18d4cca60eac210348`)**:
+  - `XArchive-v0.7.0-pre2-windows-x64.exe` (`27,908,608` bytes): `CB69C6ACA1DDF960219707ECAD55930B0E8F6819B0D70DF79940F42FD2872CF1`
+  - `XArchive-v0.7.0-pre2-windows-x64.7z` (`8,558,265` bytes): `B8033643192C325976C3E277E0B0E428B9316D383071E5F2F7F4FF66B7E308C3`
+  - `XArchive-v0.7.0-pre2-windows-x64-full.7z` (`40,028,404` bytes): `A089E84123E440F9999E75449C4B6D3D84FBB99439129C59D71F67E906DB7623`
+  - `XArchive-v0.7.0-pre2-windows-x64-repository-dependencies.7z` (`7,360,591` bytes): `C0E84E65F8B1776A9BD3A078D9261D2BAEC9F04C46E1C9219BA7E2A577BD2325`
+  - `XArchive-v0.7.0-pre2-extension.7z` (`45,859` bytes): `7B65138A7AA670B7A5585BAFED81F40AD1210D5580B40E067217AED3BF7975F5`
+- **Extracted `full.7z` inspection & minimal post-release smoke**: **PASS**
+  - `xarchive-desktop.exe`: `CB69C6ACA1DDF960219707ECAD55930B0E8F6819B0D70DF79940F42FD2872CF1` (matches standalone `.exe`; launched cleanly, initialized `cache`/`config`/`logs`, port `9223` `Listen=False`, exited cleanly with `0` residual processes)
+  - `xarchive-desktop_debug.exe`: `71805FE6D09EFA14DA7A4A4F4F76DE4B52A29303CB940628AB6FD2A98CD0A1AD`
+  - `sidecar\xarchive-downloader\xarchive-downloader.exe`: `82F7EB80CFC5212DD3879DDAC68D82EDBFF9B8FB9A45EF04B36C9B11FEC3A7A4` (`--help` exit `0`)
+  - `sidecar\gallery-dl\gallery-dl.exe`: `1.33.0-dev:2026.12.07`, `51D940617A67EAB75C4B4401D786A9E423652F80759D33F38926C9F168E7079A`
+  - `extension\manifest.json`: `0.3.1`, permissions `nativeMessaging,storage,activeTab,cookies,alarms`; dirty files count `0`.
+
 ## Phase 13A-4 Live Windows Acceptance (`PHASE13A4_SKYDIVE_PASS`, Codex Skydive) — 2026-12-30
 
 Archived external live Windows acceptance evidence executed by Codex via Skydive against the isolated Phase 13A-4 portable build (`dev` @ `3618f59d` + Phase 13A-4 changes, `%TEMP%\tw2tg-phase13a4-build\XArchive-v0.7.0-pre1-phase13a4-windows-x64-full.zip`, SHA-256 `FBC7FFE8A39FF357CC76EA2D334C4136C226865C19F0E677F2F3A8191C5E4FAE`). Full sanitized report: [`phase13a4-skydive-acceptance.md`](phase13a4-skydive-acceptance.md).
