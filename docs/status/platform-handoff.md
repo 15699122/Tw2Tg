@@ -1,19 +1,23 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-30, Phase 13B / 13B-1 Skydive accepted on `dev`, `PHASE13B1_SKYDIVE_PASS`)
+## Resume summary — authoritative cursor (2026-12-30, `v0.7.0` GA prep on `dev`, `READY_FOR_V0_7_0_GA`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Phase: **13B / 13B-1 (Historical Bookmarks Continuous Backfill, Watch Run Diagnostics UI & Create-Quota Separation — Skydive Accepted)**
-- Owner: Windows Platform Owner (**纯 Windows 单侧开发模式**，正在 `dev` 上提交 Phase 13B / 13B-1 与实机签收证据并验证远端 CI，随后准备 `v0.7.0` GA 清单).
-- Branch: **`dev`** (source base `0a83a77ebf8957a846dde16911e9b9c09f71decd` / `v0.7.0-pre2`; decoupled versions: `desktop` `0.7.0-pre2`, `sidecar` `0.1.0`, `extension` `0.3.1`, `gallery-dl` `1.33.0-dev:2026.12.07`).
-- Status: **`PHASE13B1_SKYDIVE_PASS`**
-- Acceptance evidence: [`docs/validation/phase13b-skydive-acceptance.md`](../validation/phase13b-skydive-acceptance.md) (ZIP SHA-256 `3E0ABF65AEF4B27602E1C03516D9A529A0BDD0635AD4B0828F6E23E5B8721F0F`; Round 1 `created=26`/`MAX_CANDIDATES`, Round 2 concurrent backfill `created=26`/`reused=24`/`filtered_limit=0`/`52` distinct jobs/`0` duplicates, Round 3 `KNOWN_BOUNDARY`; window close graceful drain confirmed; natural `SOURCE_EXHAUSTED` & live `K > 0` noted as automated-only).
-- Cross-platform escalation marker: **`CROSS_PLATFORM_CHANGE_REQUIRED`** (Sidecar V2 `max_new_candidates` / `MAX_NEW_CANDIDATES` / `SOURCE_EXHAUSTED`, SQLite migration `0029`, `WatchRunDto` / `WatchTargetDto` `ts-rs` updates).
-- Next action: commit Phase 13B + 13B-1 implementation and Skydive acceptance archive to `origin/dev`, verify `Linux CI` / `architecture-check` / `Windows Release Security Validation` all PASS, then prepare `v0.7.0` GA manifests and release notes on `dev` (stopping before `main` merge and tag push).
+- Phase: **13B / 13B-1 closed → `v0.7.0` GA manifests prepared on `dev` (stopping before `main` merge & tag push)**
+- Owner: Windows Platform Owner (**纯 Windows 单侧开发模式**，等待用户最终确认 `dev -> main` 合并及 `v0.7.0` 标签发布).
+- Branch: **`dev`**
+  - Phase 13B / 13B-1 implementation commit: `b9d5c4b8` (`feat(sidecar,storage,watch,desktop): implement Phase 13B bookmarks backfill, run diagnostics UI, and quota separation`)
+  - Phase 13B-1 Skydive acceptance archive commit: `6e06f9ed` (`docs(validation): archive Phase 13B-1 Windows Skydive acceptance evidence`, `Linux CI` Run `52708228128` PASS)
+  - Product version aligned at **`0.7.0`** (decoupled component versions unchanged: `extension` `0.3.1`, `sidecar` `0.1.0`, `gallery-dl` `1.33.0-dev:2026.12.07`).
+- Status: **`READY_FOR_V0_7_0_GA`**
+- Release notes: [`docs/release/notes/v0.7.0.md`](../release/notes/v0.7.0.md) (indexed in [`docs/release/release-history.md`](../release/release-history.md)).
+- Acceptance evidence: [`docs/validation/phase13a4-skydive-acceptance.md`](../validation/phase13a4-skydive-acceptance.md) + [`docs/validation/phase13b-skydive-acceptance.md`](../validation/phase13b-skydive-acceptance.md) (Phase 13A + Phase 13B / 13B-1 all PASS; window close graceful drain confirmed; natural `SOURCE_EXHAUSTED` & live `K > 0` noted as automated-only).
+- Cross-platform escalation marker: **`CROSS_PLATFORM_CHANGE_REQUIRED`** (verified green on `Linux CI` Run `52708228128`).
+- Next action: verify `Linux CI` green on the `v0.7.0` GA prep commit on `dev`, then await explicit user confirmation before merging `dev -> main` and pushing the `v0.7.0` tag.
 
 ### Previous cursor (2026-12-30, `v0.7.0-pre2` Pre-release published on `dev`, `V0_7_0_PRE2_RELEASED`)
 
