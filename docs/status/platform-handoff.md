@@ -1,23 +1,30 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-30, `v0.7.0` GA prep on `dev`, `READY_FOR_V0_7_0_GA`)
+## Resume summary — authoritative cursor (2026-12-30, `v0.7.0` GA published on `main`, `V0_7_0_RELEASED`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
 
-- Phase: **13B / 13B-1 closed → `v0.7.0` GA manifests prepared on `dev` (stopping before `main` merge & tag push)**
-- Owner: Windows Platform Owner (**纯 Windows 单侧开发模式**，等待用户最终确认 `dev -> main` 合并及 `v0.7.0` 标签发布).
-- Branch: **`dev`**
-  - Phase 13B / 13B-1 implementation commit: `b9d5c4b8` (`feat(sidecar,storage,watch,desktop): implement Phase 13B bookmarks backfill, run diagnostics UI, and quota separation`)
-  - Phase 13B-1 Skydive acceptance archive commit: `6e06f9ed` (`docs(validation): archive Phase 13B-1 Windows Skydive acceptance evidence`, `Linux CI` Run `52708228128` PASS)
-  - Product version aligned at **`0.7.0`** (decoupled component versions unchanged: `extension` `0.3.1`, `sidecar` `0.1.0`, `gallery-dl` `1.33.0-dev:2026.12.07`).
-- Status: **`READY_FOR_V0_7_0_GA`**
-- Release notes: [`docs/release/notes/v0.7.0.md`](../release/notes/v0.7.0.md) (indexed in [`docs/release/release-history.md`](../release/release-history.md)).
-- Acceptance evidence: [`docs/validation/phase13a4-skydive-acceptance.md`](../validation/phase13a4-skydive-acceptance.md) + [`docs/validation/phase13b-skydive-acceptance.md`](../validation/phase13b-skydive-acceptance.md) (Phase 13A + Phase 13B / 13B-1 all PASS; window close graceful drain confirmed; natural `SOURCE_EXHAUSTED` & live `K > 0` noted as automated-only).
-- Cross-platform escalation marker: **`CROSS_PLATFORM_CHANGE_REQUIRED`** (verified green on `Linux CI` Run `52708228128`).
-- Next action: verify `Linux CI` green on the `v0.7.0` GA prep commit on `dev`, then await explicit user confirmation before merging `dev -> main` and pushing the `v0.7.0` tag.
+- Phase: **Phase 12 + Phase 13A + Phase 13B / 13B-1 closed → `v0.7.0` GA published (`Latest` Release)**
+- Owner: Windows Platform Owner (`dev`, `v0.7.0` GA published on `main` @ `40507c182505c978509117abe07cd15903e1662d`).
+- Branch: **`dev`** (ahead of `main` only by post-release publication record commit; `v0.7.0` tag remains pinned at `40507c182505c978509117abe07cd15903e1662d`).
+  - Phase 13B / 13B-1 implementation commit: `b9d5c4b8`
+  - Phase 13B-1 Skydive acceptance archive commit: `6e06f9ed`
+  - `v0.7.0` GA release tag target commit (`main`): `40507c182505c978509117abe07cd15903e1662d`
+  - Decoupled component versions: `desktop` `0.7.0`, `sidecar` `0.1.0`, `extension` `0.3.1` (`alarms` permission), `gallery-dl` `1.33.0-dev:2026.12.07`.
+- Status: **`V0_7_0_RELEASED`**
+- GitHub Release: [`v0.7.0`](https://github.com/15699122/Tw2Tg/releases/tag/v0.7.0) (`XArchive v0.7.0`, `isPrerelease: false`, `isDraft: false`, published `2026-12-30T08:48:49Z`, 5 verified assets).
+- CI & Publication runs (all **PASS** on `40507c18`):
+  - `Linux CI` (`dev`): Run `52709333011` (`success`, `5m52s`)
+  - `architecture-check` (`main`): Run `52711304363` (`success`)
+  - `Windows Release Security Validation` (`main`): Run `52711304322` (`success`, `42s`)
+  - `Windows Release Build` (`windows-release.yml`, tag `v0.7.0`): Run `52711492503` (`success`, `25m32s` — `Build Windows executable`, `Publish verified Windows assets`, and `Independent Windows WDIO` all green)
+- Acceptance & post-release verification:
+  - Live Codex Skydive acceptance: [`docs/validation/phase13a4-skydive-acceptance.md`](../validation/phase13a4-skydive-acceptance.md) + [`docs/validation/phase13b-skydive-acceptance.md`](../validation/phase13b-skydive-acceptance.md).
+  - Official 5-asset SHA-256 parity vs `XArchive-v0.7.0-release-manifest.json` (`source_sha = 40507c18`) & isolated `full.7z` smoke (`xarchive-desktop.exe` clean launch/exit `0`, port `9223` `Listen=False`, `0` residual processes, worker `--help` exit `0`, `gallery-dl` `1.33.0-dev:2026.12.07` hash match, `extension 0.3.1` + `alarms`, `0` dirty files): **PASS** (recorded in [`docs/validation/windows-validation-history.md`](../validation/windows-validation-history.md)).
+- Next action: plan Phase 14 (e.g., multi-source Watch / `RemoteChannelProvider`, live `SOURCE_EXHAUSTED` & `K > 0` spot-check, or optional close-while-downloading confirmation UX).
 
 ### Previous cursor (2026-12-30, `v0.7.0-pre2` Pre-release published on `dev`, `V0_7_0_PRE2_RELEASED`)
 

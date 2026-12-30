@@ -1,5 +1,22 @@
 # Windows Validation History
 
+## Windows `v0.7.0` Official GA Release Asset Verification & Post-Release Smoke (`V0_7_0_RELEASED`) — 2026-12-30
+
+Verified official GitHub GA Release `v0.7.0` (`main` @ `40507c182505c978509117abe07cd15903e1662d`, `Linux CI` Run `52709333011` PASS, `architecture-check` Run `52711304363` PASS, `Windows Release Security Validation` Run `52711304322` PASS, `windows-release.yml` Run `52711492503` PASS including `Independent Windows WDIO` PASS) downloaded to `%TEMP%\tw2tg-v070-ga-verify\`:
+
+- **Official 5-asset SHA-256 inventory (all matched CI `XArchive-v0.7.0-release-manifest.json`, `source_sha = 40507c182505c978509117abe07cd15903e1662d`)**:
+  - `XArchive-v0.7.0-windows-x64.exe` (`27,941,376` bytes): `99379F5C06996865693EF70E29559A3650455184904565750631EE425DC3DC3B`
+  - `XArchive-v0.7.0-windows-x64.7z` (`8,640,351` bytes): `5695EEDA513C5C282491309C00B9A8B97156D0583C2FBE10F26011C765F8E1ED`
+  - `XArchive-v0.7.0-windows-x64-full.7z` (`40,128,076` bytes): `4011ADA72D97E1AC9E7EC641A35CEA87830B76A686E5B1497601C916AB8AC08C`
+  - `XArchive-v0.7.0-windows-x64-repository-dependencies.7z` (`7,360,869` bytes): `FFA345F83DA4CE490259FCE2E9AFBF3D869C435853DEB3EEC9516A0DC2DD1FA6`
+  - `XArchive-v0.7.0-extension.7z` (`45,859` bytes): `5C965B9C7AE969A4A7089052F5068EBFF041AD9E767D381C476D4546EF30D6C4`
+- **Extracted `full.7z` inspection & minimal post-release smoke**: **PASS**
+  - `xarchive-desktop.exe`: `99379F5C06996865693EF70E29559A3650455184904565750631EE425DC3DC3B` (matches standalone `.exe`; launched cleanly, port `9223` `Listen=False`, clean close exit `0`, `0` residual processes)
+  - `xarchive-desktop_debug.exe`: `58741687156B051D406FFAF9638B193DB9B7BA0B9B529F49ACA22BB3F10F908D`
+  - `sidecar\xarchive-downloader\xarchive-downloader.exe`: `892F6E176BCAB2EB2ABD8028FB61C8B4FB56A430B8E1FDF309C44D56979889B3` (`--help` exit `0`)
+  - `sidecar\gallery-dl\gallery-dl.exe`: `1.33.0-dev:2026.12.07`, `51D940617A67EAB75C4B4401D786A9E423652F80759D33F38926C9F168E7079A`
+  - `extension\manifest.json`: `0.3.1`, permissions `nativeMessaging,storage,activeTab,cookies,alarms`; dirty files count `0`.
+
 ## Phase 13B / 13B-1 Live Windows Acceptance (`PHASE13B1_SKYDIVE_PASS`, Codex Skydive) — 2026-12-30
 
 Archived external live Windows acceptance evidence executed by Codex via Skydive against the isolated Phase 13B-1 portable build (`dev` @ `0a83a77e` + Phase 13B/13B-1 changes, `%TEMP%\tw2tg-phase13b1-build\XArchive-v0.7.0-pre2-phase13b1-windows-x64-full.zip`, SHA-256 `3E0ABF65AEF4B27602E1C03516D9A529A0BDD0635AD4B0828F6E23E5B8721F0F`). Full sanitized report: [`phase13b-skydive-acceptance.md`](phase13b-skydive-acceptance.md).
