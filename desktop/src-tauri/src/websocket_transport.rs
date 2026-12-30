@@ -143,8 +143,20 @@ struct WebSocketDiagnostics {
     close_after_auth: AtomicUsize,
 }
 
+pub(crate) const EXTENSION_STATUS_CHANGED_EVENT: &str = "extension:status-changed";
+
 type BatchCompletionHandler = Arc<dyn Fn(&str, bool) + Send + Sync>;
 type BatchChunkHandler = Arc<dyn Fn(&str) + Send + Sync>;
+type StatusChangeHandler = Arc<dyn Fn() + Send + Sync>;
+
+static GLOBAL_STATUS_CHANGE_HANDLER: std::sync::Mutex<Option<StatusChangeHandler>> =
+    std::sync::Mutex::new(None);
+
+pub(crate) fn install_global_status_change_handler(handler: StatusChangeHandler) {
+    if let Ok(mut slot) = GLOBAL_STATUS_CHANGE_HANDLER.lock() {
+        *slot = Some(handler);
+    }
+}
 
 #[derive(Default)]
 pub(crate) struct WebSocketSessionState {
@@ -160,6 +172,7 @@ pub(crate) struct WebSocketSessionState {
         std::sync::Mutex<std::collections::HashMap<String, std::sync::mpsc::Sender<()>>>,
     batch_completion_handler: std::sync::Mutex<Option<BatchCompletionHandler>>,
     batch_chunk_handler: std::sync::Mutex<Option<BatchChunkHandler>>,
+    status_change_handler: std::sync::Mutex<Option<StatusChangeHandler>>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -309,6 +322,31 @@ impl WebSocketSessionState {
     pub(crate) fn install_batch_chunk_handler(&self, handler: Arc<dyn Fn(&str) + Send + Sync>) {
         if let Ok(mut slot) = self.batch_chunk_handler.lock() {
             *slot = Some(handler);
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn install_status_change_handler(&self, handler: StatusChangeHandler) {
+        if let Ok(mut slot) = self.status_change_handler.lock() {
+            *slot = Some(handler);
+        }
+    }
+
+    pub(crate) fn notify_status_change(&self) {
+        let session_handler = self
+            .status_change_handler
+            .lock()
+            .ok()
+            .and_then(|slot| slot.clone());
+        if let Some(handler) = session_handler {
+            handler();
+        }
+        let global_handler = GLOBAL_STATUS_CHANGE_HANDLER
+            .lock()
+            .ok()
+            .and_then(|slot| slot.clone());
+        if let Some(handler) = global_handler {
+            handler();
         }
     }
 
@@ -569,6 +607,7 @@ fn handle_websocket_connection(
     if let Ok(mut last) = session.last_request.lock() {
         *last = Some(Instant::now());
     }
+    session.notify_status_change();
     socket.get_mut().deadline = None;
     socket.get_mut().remaining_bytes = None;
     // Poll stop and outbound server-initiated requests (such as on-demand cookie
@@ -731,6 +770,7 @@ fn handle_websocket_connection(
         .diagnostics
         .close_after_auth
         .fetch_add(1, Ordering::Relaxed);
+    session.notify_status_change();
 }
 
 fn authenticate<S: Read + Write>(

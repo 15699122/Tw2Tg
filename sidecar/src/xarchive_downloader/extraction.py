@@ -42,6 +42,7 @@ from .gallery_commands import (
 from .gallery_metadata import (
     GALLERY_DL_JSONL,
     GalleryDlJsonlParser as GalleryDlJsonlParser,
+    classify_jsonl_error,
     is_metadata_file,
     media_type_for_filename,
     metadata_paths,
@@ -225,6 +226,51 @@ def _is_pinned_tweet(data: dict) -> bool:
     return subcategory == "pinned"
 
 
+@dataclass(frozen=True)
+class DiscoveryStats:
+    """Structured discovery counters and termination reason."""
+
+    raw_records: int
+    parsed_records: int
+    rejected_records: int
+    filtered_records: int
+    emitted_candidates: int
+    stop_reason: str
+
+    def to_json(self) -> dict[str, int | str]:
+        return {
+            "raw_records": self.raw_records,
+            "parsed_records": self.parsed_records,
+            "rejected_records": self.rejected_records,
+            "filtered_records": self.filtered_records,
+            "emitted_candidates": self.emitted_candidates,
+            "stop_reason": self.stop_reason,
+        }
+
+
+def _is_jsonl_tuple_line(line: str) -> bool:
+    try:
+        parsed = json.loads(line)
+    except json.JSONDecodeError:
+        return False
+    return isinstance(parsed, list) and bool(parsed)
+
+
+def _discovery_metadata_paths(work_dir: Path) -> list[Path]:
+    """Return metadata paths ordered by write time so burst-written bookmark files
+    preserve gallery-dl's timeline emission order instead of lexicographical tweet_id order."""
+    paths = metadata_paths(work_dir)
+
+    def sort_key(path: Path) -> tuple[int, str]:
+        try:
+            mtime_ns = path.stat().st_mtime_ns
+        except OSError:
+            mtime_ns = 0
+        return (mtime_ns, str(path))
+
+    return sorted(paths, key=sort_key)
+
+
 class DiscoveryRunner:
     """Account discovery: enumerate durable Tweet candidates for one profile.
 
@@ -236,6 +282,7 @@ class DiscoveryRunner:
     def __init__(self, config: ExtractionConfig | None = None) -> None:
         self.config = config or ExtractionConfig()
         self._runner = ExtractionRunner(self.config)
+        self.last_stats: DiscoveryStats | None = None
 
     def run(
         self,
@@ -258,32 +305,72 @@ class DiscoveryRunner:
         early_stop_reason: str | None = None
         consecutive_old = 0
         consecutive_known = 0
+        raw_records = 0
+        parsed_records = 0
+        rejected_records = 0
+        filtered_records = 0
+        stdout_plain_lines = 0
+        self.last_stats = None
         stop_after_int = (
             int(stop_policy.stop_after_tweet_id)
             if stop_policy and stop_policy.stop_after_tweet_id and stop_policy.stop_after_tweet_id.isdigit()
             else None
         )
 
+        def record_stats(stop_reason: str) -> DiscoveryStats:
+            stats = DiscoveryStats(
+                raw_records=raw_records,
+                parsed_records=parsed_records,
+                rejected_records=rejected_records,
+                filtered_records=filtered_records,
+                emitted_candidates=len(candidates),
+                stop_reason=stop_reason,
+            )
+            self.last_stats = stats
+            return stats
+
+        def emit_empty_summary(stats: DiscoveryStats) -> None:
+            if emit:
+                emit(
+                    {
+                        "event": "log",
+                        "level": "info",
+                        "message": (
+                            f"discovery empty summary: stop_reason={stats.stop_reason} "
+                            f"raw={stats.raw_records} parsed={stats.parsed_records} "
+                            f"rejected={stats.rejected_records} filtered={stats.filtered_records} "
+                            f"emitted={stats.emitted_candidates} stdout_plain_lines={stdout_plain_lines}"
+                        ),
+                    }
+                )
+
         def accept_record(data: dict) -> bool:
             """Validate, emit, and evaluate early-stop for one record. Returns True to stop."""
             nonlocal early_stop_reason, consecutive_old, consecutive_known
+            nonlocal raw_records, parsed_records, rejected_records, filtered_records
             if early_stop_reason is not None:
                 return True
+            raw_records += 1
             try:
                 tweet = normalize_metadata(data, url)
             except ValueError as error:
+                rejected_records += 1
                 if emit:
                     emit({"event": "log", "level": "debug", "message": str(error)})
                 return False
             candidate = to_discovery_candidate(tweet, url)
             if candidate is None:
+                rejected_records += 1
                 return False
             rejection = validate_candidate(candidate)
             if rejection:
+                rejected_records += 1
                 if emit:
                     emit({"event": "log", "level": "debug", "message": rejection})
                 return False
+            parsed_records += 1
             if candidate.tweet_id in seen_ids:
+                filtered_records += 1
                 return False
             seen_index = len(candidates)
             seen_ids.add(candidate.tweet_id)
@@ -329,8 +416,8 @@ class DiscoveryRunner:
                     consecutive_old = 0
             return False
 
-        def scan_metadata() -> None:
-            nonlocal jsonl_offset
+        def scan_metadata(final_pass: bool = False) -> None:
+            nonlocal jsonl_offset, raw_records, rejected_records, stdout_plain_lines
             if early_stop_reason is not None:
                 return
             records: list[dict] = []
@@ -339,12 +426,18 @@ class DiscoveryRunner:
                     with jsonl_path.open("rb") as stream:
                         stream.seek(jsonl_offset)
                         chunk = stream.read()
-                    last_newline = chunk.rfind(b"\n")
-                    if last_newline >= 0:
-                        complete = chunk[: last_newline + 1]
+                    if final_pass:
+                        complete = chunk
+                    else:
+                        last_newline = chunk.rfind(b"\n")
+                        complete = chunk[: last_newline + 1] if last_newline >= 0 else b""
+                    if complete:
                         jsonl_offset += len(complete)
                         start_idx = len(jsonl_parser.order)
                         for line in complete.decode("utf-8", errors="replace").splitlines():
+                            stripped = line.strip()
+                            if stripped and not _is_jsonl_tuple_line(stripped):
+                                stdout_plain_lines += 1
                             jsonl_parser.feed_line(line)
                         records = [
                             jsonl_parser.records[tid]
@@ -357,19 +450,29 @@ class DiscoveryRunner:
                     if accept_record(data):
                         break
                 return
-            if jsonl_offset > 0:
+            # Only treat the run as JSONL mode once valid JSONL records have been
+            # parsed. DownloadJob (without --dump-json) prints plain-text lines to
+            # stdout while writing info.json files to work_dir, so jsonl_offset > 0
+            # must NOT short-circuit metadata_paths(work_dir) scanning.
+            if len(jsonl_parser.order) > 0:
                 return
-            for path in metadata_paths(work_dir):
+            for path in _discovery_metadata_paths(work_dir):
                 if path in seen_paths:
                     continue
                 try:
                     data = json.loads(path.read_text(encoding="utf-8"))
                 except (OSError, json.JSONDecodeError):
-                    # A file may be between write and fsync while gallery-dl is
-                    # still running. Leave it unseen so the next tick retries it.
+                    if final_pass:
+                        seen_paths.add(path)
+                        raw_records += 1
+                        rejected_records += 1
+                    # While gallery-dl is still running, a file may be between
+                    # write and fsync; leave it unseen so the next tick retries it.
                     continue
                 if not isinstance(data, dict):
                     seen_paths.add(path)
+                    raw_records += 1
+                    rejected_records += 1
                     continue
                 seen_paths.add(path)
                 if accept_record(data):
@@ -388,14 +491,23 @@ class DiscoveryRunner:
             should_stop_early=lambda: early_stop_reason,
         )
         if early_stop_reason is None:
-            scan_metadata()
+            scan_metadata(final_pass=True)
         if early_stop_reason is not None:
+            canonical_stop = (
+                "MAX_CANDIDATES"
+                if early_stop_reason.startswith("max_candidates")
+                else "KNOWN_BOUNDARY"
+            )
+            stats = record_stats(canonical_stop)
             if emit:
                 emit(
                     {
                         "event": "log",
                         "level": "info",
-                        "message": f"discovery early-stop: {early_stop_reason} ({len(candidates)} candidates)",
+                        "message": (
+                            f"discovery early-stop: {early_stop_reason} ({len(candidates)} candidates, "
+                            f"stop_reason={stats.stop_reason})"
+                        ),
                     }
                 )
             return candidates
@@ -403,11 +515,52 @@ class DiscoveryRunner:
             # Diagnostics cross the protocol boundary, so redact before emit.
             emit({"event": "log", "level": "debug", "message": sanitize_error_text(result.stderr)[-4000:]})
         if result.returncode != 0:
-            raise classify_returncode(result.returncode, result.stderr)
+            error = classify_returncode(result.returncode, result.stderr)
+            stop_reason = (
+                error.code if error.code in ("AUTH_REQUIRED", "RATE_LIMITED") else "EXTRACTOR_NO_OUTPUT"
+            )
+            record_stats(stop_reason)
+            raise error
         if not candidates:
+            jsonl_error = classify_jsonl_error(jsonl_parser.errors)
+            if jsonl_error is not None:
+                stop_reason = (
+                    jsonl_error.code
+                    if jsonl_error.code in ("AUTH_REQUIRED", "RATE_LIMITED")
+                    else "EXTRACTOR_NO_OUTPUT"
+                )
+                emit_empty_summary(record_stats(stop_reason))
+                raise jsonl_error
             discovery_error = classify_discovery_stderr(result.stderr, self.config.browser)
             if discovery_error is not None:
+                stop_reason = (
+                    discovery_error.code
+                    if discovery_error.code in ("AUTH_REQUIRED", "RATE_LIMITED")
+                    else "EXTRACTOR_NO_OUTPUT"
+                )
+                emit_empty_summary(record_stats(stop_reason))
                 raise discovery_error
+            if raw_records > 0 and parsed_records == 0 and rejected_records > 0:
+                stats = record_stats("PARSE_FAILED")
+                emit_empty_summary(stats)
+                raise GalleryDlError(
+                    "PARSE_FAILED",
+                    f"all {raw_records} discovery record(s) failed parsing or validation "
+                    f"(rejected={rejected_records})",
+                    returncode=0,
+                )
+            if raw_records == 0 and (stdout_plain_lines > 0 or bool(result.stderr.strip())):
+                stats = record_stats("EXTRACTOR_NO_OUTPUT")
+                emit_empty_summary(stats)
+                raise GalleryDlError(
+                    "EXTRACTOR_NO_OUTPUT",
+                    f"gallery-dl exited 0 with 0 candidates and 0 metadata records "
+                    f"(stdout_plain_lines={stdout_plain_lines})",
+                    returncode=0,
+                )
+            emit_empty_summary(record_stats("EMPTY_SOURCE"))
+            return candidates
+        record_stats("COMPLETED")
         return candidates
 
 

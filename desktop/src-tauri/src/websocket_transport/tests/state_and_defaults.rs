@@ -50,3 +50,16 @@ fn pins_websocket_transport_defaults() {
         "XARCHIVE_WEBSOCKET_TOKEN"
     );
 }
+
+#[test]
+fn status_change_handler_notifies_on_connection_transitions() {
+    let session = WebSocketSessionState::default();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let calls_clone = Arc::clone(&calls);
+    session.install_status_change_handler(Arc::new(move || {
+        calls_clone.fetch_add(1, Ordering::Relaxed);
+    }));
+    session.notify_status_change();
+    session.notify_status_change();
+    assert_eq!(calls.load(Ordering::Relaxed), 2);
+}

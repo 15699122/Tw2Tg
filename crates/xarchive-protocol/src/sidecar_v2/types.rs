@@ -157,6 +157,18 @@ pub struct ExtractionQuotedTweet {
 /// Discovery never yields media transfer facts: it only identifies durable
 /// Tweet candidates (stable id, canonical-ish URL, creation time, media
 /// presence) so Rust can persist, filter, and dispatch archive jobs.
+/// Structured diagnostics emitted by sidecar discovery completion.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DiscoveryStats {
+    pub raw_records: u64,
+    pub parsed_records: u64,
+    pub rejected_records: u64,
+    pub filtered_records: u64,
+    pub emitted_candidates: u64,
+    pub stop_reason: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DiscoveryCandidate {
@@ -268,6 +280,8 @@ pub struct SidecarV2Event {
     pub download: Option<DownloadResult>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub candidates_found: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub discovery_stats: Option<DiscoveryStats>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error_code: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -13,7 +13,7 @@ mod validation;
 #[allow(unused_imports)]
 pub use types::MAX_TWEET_TEXT_CHARS;
 pub use types::{
-    DiscoveryCandidate, DownloadResult, DownloadedMediaFile, ExtractionMediaItem,
+    DiscoveryCandidate, DiscoveryStats, DownloadResult, DownloadedMediaFile, ExtractionMediaItem,
     ExtractionMediaType, ExtractionQuotedTweet, ExtractionRequestHeader, ExtractionResult,
     REQUIRED_V2_CAPABILITIES, SidecarV2Capability, SidecarV2Command, SidecarV2CommandType,
     SidecarV2Error, SidecarV2Event, SidecarV2EventType,

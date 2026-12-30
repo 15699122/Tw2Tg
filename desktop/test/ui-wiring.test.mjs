@@ -21,6 +21,7 @@ test("frontend bootstrap reports startup stages and uncaught failures", () => {
   assert.match(mainSource, /react_mount_started/);
   assert.match(mainSource, /initial_ipc_settled/);
   assert.doesNotMatch(mainSource, /setStartupState\("initial_ipc_(started|settled)"\)/);
+  assert.match(mainSource, /subscribeExtensionStatusChanged/);
 });
 
 test("theme preference is persisted through the Rust authority and applied through shared tokens", () => {
@@ -640,10 +641,13 @@ test("settings status rows can omit redundant icons without changing the default
 
 test("dashboard status navigation and detail labels use the shared state mapping", () => {
   const dashboard = readFileSync(new URL("../src/pages/dashboard-page.tsx", import.meta.url), "utf8");
-  assert.match(dashboard, /extensionSidebarState\(/);
-  assert.match(dashboard, /extensionState\.text/);
+  assert.match(dashboard, /nativeHostRegistrationState\(/);
+  assert.match(dashboard, /extensionWebSocketState\(/);
+  assert.match(dashboard, /nativeHostState\.text/);
+  assert.match(dashboard, /wsState\.text/);
   assert.match(dashboard, /openSettingsSection\("extension"\)/);
   assert.match(dashboard, /openSettingsSection\("bootstrap"\)/);
+  assert.match(settingsSource, /Native Host 注册<\/span>/);
   assert.match(settingsSource, /Desktop 观察<\/span><strong>\{extension\.websocket_connection === "connected" \? "已连接"/);
   assert.match(settingsSource, /连接诊断计数（历史累计）/);
 });

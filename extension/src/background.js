@@ -539,6 +539,23 @@ export function authorizedSender(api, sender, message) {
 
 export function installBackground(api = globalThis.chrome, bridge = new TransportBridge(api)) {
   const ready = Promise.resolve(bridge.initialize?.()).catch(() => {});
+  const triggerReconnectWakeup = () => {
+    ready.then(() => bridge.websocket?.handleReconnectWakeup?.()).catch(() => {});
+  };
+  api.alarms?.onAlarm?.addListener((alarm) => {
+    if (alarm?.name === bridge.websocket?.reconnectAlarmName) {
+      triggerReconnectWakeup();
+    }
+  });
+  api.tabs?.onActivated?.addListener(() => {
+    triggerReconnectWakeup();
+  });
+  api.windows?.onFocusChanged?.addListener((windowId) => {
+    const noneId = api.windows?.WINDOW_ID_NONE ?? -1;
+    if (windowId !== noneId && windowId !== -1) {
+      triggerReconnectWakeup();
+    }
+  });
   api.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!authorizedSender(api, sender, message)) return false;
     if (message?.type === "get_extension_status") {

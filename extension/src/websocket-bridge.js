@@ -7,6 +7,8 @@ export const DEFAULT_AUTHENTICATION_TIMEOUT_MS = 5_000;
 export const AUTHENTICATION_TIMEOUT_STATE = "auth_timeout";
 export const DEFAULT_REQUEST_TIMEOUT_MS = 10_000;
 export const DEFAULT_RETRY_DELAYS_MS = [500, 1000, 2000, 5000];
+export const RECONNECT_ALARM_NAME = "xarchive-websocket-reconnect";
+export const DEFAULT_RECONNECT_ALARM_PERIOD_MINUTES = 0.5;
 
 /** `WebSocket.OPEN`; a numeric literal keeps this module usable without a DOM. */
 export const SOCKET_OPEN = 1;
@@ -19,6 +21,8 @@ export class WebSocketBridge {
     this.cancelConnect = null;
     this.requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
     this.retryDelaysMs = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
+    this.reconnectAlarmName = options.reconnectAlarmName ?? RECONNECT_ALARM_NAME;
+    this.reconnectAlarmPeriodMinutes = options.reconnectAlarmPeriodMinutes ?? DEFAULT_RECONNECT_ALARM_PERIOD_MINUTES;
     this.authenticationTimeoutMs = options.authenticationTimeoutMs ?? DEFAULT_AUTHENTICATION_TIMEOUT_MS;
     this.socketFactory = options.socketFactory ?? globalThis.WebSocket;
     this.onStatusChanged = options.onStatusChanged ?? (() => {});
@@ -71,19 +75,63 @@ export class WebSocketBridge {
     return this.state;
   }
 
+  isAutoReconnectBlocked() {
+    if (!this.settings.enabled || this.settings.mode === "native" || (!this.bootstrap && !this.settings.token)) return true;
+    return ["auth_failed", "auth_timeout", "protocol_error"].includes(this.state);
+  }
+
+  scheduleBackgroundReconnectAlarm() {
+    if (this.isAutoReconnectBlocked() || this.liveState() === "connected") return false;
+    if (typeof this.api?.alarms?.create !== "function") return false;
+    try {
+      this.api.alarms.create(this.reconnectAlarmName, {
+        delayInMinutes: this.reconnectAlarmPeriodMinutes,
+        periodInMinutes: this.reconnectAlarmPeriodMinutes,
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  clearBackgroundReconnectAlarm() {
+    if (typeof this.api?.alarms?.clear !== "function") return;
+    try {
+      this.api.alarms.clear(this.reconnectAlarmName);
+    } catch { /* ignore alarm cleanup failures */ }
+  }
+
   /**
    * Re-establish the connection when the bridge is configured but has no live
    * socket. A silent close leaves no timer behind, so the next status read
    * heals the state instead of waiting for a manual reconnect.
    */
   ensureConnected() {
-    if (!this.settings.enabled || this.settings.mode === "native" || (!this.bootstrap && !this.settings.token)) return false;
+    if (this.isAutoReconnectBlocked()) return false;
     if (this.liveState() === "connected" || this.connectPromise) return false;
-    if (this.retryTimer || ["auth_failed", "auth_timeout", "protocol_error"].includes(this.state)) return false;
-    // A status read is a new opportunity to heal after the bounded automatic
-    // retry sequence ended while Desktop was unavailable.
+    if (this.retryTimer) return false;
+    // A status read or MV3 wake event is a new opportunity to heal after the
+    // bounded fast retry sequence ended while Desktop was unavailable.
     if (this.retryIndex >= this.retryDelaysMs.length) this.retryIndex = 0;
     return this.scheduleReconnect();
+  }
+
+  /**
+   * Controlled wake entry for MV3 alarms, tab activation, and window focus.
+   * Respects the single-connection guard and never creates retry storms on
+   * auth failures or when WebSocket is disabled.
+   */
+  handleReconnectWakeup() {
+    if (this.isAutoReconnectBlocked()) {
+      this.clearBackgroundReconnectAlarm();
+      return false;
+    }
+    if (this.liveState() === "connected") {
+      this.clearBackgroundReconnectAlarm();
+      return false;
+    }
+    if (this.connectPromise || this.retryTimer) return false;
+    return this.ensureConnected();
   }
 
   getStatus() {
@@ -173,7 +221,11 @@ export class WebSocketBridge {
         try { socket.close(); } catch { /* connection is already unusable */ }
         this.socket = null;
         this.rejectPending(this.error(code, code));
-        if (!["WEBSOCKET_AUTH_FAILED", "WEBSOCKET_AUTH_TIMEOUT", "WEBSOCKET_NOT_CONFIGURED", "WEBSOCKET_PROTOCOL_ERROR"].includes(code)) this.scheduleReconnect();
+        if (["WEBSOCKET_AUTH_FAILED", "WEBSOCKET_AUTH_TIMEOUT", "WEBSOCKET_NOT_CONFIGURED", "WEBSOCKET_PROTOCOL_ERROR"].includes(code)) {
+          this.clearBackgroundReconnectAlarm();
+        } else {
+          this.scheduleReconnect();
+        }
         if (!authenticated) reject(this.error(code, code));
       };
       authenticationTimer = setTimeout(() => {
@@ -194,7 +246,7 @@ export class WebSocketBridge {
             fail(new Error("invalid authentication response"), "WEBSOCKET_PROTOCOL_ERROR"); return;
           }
           if (message.authenticated !== true) { clearAuthenticationTimeout(); fail(new Error("WebSocket authentication failed"), "WEBSOCKET_AUTH_FAILED"); return; }
-          clearAuthenticationTimeout(); settled = true; this.state = "connected"; this.retryIndex = 0; resolve(socket); return;
+          clearAuthenticationTimeout(); settled = true; this.state = "connected"; this.retryIndex = 0; this.clearBackgroundReconnectAlarm(); resolve(socket); return;
         }
         if (!settled) { fail(new Error("business response before authentication"), "WEBSOCKET_PROTOCOL_ERROR"); return; }
         this.handleMessage(message);
@@ -255,6 +307,7 @@ export class WebSocketBridge {
     this.connectPromise = null;
     this.cancelConnect = null;
     if (this.retryTimer) { clearTimeout(this.retryTimer); this.retryTimer = null; }
+    this.clearBackgroundReconnectAlarm();
     this.retryIndex = 0;
     const socket = this.socket;
     this.socket = null;
@@ -267,7 +320,11 @@ export class WebSocketBridge {
   }
 
   scheduleReconnect() {
-    if (this.retryTimer || !this.settings.enabled || this.settings.mode === "native" || (!this.bootstrap && !this.settings.token) || this.retryIndex >= this.retryDelaysMs.length) return false;
+    if (this.retryTimer || this.isAutoReconnectBlocked()) return false;
+    if (this.retryIndex >= this.retryDelaysMs.length) {
+      this.scheduleBackgroundReconnectAlarm();
+      return false;
+    }
     const delay = this.retryDelaysMs[Math.min(this.retryIndex++, this.retryDelaysMs.length - 1)];
     this.retryTimer = setTimeout(() => { this.retryTimer = null; this.connect().catch(() => {}); }, delay);
     return true;

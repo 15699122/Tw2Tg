@@ -74,6 +74,70 @@ export function extensionConnectionLabel(connection?: string | null): string {
   return (connection && labels[connection]) || "状态未知";
 }
 
+export interface NativeHostStateInput {
+  nativeHost?: string | null;
+  initialLoad: boolean;
+  checking?: boolean;
+}
+
+export interface ExtensionWebSocketStateInput {
+  websocketConnection?: string | null;
+  browserConnection?: string | null;
+  initialLoad: boolean;
+  checking?: boolean;
+}
+
+export function nativeHostRegistrationState({
+  nativeHost,
+  initialLoad,
+  checking = false,
+}: NativeHostStateInput): ExtensionSidebarState {
+  if (initialLoad || checking) {
+    return { tone: "muted", text: "检测中…" };
+  }
+  if (nativeHost === "registered") {
+    return { tone: "online", text: "已注册" };
+  }
+  if (nativeHost === "not_registered") {
+    return { tone: "warning", text: "未注册" };
+  }
+  if (nativeHost === "missing") {
+    return { tone: "error", text: "文件缺失" };
+  }
+  if (nativeHost === "error") {
+    return { tone: "error", text: "检测失败" };
+  }
+  return { tone: "muted", text: "状态未知" };
+}
+
+export function extensionWebSocketState({
+  websocketConnection,
+  browserConnection,
+  initialLoad,
+  checking = false,
+}: ExtensionWebSocketStateInput): ExtensionSidebarState {
+  if (initialLoad || checking || browserConnection === "checking") {
+    return { tone: "muted", text: "检测中…" };
+  }
+  if (websocketConnection === "connected" || browserConnection === "connected") {
+    return { tone: "online", text: "已连接" };
+  }
+  if (
+    websocketConnection === "disconnected" ||
+    browserConnection === "disconnected" ||
+    browserConnection === "not_loaded"
+  ) {
+    return { tone: "error", text: "未连接" };
+  }
+  if (websocketConnection === "not_started") {
+    return { tone: "warning", text: "未启动" };
+  }
+  if (browserConnection === "error") {
+    return { tone: "error", text: "检测失败" };
+  }
+  return { tone: "muted", text: "状态未知" };
+}
+
 export function extensionSidebarState({
   filesReady,
   browserConnection,
@@ -343,4 +407,33 @@ export function validateManualProxy(mode?: string | null, value?: string | null)
     return "代理地址需要形如 http://host:port。";
   }
   return "";
+}
+
+export const EXTENSION_STATUS_CHANGED_EVENT = "extension:status-changed";
+
+export type TauriEventListenFn = <T>(
+  event: string,
+  handler: (event: { payload: T }) => void,
+) => Promise<() => void>;
+
+/**
+ * Subscribe to backend-pushed extension WebSocket connection state changes.
+ *
+ * Keeps the service status indicator synchronized in real time when the browser
+ * extension authenticates, reconnects, or disconnects without waiting for a
+ * manual refresh.
+ */
+export async function subscribeExtensionStatusChanged(
+  handler: (payload: unknown) => void,
+  listenImpl?: TauriEventListenFn,
+): Promise<() => void> {
+  try {
+    const listen =
+      listenImpl ?? ((await import("@tauri-apps/api/event")).listen as TauriEventListenFn);
+    return await listen(EXTENSION_STATUS_CHANGED_EVENT, (event) => {
+      handler(event?.payload ?? null);
+    });
+  } catch {
+    return () => {};
+  }
 }

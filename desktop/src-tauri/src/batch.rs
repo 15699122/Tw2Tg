@@ -54,8 +54,9 @@ pub(in crate::batch) use discovery::discovery_error_code;
 #[allow(unused_imports)]
 pub(crate) use discovery::{
     DiscoverySummary, SKIP_AFTER_RANGE, SKIP_ALREADY_ARCHIVED, SKIP_BEFORE_RANGE,
-    SKIP_BEYOND_LIMIT, SKIP_NO_MEDIA, SKIP_REPOST, candidate_record, discovery_request,
-    persist_discovered_candidates, run_account_discovery,
+    SKIP_BEYOND_LIMIT, SKIP_NO_MEDIA, SKIP_REPOST, abnormal_empty_stop_reason, candidate_record,
+    discovery_request, format_discovery_stats_summary, persist_discovered_candidates,
+    run_account_discovery,
 };
 #[allow(unused_imports)]
 pub(crate) use selection::{
@@ -69,13 +70,13 @@ pub(in crate::batch) use submission::{inherited_execution_spec, metadata_batch_s
 // The coordinator entry points keep their original `pub(crate)` reach because
 // `commands` and the runtime call them through `crate::batch::<name>`.
 #[allow(unused_imports)]
-pub(crate) use dispatch::{dispatch_batch_pass, spawn_account_batch, spawn_batch_dispatch};
+pub(crate) use dispatch::{
+    BatchDispatchPass, dispatch_batch_pass, spawn_account_batch, spawn_batch_dispatch,
+};
 // Reached only by this module's remaining regression tests, which still live in
 // `batch.rs`. Scope stays inside `crate::batch`.
 #[allow(unused_imports)]
-pub(in crate::batch) use dispatch::{
-    BatchCancellationGuard, BatchDispatchPass, reconcile_batch_candidates,
-};
+pub(in crate::batch) use dispatch::{BatchCancellationGuard, reconcile_batch_candidates};
 
 /// Keep a persisted error message bounded; the batch row is user-visible.
 fn truncate_message(message: &str) -> String {

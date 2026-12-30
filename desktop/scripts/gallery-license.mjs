@@ -26,9 +26,12 @@ export async function validateGalleryFiles(source, metadata) {
     }
   }
   const binaryHash = createHash("sha256").update(await readFile(join(source, "gallery-dl.exe"))).digest("hex");
-  if (binaryHash === metadata.asset_sha256) {
-    for (const [name, key] of notices) await verifyAsset(join(source, name), metadata[key]);
+  if (binaryHash !== metadata.asset_sha256) {
+    throw new Error(
+      `gallery-dl.exe SHA-256 mismatch: expected ${metadata.asset_sha256}, got ${binaryHash}`
+    );
   }
+  for (const [name, key] of notices) await verifyAsset(join(source, name), metadata[key]);
 }
 
 // Verify every input before creating or modifying the destination.

@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { NativeBridge, TransportBridge, createAccountBatchRequest, createArchiveRequest, createQueryStatusRequest, isProtocolResponse } from "../src/background.js";
-import { WebSocketBridge } from "../src/websocket-bridge.js";
+import { NativeBridge, TransportBridge, createAccountBatchRequest, createArchiveRequest, createQueryStatusRequest, installBackground, isProtocolResponse } from "../src/background.js";
+import { RECONNECT_ALARM_NAME, WebSocketBridge } from "../src/websocket-bridge.js";
 
 function createEvent() {
   const listeners = [];
@@ -510,4 +510,108 @@ test("createAccountBatchRequest forwards media_kind='media' and popup exposes me
   const popupJs = readFileSync(new URL("../popup.js", import.meta.url), "utf8");
   assert.match(popupHtml, /data-media="media">仅媒体</);
   assert.match(popupJs, /currentPrefs\.mediaKind === "media"/);
+});
+
+test("P1-02: fast backoff exhaustion arms MV3 reconnect alarm and recovers when desktop returns", async () => {
+  let available = false;
+  let connections = 0;
+  const createdAlarms = [];
+  const clearedAlarms = [];
+  const onAlarm = createEvent();
+  const onActivated = createEvent();
+  const onFocusChanged = createEvent();
+  const api = {
+    runtime: { id: "ext-id", onMessage: createEvent() },
+    alarms: {
+      create(name, info) { createdAlarms.push({ name, info }); },
+      clear(name) { clearedAlarms.push(name); },
+      onAlarm,
+    },
+    tabs: { onActivated },
+    windows: { WINDOW_ID_NONE: -1, onFocusChanged },
+  };
+  class FakeSocket {
+    constructor() {
+      connections += 1;
+      this.readyState = 0;
+      queueMicrotask(() => {
+        if (!available) { this.onerror?.(); return; }
+        this.readyState = 1;
+        this.onopen?.();
+      });
+    }
+    send() {
+      queueMicrotask(() => this.onmessage?.({
+        data: JSON.stringify({ protocol_version: 1, message_type: "authentication_response", authenticated: true }),
+      }));
+    }
+    close() { this.readyState = 3; }
+  }
+  const websocket = new WebSocketBridge(api, { socketFactory: FakeSocket, retryDelaysMs: [1, 1] });
+  websocket.settings = { enabled: true, mode: "legacy", port: 17321, token: "pairing-token" };
+  const bridge = new TransportBridge(api, { websocket });
+  bridge.initialize = async () => bridge.getStatus({ recover: false });
+  installBackground(api, bridge);
+
+  await assert.rejects(websocket.connect());
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(connections, 3, "initial attempt + 2 fast retries");
+  assert.equal(websocket.retryTimer, null);
+  assert.ok(createdAlarms.some((a) => a.name === RECONNECT_ALARM_NAME));
+
+  // Desktop comes back; MV3 alarm triggers recovery and clears alarm upon connect.
+  available = true;
+  onAlarm.emit({ name: RECONNECT_ALARM_NAME });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(connections, 4);
+  assert.equal(websocket.liveState(), "connected");
+  assert.ok(clearedAlarms.includes(RECONNECT_ALARM_NAME));
+
+  // Subsequent tab activation / window focus must not open duplicate connections.
+  onActivated.emit({ tabId: 1 });
+  onFocusChanged.emit(10);
+  onFocusChanged.emit(-1);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(connections, 4, "single-connection constraint preserved");
+  websocket.disconnect();
+});
+
+test("P1-02: auth_failed, auth_timeout, and disabled states never arm alarms or retry on wakeups", async () => {
+  const createdAlarms = [];
+  const clearedAlarms = [];
+  const api = {
+    alarms: {
+      create(name) { createdAlarms.push(name); },
+      clear(name) { clearedAlarms.push(name); },
+    },
+  };
+  let connections = 0;
+  class AuthFailSocket {
+    constructor() { connections += 1; this.readyState = 0; queueMicrotask(() => { this.readyState = 1; this.onopen?.(); }); }
+    send() {
+      queueMicrotask(() => this.onmessage?.({
+        data: JSON.stringify({ protocol_version: 1, message_type: "authentication_response", authenticated: false, error_code: "BAD_TOKEN" }),
+      }));
+    }
+    close() { this.readyState = 3; }
+  }
+  const bridge = new WebSocketBridge(api, { socketFactory: AuthFailSocket, retryDelaysMs: [1] });
+  bridge.settings = { enabled: true, mode: "legacy", port: 17321, token: "bad-token" };
+  await assert.rejects(bridge.connect(), (e) => e.code === "WEBSOCKET_AUTH_FAILED");
+  assert.equal(createdAlarms.length, 0);
+  assert.equal(bridge.handleReconnectWakeup(), false);
+  assert.equal(connections, 1);
+
+  // auth_timeout also blocks wakeups
+  bridge.state = "auth_timeout";
+  assert.equal(bridge.handleReconnectWakeup(), false);
+
+  // disabled also blocks wakeups
+  bridge.state = "disconnected";
+  bridge.settings = { enabled: false, mode: "legacy", port: 17321, token: "bad-token" };
+  assert.equal(bridge.handleReconnectWakeup(), false);
+  assert.equal(createdAlarms.length, 0);
+
+  const manifest = JSON.parse(readFileSync(new URL("../manifest.json", import.meta.url), "utf8"));
+  assert.ok(manifest.permissions.includes("alarms"));
 });

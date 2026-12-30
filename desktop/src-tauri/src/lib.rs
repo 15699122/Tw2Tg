@@ -106,7 +106,16 @@ pub fn run() {
         .manage(runtime_state)
         .manage(reconcile_watcher)
         .setup(move |app| {
-            use tauri::Manager;
+            use tauri::{Emitter, Manager};
+            let ws_event_app = app.handle().clone();
+            websocket_transport::install_global_status_change_handler(std::sync::Arc::new(
+                move || {
+                    let _ = ws_event_app.emit(
+                        websocket_transport::EXTENSION_STATUS_CHANGED_EVENT,
+                        serde_json::json!({ "source": "websocket" }),
+                    );
+                },
+            ));
             let watcher = app.state::<reconcile_watcher::ReconcileWatcher>();
             watcher.start_if_enabled(app.handle().clone());
             let watch_scheduler = watch::WatchScheduler::new_production(

@@ -398,7 +398,6 @@ test('portable pinned gallery requires the known matching dependency licence', a
     await writeFile(join(dir, 'LICENSE'), 'wrong');
     await assert.rejects(validateGalleryFiles(dir, metadata), /mismatch/);
     await writeFile(join(dir, 'gallery-dl.exe'), 'different build');
-    await rm(join(dir, 'LICENSE.websockets'));
-    await validateGalleryFiles(dir, metadata);
+    await assert.rejects(validateGalleryFiles(dir, metadata), /SHA-256 mismatch/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

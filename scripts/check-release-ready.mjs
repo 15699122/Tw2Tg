@@ -51,14 +51,17 @@ export function checkVersionConsistency(rootDir) {
   }
 
   const desktopCargoToml = readText(rootDir, "desktop/src-tauri/Cargo.toml");
-  const mainJsx = readText(rootDir, "desktop/src/main.jsx");
+  const mainEntryRel = fs.existsSync(path.join(rootDir, "desktop/src/main.tsx"))
+    ? "desktop/src/main.tsx"
+    : "desktop/src/main.jsx";
+  const mainEntry = readText(rootDir, mainEntryRel);
 
   const sources = [
     ["desktop/src-tauri/Cargo.toml", extractDesktopCargoVersion(desktopCargoToml, expectedVersion)],
     ["desktop/src-tauri/tauri.conf.json", readJson(rootDir, "desktop/src-tauri/tauri.conf.json").version],
     ["package.json", readJson(rootDir, "package.json").version],
     ["desktop/package.json", readJson(rootDir, "desktop/package.json").version],
-    ["desktop/src/main.jsx", extractMainJsxVersion(mainJsx)],
+    [mainEntryRel, extractMainJsxVersion(mainEntry)],
   ];
 
   for (const [file, actual] of sources) {

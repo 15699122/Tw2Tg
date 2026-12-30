@@ -41,6 +41,41 @@ pub(crate) struct DiscoverySummary {
     pub(crate) user_id: Option<String>,
     /// Profile username observed during discovery.
     pub(crate) username: Option<String>,
+    /// Structured discovery diagnostics emitted by the sidecar worker.
+    pub(crate) stats: Option<xarchive_protocol::DiscoveryStats>,
+}
+
+/// Returns `Some(stop_reason)` if `stats` indicates an abnormal empty/failed
+/// termination that must never be silently recorded as a clean success.
+pub(crate) fn abnormal_empty_stop_reason(
+    stats: Option<&xarchive_protocol::DiscoveryStats>,
+) -> Option<&str> {
+    let reason = stats?.stop_reason.as_str();
+    match reason {
+        "AUTH_REQUIRED" | "RATE_LIMITED" | "EXTRACTOR_NO_OUTPUT" | "PARSE_FAILED" => Some(reason),
+        _ => None,
+    }
+}
+
+pub(crate) fn format_discovery_stats_summary(
+    batch_id: &str,
+    candidates_found: u64,
+    stats: Option<&xarchive_protocol::DiscoveryStats>,
+) -> String {
+    match stats {
+        Some(stats) => format!(
+            "discovery_summary: batch_id={batch_id}, candidates_found={candidates_found}, stop_reason={}, raw_records={}, parsed_records={}, rejected_records={}, filtered_records={}, emitted_candidates={}",
+            stats.stop_reason,
+            stats.raw_records,
+            stats.parsed_records,
+            stats.rejected_records,
+            stats.filtered_records,
+            stats.emitted_candidates
+        ),
+        None => format!(
+            "discovery_summary: batch_id={batch_id}, candidates_found={candidates_found}, stop_reason=UNKNOWN"
+        ),
+    }
 }
 
 /// Build the discovery request for one persisted batch.
@@ -119,6 +154,7 @@ pub(crate) fn persist_discovered_candidates(
         inserted,
         user_id,
         username,
+        stats: outcome.stats.clone(),
     })
 }
 
@@ -278,6 +314,32 @@ pub(crate) fn run_account_discovery(
             .map_err(|error| storage_error("failed to preserve stopped discovery state", error))?;
         return Err("account discovery stopped before completion".to_owned());
     }
+    crate::runtime_cookies::diagnostic_log(
+        crate::config::LogLevel::Info,
+        &format_discovery_stats_summary(
+            &request.batch_id,
+            outcome.candidates_found,
+            outcome.stats.as_ref(),
+        ),
+    );
+    if outcome.candidates_found == 0
+        && let Some(abnormal_code) = abnormal_empty_stop_reason(outcome.stats.as_ref())
+    {
+        let message = truncate_message(&format!(
+            "discovery completed with 0 candidates due to {abnormal_code}"
+        ));
+        database
+            .set_account_batch_error(&request.batch_id, Some(abnormal_code), Some(&message))
+            .map_err(|storage| storage_error("failed to record discovery error", storage))?;
+        database
+            .set_account_batch_discovery_state(&request.batch_id, "FAILED")
+            .map_err(|storage| storage_error("failed to record discovery failure", storage))?;
+        database
+            .set_account_batch_state(&request.batch_id, "FAILED")
+            .map_err(|storage| storage_error("failed to record batch failure", storage))?;
+        return Err(format!("{abnormal_code}: {message}"));
+    }
+
     database
         .set_account_batch_error(&request.batch_id, None, None)
         .map_err(|error| storage_error("failed to clear discovery error", error))?;
@@ -289,6 +351,7 @@ pub(crate) fn run_account_discovery(
         inserted,
         user_id: discovered_user_id,
         username: discovered_username,
+        stats: outcome.stats,
     })
 }
 

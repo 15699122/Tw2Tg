@@ -610,3 +610,196 @@ fn scheduler_executes_bookmarks_target_and_emits_bookmarks_source_type() {
     );
     let _ = std::fs::remove_dir_all(db_path.parent().expect("parent"));
 }
+
+#[test]
+fn bookmarks_discovery_plan_includes_active_jobs_and_excludes_recoverable_states() {
+    let mut db = Database::open_in_memory().expect("in-memory db");
+    let now = "2026-12-30T10:00:00Z";
+    let uid = db
+        .upsert_user("1", Some("alice"), Some("Alice"), now)
+        .unwrap();
+    let insert = |db: &Database, tid: &str| {
+        db.insert_tweet_for_user(
+            tid,
+            &format!("https://x.com/alice/status/{tid}"),
+            "post",
+            "text",
+            Some(uid),
+            now,
+        )
+        .unwrap()
+    };
+
+    // 1 archived tweet (tweets.archived_at IS NOT NULL, even with no job row)
+    let archived_row = insert(&db, "1900000000000000001");
+    let meta = xarchive_core::ArchiveMetadata {
+        schema_version: 1,
+        tweet_id: "1900000000000000001".into(),
+        url: "https://x.com/alice/status/1900000000000000001".into(),
+        tweet_type: "post".into(),
+        author: xarchive_core::ArchiveAuthor {
+            user_id: Some("1".into()),
+            username: Some("alice".into()),
+            display_name: Some("Alice".into()),
+        },
+        created_at: Some("2026-12-20T00:00:00Z".into()),
+        text: "archived".into(),
+        media: Vec::new(),
+        archived_at: "2026-12-20T01:00:00Z".into(),
+        reply_to: None,
+        quoted_tweet: None,
+    };
+    db.update_tweet_metadata(archived_row, &meta, "Tweets/alice/1900000000000000001")
+        .unwrap();
+
+    // 1 DOWNLOADING job + 25 QUEUED jobs (exact reproduction of Skydive P1-03 round 1)
+    let downloading_id = "1900000000000000100";
+    let dl_row = insert(&db, downloading_id);
+    db.create_archive_job("job-dl", dl_row, now).unwrap();
+    db.transition_job("job-dl", xarchive_core::JobState::Validating, now)
+        .unwrap();
+    db.transition_job("job-dl", xarchive_core::JobState::MetadataReady, now)
+        .unwrap();
+    db.transition_job("job-dl", xarchive_core::JobState::Downloading, now)
+        .unwrap();
+
+    let mut queued_ids = Vec::new();
+    for idx in 1..=25 {
+        let tid = format!("{}", 1_900_000_000_000_000_100_u64 + idx);
+        let row = insert(&db, &tid);
+        db.create_archive_job(&format!("job-q-{idx}"), row, now)
+            .unwrap();
+        queued_ids.push(tid);
+    }
+
+    // Recoverable / non-known states that MUST NOT block re-discovery
+    let failed_row = insert(&db, "1900000000000000901");
+    db.create_archive_job("job-failed", failed_row, now)
+        .unwrap();
+    db.fail_job(
+        "job-failed",
+        xarchive_core::JobState::Failed,
+        "NETWORK",
+        "timeout",
+        now,
+    )
+    .unwrap();
+
+    let auth_row = insert(&db, "1900000000000000902");
+    db.create_archive_job("job-auth", auth_row, now).unwrap();
+    db.fail_job(
+        "job-auth",
+        xarchive_core::JobState::AuthRequired,
+        "AUTH_REQUIRED",
+        "expired",
+        now,
+    )
+    .unwrap();
+
+    let cancelled_row = insert(&db, "1900000000000000903");
+    db.create_archive_job("job-cancelled", cancelled_row, now)
+        .unwrap();
+    db.transition_job("job-cancelled", xarchive_core::JobState::Cancelled, now)
+        .unwrap();
+
+    let interrupted_row = insert(&db, "1900000000000000904");
+    db.create_archive_job("job-interrupted", interrupted_row, now)
+        .unwrap();
+    db.transition_job("job-interrupted", xarchive_core::JobState::Interrupted, now)
+        .unwrap();
+
+    // Unarchived metadata-only tweet row
+    insert(&db, "1900000000000000905");
+
+    let bookmarks_target = db
+        .upsert_watch_target(
+            &UpsertWatchTarget {
+                source_type: Some(xarchive_storage::WATCH_SOURCE_BOOKMARKS.to_owned()),
+                enabled: true,
+                interval_minutes: 30,
+                ..UpsertWatchTarget::default()
+            },
+            now,
+        )
+        .unwrap();
+    let config = WatchConfig {
+        max_tweets_per_run: 26,
+        ..WatchConfig::default()
+    };
+
+    let (_filters, stop) =
+        super::runner::build_watch_discovery_plan(&db, &bookmarks_target, &config);
+    let known: std::collections::HashSet<&str> =
+        stop.known_tweet_ids.iter().map(String::as_str).collect();
+
+    assert!(
+        known.contains("1900000000000000001"),
+        "archived tweet must be known"
+    );
+    assert!(
+        known.contains(downloading_id),
+        "DOWNLOADING job must be known"
+    );
+    for qid in &queued_ids {
+        assert!(
+            known.contains(qid.as_str()),
+            "QUEUED job {qid} must be known"
+        );
+    }
+    assert!(
+        !known.contains("1900000000000000901"),
+        "FAILED must not be known"
+    );
+    assert!(
+        !known.contains("1900000000000000902"),
+        "AUTH_REQUIRED must not be known"
+    );
+    assert!(
+        !known.contains("1900000000000000903"),
+        "CANCELLED must not be known"
+    );
+    assert!(
+        !known.contains("1900000000000000904"),
+        "INTERRUPTED must not be known"
+    );
+    assert!(
+        !known.contains("1900000000000000905"),
+        "unarchived tweet must not be known"
+    );
+}
+
+#[test]
+fn format_watch_dispatch_summary_is_sanitized_and_includes_all_counters() {
+    let stats = xarchive_protocol::DiscoveryStats {
+        raw_records: 5,
+        parsed_records: 5,
+        rejected_records: 0,
+        filtered_records: 0,
+        emitted_candidates: 5,
+        stop_reason: "KNOWN_BOUNDARY".to_owned(),
+    };
+    let pass = crate::batch::BatchDispatchPass {
+        submitted: 5,
+        created: 0,
+        reused: 5,
+        skipped: 0,
+        completed: false,
+    };
+    let line = super::runner::format_watch_dispatch_summary(
+        "watch-bookmarks-123",
+        xarchive_storage::WATCH_SOURCE_BOOKMARKS,
+        26,
+        5,
+        Some(&stats),
+        &pass,
+    );
+    assert!(line.contains("watch_dispatch_summary:"));
+    assert!(line.contains("source_type=bookmarks"));
+    assert!(line.contains("known_ids_count=26"));
+    assert!(line.contains("discovered_count=5"));
+    assert!(line.contains("stop_reason=KNOWN_BOUNDARY"));
+    assert!(line.contains("submitted_count=5"));
+    assert!(line.contains("created_count=0"));
+    assert!(line.contains("reused_count=5"));
+    assert!(line.contains("skipped_count=0"));
+}

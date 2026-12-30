@@ -1,5 +1,8 @@
 import type { ReactElement } from "react";
-import { extensionSidebarState } from "../lib/ui-state.ts";
+import {
+  extensionWebSocketState,
+  nativeHostRegistrationState,
+} from "../lib/ui-state.ts";
 
 export interface ConnectionStatusProps {
   label: string;
@@ -79,6 +82,7 @@ export interface ExtensionStatusSummary {
   files_ready?: boolean;
   browser_connection?: string | null;
   native_host?: string | null;
+  websocket_connection?: string | null;
 }
 
 export interface ExtensionConnectionStatusProps {
@@ -94,25 +98,41 @@ export function ExtensionConnectionStatus({
   checking = false,
   onClick,
 }: ExtensionConnectionStatusProps): ReactElement {
-  const state = extensionSidebarState({
-    filesReady: Boolean(extension?.files_ready),
-    browserConnection: extension?.browser_connection,
+  const hostState = nativeHostRegistrationState({
     nativeHost: extension?.native_host,
     initialLoad,
     checking,
   });
-  const shortText = state.text === "Host 未注册" ? "未注册" : state.text;
+  const wsState = extensionWebSocketState({
+    websocketConnection: extension?.websocket_connection,
+    browserConnection: extension?.browser_connection,
+    initialLoad,
+    checking,
+  });
   return (
-    <button
-      type="button"
-      className={`connection-line connection-line-button${state.tone === "error" ? " connection-line-error" : ""}`}
-      onClick={onClick}
-      title={`Extension：${state.text}`}
-      aria-label="Extension服务状态，打开设置"
-    >
-      <i className={`dot dot-${state.tone}`} />
-      <span className="connection-name-mono">Extension</span>
-      <small>{shortText}</small>
-    </button>
+    <>
+      <button
+        type="button"
+        className={`connection-line connection-line-button${hostState.tone === "error" ? " connection-line-error" : hostState.tone === "warning" ? " connection-line-warning" : ""}`}
+        onClick={onClick}
+        title={`Native Host 注册状态：${hostState.text}`}
+        aria-label="Native Host 注册状态，打开设置"
+      >
+        <i className={`dot dot-${hostState.tone}`} />
+        <span className="connection-name-mono">Native Host</span>
+        <small>{hostState.text}</small>
+      </button>
+      <button
+        type="button"
+        className={`connection-line connection-line-button${wsState.tone === "error" ? " connection-line-error" : wsState.tone === "warning" ? " connection-line-warning" : ""}`}
+        onClick={onClick}
+        title={`扩展 WebSocket 实时连接：${wsState.text}`}
+        aria-label="Extension WebSocket服务状态，打开设置"
+      >
+        <i className={`dot dot-${wsState.tone}`} />
+        <span className="connection-name-mono">Ext WS</span>
+        <small>{wsState.text}</small>
+      </button>
+    </>
   );
 }

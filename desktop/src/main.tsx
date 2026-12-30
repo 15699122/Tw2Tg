@@ -5,7 +5,11 @@ import { acceptedRecordSelection, recordImportErrorMessage } from "./lib/record-
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { applyThemePreference, loadThemePreference } from "./lib/theme.ts";
-import { configurationExchangeApplyMessage, configurationExchangeCancelMessage } from "./lib/ui-state.ts";
+import {
+  configurationExchangeApplyMessage,
+  configurationExchangeCancelMessage,
+  subscribeExtensionStatusChanged,
+} from "./lib/ui-state.ts";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
@@ -510,6 +514,22 @@ function App(): ReactElement {
     emitFrontendEvent("initial_ipc_started");
     Promise.allSettled([refreshStatus(), refreshJobs(), refreshDownloadPage(0), refreshAria2(), refreshExtension(), refreshBootstrap(), loadSidecarPath(), loadCookiesFilePath(), refreshBatches(), refreshProxy(), refreshOutputSettings(), refreshDownloaderSettings(), refreshNotificationSettings(), refreshMigrationNotice()])
       .finally(() => { setInitialLoad(false); emitFrontendEvent("initial_ipc_settled"); });
+  }, []);
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    void subscribeExtensionStatusChanged(() => {
+      if (!disposed) {
+        void refreshExtension();
+      }
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
   }, []);
   useEffect(() => {
     // Browser/Native Host submissions do not originate in this React tree. A

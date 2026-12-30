@@ -825,6 +825,20 @@ export default function SettingsPage({
             />
             <div className="extension-websocket-status">
               <div>
+                <span>Native Host 注册</span>
+                <strong>
+                  {extension.native_host === "registered"
+                    ? "已注册"
+                    : extension.native_host === "not_registered"
+                      ? "未注册"
+                      : extension.native_host === "missing"
+                        ? "文件缺失"
+                        : extension.native_host === "error"
+                          ? "检测失败"
+                          : "状态未知"}
+                </strong>
+              </div>
+              <div>
                 <span>WebSocket 端口</span>
                 <strong>{extension.websocket_port || "未启动"}</strong>
               </div>

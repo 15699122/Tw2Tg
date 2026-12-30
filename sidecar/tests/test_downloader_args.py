@@ -60,8 +60,12 @@ def test_discovery_command_omits_dump_json_so_gallery_dl_runs_download_job():
     config = ExtractionConfig(executable="gallery-dl", browser="edge")
     command = build_discovery_command(config, "https://x.com/798145343h")
     assert "--dump-json" not in command
+    assert "--write-info-json" not in command
     assert "--no-download" in command
-    assert "--write-info-json" in command
+    assert "-P" in command
+    assert command[command.index("-P") + 1] == "metadata"
+    assert "event=post" in command
+    assert "filename={tweet_id}.info.json" in command
     assert "--cookies-from-browser" in command
     assert "edge" in command
     assert command[-1] == "https://x.com/798145343h"

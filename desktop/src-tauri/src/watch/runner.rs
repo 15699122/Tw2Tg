@@ -48,7 +48,7 @@ pub(crate) fn build_watch_discovery_plan(
     let max_candidates = Some(config.max_tweets_per_run.saturating_mul(2).clamp(1, 10_000));
     if target.source_type == WATCH_SOURCE_BOOKMARKS {
         let known_tweet_ids = database
-            .list_recent_archived_tweet_ids(MAX_RECENT_ARCHIVED_TWEET_IDS)
+            .list_recent_known_watch_tweet_ids(MAX_RECENT_ARCHIVED_TWEET_IDS)
             .unwrap_or_default();
         let filters = BatchFilters {
             include_reposts: target.include_reposts,
@@ -391,6 +391,7 @@ impl WatchRunner for ProductionWatchRunner {
         };
 
         let mut request = discovery_request(&batch);
+        let known_ids_count = early_stop.known_tweet_ids.len();
         request.stop_after_tweet_id = early_stop.stop_after_tweet_id;
         request.stop_before_created_at = early_stop.stop_before_created_at;
         request.known_tweet_ids = early_stop.known_tweet_ids;
@@ -421,6 +422,30 @@ impl WatchRunner for ProductionWatchRunner {
             }
         };
         drop(supervisor);
+
+        crate::runtime_cookies::diagnostic_log(
+            crate::config::LogLevel::Info,
+            &crate::batch::format_discovery_stats_summary(
+                &batch_id,
+                discovery.candidates_found,
+                discovery.stats.as_ref(),
+            ),
+        );
+        if discovery.candidates_found == 0
+            && let Some(abnormal_code) =
+                crate::batch::abnormal_empty_stop_reason(discovery.stats.as_ref())
+        {
+            let message = format!("watch discovery produced 0 candidates due to {abnormal_code}");
+            let _ =
+                database.set_account_batch_error(&batch_id, Some(abnormal_code), Some(&message));
+            let _ = database.set_account_batch_discovery_state(&batch_id, "FAILED");
+            let _ = database.set_account_batch_state(&batch_id, "FAILED");
+            return WatchRunOutcome::Failed {
+                batch_id: Some(batch_id),
+                error_code: Some(abnormal_code.to_owned()),
+                error_message: message,
+            };
+        }
 
         let mut latest_tweet_id: Option<String> = None;
         if target.source_type != WATCH_SOURCE_BOOKMARKS
@@ -463,11 +488,40 @@ impl WatchRunner for ProductionWatchRunner {
             let _ = database.set_account_batch_state(&batch_id, "COMPLETED");
         }
 
+        crate::runtime_cookies::diagnostic_log(
+            crate::config::LogLevel::Info,
+            &format_watch_dispatch_summary(
+                &batch_id,
+                &target.source_type,
+                known_ids_count,
+                discovery.candidates_found,
+                discovery.stats.as_ref(),
+                &pass,
+            ),
+        );
+
         WatchRunOutcome::Succeeded {
             batch_id: Some(batch_id),
             discovered_count: discovery.candidates_found,
-            new_enqueued_count: pass.submitted,
+            new_enqueued_count: pass.created,
             latest_tweet_id,
         }
     }
+}
+
+pub(crate) fn format_watch_dispatch_summary(
+    batch_id: &str,
+    source_type: &str,
+    known_ids_count: usize,
+    discovered_count: u64,
+    stats: Option<&xarchive_protocol::DiscoveryStats>,
+    pass: &crate::batch::BatchDispatchPass,
+) -> String {
+    let stop_reason = stats
+        .map(|entry| entry.stop_reason.as_str())
+        .unwrap_or("UNKNOWN");
+    format!(
+        "watch_dispatch_summary: batch_id={batch_id}, source_type={source_type}, known_ids_count={known_ids_count}, discovered_count={discovered_count}, stop_reason={stop_reason}, submitted_count={}, created_count={}, reused_count={}, skipped_count={}",
+        pass.submitted, pass.created, pass.reused, pass.skipped
+    )
 }

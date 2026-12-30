@@ -234,4 +234,96 @@ mod tests {
         assert!(db.job_summary("job-a-interrupted").unwrap().is_none());
         assert!(db.job_summary("job-b-failed").unwrap().is_some());
     }
+
+    #[test]
+    fn complete_terminal_for_attempt_preserves_newer_and_concurrent_same_tweet_jobs() {
+        let mut db = Database::open_in_memory().unwrap();
+        let now = "2026-12-27T14:32:45Z";
+        db.connection
+            .execute(
+                "INSERT INTO tweets (tweet_id, canonical_url, tweet_type, created_at, updated_at)
+                 VALUES (?1, ?2, 'post', ?3, ?3)",
+                rusqlite::params![
+                    "2128819380398203399",
+                    "https://x.com/i/status/2128819380398203399",
+                    now
+                ],
+            )
+            .unwrap();
+        let tweet_a = db.connection.last_insert_rowid();
+
+        // Older failed job (should be deleted)
+        db.create_archive_job("job-older-failed", tweet_a, "2026-12-27T14:32:00Z")
+            .unwrap();
+        db.connection
+            .execute(
+                "UPDATE jobs SET state = 'FAILED' WHERE id = 'job-older-failed'",
+                [],
+            )
+            .unwrap();
+
+        // Same-timestamp earlier failed job (rowid < completing job -> should be deleted)
+        db.create_archive_job("job-same-ts-earlier", tweet_a, "2026-12-27T14:36:01Z")
+            .unwrap();
+        db.connection
+            .execute(
+                "UPDATE jobs SET state = 'FAILED' WHERE id = 'job-same-ts-earlier'",
+                [],
+            )
+            .unwrap();
+
+        // The completing job
+        db.create_archive_job("job-current", tweet_a, "2026-12-27T14:36:01Z")
+            .unwrap();
+        db.connection
+            .execute(
+                "UPDATE jobs SET state = 'DOWNLOADED', attempt_count = 1 WHERE id = 'job-current'",
+                [],
+            )
+            .unwrap();
+
+        // Same-timestamp later failed job (rowid > completing job -> MUST be preserved)
+        db.connection
+            .execute(
+                "INSERT INTO jobs (id, tweet_id, job_type, state, created_at, updated_at)
+                 VALUES ('job-same-ts-later', ?1, 'archive', 'FAILED', '2026-12-27T14:36:01Z', '2026-12-27T14:36:01Z')",
+                rusqlite::params![tweet_a],
+            )
+            .unwrap();
+
+        // Strictly later failed job (created_at > completing job -> MUST be preserved)
+        db.connection
+            .execute(
+                "INSERT INTO jobs (id, tweet_id, job_type, state, created_at, updated_at)
+                 VALUES ('job-newer-failed', ?1, 'archive', 'FAILED', '2026-12-27T14:36:05Z', '2026-12-27T14:36:05Z')",
+                rusqlite::params![tweet_a],
+            )
+            .unwrap();
+
+        // Later cancelled retry job (created_at > completing job -> MUST be preserved)
+        db.connection
+            .execute(
+                "INSERT INTO jobs (id, tweet_id, job_type, state, created_at, updated_at)
+                 VALUES ('job-newer-cancelled', ?1, 'archive', 'CANCELLED', '2026-12-27T14:36:06Z', '2026-12-27T14:36:06Z')",
+                rusqlite::params![tweet_a],
+            )
+            .unwrap();
+
+        let completed = db
+            .complete_terminal_for_attempt(
+                "job-current",
+                1,
+                "Tweets/2128819380398203399",
+                1,
+                "2026-12-27T14:36:08Z",
+            )
+            .unwrap();
+        assert!(completed);
+        assert!(db.job_summary("job-current").unwrap().is_some());
+        assert!(db.job_summary("job-older-failed").unwrap().is_none());
+        assert!(db.job_summary("job-same-ts-earlier").unwrap().is_none());
+        assert!(db.job_summary("job-same-ts-later").unwrap().is_some());
+        assert!(db.job_summary("job-newer-failed").unwrap().is_some());
+        assert!(db.job_summary("job-newer-cancelled").unwrap().is_some());
+    }
 }

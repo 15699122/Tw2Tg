@@ -349,15 +349,16 @@ impl Database {
         )?;
 
         // Auto-remove superseded failed/aborted archive jobs for the same tweet
-        // once a retry succeeds, so the Failed tab does not keep stale failures.
-        let tweet_row_id: Option<i64> = transaction
+        // once a retry succeeds, constrained to earlier generations so concurrent
+        // or newer retries for the same tweet are never deleted.
+        let job_origin: Option<(i64, String, i64)> = transaction
             .query_row(
-                "SELECT tweet_id FROM jobs WHERE id = ?1",
+                "SELECT tweet_id, created_at, rowid FROM jobs WHERE id = ?1",
                 params![job_id],
-                |row| row.get(0),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .ok();
-        if let Some(tweet_row_id) = tweet_row_id {
+        if let Some((tweet_row_id, current_created_at, current_rowid)) = job_origin {
             transaction.execute(
                 "UPDATE batch_candidates SET job_id = NULL
                  WHERE job_id IN (
@@ -366,8 +367,9 @@ impl Database {
                        AND tweet_id = ?2
                        AND job_type = 'archive'
                        AND state IN ('FAILED', 'CANCELLED', 'INTERRUPTED', 'AUTH_REQUIRED')
+                       AND (created_at < ?3 OR (created_at = ?3 AND rowid < ?4))
                  )",
-                params![job_id, tweet_row_id],
+                params![job_id, tweet_row_id, current_created_at, current_rowid],
             )?;
             transaction.execute(
                 "DELETE FROM events
@@ -377,16 +379,18 @@ impl Database {
                        AND tweet_id = ?2
                        AND job_type = 'archive'
                        AND state IN ('FAILED', 'CANCELLED', 'INTERRUPTED', 'AUTH_REQUIRED')
+                       AND (created_at < ?3 OR (created_at = ?3 AND rowid < ?4))
                  )",
-                params![job_id, tweet_row_id],
+                params![job_id, tweet_row_id, current_created_at, current_rowid],
             )?;
             transaction.execute(
                 "DELETE FROM jobs
                  WHERE id != ?1
                    AND tweet_id = ?2
                    AND job_type = 'archive'
-                   AND state IN ('FAILED', 'CANCELLED', 'INTERRUPTED', 'AUTH_REQUIRED')",
-                params![job_id, tweet_row_id],
+                   AND state IN ('FAILED', 'CANCELLED', 'INTERRUPTED', 'AUTH_REQUIRED')
+                   AND (created_at < ?3 OR (created_at = ?3 AND rowid < ?4))",
+                params![job_id, tweet_row_id, current_created_at, current_rowid],
             )?;
         }
 
@@ -482,7 +486,10 @@ impl Database {
         recovery_contract_version: Option<i64>,
         now: &str,
     ) -> Result<bool, StorageError> {
-        let transaction = self.connection.unchecked_transaction()?;
+        let transaction = rusqlite::Transaction::new_unchecked(
+            &self.connection,
+            rusqlite::TransactionBehavior::Immediate,
+        )?;
         let existing: Option<String> = transaction
             .query_row(
                 "SELECT id FROM jobs WHERE tweet_id = ?1 AND job_type = 'archive' AND state IN ('QUEUED','VALIDATING','METADATA_READY','TG_METADATA_SENDING','TG_METADATA_SENT','DOWNLOADING','DOWNLOADED','TG_MEDIA_UPLOADING') LIMIT 1",

@@ -46,7 +46,49 @@ fn outcome(candidates: Vec<xarchive_protocol::DiscoveryCandidate>) -> DiscoveryO
     DiscoveryOutcome {
         candidates_found: candidates.len() as u64,
         candidates,
+        stats: None,
     }
+}
+
+#[test]
+fn abnormal_empty_stop_reason_distinguishes_empty_source_from_failures() {
+    let make = |stop_reason: &str| xarchive_protocol::DiscoveryStats {
+        raw_records: 0,
+        parsed_records: 0,
+        rejected_records: 0,
+        filtered_records: 0,
+        emitted_candidates: 0,
+        stop_reason: stop_reason.to_owned(),
+    };
+    assert_eq!(abnormal_empty_stop_reason(None), None);
+    assert_eq!(
+        abnormal_empty_stop_reason(Some(&make("EMPTY_SOURCE"))),
+        None
+    );
+    assert_eq!(
+        abnormal_empty_stop_reason(Some(&make("KNOWN_BOUNDARY"))),
+        None
+    );
+    assert_eq!(
+        abnormal_empty_stop_reason(Some(&make("MAX_CANDIDATES"))),
+        None
+    );
+    assert_eq!(
+        abnormal_empty_stop_reason(Some(&make("EXTRACTOR_NO_OUTPUT"))),
+        Some("EXTRACTOR_NO_OUTPUT")
+    );
+    assert_eq!(
+        abnormal_empty_stop_reason(Some(&make("PARSE_FAILED"))),
+        Some("PARSE_FAILED")
+    );
+    assert_eq!(
+        abnormal_empty_stop_reason(Some(&make("AUTH_REQUIRED"))),
+        Some("AUTH_REQUIRED")
+    );
+    assert_eq!(
+        abnormal_empty_stop_reason(Some(&make("RATE_LIMITED"))),
+        Some("RATE_LIMITED")
+    );
 }
 
 fn open_batch(database: &Database, id: &str) {
@@ -1013,5 +1055,552 @@ fn selection_media_kind_media_keeps_photo_and_video_and_excludes_text_only() {
     let selected = select_dispatch_candidates(&database, &files, "batch-media-only", &filters, 10)
         .expect("select");
     assert_eq!(selected_ids(&selected), ["504", "502", "501"]);
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn nonzero_discovery_outcome_preserves_and_formats_discovery_stats() {
+    let database = Database::open_in_memory().expect("database");
+    open_batch(&database, "batch-nonzero-stats");
+    let stats = xarchive_protocol::DiscoveryStats {
+        raw_records: 56,
+        parsed_records: 56,
+        rejected_records: 0,
+        filtered_records: 1,
+        emitted_candidates: 55,
+        stop_reason: "COMPLETED".to_owned(),
+    };
+    let discovery_outcome = DiscoveryOutcome {
+        candidates: vec![
+            candidate_full("601", Some("2026-12-28T00:00:00Z"), 1, false),
+            candidate_full("602", Some("2026-12-28T00:01:00Z"), 0, false),
+        ],
+        candidates_found: 55,
+        stats: Some(stats.clone()),
+    };
+    let summary =
+        persist_discovered_candidates(&database, "batch-nonzero-stats", &discovery_outcome)
+            .expect("persist");
+    assert_eq!(summary.candidates_found, 55);
+    assert_eq!(summary.inserted, 2);
+    assert_eq!(summary.stats.as_ref(), Some(&stats));
+
+    let formatted = crate::batch::format_discovery_stats_summary(
+        "batch-nonzero-stats",
+        summary.candidates_found,
+        summary.stats.as_ref(),
+    );
+    assert!(formatted.contains("batch_id=batch-nonzero-stats"));
+    assert!(formatted.contains("candidates_found=55"));
+    assert!(formatted.contains("stop_reason=COMPLETED"));
+    assert!(formatted.contains("raw_records=56"));
+    assert!(formatted.contains("parsed_records=56"));
+    assert!(formatted.contains("filtered_records=1"));
+    assert!(formatted.contains("emitted_candidates=55"));
+}
+
+fn open_watch_like_batch(database: &Database, batch_id: &str, limit: u32) {
+    let filters_json = BatchFilters {
+        include_reposts: true,
+        include_without_media: true,
+        limit: Some(limit),
+        ..BatchFilters::default()
+    }
+    .to_json()
+    .expect("filters json");
+    let output_settings = crate::executor::OutputSettings::default();
+    database
+        .create_account_batch(xarchive_storage::CreateAccountBatch {
+            id: batch_id,
+            username: "bookmarks",
+            profile_url: "https://x.com/i/bookmarks",
+            browser: None,
+            profile: None,
+            filters_json: &filters_json,
+            output_settings: &output_settings,
+            downloader_arguments_json: r#"{"gallery_dl":[],"aria2":[],"policy_version":1,"tool_compatibility":{"aria2":null,"gallery_dl":null}}"#,
+        })
+        .expect("create watch-like batch");
+}
+
+struct HoldingExecution {
+    release: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl crate::executor::JobExecution for HoldingExecution {
+    fn execute(
+        &mut self,
+        _job: &crate::executor::JobSnapshot,
+        cancellation: &crate::executor::CancellationToken,
+    ) -> Result<crate::executor::JobExecutionResult, crate::executor::JobExecutionError> {
+        while !self.release.load(std::sync::atomic::Ordering::SeqCst)
+            && !cancellation.is_cancelled()
+        {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        Err(crate::executor::JobExecutionError {
+            error_code: "TEST_RELEASED".to_owned(),
+            error_message: "test released".to_owned(),
+            persistence_already_updated: false,
+        })
+    }
+}
+
+struct HoldingExecutionFactory {
+    release: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl crate::executor::JobExecutionFactory for HoldingExecutionFactory {
+    fn create(
+        &self,
+        _job_id: &str,
+        _job: &crate::executor::JobSnapshot,
+    ) -> Result<Box<dyn crate::executor::JobExecution>, crate::executor::ExecutorError> {
+        Ok(Box::new(HoldingExecution {
+            release: self.release.clone(),
+        }))
+    }
+
+    fn create_for_attempt(
+        &self,
+        _identity: &xarchive_workflow::AttemptIdentity,
+        _snapshot: &crate::executor::JobSnapshot,
+    ) -> Result<Box<dyn crate::executor::JobExecution>, crate::executor::AttemptCreationError> {
+        Ok(Box::new(HoldingExecution {
+            release: self.release.clone(),
+        }))
+    }
+}
+
+#[test]
+fn dispatch_batch_pass_accurately_counts_created_reused_skipped_and_queue_full() {
+    let root = temp_root("dispatch-counts");
+    fs::create_dir_all(root.join("config")).expect("config");
+    let database_path = root.join("config/archive.sqlite3");
+    let database = Database::open(&database_path).expect("database");
+    let files = xarchive_storage::FileStore::new(&root).expect("files");
+
+    // Hold executing jobs in DOWNLOADING / QUEUED until test teardown so
+    // background threads do not fail jobs before round 2 reuses them.
+    let release = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let executor = crate::executor::JobExecutor::with_capacity_and_factory(
+        64,
+        std::sync::Arc::new(HoldingExecutionFactory {
+            release: release.clone(),
+        }),
+    );
+    let service = crate::executor::ArchiveApplicationService::new(&executor);
+
+    // 1. 26 brand-new candidates -> created=26, reused=0, submitted=26
+    open_watch_like_batch(&database, "b-26-new", 26);
+    let first_26: Vec<_> = (1..=26)
+        .map(|i| {
+            candidate_full(
+                &format!("{}", 2_000_000_000_000_000_000_u64 + i),
+                Some(&format!("2026-12-30T00:{:02}:00Z", i)),
+                1,
+                false,
+            )
+        })
+        .collect();
+    persist_discovered_candidates(&database, "b-26-new", &outcome(first_26.clone())).unwrap();
+    let pass1 = dispatch_batch_pass(&database, &files, &service, &database_path, "b-26-new", 26)
+        .expect("pass1");
+    assert_eq!(pass1.submitted, 26);
+    assert_eq!(pass1.created, 26);
+    assert_eq!(pass1.reused, 0);
+    assert_eq!(pass1.skipped, 0);
+
+    // 2. 26 existing candidates (all still QUEUED/active) -> created=0, reused=26, submitted=26
+    open_watch_like_batch(&database, "b-26-reused", 26);
+    persist_discovered_candidates(&database, "b-26-reused", &outcome(first_26.clone())).unwrap();
+    let pass2 = dispatch_batch_pass(
+        &database,
+        &files,
+        &service,
+        &database_path,
+        "b-26-reused",
+        26,
+    )
+    .expect("pass2");
+    assert_eq!(pass2.submitted, 26);
+    assert_eq!(pass2.created, 0);
+    assert_eq!(pass2.reused, 26);
+    assert_eq!(pass2.skipped, 0);
+
+    // 3. 24 reused + 2 new -> created=2, reused=24, submitted=26
+    open_watch_like_batch(&database, "b-24-reused-2-new", 26);
+    let mut mix_24_2 = first_26[..24].to_vec();
+    mix_24_2.push(candidate_full(
+        "2000000000000000101",
+        Some("2026-12-30T01:01:00Z"),
+        1,
+        false,
+    ));
+    mix_24_2.push(candidate_full(
+        "2000000000000000102",
+        Some("2026-12-30T01:02:00Z"),
+        1,
+        false,
+    ));
+    persist_discovered_candidates(&database, "b-24-reused-2-new", &outcome(mix_24_2)).unwrap();
+    let pass3 = dispatch_batch_pass(
+        &database,
+        &files,
+        &service,
+        &database_path,
+        "b-24-reused-2-new",
+        26,
+    )
+    .expect("pass3");
+    assert_eq!(pass3.submitted, 26);
+    assert_eq!(pass3.created, 2);
+    assert_eq!(pass3.reused, 24);
+
+    // 4. 22 reused + 4 new -> created=4, reused=22, submitted=26
+    open_watch_like_batch(&database, "b-22-reused-4-new", 26);
+    let mut mix_22_4 = first_26[..22].to_vec();
+    for idx in 201..=204 {
+        mix_22_4.push(candidate_full(
+            &format!("{}", 2_000_000_000_000_000_000_u64 + idx),
+            Some("2026-12-30T02:00:00Z"),
+            1,
+            false,
+        ));
+    }
+    persist_discovered_candidates(&database, "b-22-reused-4-new", &outcome(mix_22_4)).unwrap();
+    let pass4 = dispatch_batch_pass(
+        &database,
+        &files,
+        &service,
+        &database_path,
+        "b-22-reused-4-new",
+        26,
+    )
+    .expect("pass4");
+    assert_eq!(pass4.submitted, 26);
+    assert_eq!(pass4.created, 4);
+    assert_eq!(pass4.reused, 22);
+
+    // 5. Executor failure (Closed): candidates are marked FAILED and never counted as created/reused
+    let closed_executor = crate::executor::JobExecutor::with_capacity(1);
+    let closed_service = crate::executor::ArchiveApplicationService::new(&closed_executor);
+    closed_service.shutdown().expect("shutdown closed executor");
+    open_watch_like_batch(&database, "b-exec-failed", 5);
+    persist_discovered_candidates(
+        &database,
+        "b-exec-failed",
+        &outcome(vec![
+            candidate_full(
+                "2000000000000000301",
+                Some("2026-12-30T03:01:00Z"),
+                1,
+                false,
+            ),
+            candidate_full(
+                "2000000000000000302",
+                Some("2026-12-30T03:02:00Z"),
+                1,
+                false,
+            ),
+        ]),
+    )
+    .unwrap();
+    let pass_fail = dispatch_batch_pass(
+        &database,
+        &files,
+        &closed_service,
+        &database_path,
+        "b-exec-failed",
+        5,
+    )
+    .expect("pass_fail");
+    assert_eq!(pass_fail.submitted, 0);
+    assert_eq!(pass_fail.created, 0);
+    assert_eq!(pass_fail.reused, 0);
+    let failed_candidates = database
+        .list_batch_candidates("b-exec-failed", Some("FAILED"), 10)
+        .unwrap();
+    assert_eq!(failed_candidates.len(), 2);
+
+    // 6. Already-archived candidates are skipped with created=0, reused=0, skipped=2
+    let uid = database
+        .upsert_user("42", Some("alice"), Some("Alice"), NOW)
+        .unwrap();
+    for tid in ["2000000000000000401", "2000000000000000402"] {
+        let dir = root.join(format!("Tweets/alice/{tid}"));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("metadata.json"), "{}").unwrap();
+        let row = database
+            .insert_tweet_for_user(
+                tid,
+                &format!("https://x.com/alice/status/{tid}"),
+                "post",
+                "done",
+                Some(uid),
+                NOW,
+            )
+            .unwrap();
+        let meta = ArchiveMetadata {
+            schema_version: 1,
+            tweet_id: tid.into(),
+            url: format!("https://x.com/alice/status/{tid}"),
+            tweet_type: "post".into(),
+            author: xarchive_core::ArchiveAuthor {
+                user_id: Some("42".into()),
+                username: Some("alice".into()),
+                display_name: Some("Alice".into()),
+            },
+            created_at: Some("2026-12-30T04:00:00Z".into()),
+            text: "done".into(),
+            media: Vec::new(),
+            archived_at: "2026-12-30T04:01:00Z".into(),
+            reply_to: None,
+            quoted_tweet: None,
+        };
+        database
+            .update_tweet_metadata(row, &meta, &format!("Tweets/alice/{tid}"))
+            .unwrap();
+    }
+    open_watch_like_batch(&database, "b-all-archived", 10);
+    persist_discovered_candidates(
+        &database,
+        "b-all-archived",
+        &outcome(vec![
+            candidate_full(
+                "2000000000000000401",
+                Some("2026-12-30T04:00:00Z"),
+                0,
+                false,
+            ),
+            candidate_full(
+                "2000000000000000402",
+                Some("2026-12-30T04:00:00Z"),
+                0,
+                false,
+            ),
+        ]),
+    )
+    .unwrap();
+    let pass_arch = dispatch_batch_pass(
+        &database,
+        &files,
+        &service,
+        &database_path,
+        "b-all-archived",
+        10,
+    )
+    .expect("pass_arch");
+    assert_eq!(pass_arch.submitted, 0);
+    assert_eq!(pass_arch.created, 0);
+    assert_eq!(pass_arch.reused, 0);
+    assert_eq!(pass_arch.skipped, 2);
+
+    release.store(true, std::sync::atomic::Ordering::SeqCst);
+    let _ = service.shutdown();
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn concurrent_create_or_reuse_and_mid_flight_completion_never_double_count() {
+    use crate::executor::{ArchiveJobRequest, JobPersistence, StorageJobPersistence};
+
+    let root = temp_root("concurrent-create-reuse");
+    fs::create_dir_all(root.join("config")).expect("config");
+    let database_path = root.join("config/archive.sqlite3");
+    let _init = Database::open(&database_path).expect("init db");
+
+    // 1. Concurrent submission of the same tweet across 6 threads:
+    // exactly 1 created=true, 5 created=false, all returning the same job_id.
+    let barrier = std::sync::Arc::new(std::sync::Barrier::new(6));
+    let mut handles = Vec::new();
+    for idx in 0..6 {
+        let path = database_path.clone();
+        let b = barrier.clone();
+        handles.push(std::thread::spawn(move || {
+            let mut persistence = StorageJobPersistence::open(&path).expect("open");
+            let req = ArchiveJobRequest {
+                job_id: format!("concurrent-job-{idx}"),
+                tweet_id: "2000000000000000555".to_owned(),
+                schema_version: 3,
+                request_id: format!("req-concurrent-{idx}"),
+                request_json: "{}".to_owned(),
+            };
+            b.wait();
+            persistence.create_or_reuse(&req).expect("create_or_reuse")
+        }));
+    }
+    let results: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+    let created_count = results.iter().filter(|r| r.created).count();
+    let reused_count = results.iter().filter(|r| !r.created).count();
+    assert_eq!(created_count, 1, "exactly one thread must create the job");
+    assert_eq!(reused_count, 5, "all other threads must reuse the job");
+    let unique_ids: std::collections::HashSet<&str> =
+        results.iter().map(|r| r.job.job_id.as_str()).collect();
+    assert_eq!(unique_ids.len(), 1, "all threads must reference one job_id");
+
+    // 2. Existing job transitions to COMPLETE -> subsequent create_or_reuse returns created=false
+    let winning_job_id = results[0].job.job_id.clone();
+    let mut db = Database::open(&database_path).expect("db");
+    db.transition_job(&winning_job_id, JobState::Validating, NOW)
+        .unwrap();
+    db.transition_job(&winning_job_id, JobState::MetadataReady, NOW)
+        .unwrap();
+    db.transition_job(&winning_job_id, JobState::Downloading, NOW)
+        .unwrap();
+    db.transition_job(&winning_job_id, JobState::Downloaded, NOW)
+        .unwrap();
+    db.transition_job(&winning_job_id, JobState::Complete, NOW)
+        .unwrap();
+    let mut persistence = StorageJobPersistence::open(&database_path).expect("open");
+    let after_complete = persistence
+        .create_or_reuse(&ArchiveJobRequest {
+            job_id: "after-complete-job".to_owned(),
+            tweet_id: "2000000000000000555".to_owned(),
+            schema_version: 3,
+            request_id: "req-after-complete".to_owned(),
+            request_json: "{}".to_owned(),
+        })
+        .expect("reuse completed");
+    assert!(!after_complete.created);
+    assert_eq!(after_complete.job.job_id, winning_job_id);
+    assert_eq!(after_complete.job.state, JobState::Complete);
+
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn watch_bookmarks_two_round_e2e_hits_known_boundary_and_reports_zero_new_enqueued() {
+    let root = temp_root("watch-two-round-e2e");
+    fs::create_dir_all(root.join("config")).expect("config");
+    let database_path = root.join("config/archive.sqlite3");
+    let database = Database::open(&database_path).expect("database");
+    let files = xarchive_storage::FileStore::new(&root).expect("files");
+    let release = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let executor = crate::executor::JobExecutor::with_capacity_and_factory(
+        64,
+        std::sync::Arc::new(HoldingExecutionFactory {
+            release: release.clone(),
+        }),
+    );
+    let service = crate::executor::ArchiveApplicationService::new(&executor);
+
+    let bookmarks_target = database
+        .upsert_watch_target(
+            &xarchive_storage::UpsertWatchTarget {
+                source_type: Some(xarchive_storage::WATCH_SOURCE_BOOKMARKS.to_owned()),
+                enabled: true,
+                interval_minutes: 30,
+                ..xarchive_storage::UpsertWatchTarget::default()
+            },
+            NOW,
+        )
+        .expect("bookmarks target");
+    let watch_config = crate::config::WatchConfig {
+        max_tweets_per_run: 26,
+        ..crate::config::WatchConfig::default()
+    };
+
+    // Build 52 bookmark candidates (newest first in bookmark order)
+    let all_52: Vec<_> = (0..52)
+        .map(|idx| {
+            let tid = format!("{}", 2_100_000_000_000_000_100_u64 - idx as u64);
+            let minute = 59 - (idx % 60);
+            candidate_full(
+                &tid,
+                Some(&format!("2026-12-30T10:{minute:02}:00Z")),
+                1,
+                false,
+            )
+        })
+        .collect();
+
+    // Round 1: empty DB -> known_tweet_ids is empty, discovers 52, dispatches 26
+    let (_f1, plan1) = crate::watch::runner::build_watch_discovery_plan(
+        &database,
+        &bookmarks_target,
+        &watch_config,
+    );
+    assert!(plan1.known_tweet_ids.is_empty());
+    assert_eq!(plan1.max_candidates, Some(52));
+    assert_eq!(plan1.consecutive_known_stop, Some(5));
+
+    open_watch_like_batch(&database, "watch-bm-round-1", 26);
+    persist_discovered_candidates(&database, "watch-bm-round-1", &outcome(all_52.clone())).unwrap();
+    let pass1 = dispatch_batch_pass(
+        &database,
+        &files,
+        &service,
+        &database_path,
+        "watch-bm-round-1",
+        26,
+    )
+    .expect("round 1 dispatch");
+    assert_eq!(pass1.submitted, 26);
+    assert_eq!(pass1.created, 26);
+    assert_eq!(pass1.reused, 0);
+    assert_eq!(pass1.skipped, 26);
+
+    // Jobs remain QUEUED (not finished!). Immediately run Round 2:
+    let (_f2, plan2) = crate::watch::runner::build_watch_discovery_plan(
+        &database,
+        &bookmarks_target,
+        &watch_config,
+    );
+    let known2: std::collections::HashSet<&str> =
+        plan2.known_tweet_ids.iter().map(String::as_str).collect();
+    assert_eq!(
+        known2.len(),
+        26,
+        "Round 2 must know the 26 active jobs and NOT the 26 FILTERED_LIMIT skipped candidates"
+    );
+    for c in &all_52[..26] {
+        assert!(known2.contains(c.tweet_id.as_str()));
+    }
+    for c in &all_52[26..] {
+        assert!(
+            !known2.contains(c.tweet_id.as_str()),
+            "unsubmitted FILTERED_LIMIT candidate {} must not become a known boundary",
+            c.tweet_id
+        );
+    }
+
+    // Simulate Sidecar consecutive_known_stop=5 on all_52 with plan2.known_tweet_ids:
+    let mut round2_emitted = Vec::new();
+    let mut consecutive_known = 0_u32;
+    let mut stop_reason = "COMPLETED";
+    for c in &all_52 {
+        round2_emitted.push(c.clone());
+        if known2.contains(c.tweet_id.as_str()) {
+            consecutive_known += 1;
+            if consecutive_known >= plan2.consecutive_known_stop.unwrap() {
+                stop_reason = "KNOWN_BOUNDARY";
+                break;
+            }
+        } else {
+            consecutive_known = 0;
+        }
+    }
+    assert_eq!(stop_reason, "KNOWN_BOUNDARY");
+    assert_eq!(round2_emitted.len(), 5);
+
+    open_watch_like_batch(&database, "watch-bm-round-2", 26);
+    persist_discovered_candidates(&database, "watch-bm-round-2", &outcome(round2_emitted)).unwrap();
+    let pass2 = dispatch_batch_pass(
+        &database,
+        &files,
+        &service,
+        &database_path,
+        "watch-bm-round-2",
+        26,
+    )
+    .expect("round 2 dispatch");
+    assert_eq!(pass2.submitted, 5);
+    assert_eq!(pass2.created, 0, "new_enqueued_count must be 0 on round 2");
+    assert_eq!(pass2.reused, 5);
+    assert_eq!(pass2.skipped, 0);
+
+    release.store(true, std::sync::atomic::Ordering::SeqCst);
+    let _ = service.shutdown();
     let _ = fs::remove_dir_all(root);
 }

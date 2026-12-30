@@ -1,9 +1,9 @@
 import { cp, lstat, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   componentPlan,
   createManifest,
@@ -45,11 +45,13 @@ const sourceDebugExe = resolve(projectRoot, process.env.PORTABLE_DEBUG_APP_BINAR
 const nativeHostExeName = process.platform === "win32" ? "xarchive-native-host.exe" : "xarchive-native-host";
 const sourceNativeHost = resolve(projectRoot, process.env.PORTABLE_NATIVE_HOST_BINARY || `target/release/${nativeHostExeName}`);
 const sourceWorkerDirectory = resolve(projectRoot, process.env.PORTABLE_WORKER_DIRECTORY || "sidecar/xarchive-downloader");
+const sourceGalleryDirectory = resolve(projectRoot, process.env.PORTABLE_GALLERY_DL_DIRECTORY || "sidecar/gallery-dl");
 const extensionId = process.env.XARCHIVE_EXTENSION_ID || "";
 const noticeFiles = ["LICENSE", "THIRD_PARTY_NOTICES.md"];
 
 function selectedComponentSource(source, target) {
   if (source === join(projectRoot, "sidecar", "xarchive-downloader")) return sourceWorkerDirectory;
+  if (source === join(projectRoot, "sidecar", "gallery-dl")) return sourceGalleryDirectory;
   if (target === join(outputRoot, "native-host", nativeHostExeName)) return sourceNativeHost;
   return source;
 }
@@ -78,6 +80,93 @@ function run(command, args) {
 export function spawnOptionsForCommand(command, platform = process.platform) {
   const needsShell = platform === "win32" && /\.(cmd|bat)$/i.test(command);
   return { shell: needsShell };
+}
+
+/**
+ * Verify that the assembled portable worker executable starts cleanly:
+ * 1. `--help` exits 0 without ImportError or missing runtime dependencies;
+ * 2. a minimal protocol v2 `hello` -> `ready` -> `shutdown` handshake exits 0.
+ */
+export function verifyPackagedWorker(workerDir, options = {}) {
+  const platform = options.platform ?? process.platform;
+  const timeoutMs = options.timeoutMs ?? 20_000;
+  const runSync = options.spawnSyncImpl ?? spawnSync;
+  const workerExeName = platform === "win32" ? "xarchive-downloader.exe" : "xarchive-downloader";
+  const workerExe = join(workerDir, workerExeName);
+  if (!existsSync(workerExe)) {
+    throw new Error(`Packaged worker executable is missing: ${workerExe}`);
+  }
+  const workerStat = statSync(workerExe);
+  if (!workerStat.isFile() || workerStat.size === 0) {
+    throw new Error(`Packaged worker executable is empty or not a regular file: ${workerExe}`);
+  }
+
+  const helpResult = runSync(workerExe, ["--help"], {
+    encoding: "utf8",
+    timeout: timeoutMs,
+    windowsHide: true,
+    ...spawnOptionsForCommand(workerExe, platform),
+  });
+  if (helpResult.error) {
+    throw new Error(`Packaged worker --help failed to start (${workerExe}): ${helpResult.error.message}`);
+  }
+  if (helpResult.status !== 0) {
+    const detail = (helpResult.stderr || helpResult.stdout || "").trim().slice(0, 600);
+    throw new Error(`Packaged worker --help exited with code ${helpResult.status}: ${detail}`);
+  }
+
+  const smokeInput = [
+    JSON.stringify({
+      protocol_version: 2,
+      request_id: "portable-smoke-hello",
+      cmd: "hello",
+      job_id: "system",
+    }),
+    JSON.stringify({
+      protocol_version: 2,
+      request_id: "portable-smoke-shutdown",
+      cmd: "shutdown",
+      job_id: "system",
+    }),
+  ].join("\n") + "\n";
+
+  const smokeResult = runSync(workerExe, ["--gallery-dl", "gallery-dl"], {
+    input: smokeInput,
+    encoding: "utf8",
+    timeout: timeoutMs,
+    windowsHide: true,
+    ...spawnOptionsForCommand(workerExe, platform),
+  });
+  if (smokeResult.error) {
+    throw new Error(`Packaged worker protocol smoke failed to start (${workerExe}): ${smokeResult.error.message}`);
+  }
+  if (smokeResult.status !== 0) {
+    const detail = (smokeResult.stderr || smokeResult.stdout || "").trim().slice(0, 600);
+    throw new Error(`Packaged worker protocol smoke exited with code ${smokeResult.status}: ${detail}`);
+  }
+
+  const lines = (smokeResult.stdout || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length === 0) {
+    throw new Error(`Packaged worker protocol smoke produced no JSONL output (${workerExe})`);
+  }
+  let readyEvent;
+  try {
+    readyEvent = JSON.parse(lines[0]);
+  } catch (error) {
+    throw new Error(`Packaged worker protocol smoke returned invalid JSON: ${error.message}`);
+  }
+  if (
+    readyEvent?.event !== "ready" ||
+    readyEvent?.protocol_version !== 2 ||
+    !Array.isArray(readyEvent?.capabilities) ||
+    readyEvent.capabilities.length === 0
+  ) {
+    throw new Error(`Packaged worker protocol smoke did not return a valid v2 ready frame: ${lines[0]}`);
+  }
+  return { workerExe, capabilities: readyEvent.capabilities };
 }
 
 /// Recursively list files under `root`, relative to `root`.
@@ -197,15 +286,17 @@ export async function main() {
   if (packageType === "full" && !existsSync(resolve(projectRoot, "extension"))) {
     throw new Error(`Required Extension directory is missing: ${resolve(projectRoot, "extension")}`);
   }
+  let galleryMetadata = null;
   if (packageType === "full") {
-    // Portable inputs may use a different gallery-dl build; its operator must
-    // provide the matching licence alongside the executable.
-    const galleryMetadata = JSON.parse(await readFile(join(desktopDir, "third-party", "gallery-dl", "metadata.json"), "utf8"));
+    // Full packages must ship the exact pinned gallery-dl binary and its
+    // matching dependency notices; reject stale or unpinned builds before
+    // replacing output.
+    galleryMetadata = JSON.parse(await readFile(join(desktopDir, "third-party", "gallery-dl", "metadata.json"), "utf8"));
     const galleryPin = JSON.parse(await readFile(join(desktopDir, "scripts", "windows-external-assets.json"), "utf8")).gallery;
     if (galleryMetadata.asset_version !== galleryPin?.version || galleryMetadata.asset_sha256 !== galleryPin?.sha256) {
       throw new Error("gallery-dl licence metadata does not match the release pin");
     }
-    await validateGalleryFiles(join(projectRoot, "sidecar", "gallery-dl"), galleryMetadata);
+    await validateGalleryFiles(sourceGalleryDirectory, galleryMetadata);
   }
 
   // ENG-08: a stale binary from an earlier build must never be packaged by
@@ -295,6 +386,19 @@ export async function main() {
       continue;
     }
     await copyFiltered(source, target);
+  }
+
+  if (packageType === "full" && galleryMetadata) {
+    // Re-verify the packaged binary inside the output tree so the final
+    // portable artifact can never silently carry a stale gallery-dl.exe.
+    await validateGalleryFiles(join(outputRoot, "sidecar", "gallery-dl"), galleryMetadata);
+  }
+
+  if (process.env.PORTABLE_SKIP_WORKER_SMOKE === "1") {
+    console.log("Skipping packaged worker startup smoke check because PORTABLE_SKIP_WORKER_SMOKE=1.");
+  } else {
+    const smoke = verifyPackagedWorker(join(outputRoot, "sidecar", "xarchive-downloader"));
+    console.log(`Packaged worker smoke check passed: ${smoke.workerExe} (${smoke.capabilities.length} capabilities)`);
   }
 
   // Version source: `PORTABLE_APP_VERSION` for a release rehearsal, otherwise

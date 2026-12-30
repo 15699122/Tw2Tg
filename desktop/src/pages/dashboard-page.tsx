@@ -5,7 +5,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../co
 import Icon from "../components/icon.tsx";
 import type { ComponentBootstrapData, ExtensionStatusSummary } from "../components/connection-status.tsx";
 import { PageHeader, Alert, JobRow, EmptyJobs, LoadingJobs } from "./shared.tsx";
-import { extensionSidebarState } from "../lib/ui-state.ts";
+import {
+  extensionWebSocketState,
+  nativeHostRegistrationState,
+} from "../lib/ui-state.ts";
 import type { AppStatus, Aria2Installation, JobMetrics, JobSummary } from "../types/generated/index.ts";
 
 const DASHBOARD_RECENT_JOBS_LIMIT = 8;
@@ -61,20 +64,19 @@ export default function DashboardPage({
   bootstrap,
   aria2,
 }: DashboardPageProps): ReactElement {
-  const extensionState = extensionSidebarState({
-    filesReady: Boolean(extension?.files_ready),
-    browserConnection: extension?.browser_connection,
+  const nativeHostState = nativeHostRegistrationState({
     nativeHost: extension?.native_host,
     initialLoad,
   });
-  const extensionTone =
-    extensionState.tone === "online"
-      ? "ok"
-      : extensionState.tone === "error"
-        ? "error"
-        : extensionState.tone === "muted"
-          ? "off"
-          : "warn";
+  const wsState = extensionWebSocketState({
+    websocketConnection: extension?.websocket_connection,
+    browserConnection: extension?.browser_connection,
+    initialLoad,
+  });
+  const toDashboardTone = (tone: string): "ok" | "error" | "off" | "warn" =>
+    tone === "online" ? "ok" : tone === "error" ? "error" : tone === "muted" ? "off" : "warn";
+  const nativeHostTone = toDashboardTone(nativeHostState.tone);
+  const wsTone = toDashboardTone(wsState.tone);
   const recentJobs = jobs.slice(0, DASHBOARD_RECENT_JOBS_LIMIT);
   return (
     <>
@@ -274,15 +276,35 @@ export default function DashboardPage({
                   )}
                 </span>
               </div>
-              <div className="dashboard-component-link" data-tone={extensionTone}>
+              <div className="dashboard-component-link" data-tone={nativeHostTone}>
                 <i className="dashboard-component-dot" aria-hidden="true" />
                 <span className="dashboard-component-copy">
-                  <span className="dashboard-component-name">Extension</span>
-                  <small className="dashboard-component-sub">浏览器扩展桥接</small>
+                  <span className="dashboard-component-name">Native Host</span>
+                  <small className="dashboard-component-sub">本地宿主注册状态</small>
                 </span>
                 <span className="dashboard-component-right">
-                  <span className="dashboard-component-state">{extensionState.text}</span>
-                  {extensionTone !== "ok" && (
+                  <span className="dashboard-component-state">{nativeHostState.text}</span>
+                  {nativeHostTone !== "ok" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="dashboard-inline-action"
+                      onClick={() => openSettingsSection("extension")}
+                    >
+                      去配置
+                    </Button>
+                  )}
+                </span>
+              </div>
+              <div className="dashboard-component-link" data-tone={wsTone}>
+                <i className="dashboard-component-dot" aria-hidden="true" />
+                <span className="dashboard-component-copy">
+                  <span className="dashboard-component-name">Extension WebSocket</span>
+                  <small className="dashboard-component-sub">浏览器扩展实时连接</small>
+                </span>
+                <span className="dashboard-component-right">
+                  <span className="dashboard-component-state">{wsState.text}</span>
+                  {wsTone !== "ok" && (
                     <Button
                       size="sm"
                       variant="outline"

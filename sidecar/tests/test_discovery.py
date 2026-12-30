@@ -534,3 +534,455 @@ def test_discovery_max_candidates_caps_emitted_results(tmp_path: Path) -> None:
         stop_policy=DiscoveryStopPolicy(max_candidates=2),
     )
     assert [c.tweet_id for c in candidates] == ["500", "400"]
+    assert runner.last_stats is not None
+    assert runner.last_stats.stop_reason == "MAX_CANDIDATES"
+    assert runner.last_stats.emitted_candidates == 2
+
+
+def test_discovery_plain_stdout_does_not_short_circuit_info_json_scan(tmp_path: Path) -> None:
+    """P1-01 regression: DownloadJob prints plain-text lines to stdout while writing info.json."""
+    script = """#!/usr/bin/env python3
+import json
+from pathlib import Path
+
+# Simulate gallery-dl DownloadJob printing plain-text lines to stdout before/during writing info.json
+print("# gallery-dl/twitter/alice/201.jpg", flush=True)
+print("# gallery-dl/twitter/alice/202.jpg", flush=True)
+target = Path.cwd() / "twitter" / "alice"
+target.mkdir(parents=True, exist_ok=True)
+for tid in ("201", "202"):
+    (target / f"{tid}.info.json").write_text(json.dumps({
+        "tweet_id": tid,
+        "url": f"https://x.com/alice/status/{tid}",
+        "username": "alice",
+        "user_id": "9001",
+        "created_at": "2026-12-27T00:00:00Z",
+        "media": [{"url": f"https://pbs.twimg.com/media/{tid}.jpg", "type": "photo"}],
+    }), encoding="utf-8")
+"""
+    fake = _write_fake(tmp_path, "fake-plain-stdout-info", script)
+    runner = DiscoveryRunner(
+        ExtractionConfig(
+            executable=sys.executable,
+            executable_args=(str(fake),),
+            timeout_seconds=10.0,
+        )
+    )
+    candidates = runner.run("https://x.com/i/bookmarks", tmp_path / "work-plain")
+    assert [c.tweet_id for c in candidates] == ["201", "202"]
+    assert runner.last_stats is not None
+    assert runner.last_stats.raw_records == 2
+    assert runner.last_stats.parsed_records == 2
+    assert runner.last_stats.rejected_records == 0
+    assert runner.last_stats.emitted_candidates == 2
+    assert runner.last_stats.stop_reason == "COMPLETED"
+
+
+def test_discovery_genuine_empty_source_reports_empty_source_and_logs_info(tmp_path: Path) -> None:
+    fake = _write_fake(tmp_path, "fake-empty", "#!/usr/bin/env python3\n")
+    events: list[dict] = []
+    runner = DiscoveryRunner(
+        ExtractionConfig(
+            executable=sys.executable,
+            executable_args=(str(fake),),
+            timeout_seconds=10.0,
+        )
+    )
+    candidates = runner.run("https://x.com/i/bookmarks", tmp_path / "work-empty", emit=events.append)
+    assert candidates == []
+    assert runner.last_stats is not None
+    assert runner.last_stats.stop_reason == "EMPTY_SOURCE"
+    assert runner.last_stats.raw_records == 0
+    assert any(
+        e.get("event") == "log" and e.get("level") == "info" and "EMPTY_SOURCE" in e.get("message", "")
+        for e in events
+    )
+
+
+def test_discovery_exit_zero_plain_stdout_no_metadata_fails_as_extractor_no_output(tmp_path: Path) -> None:
+    script = """#!/usr/bin/env python3
+print("# skipped line without info.json", flush=True)
+"""
+    fake = _write_fake(tmp_path, "fake-no-output", script)
+    events: list[dict] = []
+    runner = DiscoveryRunner(
+        ExtractionConfig(
+            executable=sys.executable,
+            executable_args=(str(fake),),
+            timeout_seconds=10.0,
+        )
+    )
+    try:
+        runner.run("https://x.com/i/bookmarks", tmp_path / "work-no-output", emit=events.append)
+    except GalleryDlError as error:
+        assert error.code == "EXTRACTOR_NO_OUTPUT"
+    else:
+        raise AssertionError("expected EXTRACTOR_NO_OUTPUT")
+    assert runner.last_stats is not None
+    assert runner.last_stats.stop_reason == "EXTRACTOR_NO_OUTPUT"
+    assert any(
+        e.get("event") == "log" and e.get("level") == "info" and "EXTRACTOR_NO_OUTPUT" in e.get("message", "")
+        for e in events
+    )
+
+
+def test_discovery_all_broken_info_json_fails_as_parse_failed(tmp_path: Path) -> None:
+    script = """#!/usr/bin/env python3
+from pathlib import Path
+(Path.cwd() / "a.info.json").write_text("{not valid json", encoding="utf-8")
+(Path.cwd() / "b.info.json").write_text("[]", encoding="utf-8")
+"""
+    fake = _write_fake(tmp_path, "fake-parse-fail", script)
+    events: list[dict] = []
+    runner = DiscoveryRunner(
+        ExtractionConfig(
+            executable=sys.executable,
+            executable_args=(str(fake),),
+            timeout_seconds=10.0,
+        )
+    )
+    try:
+        runner.run("https://x.com/alice", tmp_path / "work-parse-fail", emit=events.append)
+    except GalleryDlError as error:
+        assert error.code == "PARSE_FAILED"
+    else:
+        raise AssertionError("expected PARSE_FAILED")
+    assert runner.last_stats is not None
+    assert runner.last_stats.stop_reason == "PARSE_FAILED"
+    assert runner.last_stats.raw_records == 2
+    assert runner.last_stats.rejected_records == 2
+    assert runner.last_stats.emitted_candidates == 0
+
+
+def test_discovery_jsonl_auth_error_on_exit_zero_fails_as_auth_required(tmp_path: Path) -> None:
+    script = """#!/usr/bin/env python3
+import json
+print(json.dumps([-1, {"error": "AuthRequired", "message": "authenticated cookies needed"}]), flush=True)
+"""
+    fake = _write_fake(tmp_path, "fake-jsonl-auth", script)
+    runner = DiscoveryRunner(
+        ExtractionConfig(
+            executable=sys.executable,
+            executable_args=(str(fake),),
+            timeout_seconds=10.0,
+        )
+    )
+    try:
+        runner.run("https://x.com/i/bookmarks", tmp_path / "work-jsonl-auth")
+    except GalleryDlError as error:
+        assert error.code == "AUTH_REQUIRED"
+    else:
+        raise AssertionError("expected AUTH_REQUIRED")
+    assert runner.last_stats is not None
+    assert runner.last_stats.stop_reason == "AUTH_REQUIRED"
+
+
+def test_handle_discover_emits_discovery_stats_on_completed(tmp_path: Path) -> None:
+    fake = _write_fake(tmp_path, "fake-early-bookmarks-stats", FAKE_EARLY_STOP_BOOKMARKS)
+    output = io.StringIO()
+    control = ExtractionControl()
+    handle_v2_command(
+        {
+            "protocol_version": 2,
+            "request_id": "r-bm-stats",
+            "cmd": "discover",
+            "job_id": "watch-bookmarks-stats",
+            "url": "https://x.com/i/bookmarks",
+            "known_tweet_ids": ["400", "300", "200", "100"],
+            "consecutive_known_stop": 3,
+        },
+        output,
+        control=control,
+        discovery_runner_factory=lambda _cfg: DiscoveryRunner(
+            ExtractionConfig(
+                executable=sys.executable,
+                executable_args=(str(fake),),
+                timeout_seconds=10.0,
+            )
+        ),
+    )
+    events = [json.loads(line) for line in output.getvalue().splitlines()]
+    completed = events[-1]
+    assert completed["event"] == "discovery_completed"
+    assert completed["discovery_stats"] == {
+        "raw_records": 6,
+        "parsed_records": 6,
+        "rejected_records": 0,
+        "filtered_records": 0,
+        "emitted_candidates": 6,
+        "stop_reason": "KNOWN_BOUNDARY",
+    }
+
+
+def _write_multi_tweet_bookmarks_script(tmp_path: Path, name: str, total: int = 55) -> Path:
+    script = f"""#!/usr/bin/env python3
+import json
+import time
+from pathlib import Path
+
+target = Path.cwd() / "gallery-dl" / "twitter" / "bookmarks"
+target.mkdir(parents=True, exist_ok=True)
+# Emit plain-text DownloadJob lines alongside per-tweet metadata files in one shared directory
+for idx in range({total}):
+    tid = str(9000000000000000000 - idx)
+    print(f"# gallery-dl/twitter/bookmarks/{{tid}}_1.jpg", flush=True)
+    payload = {{
+        "tweet_id": int(tid),
+        "date": "2026-12-28 00:00:00",
+        "author": {{"id": 1000 + idx, "name": f"author_{{idx}}"}},
+        "count": 1 if idx % 3 else 0,
+        "category": "twitter",
+        "subcategory": "bookmarks",
+    }}
+    (target / f"{{tid}}.info.json").write_text(json.dumps(payload), encoding="utf-8")
+    # Also write a duplicate record for the first tweet under a different filename to verify deduplication
+    if idx == 0:
+        (target / "duplicate_first.info.json").write_text(json.dumps(payload), encoding="utf-8")
+    if idx % 10 == 9:
+        time.sleep(0.02)
+"""
+    return _write_fake(tmp_path, name, script)
+
+
+def test_discovery_same_directory_55_bookmarks_yields_all_non_duplicate_candidates(
+    tmp_path: Path,
+) -> None:
+    """P1-01/P1-03 regression: 55 cross-page bookmarks in one directory must all be emitted."""
+    fake = _write_multi_tweet_bookmarks_script(tmp_path, "fake-55-bookmarks", total=55)
+    runner = DiscoveryRunner(
+        ExtractionConfig(
+            executable=sys.executable,
+            executable_args=(str(fake),),
+            timeout_seconds=15.0,
+        )
+    )
+    candidates = runner.run("https://x.com/i/bookmarks", tmp_path / "work-55")
+    assert len(candidates) == 55
+    assert len({c.tweet_id for c in candidates}) == 55
+    assert runner.last_stats is not None
+    assert runner.last_stats.stop_reason == "COMPLETED"
+    assert runner.last_stats.raw_records == 56
+    assert runner.last_stats.parsed_records == 56
+    assert runner.last_stats.filtered_records == 1
+    assert runner.last_stats.rejected_records == 0
+    assert runner.last_stats.emitted_candidates == 55
+
+
+def test_discovery_same_directory_bookmarks_respects_max_candidates_and_known_boundary(
+    tmp_path: Path,
+) -> None:
+    fake = _write_multi_tweet_bookmarks_script(tmp_path, "fake-55-early", total=55)
+
+    cap_runner = DiscoveryRunner(
+        ExtractionConfig(
+            executable=sys.executable,
+            executable_args=(str(fake),),
+            timeout_seconds=15.0,
+        )
+    )
+    capped = cap_runner.run(
+        "https://x.com/i/bookmarks",
+        tmp_path / "work-55-cap",
+        stop_policy=DiscoveryStopPolicy(max_candidates=20),
+    )
+    assert len(capped) == 20
+    assert cap_runner.last_stats is not None
+    assert cap_runner.last_stats.stop_reason == "MAX_CANDIDATES"
+    assert cap_runner.last_stats.emitted_candidates == 20
+
+    known_ids = frozenset(str(9000000000000000000 - idx) for idx in range(55))
+    known_runner = DiscoveryRunner(
+        ExtractionConfig(
+            executable=sys.executable,
+            executable_args=(str(fake),),
+            timeout_seconds=15.0,
+        )
+    )
+    stopped = known_runner.run(
+        "https://x.com/i/bookmarks",
+        tmp_path / "work-55-known",
+        stop_policy=DiscoveryStopPolicy(
+            known_tweet_ids=known_ids,
+            consecutive_known_stop=5,
+        ),
+    )
+    assert len(stopped) == 5
+    assert known_runner.last_stats is not None
+    assert known_runner.last_stats.stop_reason == "KNOWN_BOUNDARY"
+    assert known_runner.last_stats.emitted_candidates == 5
+
+
+def test_handle_discover_emits_discovery_stats_on_nonzero_normal_completion(
+    tmp_path: Path,
+) -> None:
+    fake = _write_multi_tweet_bookmarks_script(tmp_path, "fake-12-bookmarks", total=12)
+    output = io.StringIO()
+    control = ExtractionControl()
+    handle_v2_command(
+        {
+            "protocol_version": 2,
+            "request_id": "r-bm-nonzero",
+            "cmd": "discover",
+            "job_id": "watch-bookmarks-nonzero",
+            "url": "https://x.com/i/bookmarks",
+        },
+        output,
+        control=control,
+        discovery_runner_factory=lambda _cfg: DiscoveryRunner(
+            ExtractionConfig(
+                executable=sys.executable,
+                executable_args=(str(fake),),
+                timeout_seconds=15.0,
+            )
+        ),
+    )
+    events = [json.loads(line) for line in output.getvalue().splitlines()]
+    completed = events[-1]
+    assert completed["event"] == "discovery_completed"
+    assert completed["candidates_found"] == 12
+    assert completed["discovery_stats"] == {
+        "raw_records": 13,
+        "parsed_records": 13,
+        "rejected_records": 0,
+        "filtered_records": 1,
+        "emitted_candidates": 12,
+        "stop_reason": "COMPLETED",
+    }
+
+
+def test_bookmarks_discovery_new_larger_ids_written_before_known_smaller_ids_not_missed(
+    tmp_path: Path,
+) -> None:
+    """Two brand-new bookmarks with larger IDs written before 6 known older IDs must not be missed."""
+    script = tmp_path / "fake-order-bookmarks.py"
+    script.write_text(
+        """
+import json, os, time
+from pathlib import Path
+
+target = Path.cwd() / "gallery-dl" / "twitter" / "bookmarks"
+target.mkdir(parents=True, exist_ok=True)
+sequence = [
+    ("9900000000000000002", "2026-12-30T10:02:00Z"),
+    ("9900000000000000001", "2026-12-30T10:01:00Z"),
+    ("8000000000000000006", "2026-12-20T10:06:00Z"),
+    ("8000000000000000005", "2026-12-20T10:05:00Z"),
+    ("8000000000000000004", "2026-12-20T10:04:00Z"),
+    ("8000000000000000003", "2026-12-20T10:03:00Z"),
+    ("8000000000000000002", "2026-12-20T10:02:00Z"),
+    ("8000000000000000001", "2026-12-20T10:01:00Z"),
+]
+base_ns = time.time_ns()
+for idx, (tid, created) in enumerate(sequence):
+    p = target / f"{tid}.info.json"
+    p.write_text(
+        json.dumps(
+            {
+                "tweet_id": int(tid),
+                "date": created,
+                "content": f"bm {tid}",
+                "author": {"id": 42, "name": "alice"},
+                "user": {"id": 42, "name": "alice"},
+                "count": 1,
+                "subcategory": "bookmarks",
+            }
+        ),
+        encoding="utf-8",
+    )
+    ts = base_ns + idx * 1_000_000
+    os.utime(p, ns=(ts, ts))
+""",
+        encoding="utf-8",
+    )
+    known = frozenset(f"800000000000000000{i}" for i in range(1, 7))
+    runner = DiscoveryRunner(
+        ExtractionConfig(
+            executable=sys.executable,
+            executable_args=(str(script),),
+            timeout_seconds=15.0,
+        )
+    )
+    candidates = runner.run(
+        "https://x.com/i/bookmarks",
+        tmp_path / "work-order",
+        stop_policy=DiscoveryStopPolicy(
+            known_tweet_ids=known,
+            consecutive_known_stop=5,
+        ),
+    )
+    ids = [c.tweet_id for c in candidates]
+    assert "9900000000000000002" in ids
+    assert "9900000000000000001" in ids
+    assert len(ids) == 7
+    assert runner.last_stats is not None
+    assert runner.last_stats.stop_reason == "KNOWN_BOUNDARY"
+
+
+def test_bookmarks_discovery_resets_consecutive_known_counter_when_new_bookmark_interleaved(
+    tmp_path: Path,
+) -> None:
+    """Interleaving an unknown bookmark between known bookmarks resets the consecutive counter."""
+    script = tmp_path / "fake-interleaved-bookmarks.py"
+    script.write_text(
+        """
+import json, os, time
+from pathlib import Path
+
+target = Path.cwd() / "gallery-dl" / "twitter" / "bookmarks"
+target.mkdir(parents=True, exist_ok=True)
+sequence = [
+    "8000000000000000001",  # known 1
+    "8000000000000000002",  # known 2
+    "8000000000000000003",  # known 3
+    "8000000000000000004",  # known 4
+    "9900000000000000099",  # NEW -> resets counter to 0
+    "8000000000000000005",  # known 1
+    "8000000000000000006",  # known 2
+    "8000000000000000007",  # known 3
+    "8000000000000000008",  # known 4
+    "8000000000000000009",  # known 5 -> KNOWN_BOUNDARY
+    "9900000000000000100",  # should not be needed after stop
+]
+base_ns = time.time_ns()
+for idx, tid in enumerate(sequence):
+    p = target / f"{tid}.info.json"
+    p.write_text(
+        json.dumps(
+            {
+                "tweet_id": int(tid),
+                "date": "2026-12-30T10:00:00Z",
+                "content": f"bm {tid}",
+                "author": {"id": 42, "name": "alice"},
+                "user": {"id": 42, "name": "alice"},
+                "count": 1,
+                "subcategory": "bookmarks",
+            }
+        ),
+        encoding="utf-8",
+    )
+    ts = base_ns + idx * 1_000_000
+    os.utime(p, ns=(ts, ts))
+""",
+        encoding="utf-8",
+    )
+    known = frozenset(f"800000000000000000{i}" for i in range(1, 10))
+    runner = DiscoveryRunner(
+        ExtractionConfig(
+            executable=sys.executable,
+            executable_args=(str(script),),
+            timeout_seconds=15.0,
+        )
+    )
+    candidates = runner.run(
+        "https://x.com/i/bookmarks",
+        tmp_path / "work-interleaved",
+        stop_policy=DiscoveryStopPolicy(
+            known_tweet_ids=known,
+            consecutive_known_stop=5,
+        ),
+    )
+    ids = [c.tweet_id for c in candidates]
+    assert "9900000000000000099" in ids
+    assert len(ids) == 10
+    assert runner.last_stats is not None
+    assert runner.last_stats.stop_reason == "KNOWN_BOUNDARY"

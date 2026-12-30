@@ -34,6 +34,9 @@ use super::{
 /// callers leave the candidate PENDING and retry later.
 pub(crate) struct BatchDispatchPass {
     pub(crate) submitted: u64,
+    pub(crate) created: u64,
+    pub(crate) reused: u64,
+    pub(crate) skipped: u64,
     pub(crate) completed: bool,
 }
 
@@ -69,6 +72,9 @@ pub(crate) fn dispatch_batch_pass(
     if state.as_deref() != Some("ACTIVE") {
         return Ok(BatchDispatchPass {
             submitted: 0,
+            created: 0,
+            reused: 0,
+            skipped: 0,
             completed: true,
         });
     }
@@ -93,8 +99,13 @@ pub(crate) fn dispatch_batch_pass(
         .map_err(|error| storage_error("failed to read batch", error))?
         .ok_or_else(|| format!("unknown batch: {batch_id}"))?;
     let filters = BatchFilters::from_json(&batch.filters_json)?;
+    let counts_before = database.batch_candidate_counts(batch_id).map_err(|error| {
+        storage_error("failed to count batch candidates before selection", error)
+    })?;
     let pending = select_dispatch_candidates(database, files, batch_id, &filters, limit)?;
     let mut submitted = 0;
+    let mut created = 0;
+    let mut reused = 0;
     for candidate in pending {
         let request = candidate_archive_request_with_tags(
             &candidate,
@@ -145,6 +156,11 @@ pub(crate) fn dispatch_batch_pass(
                     )
                     .map_err(|error| storage_error("failed to mark submitted candidate", error))?;
                 submitted += 1;
+                if result.created {
+                    created += 1;
+                } else {
+                    reused += 1;
+                }
             }
             Err(crate::executor::ExecutorError::QueueFull) => break,
             Err(error) => {
@@ -176,8 +192,12 @@ pub(crate) fn dispatch_batch_pass(
             .set_account_batch_state(batch_id, "COMPLETED")
             .map_err(|error| storage_error("failed to complete batch", error))?;
     }
+    let skipped = counts.skipped.saturating_sub(counts_before.skipped);
     Ok(BatchDispatchPass {
         submitted,
+        created,
+        reused,
+        skipped,
         completed,
     })
 }

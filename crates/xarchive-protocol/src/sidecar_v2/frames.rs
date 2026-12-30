@@ -1,8 +1,9 @@
 use crate::{ProtocolError, SIDECAR_PROTOCOL_VERSION, extract_tweet_id};
 
 use super::types::{
-    DiscoveryCandidate, DownloadResult, ExtractionResult, MAX_KNOWN_TWEET_IDS, SidecarV2Capability,
-    SidecarV2Command, SidecarV2CommandType, SidecarV2Error, SidecarV2Event, SidecarV2EventType,
+    DiscoveryCandidate, DiscoveryStats, DownloadResult, ExtractionResult, MAX_KNOWN_TWEET_IDS,
+    SidecarV2Capability, SidecarV2Command, SidecarV2CommandType, SidecarV2Error, SidecarV2Event,
+    SidecarV2EventType,
 };
 use super::validation::{
     has_required_capabilities, is_profile_url, reject_success_error_fields, validate_job_id,
@@ -323,6 +324,7 @@ impl SidecarV2Event {
             download: None,
             candidate: None,
             candidates_found: None,
+            discovery_stats: None,
             error_code: None,
             error_message: None,
             level: None,
@@ -341,6 +343,7 @@ impl SidecarV2Event {
             download: None,
             candidate: None,
             candidates_found: None,
+            discovery_stats: None,
             error_code: None,
             error_message: None,
             level: None,
@@ -359,6 +362,7 @@ impl SidecarV2Event {
             download: None,
             candidate: None,
             candidates_found: None,
+            discovery_stats: None,
             error_code: None,
             error_message: None,
             level: None,
@@ -381,6 +385,7 @@ impl SidecarV2Event {
             download: None,
             candidate: Some(candidate),
             candidates_found: None,
+            discovery_stats: None,
             error_code: None,
             error_message: None,
             level: None,
@@ -403,11 +408,17 @@ impl SidecarV2Event {
             download: None,
             candidate: None,
             candidates_found: Some(candidates_found),
+            discovery_stats: None,
             error_code: None,
             error_message: None,
             level: None,
             message: None,
         }
+    }
+
+    pub fn with_discovery_stats(mut self, stats: DiscoveryStats) -> Self {
+        self.discovery_stats = Some(stats);
+        self
     }
 
     pub fn extracted(
@@ -425,6 +436,7 @@ impl SidecarV2Event {
             download: None,
             candidate: None,
             candidates_found: None,
+            discovery_stats: None,
             error_code: None,
             error_message: None,
             level: None,
@@ -443,6 +455,7 @@ impl SidecarV2Event {
             download: None,
             candidate: None,
             candidates_found: None,
+            discovery_stats: None,
             error_code: None,
             error_message: None,
             level: None,
@@ -466,6 +479,7 @@ impl SidecarV2Event {
             download: Some(download),
             candidate: None,
             candidates_found: None,
+            discovery_stats: None,
             error_code: None,
             error_message: None,
             level: None,
@@ -488,6 +502,7 @@ impl SidecarV2Event {
             download: None,
             candidate: None,
             candidates_found: None,
+            discovery_stats: None,
             error_code: Some(error.error_code),
             error_message: Some(error.error_message),
             level: None,
@@ -506,7 +521,9 @@ impl SidecarV2Event {
         if self.event != SidecarV2EventType::Candidate && self.candidate.is_some() {
             return Err(ProtocolError::InvalidSidecarV2Event);
         }
-        if self.event != SidecarV2EventType::DiscoveryCompleted && self.candidates_found.is_some() {
+        if self.event != SidecarV2EventType::DiscoveryCompleted
+            && (self.candidates_found.is_some() || self.discovery_stats.is_some())
+        {
             return Err(ProtocolError::InvalidSidecarV2Event);
         }
         if self.event != SidecarV2EventType::DownloadCompleted && self.download.is_some() {
@@ -585,6 +602,21 @@ impl SidecarV2Event {
                 match self.candidates_found {
                     Some(count) if count <= 1_000_000 => {}
                     _ => return Err(ProtocolError::InvalidSidecarV2Event),
+                }
+                if let Some(stats) = self.discovery_stats.as_ref()
+                    && !matches!(
+                        stats.stop_reason.as_str(),
+                        "COMPLETED"
+                            | "EMPTY_SOURCE"
+                            | "KNOWN_BOUNDARY"
+                            | "MAX_CANDIDATES"
+                            | "AUTH_REQUIRED"
+                            | "RATE_LIMITED"
+                            | "EXTRACTOR_NO_OUTPUT"
+                            | "PARSE_FAILED"
+                    )
+                {
+                    return Err(ProtocolError::InvalidSidecarV2Event);
                 }
                 if self.result.is_some() || self.capabilities.is_some() {
                     return Err(ProtocolError::InvalidSidecarV2Event);

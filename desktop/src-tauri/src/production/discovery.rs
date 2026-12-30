@@ -36,6 +36,7 @@ pub(crate) struct DiscoveryRequest {
 pub(crate) struct DiscoveryOutcome {
     pub(crate) candidates: Vec<xarchive_protocol::DiscoveryCandidate>,
     pub(crate) candidates_found: u64,
+    pub(crate) stats: Option<xarchive_protocol::DiscoveryStats>,
 }
 
 /// Run one v2 `discover` command and collect its candidate events.
@@ -115,6 +116,7 @@ pub(crate) fn execute_v2_discovery(
                         return Ok(DiscoveryOutcome {
                             candidates,
                             candidates_found,
+                            stats: event.discovery_stats,
                         });
                     }
                     SidecarV2EventType::Failed => {

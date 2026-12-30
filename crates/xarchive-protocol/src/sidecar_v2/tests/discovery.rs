@@ -31,8 +31,36 @@ fn validates_discovery_command_and_candidate_events() {
     assert_eq!(started.validate(), Ok(()));
     let event = SidecarV2Event::candidate("batch-1", Some("r1".to_owned()), candidate);
     assert_eq!(event.validate(), Ok(()));
-    let completed = SidecarV2Event::discovery_completed("batch-1", Some("r1".to_owned()), 42);
+    let completed = SidecarV2Event::discovery_completed("batch-1", Some("r1".to_owned()), 42)
+        .with_discovery_stats(DiscoveryStats {
+            raw_records: 45,
+            parsed_records: 43,
+            rejected_records: 2,
+            filtered_records: 1,
+            emitted_candidates: 42,
+            stop_reason: "COMPLETED".to_owned(),
+        });
     assert_eq!(completed.validate(), Ok(()));
+
+    let mut bad_stats = SidecarV2Event::discovery_completed("batch-1", Some("r1".to_owned()), 0)
+        .with_discovery_stats(DiscoveryStats {
+            raw_records: 0,
+            parsed_records: 0,
+            rejected_records: 0,
+            filtered_records: 0,
+            emitted_candidates: 0,
+            stop_reason: "BOGUS_REASON".to_owned(),
+        });
+    assert_eq!(
+        bad_stats.validate(),
+        Err(ProtocolError::InvalidSidecarV2Event)
+    );
+    bad_stats
+        .discovery_stats
+        .as_mut()
+        .expect("stats")
+        .stop_reason = "EMPTY_SOURCE".to_owned();
+    assert_eq!(bad_stats.validate(), Ok(()));
 
     // Candidate payload must not ride on unrelated events.
     let mut smuggled = SidecarV2Event::discovery_started("batch-1", Some("r1".to_owned()));

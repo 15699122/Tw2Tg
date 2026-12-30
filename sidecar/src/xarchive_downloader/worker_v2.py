@@ -577,16 +577,17 @@ def handle_discover(
             )
             return True
 
-    emit_v2(
-        {
-            "protocol_version": SIDECAR_V2_PROTOCOL_VERSION,
-            "event": "discovery_completed",
-            "job_id": job_id,
-            "request_id": request_id,
-            "candidates_found": len(candidates),
-        },
-        output,
-    )
+    stats = getattr(runner, "last_stats", None)
+    completed_event: dict[str, Any] = {
+        "protocol_version": SIDECAR_V2_PROTOCOL_VERSION,
+        "event": "discovery_completed",
+        "job_id": job_id,
+        "request_id": request_id,
+        "candidates_found": len(candidates),
+    }
+    if stats is not None and hasattr(stats, "to_json"):
+        completed_event["discovery_stats"] = stats.to_json()
+    emit_v2(completed_event, output)
     return True
 
 

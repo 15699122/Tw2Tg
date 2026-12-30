@@ -90,10 +90,13 @@ def _build_metadata_command(
 ) -> list[str]:
     """Build a deterministic metadata-only gallery-dl command.
 
-    Single-tweet extraction uses ``--dump-json`` (``DataJob``), whereas account
-    discovery omits ``--dump-json`` so ``gallery-dl`` runs ``DownloadJob``
-    (entering ``TwitterTimelineExtractor``, reading cookies, and writing
-    ``info.json`` without downloading media bytes).
+    Single-tweet extraction uses ``--dump-json`` (``DataJob``) with
+    ``--write-info-json``, whereas account/bookmark discovery omits
+    ``--dump-json`` so ``gallery-dl`` runs ``DownloadJob`` (entering
+    ``TwitterTimelineExtractor`` / ``TwitterBookmarksExtractor`` with cookies)
+    and uses the per-post ``metadata`` postprocessor to write one
+    ``{tweet_id}.info.json`` file per tweet so multi-tweet directories (such as
+    ``bookmarks``) never overwrite a single directory ``info.json``.
     """
     command = [
         config.executable,
@@ -101,10 +104,20 @@ def _build_metadata_command(
         "--config-ignore",
         "--no-input",
         "--no-download",
-        "--write-info-json",
     ]
     if dump_json:
-        command.append("--dump-json")
+        command.extend(["--write-info-json", "--dump-json"])
+    else:
+        command.extend(
+            [
+                "-P",
+                "metadata",
+                "-O",
+                "event=post",
+                "-O",
+                "filename={tweet_id}.info.json",
+            ]
+        )
     command.extend(
         [
             "-o",

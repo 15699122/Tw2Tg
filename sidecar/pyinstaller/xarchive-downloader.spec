@@ -1,10 +1,13 @@
+import sys
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_submodules
 
 
-project_root = Path(SPECPATH).parent.parent
-source_root = project_root / "src"
+sidecar_root = Path(SPECPATH).parent
+source_root = sidecar_root / "src"
+if str(source_root) not in sys.path:
+    sys.path.insert(0, str(source_root))
 
 hiddenimports = collect_submodules("xarchive_downloader")
 

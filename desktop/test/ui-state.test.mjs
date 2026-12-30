@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { displayFileName, extensionConnectionLabel, extensionSidebarState, aria2StatusText, proxyModeOption, proxyStatusText, proxyCoverageText, proxyBackendLabel, proxyPacStateText, systemProxyRows, validateManualProxy } from "../src/lib/ui-state.ts";
+import { EXTENSION_STATUS_CHANGED_EVENT, displayFileName, extensionConnectionLabel, extensionSidebarState, extensionWebSocketState, nativeHostRegistrationState, aria2StatusText, proxyModeOption, proxyStatusText, proxyCoverageText, proxyBackendLabel, proxyPacStateText, subscribeExtensionStatusChanged, systemProxyRows, validateManualProxy } from "../src/lib/ui-state.ts";
 
 test("displayFileName extracts the file name from windows-style paths", () => {
   assert.equal(displayFileName("C:\\tools\\aria2\\aria2c.exe"), "aria2c.exe");
@@ -73,6 +73,25 @@ test("extensionSidebarState shows missing files instead of a stuck checking stat
 test("extensionSidebarState falls back to not connected when files are ready", () => {
   assert.deepEqual(
     extensionSidebarState({ filesReady: true, browserConnection: "disconnected", initialLoad: false }),
+    { tone: "error", text: "未连接" },
+  );
+});
+
+test("P2-03: nativeHostRegistrationState and extensionWebSocketState stay independent when Host is unregistered but WS is connected", () => {
+  assert.deepEqual(
+    nativeHostRegistrationState({ nativeHost: "not_registered", initialLoad: false }),
+    { tone: "warning", text: "未注册" },
+  );
+  assert.deepEqual(
+    extensionWebSocketState({ websocketConnection: "connected", browserConnection: "connected", initialLoad: false }),
+    { tone: "online", text: "已连接" },
+  );
+  assert.deepEqual(
+    nativeHostRegistrationState({ nativeHost: "registered", initialLoad: false }),
+    { tone: "online", text: "已注册" },
+  );
+  assert.deepEqual(
+    extensionWebSocketState({ websocketConnection: "disconnected", browserConnection: "disconnected", initialLoad: false }),
     { tone: "error", text: "未连接" },
   );
 });
@@ -268,4 +287,43 @@ test("the system summary redacts nothing but trusts the backend and shows every 
 
 test("the system summary is empty without a backend answer", () => {
   assert.deepEqual(systemProxyRows(null), []);
+});
+
+test("subscribeExtensionStatusChanged updates live WS UI state on push events", async () => {
+  const listeners = new Map();
+  let unsubscribed = false;
+  const fakeListen = async (event, callback) => {
+    listeners.set(event, callback);
+    return () => {
+      unsubscribed = true;
+      listeners.delete(event);
+    };
+  };
+
+  let current = extensionWebSocketState({
+    websocketConnection: "not_loaded",
+    browserConnection: "not_loaded",
+  });
+  assert.equal(current.text, "未连接");
+
+  const sequence = [
+    { websocketConnection: "connected", browserConnection: "connected" },
+    { websocketConnection: "disconnected", browserConnection: "disconnected" },
+  ];
+  let idx = 0;
+  const unlisten = await subscribeExtensionStatusChanged(() => {
+    current = extensionWebSocketState(sequence[idx++]);
+  }, fakeListen);
+
+  assert.equal(listeners.has(EXTENSION_STATUS_CHANGED_EVENT), true);
+  listeners.get(EXTENSION_STATUS_CHANGED_EVENT)({ payload: { source: "websocket" } });
+  assert.equal(current.text, "已连接");
+  assert.equal(current.tone, "online");
+
+  listeners.get(EXTENSION_STATUS_CHANGED_EVENT)({ payload: { source: "websocket" } });
+  assert.equal(current.text, "未连接");
+  assert.equal(current.tone, "error");
+
+  unlisten();
+  assert.equal(unsubscribed, true);
 });

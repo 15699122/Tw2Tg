@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { verifyPackagedWorker } from "../scripts/build-portable-windows.mjs";
 import { deriveExtensionIdFromManifestKey } from "../scripts/extension-identity.mjs";
 import { collectExtensionPackageFiles } from "../scripts/extension-package.mjs";
 
@@ -26,7 +28,20 @@ test("Full packaging validates and copies the selected worker and Native Host", 
   for (const name of ["LICENSE", "THIRD_PARTY_NOTICES.md"]) cpSync(join(project, name), join(root, name));
   mkdirSync(join(root, "sidecar", "gallery-dl"), { recursive: true });
   writeFileSync(join(root, "sidecar", "gallery-dl", "gallery-dl.exe"), "fixture gallery");
-  writeFileSync(join(root, "sidecar", "gallery-dl", "LICENSE"), "fixture gallery licence");
+  for (const name of readdirSync(join(desktop, "third-party", "gallery-dl"))) {
+    if (name === "LICENSE" || name.startsWith("LICENSE.")) {
+      cpSync(join(desktop, "third-party", "gallery-dl", name), join(root, "sidecar", "gallery-dl", name));
+    }
+  }
+  const fixtureGalleryHash = createHash("sha256").update("fixture gallery").digest("hex");
+  const fixturePinPath = join(root, "desktop", "scripts", "windows-external-assets.json");
+  const fixturePins = JSON.parse(readFileSync(fixturePinPath, "utf8"));
+  fixturePins.gallery.sha256 = fixtureGalleryHash;
+  writeFileSync(fixturePinPath, `${JSON.stringify(fixturePins, null, 2)}\n`);
+  const fixtureMetaPath = join(root, "desktop", "third-party", "gallery-dl", "metadata.json");
+  const galleryMeta = JSON.parse(readFileSync(fixtureMetaPath, "utf8"));
+  galleryMeta.asset_sha256 = fixtureGalleryHash;
+  writeFileSync(fixtureMetaPath, `${JSON.stringify(galleryMeta, null, 2)}\n`);
   const inputs = join(root, "inputs");
   const worker = join(inputs, "worker");
   mkdirSync(worker, { recursive: true });
@@ -40,7 +55,7 @@ test("Full packaging validates and copies the selected worker and Native Host", 
   const run = (overrides = {}) => spawnSync(process.execPath, [join(root, "desktop", "scripts", "build-portable-windows.mjs")], {
     cwd: root, encoding: "utf8", timeout: 30000,
     env: { ...process.env, PORTABLE_OUTPUT_DIR: output, PORTABLE_PACKAGE_TYPE: "full",
-      PORTABLE_ALLOW_BINARY_REUSE: "1", PORTABLE_APP_BINARY: app,
+      PORTABLE_ALLOW_BINARY_REUSE: "1", PORTABLE_SKIP_WORKER_SMOKE: "1", PORTABLE_APP_BINARY: app,
       PORTABLE_NATIVE_HOST_BINARY: host, PORTABLE_WORKER_DIRECTORY: worker,
       XARCHIVE_EXTENSION_ID: deriveExtensionIdFromManifestKey(manifest.key), ...overrides },
   });
@@ -130,7 +145,7 @@ test("Full packaging validates and copies the selected worker and Native Host", 
   const missingGalleryLicence = run();
   assert.notEqual(missingGalleryLicence.status, 0);
   assert.equal(readFileSync(sentinel, "utf8"), "preserve");
-  writeFileSync(galleryLicence, "fixture gallery licence");
+  cpSync(join(desktop, "third-party", "gallery-dl", "LICENSE"), galleryLicence);
   const pinPath = join(root, "desktop", "scripts", "windows-external-assets.json");
   const originalPins = readFileSync(pinPath);
   const changedPins = JSON.parse(originalPins.toString("utf8"));
@@ -152,7 +167,7 @@ test("Full packaging validates and copies the selected worker and Native Host", 
   const bundledAria = run();
   assert.equal(bundledAria.status, 0, bundledAria.stderr || bundledAria.stdout);
   for (const name of companions) assert.equal(readFileSync(join(output, "sidecar", "aria2", name), "utf8"), `notice:${name}`);
-  assert.equal(readFileSync(join(output, "sidecar", "gallery-dl", "LICENSE"), "utf8"), "fixture gallery licence");
+  assert.deepEqual(readFileSync(join(output, "sidecar", "gallery-dl", "LICENSE")), readFileSync(join(desktop, "third-party", "gallery-dl", "LICENSE")));
   assert.equal(readFileSync(join(output, "sidecar", "xarchive-downloader", "LICENSE.Python.txt"), "utf8"), "fixture Python licence");
   assert.equal(readFileSync(join(output, "sidecar", "xarchive-downloader", "LICENSE.OpenSSL.txt"), "utf8"), "fixture OpenSSL licence");
   const core = join(root, "dist-portable", "core");
@@ -162,4 +177,60 @@ test("Full packaging validates and copies the selected worker and Native Host", 
     assert.deepEqual(readFileSync(join(core, name)), readFileSync(join(root, name)));
   }
   assert.equal(existsSync(join(core, "native-host")), false);
+  const unskipped = run({ PORTABLE_SKIP_WORKER_SMOKE: "0" });
+  assert.notEqual(unskipped.status, 0, "packaging must fail when packaged worker executable is missing");
+  assert.match(unskipped.stderr, /Packaged worker executable is missing/);
+});
+
+test("verifyPackagedWorker enforces --help exit 0 and protocol v2 ready handshake", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "tw2tg-worker-smoke-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.throws(() => verifyPackagedWorker(dir, { platform: "win32" }), /missing/);
+  const exe = join(dir, "xarchive-downloader.exe");
+  writeFileSync(exe, "stub-worker-binary");
+
+  assert.throws(
+    () =>
+      verifyPackagedWorker(dir, {
+        platform: "win32",
+        spawnSyncImpl: () => ({ status: 1, stdout: "", stderr: "ImportError: attempted relative import" }),
+      }),
+    /--help exited with code 1.*ImportError/,
+  );
+
+  let callCount = 0;
+  assert.throws(
+    () =>
+      verifyPackagedWorker(dir, {
+        platform: "win32",
+        spawnSyncImpl: () => {
+          callCount += 1;
+          return callCount === 1
+            ? { status: 0, stdout: "usage: xarchive-downloader", stderr: "" }
+            : { status: 0, stdout: JSON.stringify({ event: "failed", error_code: "BROKEN" }), stderr: "" };
+        },
+      }),
+    /valid v2 ready frame/,
+  );
+
+  let okCalls = 0;
+  const result = verifyPackagedWorker(dir, {
+    platform: "win32",
+    spawnSyncImpl: (_cmd, args, opts) => {
+      okCalls += 1;
+      if (args.includes("--help")) {
+        return { status: 0, stdout: "usage: xarchive-downloader", stderr: "" };
+      }
+      assert.match(opts.input, /"cmd":"hello"/);
+      assert.match(opts.input, /"cmd":"shutdown"/);
+      return {
+        status: 0,
+        stdout: `${JSON.stringify({ event: "ready", protocol_version: 2, capabilities: ["extract_media_plan", "discover"] })}\n`,
+        stderr: "",
+      };
+    },
+  });
+  assert.equal(okCalls, 2);
+  assert.equal(result.workerExe, exe);
+  assert.deepEqual(result.capabilities, ["extract_media_plan", "discover"]);
 });

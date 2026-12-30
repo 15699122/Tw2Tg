@@ -110,3 +110,55 @@ def test_module_entrypoint_completes_v2_handshake_and_rejects_legacy_command() -
     assert set(events[0]["capabilities"]) == set(REQUIRED_V2_CAPABILITIES)
     assert events[1]["event"] == "failed"
     assert events[1]["error_code"] == "INVALID_COMMAND"
+
+
+def test_pyinstaller_entrypoint_uses_absolute_import_and_spec_references_it() -> None:
+    sidecar_root = Path(__file__).resolve().parents[1]
+    spec_path = sidecar_root / "pyinstaller" / "xarchive-downloader.spec"
+    entry_path = sidecar_root / "pyinstaller" / "entrypoint_v2.py"
+    spec_text = spec_path.read_text(encoding="utf-8")
+    assert "entrypoint_v2.py" in spec_text
+    assert "__main__.py" not in spec_text
+    assert "Path(SPECPATH).parent" in spec_text
+    assert "Path(SPECPATH).parent.parent" not in spec_text
+
+    help_run = subprocess.run(
+        [sys.executable, str(entry_path), "--help"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert help_run.returncode == 0, help_run.stderr
+    assert "XArchive Sidecar protocol v2 worker" in help_run.stdout
+
+    commands = "\n".join(
+        json.dumps(command)
+        for command in (
+            {
+                "protocol_version": 2,
+                "request_id": "pyinstaller-smoke-hello",
+                "cmd": "hello",
+                "job_id": "system",
+            },
+            {
+                "protocol_version": 2,
+                "request_id": "pyinstaller-smoke-shutdown",
+                "cmd": "shutdown",
+                "job_id": "system",
+            },
+        )
+    )
+    smoke_run = subprocess.run(
+        [sys.executable, str(entry_path), "--gallery-dl", "fake-gallery-dl"],
+        input=f"{commands}\n",
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert smoke_run.returncode == 0, smoke_run.stderr
+    events = [json.loads(line) for line in smoke_run.stdout.splitlines() if line.strip()]
+    assert events[0]["event"] == "ready"
+    assert events[0]["protocol_version"] == 2
+    assert set(events[0]["capabilities"]) == set(REQUIRED_V2_CAPABILITIES)
