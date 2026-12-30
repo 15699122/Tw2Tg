@@ -1,4 +1,30 @@
-## Current Windows queue — 2026-12-14 (`v0.4.1-pre1` dual-platform CI & clean-artifact check)
+## Current Windows queue — 2026-12-30 (Phase 13A-4 `PHASE13A4_SKYDIVE_PASS`, preparing `v0.7.0-pre2`)
+
+Owner: Windows Platform Owner (`dev`, source base `3618f59d88788b5b6d1a63c6975bde3e9bbb7893`). Status: **`PHASE13A4_SKYDIVE_PASS`** (preparing `v0.7.0-pre2` pre-release).
+
+### Archived Phase 13A-4 live Skydive acceptance (Codex, 2026-12-30)
+Full sanitized report: [`phase13a4-skydive-acceptance.md`](phase13a4-skydive-acceptance.md) (recorded in [`windows-validation-history.md`](windows-validation-history.md)).
+- Acceptance ZIP (`%TEMP%\tw2tg-phase13a4-build\XArchive-v0.7.0-pre1-phase13a4-windows-x64-full.zip`): SHA-256 `FBC7FFE8A39FF357CC76EA2D334C4136C226865C19F0E677F2F3A8191C5E4FAE` (`57,514,629` bytes)
+- `xarchive-desktop.exe`: SHA-256 `616594A55AA2CB671A9394A5F59B31D9AF2579BFA3E33DD3B34033A2A364DA4C`
+- `xarchive-desktop_debug.exe`: SHA-256 `EB0D0106D91AEEEC49FF93B34C2CA430A5B716CC3E79BA20DBC929E3D6428E30`
+- `sidecar/xarchive-downloader/xarchive-downloader.exe`: SHA-256 `9EBE08066A86973C398B07BC95C87351C8D5B7A65D9D42940F08EEB27DDDD393` (`--help` exit `0`, protocol v2 5-capability smoke PASS)
+- `sidecar/gallery-dl/gallery-dl.exe`: `1.33.0-dev:2026.12.07`, SHA-256 `51D940617A67EAB75C4B4401D786A9E423652F80759D33F38926C9F168E7079A`
+- `native-host/xarchive-native-host.exe`: SHA-256 `6A57CE663AD8F6D19EF77928255026EC61796E8E97433C62D4663C9DC34B7A0F`
+- `extension/manifest.json`: `0.3.1`, permissions `nativeMessaging,storage,activeTab,cookies,alarms`; dirty files count `0`.
+
+### Closed Phase 13A live Windows items
+- **P1-01 (Multi-page bookmarks discovery)**: **PASS / CLOSED** (`52` candidates discovered via per-tweet `{tweet_id}.info.json`).
+- **P1-02 (Long-disconnect Edge extension auto-recovery)**: **PASS / CLOSED** (verified on Phase 13A-2 build: ~50s offline auto-reconnect in ~27.68s, single-connection invariant; code unchanged in 13A-4).
+- **P1-03 (Two-round bookmarks Watch incremental boundary & task counting)**: **PASS / CLOSED** (Round 1: `52` discovered / `26` created / `MAX_CANDIDATES`; Round 2 5s later while `DOWNLOADING=1, QUEUED=25`: `5` discovered / `0` created / `4` reused / `1` `ALREADY_ARCHIVED` / `KNOWN_BOUNDARY` / `new_enqueued_count=0`; SQLite `mode=ro` verified `26` unique jobs, `0` duplicates).
+- **P2-03 (Host/WebSocket split & real-time UI sync)**: **PASS / CLOSED** (verified on Phase 13A-2 build: WS recovery ~3.32s, sidebar & dashboard auto-refresh ~3.74s; code unchanged in 13A-4).
+
+### Remaining open / deferred non-blocking items (post-`v0.7.0-pre2` / Phase 13B)
+- **Live bookmarks Watch `K > 0` new top bookmarks**: **NOT_RUN** on live X (Round 2 had 0 newly added bookmarks; deterministic automated coverage PASS in `sidecar/tests/test_discovery.py`, `desktop/src-tauri/src/watch/tests.rs`, and `desktop/src-tauri/src/batch/tests.rs`).
+- **Live Telegram Bot send & Credential Manager acceptance**: **BLOCKED** (requires real Bot Token & test channel; Telegram send stays explicitly unclaimed).
+- **`100% DPI` visual check**: **NOT_RUN** (host display is `2560×1600` scaled >100%).
+- **Authenticode signing**: **NOT_RUN / BLOCKED** (no code-signing certificate; out of scope for pre-release).
+
+## Prior Windows queue — 2026-12-14 (`v0.4.1-pre1` dual-platform CI & clean-artifact check)
 
 Owner: Windows Platform Owner (full-stack authorized on `dev` @ `3dc58f51`). Branch: `dev`.
 

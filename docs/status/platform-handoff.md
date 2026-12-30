@@ -1,11 +1,57 @@
 # Current Platform Handoff
 
-## Resume summary — authoritative cursor (2026-12-26, `v0.7.0-pre1` pre-release prep on `dev`, `READY_FOR_PRE_RELEASE_CI`)
+## Resume summary — authoritative cursor (2026-12-30, Phase 13A-4 Skydive PASS & `v0.7.0-pre2` release prep on `dev`, `PHASE13A4_SKYDIVE_PASS`)
 
 > Start here. Everything below this section is retained history and its state claims
 > are not current.
 
 ### Cursor
+
+- Phase: **13A-4** (`v0.7.0-pre2` pre-release preparation)
+- Owner: Windows Platform Owner (**纯 Windows 临时单侧开发模式**，Phase 13A + 13A-2 + 13A-3 + 13A-4 已通过 Codex Skydive Windows 实机最终签收，正在执行 `v0.7.0-pre2` 正式预发布流程).
+- Branch: **`dev`** (source base `3618f59d88788b5b6d1a63c6975bde3e9bbb7893`, ahead of `v0.6.0` GA `ae0347bd`; target version `0.7.0-pre2`; decoupled components: `sidecar` `0.1.0`, `extension` `0.3.1`).
+- Status: **`PHASE13A4_SKYDIVE_PASS`** (preparing `v0.7.0-pre2`)
+- Acceptance evidence: [`docs/validation/phase13a4-skydive-acceptance.md`](../validation/phase13a4-skydive-acceptance.md) (external Codex Skydive run on `%TEMP%\tw2tg-phase13a4-build\XArchive-v0.7.0-pre1-phase13a4-windows-x64-full.zip`, SHA-256 `FBC7FFE8A39FF357CC76EA2D334C4136C226865C19F0E677F2F3A8191C5E4FAE`):
+  - **P1-01 / P1-02 / P1-03 / P2-03**: all **CLOSED (`PASS`)** (P1-02 & P2-03 from prior 13A-2 build with unchanged runtime code; P1-03 verified on 13A-4 build with Round 2 `KNOWN_BOUNDARY`, `discovered=5`, `created=0`, `reused=4`, `skipped=1`, `new_enqueued_count=0`, SQLite `mode=ro` `26` unique jobs / `0` duplicates).
+- Phase 13A-4 changes (closing P1-03 Watch incremental boundary & `new_enqueued_count` double-counting):
+  - **Fix A (`CROSS_PLATFORM_REVIEW_REQUIRED` — Storage & Sidecar known-ID boundary)**:
+    - Added `Database::list_recent_known_watch_tweet_ids(limit)` in `crates/xarchive-storage/src/database/watch.rs` (tests extracted to `watch_tests.rs`), combining `tweets.archived_at IS NOT NULL` and active/complete `archive` jobs (`QUEUED`, `VALIDATING`, `METADATA_READY`, `TG_METADATA_SENDING`, `TG_METADATA_SENT`, `DOWNLOADING`, `DOWNLOADED`, `TG_MEDIA_UPLOADING`, `COMPLETE`) in a single deduplicated, recency-ordered SQL query capped at `2,000` numeric Snowflake IDs; explicitly excludes `FAILED`, `CANCELLED`, `INTERRUPTED`, `AUTH_REQUIRED`, non-archive jobs, metadata-only unarchived rows, and unsubmitted `batch_candidates`.
+    - Wired `build_watch_discovery_plan` in `desktop/src-tauri/src/watch/runner.rs` to query `list_recent_known_watch_tweet_ids` for bookmarks targets while preserving `DEFAULT_BOOKMARKS_CONSECUTIVE_KNOWN_STOP = 5`, `max_candidates = max_tweets_per_run * 2`, no `since`/Snowflake cutoff on bookmarks, and account pinned-safe watermark semantics.
+    - Added `_discovery_metadata_paths(work_dir)` in `sidecar/src/xarchive_downloader/extraction.py` sorting burst-written `{tweet_id}.info.json` files by `(st_mtime_ns, path)` so newer top bookmarks with larger numeric IDs are evaluated before older known bookmarks instead of being cut off by lexicographical filename order.
+  - **Fix B (`CROSS_PLATFORM_REVIEW_REQUIRED` — Atomic creation & accurate `created`/`reused` counting)**:
+    - Switched `create_archive_job_with_request_contract` in `crates/xarchive-storage/src/database/jobs/lifecycle.rs` to `TransactionBehavior::Immediate` so concurrent same-tweet submissions serialize atomically before the active-job check.
+    - Extended `BatchDispatchPass` in `desktop/src-tauri/src/batch/dispatch.rs` with `created`, `reused`, and `skipped` counters derived directly from `SubmitResult.created` while preserving `batch_candidates` `SUBMITTED` + `job_id` linkage.
+    - Updated `ProductionWatchRunner::execute_target` in `desktop/src-tauri/src/watch/runner.rs` to report `new_enqueued_count: pass.created` instead of `pass.submitted`.
+  - **Fix C (Sanitized Watch dispatch diagnostics)**:
+    - Added `format_watch_dispatch_summary` in `desktop/src-tauri/src/watch/runner.rs`, emitting sanitized `watch_dispatch_summary` logs (`source_type`, `known_ids_count`, `discovered_count`, `stop_reason`, `submitted_count`, `created_count`, `reused_count`, `skipped_count`; zero cookies, tokens, URLs, or tweet IDs) alongside the existing 6-field `DiscoveryStats`.
+- Phase 13A + 13A-2 + 13A-3 verified baseline:
+  - P1-01 multi-page bookmarks discovery (`52` candidates, per-tweet `{tweet_id}.info.json`), P1-02 Edge MV3 auto-reconnect (`~50s` offline recovery), P2-03 Host/WebSocket split & real-time UI sync (`~3.74s`), P2-01 creation-order terminal cleanup guard, pinned `gallery-dl 1.33.0-dev:2026.12.07` (`51d940617a67eab75c4b4401d786a9e423652f80759d33f38926c9f168e7079a`), and PyInstaller `entrypoint_v2.py` worker startup smoke gate.
+- Next action: complete `v0.7.0-pre2` version bump, release notes, full release gates, isolated portable rehearsal, commit/push `dev`, wait for `Linux CI`, dispatch `.github/workflows/pre-release.yml` → `.github/workflows/windows-release.yml`, verify remote release assets, and record final publication cursor (`V0_7_0_PRE2_RELEASED`); then plan **Phase 13B** (historical bookmarks backfill beyond cap, live `K > 0` verification, Watch observability & long-running backoff).
+
+### Previous cursor (2026-12-28, Phase 13A + 13A-2 + 13A-3 reliability & packaging closure on `dev`, `WINDOWS_LOCAL_VERIFIED_PENDING_SKYDIVE_RECHECK`)
+
+- Owner: Windows Platform Owner (**纯 Windows 临时单侧开发模式**，在本地 `dev` 工作区完成 Phase 13A + 13A-2 + 13A-3 闭环修复与全量验证，暂未 push，待人工审阅提交及 Skydive 补验).
+- Branch: **`dev`** (source base `3618f59d`, ahead of `v0.6.0` GA `ae0347bd`; component versions kept decoupled: `desktop` `0.7.0-pre1`, `sidecar` `0.1.0`, `extension` `0.3.1`).
+- Phase 13A + 13A-2 + 13A-3 changes (working tree on `3618f59d`):
+  - **P1-01 / P1-03 (`CROSS_PLATFORM_CHANGE_REQUIRED` — Sidecar V2 protocol & shared discovery contract)**:
+    - Fixed `DiscoveryRunner.scan_metadata()` short-circuit bug in `sidecar/src/xarchive_downloader/extraction.py` so plain-text stdout lines from `DownloadJob` no longer skip `metadata_paths(work_dir)` scanning.
+    - Switched `build_discovery_command` in `sidecar/src/xarchive_downloader/gallery_commands.py` from directory-scoped `--write-info-json` (which overwrote a single `info.json` per directory and collapsed multi-tweet bookmarks to 1 candidate) to per-tweet metadata postprocessor `-P metadata -O event=post -O filename={tweet_id}.info.json`, empirically verified on `gallery-dl 1.33.0-dev:2026.12.07` to emit individual `{tweet_id}.info.json` files for both media and text-only tweets.
+    - Added structured `DiscoveryStats` (`raw_records`, `parsed_records`, `rejected_records`, `filtered_records`, `emitted_candidates`, `stop_reason` across `COMPLETED`/`EMPTY_SOURCE`/`KNOWN_BOUNDARY`/`MAX_CANDIDATES`/`AUTH_REQUIRED`/`RATE_LIMITED`/`EXTRACTOR_NO_OUTPUT`/`PARSE_FAILED`) to `crates/xarchive-protocol/src/sidecar_v2/`, `sidecar/src/xarchive_downloader/worker_v2.py`, `desktop/src-tauri/src/production/discovery.rs`, `desktop/src-tauri/src/batch/discovery.rs`, and `desktop/src-tauri/src/watch/runner.rs`, unconditionally logging sanitized `discovery_summary` for both zero and non-zero candidate runs (normal and early-stop) and preventing exit-0 zero-output/parse-failed runs from being silently recorded as `SUCCEEDED`.
+  - **P1-02 (Extension MV3 auto-reconnect — Skydive 实机签收 PASS)**: Preserved 8.5s fast backoff `DEFAULT_RETRY_DELAYS_MS = [500, 1000, 2000, 5000]` in `extension/src/websocket-bridge.js` and added MV3 `chrome.alarms` low-frequency recovery (30s period) + controlled `tabs.onActivated` / `windows.onFocusChanged` wakeups in `extension/src/background.js` and `extension/manifest.json` (`alarms` permission), preserving single-connection invariant and blocking retry storms on `auth_failed`/`auth_timeout`/disabled states. **Verified PASS on Skydive live machine; code frozen in 13A-2.**
+  - **P2-01 (`CROSS_PLATFORM_REVIEW_REQUIRED` — Storage lifecycle ordering)**: Added creation-order constraint `(created_at < current.created_at OR (created_at = current.created_at AND rowid < current.rowid))` to terminal superseded-job cleanup in `crates/xarchive-storage/src/database/jobs/lifecycle.rs` so concurrent or newer retries for the same tweet are never deleted.
+  - **P2-03 (Desktop UI status clarity + event-driven real-time WS push)**: Separated `Native Host` registration status from `Extension WebSocket` live connection status in `desktop/src/lib/ui-state.ts`, `desktop/src/components/connection-status.tsx`, `desktop/src/pages/dashboard-page.tsx`, and `desktop/src/pages/settings-page.tsx`, and wired backend WebSocket connect/auth/disconnect transitions (`websocket_transport.rs` -> `runtime.rs` -> `lib.rs` emitting `extension:status-changed` -> `main.tsx` `subscribeExtensionStatusChanged`) for real-time UI sync without manual refresh.
+  - **Portable `gallery-dl.exe` SHA-256 enforcement & PyInstaller Worker startup gate (Phase 13A-3)**:
+    - Tightened `desktop/scripts/gallery-license.mjs` and `desktop/scripts/build-portable-windows.mjs` (plus optional `PORTABLE_GALLERY_DL_DIRECTORY` and post-copy verification) to strictly reject any `gallery-dl.exe` whose SHA-256 does not match the `2026.12.07` pin in `desktop/scripts/windows-external-assets.json`, preventing stale `1.32.12` binaries from entering Full portable artifacts.
+    - Fixed `sidecar/pyinstaller/xarchive-downloader.spec` `source_root` (`Path(SPECPATH).parent / "src"` + `sys.path` insertion before `collect_submodules`) so local and CI PyInstaller builds consistently use the absolute-import `sidecar/pyinstaller/entrypoint_v2.py` (never `__main__.py`), keeping `python -m xarchive_downloader` unchanged, and added `sidecar/tests/test_entrypoint.py` regression coverage.
+    - Added `verifyPackagedWorker` startup smoke gate in `desktop/scripts/build-portable-windows.mjs` (verifying packaged `xarchive-downloader.exe --help` exits `0` and completes a v2 `hello -> ready -> shutdown` handshake, with `PORTABLE_SKIP_WORKER_SMOKE=1` opt-out for mock-worker unit tests).
+  - **P2-09 (Handoff cursor)**: Updated this authoritative cursor to reflect `dev` @ `3618f59d` + Phase 13A / 13A-2 / 13A-3 local verification state.
+- Skydive live sign-off status:
+  - **PASS**: P1-02 long-disconnect Edge extension auto-recovery after Desktop downtime; P2-03 real-time UI refresh of `扩展 WebSocket` status; `gallery-dl 1.33.0-dev:2026.12.07` SHA-256 parity.
+  - **Pending re-check on Phase 13A-3 isolated portable ZIP (`tw2tg-phase13a3-build`)**:
+    1. P1-01 / P1-03: Live authenticated `https://x.com/i/bookmarks` Watch discovery on verified `1.33.0-dev:2026.12.07` + fixed PyInstaller `xarchive-downloader.exe` (verify multi-tweet bookmarks produce >1 candidates via per-tweet `{tweet_id}.info.json` and log full `discovery_summary` with `DiscoveryStats`).
+- Next action: review `git diff`, commit Phase 13A + 13A-2 + 13A-3 changes locally on `dev`, run Skydive re-check on the Phase 13A-3 isolated portable ZIP, and hand off `CROSS_PLATFORM_CHANGE_REQUIRED` (`DiscoveryStats` Sidecar V2 schema) / `CROSS_PLATFORM_REVIEW_REQUIRED` (`lifecycle.rs` cleanup guard) for Linux CI verification when ready to push.
+
+### Previous cursor (2026-12-26, `v0.7.0-pre1` pre-release prep on `dev`, `READY_FOR_PRE_RELEASE_CI`)
 
 - Owner: Windows Platform Owner (preparing `v0.7.0-pre1` pre-release on `dev` from `5b173ab7`; committing and verifying `Linux CI` before dispatching `pre-release.yml`).
 - Branch: **`dev`** (source base `5b173ab7`, ahead of `v0.6.0` GA `ae0347bd`).

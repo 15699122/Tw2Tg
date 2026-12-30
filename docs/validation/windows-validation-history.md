@@ -1,5 +1,19 @@
 # Windows Validation History
 
+## Phase 13A-4 Live Windows Acceptance (`PHASE13A4_SKYDIVE_PASS`, Codex Skydive) — 2026-12-30
+
+Archived external live Windows acceptance evidence executed by Codex via Skydive against the isolated Phase 13A-4 portable build (`dev` @ `3618f59d` + Phase 13A-4 changes, `%TEMP%\tw2tg-phase13a4-build\XArchive-v0.7.0-pre1-phase13a4-windows-x64-full.zip`, SHA-256 `FBC7FFE8A39FF357CC76EA2D334C4136C226865C19F0E677F2F3A8191C5E4FAE`). Full sanitized report: [`phase13a4-skydive-acceptance.md`](phase13a4-skydive-acceptance.md).
+
+- **Verified artifact hashes**:
+  - `xarchive-desktop.exe`: `616594A55AA2CB671A9394A5F59B31D9AF2579BFA3E33DD3B34033A2A364DA4C`
+  - `sidecar\xarchive-downloader\xarchive-downloader.exe`: `9EBE08066A86973C398B07BC95C87351C8D5B7A65D9D42940F08EEB27DDDD393`
+  - `sidecar\gallery-dl\gallery-dl.exe`: `51D940617A67EAB75C4B4401D786A9E423652F80759D33F38926C9F168E7079A` (`1.33.0-dev:2026.12.07`)
+- **P1-03 Two-round live bookmarks Watch (`max_tweets_per_run=26`, `max_candidates=52`, `consecutive_known_stop=5`, Windows `10.0.29728`, live Edge cookies)**: **PASS**
+  - **Round 1** (`02:31:01Z`–`02:31:12Z`): `discovered=52`, `stop_reason=MAX_CANDIDATES`, `known_ids=0`, `submitted=26`, `created=26`, `reused=0`, `skipped=26`, `new_enqueued_count=26`, ending with `DOWNLOADING=1, QUEUED=25`.
+  - **Round 2** (`02:31:17Z`–`02:31:26Z`, started 5s later before Round 1 completed): `discovered=5` (`-90.38%`), `stop_reason=KNOWN_BOUNDARY`, `known_ids=26`, `submitted=4`, `created=0`, `reused=4`, `skipped=1` (`ALREADY_ARCHIVED`), `new_enqueued_count=0`.
+  - **SQLite `mode=ro` cross-check**: `jobs=26`, distinct `tweet_id=26`, duplicate jobs per tweet `= 0`, `telegram_archive_intents=0`.
+- **Stage closure**: P1-01, P1-02 (prior 13A-2 build, code unchanged), P1-03, and P2-03 (prior 13A-2 build, code unchanged) are all **CLOSED (`PASS`)**; live top-of-bookmarks `K > 0` new-item run remains uncovered on live X (covered in automated tests) and is tracked for Phase 13B.
+
 ## Windows `v0.3.0-pre9` Verification at `95b785f2` (`READY_FOR_CROSS_PLATFORM`) — 2026-12-07
 
 Verified pre-built GitHub Pre-release `v0.3.0-pre9` assets (`dev` @ `95b785f2`, Run `47762015652`, title `XArchive v0.3.0-pre9`) downloaded directly to `dist-portable/v0.3.0-pre9/` with zero local compilation:
