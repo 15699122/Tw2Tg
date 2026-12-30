@@ -1,5 +1,21 @@
 # Windows Validation History
 
+## Phase 13B / 13B-1 Live Windows Acceptance (`PHASE13B1_SKYDIVE_PASS`, Codex Skydive) — 2026-12-30
+
+Archived external live Windows acceptance evidence executed by Codex via Skydive against the isolated Phase 13B-1 portable build (`dev` @ `0a83a77e` + Phase 13B/13B-1 changes, `%TEMP%\tw2tg-phase13b1-build\XArchive-v0.7.0-pre2-phase13b1-windows-x64-full.zip`, SHA-256 `3E0ABF65AEF4B27602E1C03516D9A529A0BDD0635AD4B0828F6E23E5B8721F0F`). Full sanitized report: [`phase13b-skydive-acceptance.md`](phase13b-skydive-acceptance.md).
+
+- **Verified artifact hashes**:
+  - `xarchive-desktop.exe`: `F9B81DDAA1B205F748F8842045C06626F8C673B973004F0DE46007D3FDFC4C40`
+  - `sidecar\xarchive-downloader\xarchive-downloader.exe`: `CA38BFC24C99182E1ED2E1CC8FBEE3FE954DE30178294BC2F57BE9AAB09CB546`
+  - `sidecar\gallery-dl\gallery-dl.exe`: `51D940617A67EAB75C4B4401D786A9E423652F80759D33F38926C9F168E7079A` (`1.33.0-dev:2026.12.07`)
+- **Phase 13B UI diagnostics & SQLite `0029` persistence**: **PASS** (`发现 N · 新建 X · 复用 Y · 跳过 Z`, localized `stop_reason` badges, `WatchBookmarksCard` backfill state badge and action buttons).
+- **Phase 13B-1 3-round live bookmarks backfill & quota separation (`max_tweets_per_run=26`)**: **PASS**
+  - **Round 1** (normal incremental Watch): `created=26`, `stop_reason=MAX_CANDIDATES`.
+  - **Round 2** (concurrent historical backfill while Round 1 jobs active): `created=26`, `reused=24`, `filtered_limit=0`; SQLite `mode=ro` verified `52` distinct jobs and `0` duplicate jobs per tweet.
+  - **Round 3** (normal incremental Watch after stopping backfill): `stop_reason=KNOWN_BOUNDARY`.
+- **Window close exit check**: Confirmed `lib.rs` has no tray-resident mode; `RunEvent::Exit` stops watchers and drops `JobExecutor` (`runner.join()`), gracefully draining any in-flight download before exit.
+- **Uncovered live boundaries**: Natural full-source exhaustion (`SOURCE_EXHAUSTED`) and top-of-bookmarks new items (`K > 0`) were not triggered on live X and remain covered by automated unit/integration tests.
+
 ## Windows `v0.7.0-pre2` Official Release Asset Verification & Post-Release Smoke (`V0_7_0_PRE2_RELEASED`) — 2026-12-30
 
 Verified official GitHub Pre-release `v0.7.0-pre2` (`dev` @ `9b6f53bfdcdcb1afac7bce18d4cca60eac210348`, `pre-release.yml` Run `52671820412` PASS, `windows-release.yml` Run `52672550090` PASS including `Independent Windows WDIO` PASS in `2m54s`) downloaded to `%TEMP%\tw2tg-v070-pre2-remote-verify\`:

@@ -1,4 +1,24 @@
-## Current Windows queue — 2026-12-30 (`v0.7.0-pre2` published, `V0_7_0_PRE2_RELEASED`)
+## Current Windows queue — 2026-12-30 (Phase 13B / 13B-1 Skydive accepted, `PHASE13B1_SKYDIVE_PASS`)
+
+Owner: Windows Platform Owner (`dev`, base `0a83a77ebf8957a846dde16911e9b9c09f71decd` / `v0.7.0-pre2` + Phase 13B / 13B-1 changes). Status: **`PHASE13B1_SKYDIVE_PASS`**.
+
+### Archived Phase 13B / 13B-1 live Skydive acceptance (Codex, 2026-12-30)
+Full sanitized report: [`phase13b-skydive-acceptance.md`](phase13b-skydive-acceptance.md) (recorded in [`windows-validation-history.md`](windows-validation-history.md)).
+- Acceptance ZIP (`%TEMP%\tw2tg-phase13b1-build\XArchive-v0.7.0-pre2-phase13b1-windows-x64-full.zip`): SHA-256 `3E0ABF65AEF4B27602E1C03516D9A529A0BDD0635AD4B0828F6E23E5B8721F0F`
+- `xarchive-desktop.exe`: SHA-256 `F9B81DDAA1B205F748F8842045C06626F8C673B973004F0DE46007D3FDFC4C40`
+- `sidecar/xarchive-downloader/xarchive-downloader.exe`: SHA-256 `CA38BFC24C99182E1ED2E1CC8FBEE3FE954DE30178294BC2F57BE9AAB09CB546`
+- `sidecar/gallery-dl/gallery-dl.exe`: `1.33.0-dev:2026.12.07`, SHA-256 `51D940617A67EAB75C4B4401D786A9E423652F80759D33F38926C9F168E7079A`
+- **Phase 13B Watch diagnostics UI & SQLite `0029` persistence**: **PASS / CLOSED**.
+- **Phase 13B-1 3-round live bookmarks backfill (`max_tweets_per_run=26`)**: **PASS / CLOSED** — Round 1 (`created=26`, `MAX_CANDIDATES`), Round 2 concurrent backfill (`created=26`, `reused=24`, `filtered_limit=0`, `52` distinct jobs, `0` duplicates), Round 3 (`KNOWN_BOUNDARY`).
+- **Window close exit check**: Confirmed standard `RunEvent::Exit` graceful drain via `JobExecutor::drop` (no tray-resident mode; idle exit leaves `0` residual processes).
+
+### Remaining open / deferred non-blocking items (post-`v0.7.0` GA)
+- **Live bookmarks Watch natural `SOURCE_EXHAUSTED` & top-new `K > 0`**: **NOT_RUN** on live X (deterministic automated coverage PASS in `sidecar/tests/test_discovery_backfill.py`, `sidecar/tests/test_discovery.py`, `desktop/src-tauri/src/watch/backfill_tests.rs`, `desktop/src-tauri/src/watch/tests.rs`, and `desktop/src-tauri/src/batch/backfill_dispatch_tests.rs`).
+- **Live Telegram Bot send & Credential Manager acceptance**: **BLOCKED** (requires real Bot Token & test channel; Telegram send stays explicitly unclaimed).
+- **`100% DPI` visual check**: **NOT_RUN** (host display is `2560×1600` scaled >100%).
+- **Authenticode signing**: **NOT_RUN / BLOCKED** (no code-signing certificate).
+
+## Prior Windows queue — 2026-12-30 (`v0.7.0-pre2` published, `V0_7_0_PRE2_RELEASED`)
 
 Owner: Windows Platform Owner (`dev`, `v0.7.0-pre2` @ `9b6f53bfdcdcb1afac7bce18d4cca60eac210348`). Status: **`V0_7_0_PRE2_RELEASED`**.
 
